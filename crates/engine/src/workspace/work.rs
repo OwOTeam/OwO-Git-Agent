@@ -10,6 +10,8 @@ use owo_git_domain::board::{Agent, Step, Talk, shorten};
 use owo_git_domain::time::rfc3339;
 use owo_git_domain::work::apart::{Job, Tally, Took, jobs, tally, took};
 use owo_git_domain::work::bonds::Bond;
+use owo_git_domain::work::desks::State;
+use owo_git_domain::work::desks::outcome::Outcome;
 use owo_git_domain::work::presence::STILL_GOING;
 use owo_git_domain::work::record::Record;
 use owo_git_domain::work::scene::{Played, scene};
@@ -17,8 +19,8 @@ use owo_git_domain::work::totals::{Totals, totals};
 use owo_git_domain::work::{Act, Actor, End, What};
 use serde::{Deserialize, Serialize};
 
-use super::at_work::AtWork;
 use super::board::now_seconds;
+use super::desks::Seated;
 use super::places::work_trees;
 use super::trees::Look;
 use super::{Followed, Workspace};
@@ -63,7 +65,7 @@ pub struct ActorView {
     pub before: Vec<String>,
     /// It is worked on now.
     pub going: bool,
-    /// The step or the command that runs. `None` if nothing says so.
+    /// The step or the command that runs. `None` at rest, and if nothing says so.
     pub doing: Option<String>,
     /// How a helper came out, as far as its conversation says so.
     pub end: Option<End>,
@@ -74,6 +76,9 @@ pub struct ActorView {
     pub archived: bool,
     /// What its hook says. `None` if it is not followed right now.
     pub hook: Option<Followed>,
+    /// How its last turn came out, the same as at its desk. `None` as long as it
+    /// is at work.
+    pub outcome: Option<Outcome>,
 }
 
 /// Everybody, whoever was active last first.
@@ -133,31 +138,25 @@ pub struct WorkPage {
 impl Workspace {
     pub(super) async fn read_work(&self, id: &str, lately: Lately) -> Result<WorkView> {
         let found = self.lately_at_work(id, lately).await?;
-        let AtWork {
-            played,
-            put_away,
-            older,
-            trashed,
-            archived,
-        } = found;
-        let bonds = self.bonds(id, &played).await?;
-        let followed = self.followed_in(id, &played)?;
+        let bonds = self.bonds(id, found.shown()).await?;
+        // Those in the archive are seated as well: whoever waits for one of them
+        // is not at rest.
+        let seated = self.seat(id, &found.everybody)?;
+        let actors = seated.iter().take(found.shown);
+        let actors: Vec<ActorView> = actors.map(|one| view(one, false)).collect();
         tracing::info!(
-            actors = played.len(),
+            actors = actors.len(),
             bonds = bonds.len(),
-            older,
+            older = found.older,
             "work read"
         );
         Ok(WorkView {
-            actors: played
-                .iter()
-                .map(|one| view(one, &followed, false))
-                .collect(),
+            actors,
             bonds,
-            week: this_week(played.iter().chain(&put_away)),
-            older,
-            trashed,
-            archived,
+            week: this_week(&found.everybody),
+            older: found.older,
+            trashed: found.trashed,
+            archived: found.archived,
         })
     }
 
@@ -180,14 +179,15 @@ impl Workspace {
         let unknown = || EngineError::new("unknown_talk", actor);
         let records = self.whole_talks(&found).await?;
         let played = self.play(id, Look::Whole, records).await?;
-        let followed = self.followed_in(id, &played)?;
-        let mut played = played
-            .into_iter()
-            .find(|one| one.actor.agent == agent && one.is(actor))
-            .ok_or_else(unknown)?;
+        let is_it = |one: &Played| one.actor.agent == agent && one.is(actor);
+        let place = played.iter().position(is_it).ok_or_else(unknown)?;
+        let shown = {
+            let seated = self.seat(id, &played)?;
+            view(&seated[place], found.archive.holds(&played[place]))
+        };
+        let mut played = played.into_iter().nth(place).ok_or_else(unknown)?;
         let mut talks = found.talks.iter();
         let own = talks.find(|talk| talk.agent == agent && talk.id == played.actor.id);
-        let shown = view(&played, &followed, found.archive.holds(&played));
         let files = changed(&played, &PathBuf::from(self.project(id)?.path));
         let mut jobs = jobs(&played.acts);
         let took = took(&jobs);
@@ -275,9 +275,9 @@ impl Workspace {
     }
 }
 
-fn this_week<'a>(played: impl Iterator<Item = &'a Played>) -> Vec<Took> {
+fn this_week(played: &[Played]) -> Vec<Took> {
     let since = Lately::Week.since().unwrap_or_default();
-    let mut jobs = jobs(played.flat_map(|one| &one.acts));
+    let mut jobs = jobs(played.iter().flat_map(|one| &one.acts));
     jobs.retain(|job| job.from >= since);
     took(&jobs)
 }
@@ -335,15 +335,23 @@ fn changed(played: &Played, project: &Path) -> Vec<ChangedPath> {
     files.into_iter().collect()
 }
 
-fn view(played: &Played, followed: &[(Agent, String, Followed)], archived: bool) -> ActorView {
+fn view(seated: &Seated, archived: bool) -> ActorView {
+    let played = seated.played;
     let actor = &played.actor;
-    let going = actor.presence.is_going(&actor.active_at, now_seconds());
+    let now = now_seconds();
+    let going = actor.presence.is_going(&actor.active_at, now);
+    let outcome = seated.outcome(now);
     let running = played.acts.iter().rev().find_map(|act| match &act.what {
         What::Ran { note, .. } if act.end == End::Running && !note.is_empty() => Some(note.clone()),
         _ => None,
     });
+    // A step that is left is not one that it is at.
+    let is_at_rest = outcome
+        .as_ref()
+        .is_some_and(|came| came.state != State::YourTurn);
+    let doing = played.step.clone().or(running);
     ActorView {
-        doing: played.step.clone().or(running).filter(|_| going),
+        doing: doing.filter(|_| going && !is_at_rest),
         going,
         end: played.end,
         beside: tally(&played.acts),
@@ -351,9 +359,7 @@ fn view(played: &Played, followed: &[(Agent, String, Followed)], archived: bool)
         actor: actor.clone(),
         before: played.before.clone(),
         archived,
-        hook: followed
-            .iter()
-            .find(|(agent, id, _)| *agent == actor.agent && *id == actor.id)
-            .map(|(_, _, followed)| *followed),
+        hook: seated.followed(),
+        outcome,
     }
 }

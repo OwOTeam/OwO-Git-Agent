@@ -5,7 +5,7 @@ use super::beside::{Beside, beside, changes};
 use super::doing::doing;
 use super::items::is_service;
 use super::turns::{Turn, turns};
-use super::{Doing, LOST, SILENT, Seat, Spell, State, Why};
+use super::{Doing, LOST, Mark, SILENT, Seat, Spell, State, Why};
 use crate::board::trash::Cause;
 use crate::time::seconds;
 use crate::work::plan::Plan;
@@ -291,7 +291,9 @@ impl Making<'_> {
         if call.is_some_and(|call| call.end == End::Failed) && is_last {
             return broke(Why::Unknown, "");
         }
-        let is_marked = self.seat.is_marked_done && is_last;
+        // It is about now, and not about the turns before.
+        let mark = if is_last { self.seat.mark } else { Mark::None };
+        let is_marked = mark == Mark::Done;
         let left = self.plan.as_ref().map_or(0, Plan::left);
         if let Some(failed) = self.failed(turn, at).filter(|_| !is_marked) {
             let ended = failed.to.as_deref().and_then(seconds).unwrap_or(at);
@@ -306,7 +308,7 @@ impl Making<'_> {
         match question {
             Some(text) if !is_marked => (State::Halted, Doing::Asked { text: text.clone() }),
             _ if left > 0 && !is_marked => (State::Halted, Doing::Left { steps: left }),
-            _ => (State::Done, Doing::Finished),
+            _ => mark.at_rest(),
         }
     }
 

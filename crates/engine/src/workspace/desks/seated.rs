@@ -5,11 +5,11 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use owo_git_domain::board::{Agent, Stage, title};
 use owo_git_domain::time::seconds;
 use owo_git_domain::work::desks::items::{Habits, Item, items};
+use owo_git_domain::work::desks::outcome::{Outcome, Reach, outcome};
 use owo_git_domain::work::desks::stays::stays;
-use owo_git_domain::work::desks::{Known, OwnTask, Seat, Spell, State, follow, spells};
+use owo_git_domain::work::desks::{Known, Mark, OwnTask, Seat, Spell, State, follow, spells};
 use owo_git_domain::work::links::How;
 use owo_git_domain::work::presence::Presence;
 use owo_git_domain::work::scene::Played;
@@ -47,13 +47,24 @@ impl Seated<'_> {
     }
 
     /// At rest, the records say more.
-    fn followed(&self) -> Option<Followed> {
+    pub fn followed(&self) -> Option<Followed> {
         let last = self.spells.last().filter(|_| self.is_live)?;
         match last.state {
             State::YourTurn => Some(Followed::Asks),
             State::Working | State::InLine => Some(Followed::Goes),
             _ => None,
         }
+    }
+
+    /// How its last turn came out, in the words of its desk.
+    pub fn outcome(&self, now: i64) -> Option<Outcome> {
+        let active = seconds(&self.played.actor.active_at);
+        let reach = Reach {
+            is_helper: self.is_helper(),
+            is_open: self.is_open,
+            quiet: now - active.unwrap_or(0),
+        };
+        outcome(&self.spells, reach)
     }
 
     pub fn is_helper(&self) -> bool {
@@ -70,23 +81,7 @@ impl Seated<'_> {
 }
 
 impl Workspace {
-    /// What a list of conversations says about those that are followed.
-    pub(in crate::workspace) fn followed_in(
-        &self,
-        id: &str,
-        played: &[Played],
-    ) -> Result<Vec<(Agent, String, Followed)>> {
-        if self.followed_now(&self.project_id(id)).is_empty() {
-            return Ok(Vec::new());
-        }
-        let seated = self.seat(id, played)?;
-        let followed = seated.iter().filter_map(|one| {
-            let actor = &one.played.actor;
-            Some((actor.agent, actor.id.clone(), one.followed()?))
-        });
-        Ok(followed.collect())
-    }
-
+    /// Everybody in the order in which they came.
     pub(in crate::workspace) fn seat<'a>(
         &self,
         id: &str,
@@ -115,13 +110,20 @@ impl Workspace {
             let actor = &one.actor;
             let presence = presence(one, played);
             let task = own_task(one, &tasks);
+            // The title of a helper is its order, and nobody goes on with a helper.
+            let is_helper = actor.id.contains(':');
+            let mark = if is_helper {
+                Mark::None
+            } else {
+                Mark::of(&actor.title)
+            };
             let mut spells = spells(&Seat {
                 played: one,
                 call: calls.get(&actor.id[..]).copied(),
                 presence,
                 stays: &stays,
                 wants_permission: task == OwnTask::Waits,
-                is_marked_done: is_marked_done(&actor.title),
+                mark,
                 now,
             });
             let own = heard
@@ -131,6 +133,7 @@ impl Workspace {
                 latest: last_sign(one),
                 presence,
                 task,
+                mark,
                 now,
             };
             let is_live = own.is_some_and(|seen| follow(&mut spells, seen, &known));
@@ -199,9 +202,4 @@ fn presence(one: &Played, all: &[Played]) -> Presence {
         Some(Presence::Quiet) | None => Presence::Quiet,
         Some(_) => Presence::Recent,
     }
-}
-
-fn is_marked_done(text: &str) -> bool {
-    let state = title::read(text).state;
-    state.is_some_and(|(stage, _)| stage == Stage::Done)
 }

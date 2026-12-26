@@ -253,7 +253,7 @@ fn done_is_only_what_leaves_nothing_open() {
 
     let mut marked = Scene::new(Presence::Quiet, vec![planned(0, 1, None)], vec![]);
     marked.played.endings = vec![ended(60, said())];
-    marked.marked = true;
+    marked.mark = Mark::Done;
     assert_eq!(marked.last(), done);
 }
 

@@ -2,7 +2,7 @@
 //! They are faster, and they know that somebody was asked for a permission. The
 //! records know the rest, so once they have caught up, they count again.
 
-use super::{Doing, Spell, State};
+use super::{Doing, Mark, Spell, State};
 use crate::board::Agent;
 use crate::follow::{Deed, Now, Reason, SLACK, Seen, Who};
 use crate::work::plan::Plan;
@@ -31,6 +31,7 @@ pub struct Known {
     pub latest: i64,
     pub presence: Presence,
     pub task: OwnTask,
+    pub mark: Mark,
     pub now: i64,
 }
 
@@ -80,7 +81,7 @@ pub fn follow(spells: &mut Vec<Spell>, seen: &Seen, known: &Known) -> bool {
         // How it ended is told better by the records, and only they know when
         // something in the background is over.
         _ if end.is_some() => return true,
-        Now::Rests { background: 0 } => (State::Done, Doing::Finished),
+        Now::Rests { background: 0 } => known.mark.at_rest(),
         Now::Rests { background } => {
             let (note, category, count) = (String::new(), None, *background);
             let waits = Doing::WaitsFor {

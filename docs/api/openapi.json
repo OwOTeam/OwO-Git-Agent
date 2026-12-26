@@ -29204,6 +29204,7 @@
      "beside",
      "totals",
      "hook",
+     "outcome",
      "archived"
     ],
     "properties": {
@@ -29298,7 +29299,7 @@
        "string",
        "null"
       ],
-      "description": "The step or the command that runs"
+      "description": "The step or the command that runs. `null` at rest"
      },
      "end": {
       "type": [
@@ -29333,9 +29334,50 @@
       ],
       "description": "What its hook says: it has asked the user and nothing was heard since, or it is at work. `null` if it is not followed right now"
      },
+     "outcome": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/WorkOutcome"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "How its last turn came out, always the same as at its desk. `null` as long as it is at work"
+     },
      "archived": {
       "type": "boolean",
       "description": "It is in the archive. Nobody in the list of those at work is"
+     }
+    }
+   },
+   "WorkOutcome": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "How the last turn of somebody came out. It is about the last thing that was asked for, not about all of the conversation",
+    "required": [
+     "state",
+     "doing",
+     "waits"
+    ],
+    "properties": {
+     "state": {
+      "type": "string",
+      "enum": [
+       "your_turn",
+       "done",
+       "halted",
+       "failed",
+       "unclear"
+      ],
+      "description": "As at the desks. `unclear`: the record does not say it, and nothing is guessed"
+     },
+     "doing": {
+      "$ref": "#/components/schemas/DeskDoing"
+     },
+     "waits": {
+      "type": "boolean",
+      "description": "The user has something to do about it, and still can: the conversation is not closed and was not quiet for more than a day. Always `false` for a helper that asks, because the one that sent it reads that"
      }
     }
    },
@@ -33285,7 +33327,7 @@
     }
    },
    "DeskDoing": {
-    "description": "What somebody does, for a sentence in the language of the user",
+    "description": "What somebody does, for a sentence in the language of the user. `unfinished`: it has said its last words, and a mark in its title such as `[WIP]` says that the work goes on",
     "oneOf": [
      {
       "type": "object",
@@ -33305,6 +33347,7 @@
          "wants_permission",
          "cut_off",
          "finished",
+         "unfinished",
          "stopped"
         ]
        }

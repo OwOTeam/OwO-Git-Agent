@@ -10,9 +10,11 @@ mod doing;
 pub mod events;
 pub mod items;
 pub mod lamp;
+mod mark;
 pub mod merges;
 pub mod needs;
 mod now;
+pub mod outcome;
 mod spells;
 pub mod stays;
 mod turns;
@@ -25,6 +27,7 @@ use serde::Serialize;
 use super::category::Category;
 use super::presence::Presence;
 use super::scene::Played;
+pub use mark::Mark;
 pub use now::{Known, OwnTask, follow};
 pub use spells::spells;
 pub use watch::watch;
@@ -44,7 +47,7 @@ pub enum State {
     /// Only the user can go on.
     YourTurn,
     Done,
-    /// It rests, and something is left: steps, a question, or it was stopped.
+    /// It rests, and something is left: steps, a question, or what its title says. Or it was stopped.
     Halted,
     Failed,
     Unclear,
@@ -125,6 +128,9 @@ pub enum Doing {
     Left {
         steps: usize,
     },
+    /// Nothing is left open by its words, but a mark in its title says that the
+    /// work goes on.
+    Unfinished,
     Stopped,
     Broke {
         why: Why,
@@ -180,8 +186,8 @@ pub struct Seat<'a> {
     pub stays: &'a BTreeMap<String, stays::Stay>,
     /// A task of this program that waits for a permission.
     pub wants_permission: bool,
-    /// The user or the agent has written `[done]` in front of the title.
-    pub is_marked_done: bool,
+    /// What the user or the agent has written in front of the title.
+    pub mark: Mark,
     pub now: i64,
 }
 
