@@ -6,19 +6,29 @@ import { useI18n } from '../../i18n';
 import { isGoingOn } from '../../lib/desks';
 import type { BoardState } from '../../logic/board';
 import { useDesks } from '../../logic/desks';
+import { useDeskView } from '../../logic/deskView';
 import { useDeskWords } from '../../logic/deskWords';
 import { useKit } from '../../parts/kit';
+import { part } from '../../parts/part';
 import { ProjectFollow } from '../follow/ProjectFollow';
 import { Paces } from '../paces/Paces';
 import { DeskBox } from './DeskBox';
 import { DeskCard } from './DeskCard';
+import { DeskViews } from './DeskViews';
 import { Line } from './Line';
 import { MoreDesks } from './MoreDesks';
 import { Needs } from './Needs';
 import { TimeBox } from './TimeBox';
 import type { TimeDesk } from './Times';
+import { Waiting } from './Waiting';
 import { Wires } from './Wires';
 import './desks.css';
+
+/** The solid view brings a library for drawing along, so it is only loaded when it is shown. */
+const Solid = part(
+  () => import('./solid/Solid'),
+  ({ onGiveUp }, error) => <Waiting onMissing={error && (() => onGiveUp('missing'))} />,
+);
 
 /** Below this, there is one column. It is the width of the page and not of the window. */
 const NARROW = 640;
@@ -36,6 +46,7 @@ export default function Desks({ project, state: board }: { project: Project; sta
   const { found, view, lead, leads, seats, others, at, opened, open } = state;
   const words = useDeskWords(view?.desks ?? []);
   const page = useRef<HTMLDivElement>(null);
+  const shown = useDeskView(page);
   const [isNarrow, setNarrow] = useState(false);
   useLayoutEffect(() => {
     const element = page.current!;
@@ -80,7 +91,8 @@ export default function Desks({ project, state: board }: { project: Project; sta
     <div className="desks" ref={page} data-moving={state.replay.at === null || state.replay.isPlaying || undefined}>
       <div className="desks__head">
         <p className={names.muted}>{t('desks.text')}</p>
-        {leads.length > 1 && (
+        {rows.length > 0 && <DeskViews state={shown} />}
+        {leads.length > 1 && shown.view === 'flat' && (
           <div className="desks__team">
             {/* It is the name of the group, too, and need not be read out twice. */}
             <span aria-hidden="true">{t('desks.team')}</span>
@@ -98,9 +110,10 @@ export default function Desks({ project, state: board }: { project: Project; sta
         </Empty>
       )}
       {view && read.length > 0 && <ProjectFollow project={project} isFollowed={view.followed} onDone={found.reload} />}
-      {rows.length > 0 && (
+      {rows.length > 0 && <Needs state={state} words={words} />}
+      {rows.length > 0 && shown.view === 'solid' && <Solid state={state} words={words} isMoving={shown.isMoving} onGiveUp={shown.giveUp} />}
+      {rows.length > 0 && shown.view === 'flat' && (
         <>
-          <Needs state={state} words={words} />
           <div className="desks__floor">
             {rows.map(box)}
             {lead && (
@@ -118,7 +131,7 @@ export default function Desks({ project, state: board }: { project: Project; sta
           <TimeBox rows={rows} state={state} words={words} isNarrow={isNarrow} />
         </>
       )}
-      {opened && <DeskCard desk={opened} state={state} words={words} tint={rows.find(({ desk }) => desk.id === opened.id)?.tint ?? LEAD} isNarrow={isNarrow} />}
+      {opened && shown.view === 'flat' && <DeskCard desk={opened} state={state} words={words} tint={rows.find(({ desk }) => desk.id === opened.id)?.tint ?? LEAD} isNarrow={isNarrow} />}
     </div>
   );
 }

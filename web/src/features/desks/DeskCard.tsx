@@ -21,7 +21,7 @@ interface Props {
 
 const MARGIN = 12;
 /** A click on one of these does something of its own. */
-const CONTROLS = 'button, input, select, a, summary, label, [role="dialog"], dialog, .desk-times';
+const CONTROLS = 'button, input, select, a, summary, label, [role="dialog"], dialog, .desk-times, .solid__view';
 
 const placeOf = (id: string) => {
   const name = CSS.escape(id);

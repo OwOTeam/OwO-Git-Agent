@@ -33,11 +33,12 @@ class Missing extends Component<Props, { error: Error | null }> {
 /**
  * A large part of the program that is loaded when it is needed. If that does
  * not work, only its place says so, and nothing typed elsewhere is lost.
- * `plain` is shown in its place until it is there, and also if it never comes.
+ * `plain` is shown in its place until it is there, and also if it never comes;
+ * then it gets the reason, too.
  */
 export function part<Values extends object>(
   load: () => Promise<{ default: ComponentType<Values> }>,
-  plain?: (values: Values) => ReactNode,
+  plain?: (values: Values, error?: ApiError) => ReactNode,
 ): ComponentType<Values> {
   const begin = () => lazy(() => later(load)) as unknown as ComponentType<Values>;
   // React keeps a failure for good, so another try needs a new one.
@@ -45,7 +46,7 @@ export function part<Values extends object>(
   return function Part(values: Values) {
     const { Loading, Problem } = useKit();
     const [round, setRound] = useState(0);
-    const instead = (error: ApiError) => plain?.(values) ?? <Problem error={error} onRetry={() => setRound(round + 1)} />;
+    const instead = (error: ApiError) => plain?.(values, error) ?? <Problem error={error} onRetry={() => setRound(round + 1)} />;
     return (
       <Missing key={round} instead={instead} onMissing={() => (loaded = begin())}>
         <Suspense fallback={plain?.(values) ?? <Loading />}>{createElement(loaded, values)}</Suspense>
