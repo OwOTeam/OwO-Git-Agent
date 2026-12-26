@@ -26,6 +26,8 @@ pub struct Word {
 pub struct Line {
     /// The commands in it, each with its words.
     pub commands: Vec<Vec<Word>>,
+    /// What gets the output of a command: files, and numbers as in `2>&1`.
+    pub written: Vec<String>,
     /// Text between `<<EOF` and `EOF`, which can be a whole file.
     texts: Vec<(usize, usize)>,
 }
@@ -43,7 +45,9 @@ struct Reader {
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Target {
+    /// Gets the output.
     File,
+    Input,
     Text,
 }
 
@@ -62,7 +66,8 @@ impl Reader {
         let Some(word) = self.word.take() else { return };
         match self.target.take() {
             Some(Target::Text) => self.marks.push(word.text),
-            Some(Target::File) => {}
+            Some(Target::File) => self.line.written.push(word.text),
+            Some(Target::Input) => {}
             None => self.command.push(word),
         }
     }
@@ -146,6 +151,7 @@ impl Reader {
             .map_or(rest, |end| &rest[..end]);
         self.target = Some(match signs {
             "<<" | "<<-" => Target::Text,
+            _ if signs.starts_with('<') && !signs.contains('>') => Target::Input,
             _ => Target::File,
         });
         at + signs.len()

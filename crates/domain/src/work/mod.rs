@@ -6,8 +6,10 @@
 pub mod apart;
 pub mod bonds;
 pub mod category;
+pub mod changes;
 pub mod commits;
 pub mod desks;
+pub mod goes_on;
 pub mod line;
 pub mod links;
 pub mod names;

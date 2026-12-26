@@ -1,15 +1,14 @@
-//! One conversation can have several records. When Claude Code goes on with a
-//! long one, it begins a new file, puts a copy of the last messages in front,
-//! and never writes to the old one again (looked up on 2026-12-26). Helpers are
+//! One conversation can have several records, see [`super::goes_on`]. Helpers are
 //! copied with it. Here such records become one again, before anything is worked
 //! out from them.
 //!
 //! If both files got answers after they parted, they are two conversations.
 //! Then what they share stays with the one it was copied from.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
+use super::goes_on::{Family, Kind, Step, Trail};
 use super::links::{How, Parent};
 use super::record::{Log, Record, Words};
 use super::{Act, End, What};
@@ -23,10 +22,9 @@ pub fn whole(records: Vec<Record>) -> Vec<Record> {
     let (talks, others): (Vec<Record>, Vec<Record>) = records
         .into_iter()
         .partition(|record| is_claude(record) && record.helps.is_none());
-    let pairs = pairs(&talks);
-    let next = next(&pairs, talks.len());
-    let newest: Vec<usize> = (0..talks.len()).map(|at| last_of(&next, at)).collect();
-    let cuts = cuts(&pairs, &newest);
+    let family = Family::of(&talks.iter().map(trail).collect::<Vec<_>>());
+    let cuts = cuts(&family);
+    let newest = family.newest;
 
     let ids: Vec<String> = talks.iter().map(|talk| talk.id.clone()).collect();
     let mut together: BTreeMap<usize, Vec<Record>> = BTreeMap::new();
@@ -58,126 +56,39 @@ pub fn whole(records: Vec<Record>) -> Vec<Record> {
     [talks, helpers, others].into_iter().flatten().collect()
 }
 
-/// Two records that hold the same answers.
-struct Pair {
-    /// The one that has more behind it: the source of the copy, or the first
-    /// that went on if both are copies.
-    source: usize,
-    copy: usize,
-    /// When the last thing happened that both have.
-    last: String,
-    /// When the copy went on from there.
-    parted: Option<String>,
-    /// Which one goes on. `None` if both do.
-    newer: Option<usize>,
-}
-
-fn pairs(talks: &[Record]) -> Vec<Pair> {
-    let mut holders: HashMap<&str, Vec<(usize, &Act)>> = HashMap::new();
-    for (at, talk) in talks.iter().enumerate() {
-        // Without an id of its own, it has the time in its place.
-        let own = talk.log.acts.iter().filter(|act| act.id != act.from);
-        let own = own.filter(|act| matches!(act.what, What::Asked { .. } | What::Answered { .. }));
-        for act in own {
-            holders.entry(&act.id).or_default().push((at, act));
-        }
-    }
-    let mut shared: BTreeMap<(usize, usize), (&str, bool)> = BTreeMap::new();
-    for held in holders.values() {
-        let who: BTreeSet<usize> = held.iter().map(|(at, _)| *at).collect();
-        let latest = held.iter().map(|(_, act)| &act.from[..]).max();
-        let is_answer = held
-            .iter()
-            .any(|(_, act)| matches!(act.what, What::Answered { .. }));
-        for one in &who {
-            for other in who.range(one + 1..) {
-                let known = shared.entry((*one, *other)).or_default();
-                known.0 = known.0.max(latest.unwrap_or_default());
-                known.1 |= is_answer;
-            }
-        }
-    }
-    let shared = shared.into_iter().filter(|(_, (_, is_sure))| *is_sure);
-    shared
-        .map(|((one, other), (last, _))| {
-            let rank = |at: usize| (began(&talks[at]), after(&talks[at], last), &talks[at].id);
-            let (source, copy) = match rank(one) <= rank(other) {
-                true => (one, other),
-                false => (other, one),
-            };
-            let goes_on = |one: usize, other: usize| goes_on(&talks[one], &talks[other], last);
-            let newer = match (goes_on(source, copy), goes_on(copy, source)) {
-                (true, true) => None,
-                (true, false) => Some(source),
-                _ => Some(copy),
-            };
-            Pair {
-                source,
-                copy,
-                last: last.to_owned(),
-                parted: after(&talks[copy], last).map(str::to_owned),
-                newer,
-            }
-        })
-        .collect()
-}
-
 fn began(talk: &Record) -> &str {
     let acts = talk.log.acts.iter().map(|act| &act.from[..]);
     acts.min().unwrap_or(&talk.log.began_at)
 }
 
-/// When something happened first after a moment.
-fn after<'a>(talk: &'a Record, last: &str) -> Option<&'a str> {
-    let acts = talk.log.acts.iter().map(|act| &act.from[..]);
-    acts.filter(|from| *from > last).min()
-}
-
-/// Whether somebody worked on in it. What the user types last into the old one,
-/// such as the wish to go on elsewhere, gets no answer there.
-fn goes_on(talk: &Record, other: &Record, last: &str) -> bool {
-    let parted = after(other, last);
-    let later = talk.log.acts.iter().filter(|act| *act.from > *last);
-    later.into_iter().any(|act| match act.what {
-        What::Answered { .. } => act.end == End::Done,
-        What::Asked { .. } => parted.is_some_and(|parted| *act.from > *parted),
-        _ => false,
-    })
-}
-
-/// For each record the one that goes on from it. If several do, it belongs to
-/// the first of them, and the others are forks.
-fn next(pairs: &[Pair], count: usize) -> Vec<Option<usize>> {
-    let mut next: Vec<Option<(bool, &str, usize)>> = vec![None; count];
-    for pair in pairs {
-        let Some(newer) = pair.newer else { continue };
-        let (older, parted) = match newer == pair.copy {
-            true => (pair.source, pair.parted.as_deref()),
-            // A copy in which nothing happened yet.
-            false => (pair.copy, None),
-        };
-        let found = (parted.is_none(), parted.unwrap_or_default(), newer);
-        next[older] = Some(next[older].map_or(found, |known| known.min(found)));
+/// What the rule needs of a record.
+fn trail(talk: &Record) -> Trail<'_> {
+    let kind = |act: &Act| match act.what {
+        What::Asked { .. } => Kind::Asked,
+        What::Answered { .. } => Kind::Answered {
+            done: act.end == End::Done,
+        },
+        _ => Kind::Other,
+    };
+    let steps = talk.log.acts.iter().map(|act| Step {
+        id: &act.id,
+        at: &act.from,
+        kind: kind(act),
+    });
+    Trail {
+        id: &talk.id,
+        began: began(talk),
+        steps: steps.collect(),
     }
-    let next = next.into_iter();
-    next.map(|found| found.map(|(_, _, at)| at)).collect()
-}
-
-fn last_of(next: &[Option<usize>], from: usize) -> usize {
-    let after = std::iter::successors(Some(from), |at| next[*at]);
-    // Records that name each other in a circle are no reason to stop here.
-    after.take(next.len() + 1).last().unwrap_or(from)
 }
 
 /// Until when the records of a fork only repeat another conversation, and which.
-fn cuts(pairs: &[Pair], newest: &[usize]) -> BTreeMap<usize, (String, usize)> {
+fn cuts(family: &Family) -> BTreeMap<usize, (String, usize)> {
     let mut cuts: BTreeMap<usize, (String, usize)> = BTreeMap::new();
-    for pair in pairs {
-        if newest[pair.source] != newest[pair.copy] {
-            let known = cuts.entry(pair.copy).or_default();
-            if known.0 < pair.last {
-                *known = (pair.last.clone(), pair.source);
-            }
+    for pair in family.parted() {
+        let known = cuts.entry(pair.copy).or_default();
+        if known.0 < pair.last {
+            *known = (pair.last.clone(), pair.source);
         }
     }
     cuts
