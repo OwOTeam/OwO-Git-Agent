@@ -4,7 +4,7 @@
 
 use super::{Doing, Mark, Spell, State};
 use crate::board::Agent;
-use crate::follow::{Deed, Now, Reason, SLACK, Seen, Who};
+use crate::follow::{Deed, Now, Reason, Seen, Who};
 use crate::work::plan::Plan;
 use crate::work::presence::Presence;
 
@@ -27,7 +27,7 @@ pub enum OwnTask {
 /// What is known of somebody without a hook.
 #[derive(Debug, Clone, Copy)]
 pub struct Known {
-    /// The last sign in the records, in seconds.
+    /// The last sign in the records, in milliseconds.
     pub latest: i64,
     pub presence: Presence,
     pub task: OwnTask,
@@ -64,7 +64,7 @@ pub fn follow(spells: &mut Vec<Spell>, seen: &Seen, known: &Known) -> bool {
         return false;
     }
     // A message can be lost, and not everything has one.
-    if known.latest > seen.heard + SLACK {
+    if known.latest > seen.heard_ms {
         return true;
     }
     let end = spells.last().filter(|last| is_end(last));
@@ -81,7 +81,7 @@ pub fn follow(spells: &mut Vec<Spell>, seen: &Seen, known: &Known) -> bool {
         // How it ended is told better by the records, and only they know when
         // something in the background is over.
         _ if end.is_some() => return true,
-        Now::Rests { background: 0 } => known.mark.at_rest(),
+        Now::Rests { background: 0 } => known.mark.at_rest(0),
         Now::Rests { background } => {
             let (note, category, count) = (String::new(), None, *background);
             let waits = Doing::WaitsFor {
@@ -104,8 +104,11 @@ pub fn follow(spells: &mut Vec<Spell>, seen: &Seen, known: &Known) -> bool {
     if !spells.last().is_some_and(is_same) {
         put(spells, seen.since, state, doing);
     }
-    if let (Now::Rests { .. }, Some(last)) = (&seen.now, spells.last_mut()) {
-        rest(last);
+    if let (Now::Rests { background }, Some(last)) = (&seen.now, spells.last_mut()) {
+        let left = rest(last);
+        if *background == 0 {
+            (last.state, last.doing) = known.mark.at_rest(left);
+        }
     }
     true
 }
@@ -185,12 +188,15 @@ fn put(spells: &mut Vec<Spell>, since: i64, state: State, doing: Doing) {
 }
 
 /// It has said its last words, and its list ends with them.
-fn rest(spell: &mut Spell) {
+fn rest(spell: &mut Spell) -> usize {
     let step = spell.step.take();
     let plan = spell.steps.map(|(done, all)| Plan { done, all, step });
-    if let Some(plan) = plan.map(Plan::at_rest) {
-        (spell.step, spell.steps) = (plan.step, Some((plan.done, plan.all)));
-    }
+    let Some(plan) = plan.map(Plan::at_rest) else {
+        return 0;
+    };
+    let (done, all) = (plan.done, plan.all);
+    (spell.step, spell.steps) = (plan.step, Some((done, all)));
+    all.saturating_sub(done)
 }
 
 fn doing(deed: &Deed) -> Doing {

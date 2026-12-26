@@ -129,3 +129,64 @@ fn a_record_without_a_time_is_not_guessed_at() {
     let found = outcome(&[], OPEN).unwrap();
     assert_eq!((found.state, found.waits), (State::Unclear, false));
 }
+
+#[test]
+fn the_next_request_counts_even_in_the_same_second_as_the_previous_stop() {
+    use crate::follow::{Now, Seen, Who};
+
+    let scene = Scene::new(Presence::Busy, vec![asked(0), asked(10)], vec![said(5)]).at(10);
+    let known = Known {
+        latest: at(10) * 1000 + 500,
+        presence: Presence::Busy,
+        task: OwnTask::None,
+        mark: Mark::None,
+        now: at(10),
+    };
+    let hook = Seen {
+        who: Who {
+            agent: Agent::Claude,
+            talk: "a".to_owned(),
+            helper: None,
+        },
+        folder: "/p".to_owned(),
+        now: Now::Rests { background: 0 },
+        since: at(10),
+        heard: at(10),
+        heard_ms: at(10) * 1000 + 400,
+    };
+    let mut spells = scene.spells();
+    follow(&mut spells, &hook, &known);
+    assert_eq!(spells, scene.spells());
+    assert_eq!(outcome(&spells, OPEN), None);
+
+    let latest = Seen {
+        heard_ms: hook.heard_ms + 200,
+        ..hook
+    };
+    follow(&mut spells, &latest, &known);
+    assert_eq!(spells.last().unwrap().doing, Doing::Finished);
+}
+
+#[test]
+fn helper_questions_and_plans_stop_without_asking_the_user() {
+    let text = "Which one?".to_owned();
+    for doing in [Doing::Asks { text: text.clone() }, Doing::ShowsPlan] {
+        let mut spell = Spell {
+            from: at(0),
+            to: None,
+            state: State::YourTurn,
+            doing,
+            step: None,
+            steps: None,
+        };
+        spell.answer_to_chief();
+        assert_eq!(spell.state, State::Halted);
+        let spells = [spell];
+        let reach = Reach {
+            is_helper: true,
+            ..OPEN
+        };
+        assert!(!outcome(&spells, reach).unwrap().waits);
+        assert!(needs("helper", true, Some(true), &spells, &[], at(10)).is_empty());
+    }
+}

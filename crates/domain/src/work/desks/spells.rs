@@ -307,8 +307,7 @@ impl Making<'_> {
         }
         match question {
             Some(text) if !is_marked => (State::Halted, Doing::Asked { text: text.clone() }),
-            _ if left > 0 && !is_marked => (State::Halted, Doing::Left { steps: left }),
-            _ => mark.at_rest(),
+            _ => mark.at_rest(left),
         }
     }
 

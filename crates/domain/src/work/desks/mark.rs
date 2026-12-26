@@ -25,9 +25,10 @@ impl Mark {
         }
     }
 
-    /// After last words that leave nothing open by themselves.
-    pub(super) fn at_rest(self) -> (State, Doing) {
+    /// After last words, with the steps still open on its own list.
+    pub(super) fn at_rest(self, left: usize) -> (State, Doing) {
         match self {
+            _ if self != Mark::Done && left > 0 => (State::Halted, Doing::Left { steps: left }),
             Mark::GoesOn => (State::Halted, Doing::Unfinished),
             Mark::None | Mark::Done => (State::Done, Doing::Finished),
         }

@@ -1,9 +1,13 @@
+import { spawnSync } from 'node:child_process';
+import { realpathSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
-import { details, list, LOOKS, parts } from './atWork';
+import { ago, details, list, LOOKS, parts, result, user, uses, write } from './atWork';
 import { check, colourOf, settled } from './checks';
 import { mistakes } from './client';
 import { outcomes, ROWS, WEEK } from './outcomes';
-import { call, expect, open, openView, speak, test, type World } from './world';
+import { needs, says, steps, teller } from './workshop';
+import { call, expect, open, openView, PROGRAM, speak, test, type World } from './world';
 
 const named = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const line = (page: Page, name: string) => list(page, 'Claude Code').getByRole('listitem').filter({ has: named(page, name) });
@@ -194,3 +198,101 @@ for (const { language, scheme, width } of LOOKS) {
     await check(page, `${name}-network`);
   });
 }
+
+
+function tell(world: World, agent: string, message: object) {
+  const hook = spawnSync(PROGRAM, ['agent-step', agent], {
+    env: { ...process.env, OWO_GIT_AGENT_HOME: join(world.folder, 'home') },
+    input: JSON.stringify(message),
+  });
+  expect(hook.status).toBe(0);
+}
+
+test('a hook leaves the steps that are open, and the next recorded request starts work', async ({ page, world }) => {
+  const repo = world.repo('orders');
+  repo.write('README.md', '# Orders');
+  repo.commit('docs: start');
+  const cwd = realpathSync(repo.path);
+  const title = 'Sort the orders';
+  const lines = [
+    user(3, title),
+    uses(2, 'plan', 'TodoWrite', steps(1, 'Read', 'Sort', 'Check')),
+    result(2, 'plan', 'ok'),
+  ];
+  const talk = teller(world, cwd);
+  talk('orders', { title, is: 'busy', lines });
+  await open(page, world, [repo]);
+  const { projects } = await call(page, 'GET', '/projects');
+  await call(page, 'PUT', `/projects/${projects[0].id}/follow`, { on: true });
+  await openView(page, 'Board');
+  await parts(page).getByRole('button', { name: 'Conversations' }).click();
+  const label = labelIn(line(page, title));
+  await expect(label).toHaveText('Working');
+
+  tell(world, 'claude', { hook_event_name: 'Stop', session_id: 'orders', cwd });
+  await expect(label).toHaveText('Stopped with 2 steps left', { timeout: 15_000 });
+  expect(await colourOf(label)).toBe('orange');
+
+  talk('orders', { title, is: 'busy', lines: [...lines, says(1, 'said', 'I read them.'), user(0, 'Carry on with the sort')] });
+  await expect(label).toHaveText('Working', { timeout: 15_000 });
+  await page.evaluate(() => localStorage.setItem('owo-desks-view', 'flat'));
+  await parts(page).getByRole('button', { name: 'Desks' }).click();
+  const station = page.locator('[data-desk="orders"]');
+  await expect(station.locator('.desk__top')).toContainText('Working');
+});
+
+test('a Codex subagent belongs under its parent and its question is grey', async ({ page, world }) => {
+  const repo = world.repo('orders');
+  repo.write('README.md', '# Orders');
+  repo.commit('docs: start');
+  const cwd = realpathSync(repo.path);
+  const title = 'Sort the orders';
+  const task = 'Check the sort order';
+  const question = 'Ascending or descending?';
+  const message = (role: string, text: string) => ({ type: 'message', role, content: [{ type: 'input_text', text }] });
+  const thread = (id: string, at: number, request: string, answer: string, parent?: string) => {
+    const event = (minute: number, type: string, payload: object) => ({ timestamp: ago(minute), type, payload });
+    write(join(world.folder, 'home/agents/codex/sessions/2026/12/25', `rollout-${id}.jsonl`), [
+      event(at, 'session_meta', { id, cwd, source: parent ? { subagent: { thread_spawn: { parent_thread_id: parent } } } : 'cli' }),
+      event(at, 'response_item', message('user', request)),
+      event(at - 1, 'response_item', message('assistant', answer)),
+      event(at - 1, 'event_msg', { type: 'task_complete' }),
+    ]);
+  };
+  thread('parent', 4, title, 'Sent.');
+  thread('helper', 2, task, question, 'parent');
+
+  await open(page, world, [repo]);
+  await openView(page, 'Board');
+  await parts(page).getByRole('button', { name: 'Conversations' }).click();
+  const rows = list(page, 'Codex').getByRole('listitem');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText('1 subagent');
+  await named(page, title).click();
+  await details(page, title).locator('.actor-thing__line').getByRole('button', { name: task, exact: true }).click();
+  const helper = details(page, task);
+  const label = labelIn(helper.locator('.facts'));
+  await expect(label).toHaveText('Stopped');
+  expect(await colourOf(label)).toBe('grey');
+  await expect(helper).toContainText(question);
+  await helper.getByRole('button', { name: 'Read its conversation' }).click();
+  await expect(page.getByText('The conversation that started it', { exact: true })).toBeVisible();
+  await expect(page.getByRole('dialog').last().getByRole('button', { name: 'Conversation…', exact: true })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+
+  // A new question arrives by hook, before there are words for it in the record.
+  const { projects } = await call(page, 'GET', '/projects');
+  await call(page, 'PUT', `/projects/${projects[0].id}/follow`, { on: true });
+  const { number } = await call(page, 'GET', '/agents/news');
+  tell(world, 'codex', { hook_event_name: 'PreToolUse', session_id: 'helper', cwd, tool_name: 'AskUserQuestion', tool_use_id: 'ask' });
+  await expect.poll(async () => (await call(page, 'GET', '/agents/news')).number).toBeGreaterThan(number);
+  await page.evaluate(() => localStorage.setItem('owo-desks-view', 'flat'));
+  await parts(page).getByRole('button', { name: 'Desks' }).click();
+  const station = page.locator('[data-desk="helper"]');
+  await expect(station.locator('.desk__top')).toContainText('Stopped');
+  expect(await colourOf(labelIn(station.locator('.desk__top')))).toBe('grey');
+  await expect(needs(page)).toContainText('Nothing for you to do right now');
+  expect(await call(page, 'GET', '/agents/lamps')).toEqual([]);
+  await expect(page.locator('.lamp-mark[data-light="waits"]')).toHaveCount(0);
+});

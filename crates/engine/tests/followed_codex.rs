@@ -207,3 +207,64 @@ async fn a_task_that_wants_a_permission_waits_in_this_program() {
     assert_eq!(find(&work, &talk).hook, None);
     own.stop_task(&it.id, &begun).await.unwrap();
 }
+
+#[tokio::test]
+async fn a_codex_helper_with_a_thread_id_asks_its_parent() {
+    use common::talks::find;
+    use owo_git_domain::work::links::How;
+    use owo_git_engine::workspace::Lately;
+
+    let it = fixture().await;
+    let start = now() / 1000 - 20;
+    let mut lead = Codex::begin(&it, "lead", None, start);
+    lead.note(
+        start + 1,
+        "event_msg",
+        json!({ "type": "task_complete", "last_agent_message": "Sent." }),
+    );
+    let mut helper = Codex::begin(&it, "helper", Some("lead"), start + 2);
+    helper.call(start + 2, "c1");
+    // The hook can describe a question before its record has the closing words.
+    it.follow().await;
+    let question = json!({ "tool_name": "AskUserQuestion", "tool_use_id": "ask" });
+    it.hook_of(
+        Agent::Codex,
+        "helper",
+        (start + 3) * 1000,
+        "PreToolUse",
+        question,
+    )
+    .await;
+    let desk = it.desk_of("helper").await;
+    assert_eq!(
+        (desk.is_helper, desk.chief.as_deref()),
+        (true, Some("lead"))
+    );
+    assert_eq!(last(&desk).0, State::Halted);
+    assert!(it.view().await.needs.is_empty());
+    assert!(it.lamps().await.is_empty());
+
+    helper.note(
+        start + 4,
+        "event_msg",
+        json!({ "type": "task_complete", "last_agent_message": "Ascending or descending?" }),
+    );
+    let work = it.work().await;
+    let helper = find(&work, "helper");
+    assert_eq!(helper.actor.helper_parent(), Some("lead"));
+    assert_eq!(helper.actor.parent.as_ref().unwrap().how, How::Helper);
+    let outcome = helper.outcome.as_ref().unwrap();
+    let text = "Ascending or descending?".to_owned();
+    assert_eq!(
+        (&outcome.doing, outcome.waits),
+        (&Doing::Asked { text }, false)
+    );
+
+    let timeline = it.workspace.timeline(&it.id, Lately::Week).await.unwrap();
+    let ids: Vec<_> = timeline
+        .rows
+        .iter()
+        .map(|one| one.row.who.id.as_str())
+        .collect();
+    assert_eq!(ids, ["lead"]);
+}

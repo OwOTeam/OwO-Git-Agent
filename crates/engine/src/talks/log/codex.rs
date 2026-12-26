@@ -142,7 +142,13 @@ impl Reader {
         self.folder = text(&meta["cwd"]).unwrap_or_default().into();
         self.log.branch = text(&meta["git"]["branch"]).unwrap_or_default();
         let spawned = &meta["source"]["subagent"]["thread_spawn"]["parent_thread_id"];
-        let helps = text(&meta["parent_thread_id"]).or(text(spawned));
+        let helps = |value: &Value| {
+            value
+                .as_str()
+                .filter(|id| !id.is_empty() && *id != self.actor)
+                .map(str::to_owned)
+        };
+        let helps = helps(&meta["parent_thread_id"]).or_else(|| helps(spawned));
         let parent = |how| move |actor| Parent { actor, how };
         let copied = text(&meta["forked_from_id"]).map(parent(How::Copy));
         let parent = helps.map(parent(How::Helper)).or(copied);

@@ -3,14 +3,13 @@
 //! start from this, so they never say different things.
 
 use std::collections::BTreeMap;
-use std::sync::Arc;
 
-use owo_git_domain::time::seconds;
+use owo_git_domain::board::Agent;
+use owo_git_domain::time::{milliseconds, seconds};
 use owo_git_domain::work::desks::items::{Habits, Item, items};
 use owo_git_domain::work::desks::outcome::{Outcome, Reach, outcome};
 use owo_git_domain::work::desks::stays::stays;
 use owo_git_domain::work::desks::{Known, Mark, OwnTask, Seat, Spell, State, follow, spells};
-use owo_git_domain::work::links::How;
 use owo_git_domain::work::presence::Presence;
 use owo_git_domain::work::scene::Played;
 use owo_git_domain::work::{Act, What};
@@ -68,7 +67,7 @@ impl Seated<'_> {
     }
 
     pub fn is_helper(&self) -> bool {
-        self.id().contains(':')
+        self.played.actor.helper_parent().is_some()
     }
 
     /// It has not come to an end yet, however long ago it began.
@@ -111,7 +110,7 @@ impl Workspace {
             let presence = presence(one, played);
             let task = own_task(one, &tasks);
             // The title of a helper is its order, and nobody goes on with a helper.
-            let is_helper = actor.id.contains(':');
+            let is_helper = actor.helper_parent().is_some();
             let mark = if is_helper {
                 Mark::None
             } else {
@@ -137,6 +136,11 @@ impl Workspace {
                 now,
             };
             let is_live = own.is_some_and(|seen| follow(&mut spells, seen, &known));
+            if is_helper {
+                for spell in &mut spells {
+                    spell.answer_to_chief();
+                }
+            }
             seated.push(Seated {
                 played: one,
                 chief: chief(one),
@@ -151,25 +155,33 @@ impl Workspace {
     }
 }
 
-/// When it did something last, or came to rest. What the user has typed in the
-/// meantime is no sign of the agent.
+/// Milliseconds. Several tools can run at once: one that ends just after a
+/// question about another must not make it look as if nobody waited.
+const SLACK: i64 = 2_000;
+
+/// When the records last heard from either side or saw a turn end.
 fn last_sign(one: &Played) -> i64 {
-    let asked = |act: &&Arc<Act>| !matches!(act.what, What::Asked { .. });
-    let acts = one.acts.iter().filter(asked);
-    let acts = acts.flat_map(|act| [Some(&act.from), act.to.as_ref()]);
-    let ends = one.endings.iter().map(|ending| Some(&ending.at));
-    let signs = acts.chain(ends).flatten();
-    signs.filter_map(|at| seconds(at)).max().unwrap_or(0)
+    let acts = one.acts.iter().flat_map(|act| {
+        let slack = match act.what {
+            What::Asked { .. } => 0,
+            _ => SLACK,
+        };
+        let times = [Some(&act.from), act.to.as_ref()].into_iter().flatten();
+        times.filter_map(move |at| Some(milliseconds(at)? - slack))
+    });
+    let ends = one.endings.iter().map(|ending| &ending.at);
+    let words = one.words.said.iter().map(|quote| &quote.at);
+    let exact = ends.chain(words).filter_map(|at| milliseconds(at));
+    acts.chain(exact).max().unwrap_or(0)
 }
 
 /// Whether a task of this program is at work in it. Its helpers ask in this
 /// program as well, but it is not known which of them does.
 fn own_task(one: &Played, tasks: &BTreeMap<String, OwnTask>) -> OwnTask {
-    let parent = one.actor.parent.as_ref();
-    let helped = parent.filter(|parent| parent.how == How::Helper);
+    let helped = one.actor.helper_parent();
     match tasks.get(&one.actor.id) {
         Some(task) => *task,
-        None if helped.is_some_and(|parent| tasks.contains_key(&parent.actor)) => OwnTask::Works,
+        None if helped.is_some_and(|parent| tasks.contains_key(parent)) => OwnTask::Works,
         None => OwnTask::None,
     }
 }
@@ -190,10 +202,12 @@ fn called(act: &Act) -> Option<(&str, &Act)> {
 /// not known, its conversation says at least whether it can still run.
 fn presence(one: &Played, all: &[Played]) -> Presence {
     let actor = &one.actor;
-    let Some((talk, _)) = actor.id.split_once(':') else {
+    // Codex writes its helpers' activity in separate threads. Claude Code's
+    // helper files get their presence from the conversation that owns them.
+    let Some(talk) = one.helper_root.as_deref() else {
         return actor.presence;
     };
-    if one.end.is_some() {
+    if actor.agent != Agent::Claude || one.end.is_some() {
         return actor.presence;
     }
     let mut all = all.iter();

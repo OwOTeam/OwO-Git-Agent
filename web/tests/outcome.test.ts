@@ -8,7 +8,7 @@ import { howOf, type How } from '../src/lib/outcome';
 import { outcomeLook } from '../src/parts/results';
 
 const actor = (outcome: WorkOutcome | null, isHelper = false) =>
-  ({ id: isHelper ? 'a:1' : 'a', parent: isHelper ? { actor: 'a', how: 'helper' } : null, outcome }) as WorkActor;
+  ({ agent: 'codex', id: isHelper ? 'helper' : 'a', parent: isHelper ? { actor: 'a', how: 'helper' } : null, outcome }) as WorkActor;
 
 const came = (state: WorkOutcome['state'], doing: DeskDoing, waits = false): WorkOutcome => ({ state, doing, waits });
 
@@ -33,6 +33,15 @@ test('each way in which a turn can end has a word of its own', () => {
 test('the user does not have to answer a helper', () => {
   expect(howOf(actor(came('halted', { kind: 'asked', text: 'A4?' }), true))).toBe('halted');
   expect(howOf(actor(came('halted', { kind: 'left', steps: 1 }), true))).toBe('left');
+  expect(howOf(actor(came('halted', { kind: 'shows_plan' }), true))).toBe('halted');
+});
+
+test('the service can replace a hook’s result as the record catches up', () => {
+  const withStepsLeft = howOf(actor(came('halted', { kind: 'left', steps: 2 }, true)));
+  expect(outcomeLook(withStepsLeft, true).tone).toBe('decide');
+  expect(howOf(actor(null))).toBe('working');
+  const stopped = howOf(actor(came('halted', { kind: 'stopped' })));
+  expect(outcomeLook(stopped, false).tone).toBe('over');
 });
 
 test('only what the user can still do something about is orange', () => {

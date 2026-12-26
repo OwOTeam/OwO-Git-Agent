@@ -66,7 +66,7 @@ pub fn needs(
     let of_spell = |spell: &Spell| {
         let wish = match &spell.doing {
             Doing::Asks { text } => Wish::Question { text: text.clone() },
-            Doing::ShowsPlan => Wish::Plan,
+            Doing::ShowsPlan if spell.state == State::YourTurn => Wish::Plan,
             Doing::WantsPermission => Wish::Permission,
             Doing::AskedYou { about } => Wish::Unanswered {
                 about: about.clone(),

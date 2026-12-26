@@ -10,7 +10,7 @@ export const isSame = (one: ActorId, other: ActorId) => one.agent === other.agen
 export const goesBy = (actor: WorkActor, id: ActorId) => actor.agent === id.agent && (actor.id === id.id || actor.before.includes(id.id));
 
 /** A helper has no life of its own: it belongs to the conversation that started it. */
-export const isHelper = (actor: WorkActor) => actor.parent?.how === 'helper' && actor.id.includes(':');
+export const isHelper = (actor: WorkActor) => actor.parent?.how === 'helper';
 
 /** The cards that come from a conversation or were given to it. */
 export const cardsOf = (cards: Card[], actor: WorkActor) => cards.filter((card) => isBehind(actor, card));
@@ -39,8 +39,16 @@ export function byAgent(actors: WorkActor[]): AgentGroup[] {
 }
 
 /** All the helpers of a conversation, also those of its helpers. */
-export const helpersOf = (actors: WorkActor[], talk: WorkActor) =>
-  actors.filter((actor) => isHelper(actor) && goesBy(talk, { agent: actor.agent, id: actor.id.split(':')[0]! }));
+export function helpersOf(actors: WorkActor[], talk: WorkActor): WorkActor[] {
+  const found = new Set([talk]);
+  for (const chief of found) {
+    for (const actor of childrenOf(actors, chief)) {
+      if (isHelper(actor)) found.add(actor);
+    }
+  }
+  found.delete(talk);
+  return [...found];
+}
 
 export interface Branch {
   actor: WorkActor;
@@ -92,5 +100,5 @@ export const runningBehind = (actors: WorkActor[], card: Card) =>
     .filter((actor) => isBehind(actor, card))
     .reduce((sum, actor) => sum + actor.beside.running, 0);
 
-export const childrenOf = (actors: WorkActor[], { agent, id }: ActorId) =>
-  actors.filter((actor) => actor.agent === agent && actor.parent?.actor === id);
+export const childrenOf = (actors: WorkActor[], { agent, id, before = [] }: ActorId & Partial<Pick<WorkActor, 'before'>>) =>
+  actors.filter((actor) => actor.agent === agent && actor.parent && (actor.parent.actor === id || before.includes(actor.parent.actor)));

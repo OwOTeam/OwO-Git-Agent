@@ -205,3 +205,61 @@ async fn a_lamp_knows_a_folder_that_a_link_leads_to() {
     })
     .await;
 }
+
+#[tokio::test]
+async fn the_record_can_start_and_end_a_turn_between_hooks() {
+    use common::talks::find;
+    use owo_git_domain::time::rfc3339_exact;
+
+    let it = fixture().await;
+    let input = json!({ "todos": [
+        { "content": "Look", "status": "completed" },
+        { "content": "Sort", "status": "in_progress" },
+        { "content": "Check", "status": "pending" }
+    ] });
+    let mut events = vec![
+        user(5, json!("Do it")),
+        answer(4, "plan", "TodoWrite", input),
+        result(4, "plan", "ok"),
+    ];
+    it.claude("a", "Sort", &events);
+    it.open("a", "busy");
+    it.follow().await;
+    let second = (now() / 1000 - 4) * 1000;
+    let stop = second + 100;
+    it.hook_of(Agent::Claude, "a", stop, "Stop", json!({}))
+        .await;
+    assert_eq!(
+        last(&it.desk().await),
+        (State::Halted, Doing::Left { steps: 2 })
+    );
+    assert_eq!(
+        find(&it.work().await, "a").outcome.as_ref().unwrap().doing,
+        Doing::Left { steps: 2 }
+    );
+
+    let mut last_words = answer(0, "last-words", "", Value::Null);
+    last_words["timestamp"] = json!(rfc3339_exact(second));
+    let mut reply = user(0, json!("Please continue"));
+    reply["timestamp"] = json!(rfc3339_exact(stop + 100));
+    events.extend([last_words, reply]);
+    it.claude("a", "Sort", &events);
+    assert_eq!(last(&it.desk().await).0, State::Working);
+    assert_eq!(find(&it.work().await, "a").outcome, None);
+    assert_eq!(it.lamps().await[0].lamp.light, Light::Works);
+
+    it.hook_of(
+        Agent::Claude,
+        "a",
+        stop + 200,
+        "UserPromptSubmit",
+        json!({}),
+    )
+    .await;
+    let mut interrupted = user(0, json!("[Request interrupted by user]"));
+    interrupted["timestamp"] = json!(rfc3339_exact(stop + 300));
+    events.push(interrupted);
+    it.claude("a", "Sort", &events);
+    assert_eq!(last(&it.desk().await), (State::Halted, Doing::Stopped));
+    assert!(it.lamps().await.is_empty());
+}

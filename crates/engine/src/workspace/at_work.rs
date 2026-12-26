@@ -78,10 +78,10 @@ impl Archive {
         }
     }
 
-    /// Helpers are named after their conversation, and stay with it.
+    /// Helpers stay with the conversation that owns them.
     pub fn holds(&self, played: &Played) -> bool {
-        let id = &played.actor.id;
-        self.files.contains(id.split(':').next().unwrap_or(id))
+        let owner = played.helper_root.as_deref().unwrap_or(&played.actor.id);
+        self.files.contains(owner) || self.files.contains(&played.actor.id)
     }
 }
 

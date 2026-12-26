@@ -316,7 +316,7 @@ export function useBoard(project: Project) {
     /** How much runs in the background behind a card. */
     runningBehind,
     /** Opens the conversation at the words a card is based on. */
-    readWords: (source: CardSource) => talk.read(source, true),
+    readWords: (source: CardSource) => talk.read(source, { toWords: true }),
     save,
     saveAll,
     /** For drag and drop. */

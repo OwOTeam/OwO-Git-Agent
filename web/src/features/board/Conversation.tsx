@@ -48,7 +48,7 @@ export function Conversation({ id, project, state, talks, menu }: Props) {
           <>
             <MoreOf actor={actor} menu={menu} />
             {/* Nobody can go on with a helper: it was over when it had answered. */}
-            <Button icon={MessageSquare} onClick={() => (isHelper(actor) ? talk.read(source) : void talk.open(source))}>
+            <Button icon={MessageSquare} onClick={() => (isHelper(actor) ? talk.read(source, { ofHelper: true }) : void talk.open(source))}>
               {t(isHelper(actor) ? 'talks.read' : 'talk.go_on')}
             </Button>
           </>

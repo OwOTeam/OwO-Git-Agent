@@ -25,8 +25,8 @@ export function useOpenTalk(project: Project) {
     if (!may) tools.open({ kind: 'consent' });
     return may;
   };
-  const read = (source: CardSource, toWords = false) => {
-    if (allowed(source)) tools.open({ kind: 'talk', project, source, toWords });
+  const read = (source: CardSource, { toWords = false, ofHelper = false } = {}) => {
+    if (allowed(source)) tools.open({ kind: 'talk', project, source, toWords, ofHelper });
   };
   const copy = async (source: CardSource) => {
     await toClipboard(resumeCommand(source));

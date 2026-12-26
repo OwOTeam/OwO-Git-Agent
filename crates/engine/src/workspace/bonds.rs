@@ -66,8 +66,9 @@ pub(super) fn reaches(played: &[Played], board: &Board) -> Vec<Reach> {
     let mut reaches: Vec<Reach> = Vec::new();
     let mut places: BTreeMap<(&'static str, &str), usize> = BTreeMap::new();
     let mut real = RealFolders::default();
-    let (helpers, talks): (Vec<&Played>, Vec<&Played>) =
-        played.iter().partition(|one| one.actor.id.contains(':'));
+    let (helpers, talks): (Vec<&Played>, Vec<&Played>) = played
+        .iter()
+        .partition(|one| one.actor.helper_parent().is_some());
     for one in talks {
         let actor = &one.actor;
         for id in one.before.iter().chain([&actor.id]) {
@@ -83,9 +84,10 @@ pub(super) fn reaches(played: &[Played], board: &Board) -> Vec<Reach> {
             moments: moments(&one.acts, now_seconds()),
         });
     }
-    // Helpers are named after their conversation.
     for one in helpers {
-        let talk = one.actor.id.split(':').next().unwrap_or_default();
+        let Some(talk) = one.helper_root.as_deref() else {
+            continue;
+        };
         if let Some(at) = places.get(&(name(one.actor.agent), talk)) {
             let reach = &mut reaches[*at];
             for (file, at) in files(one, &mut real) {

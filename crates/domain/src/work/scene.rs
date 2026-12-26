@@ -26,6 +26,8 @@ pub struct Played {
     /// How the call ended that started a helper. `None` for a conversation, and
     /// if nobody knows the call.
     pub end: Option<End>,
+    /// The conversation this helper belongs to, through any intervening helpers.
+    pub helper_root: Option<String>,
     /// Where it came to rest, in the order of time.
     pub endings: Vec<Ending>,
     /// Calls that failed because the disk is full.
@@ -119,6 +121,7 @@ pub fn scene(records: &[Record], roots: &[PathBuf], now: i64) -> Vec<Played> {
             acts,
             step: record.log.step.clone(),
             end: end.filter(|_| record.helps.is_some()),
+            helper_root: ties.helper_root(&record.id).map(str::to_owned),
             endings: {
                 let all = record.log.endings.iter();
                 all.filter(|one| one.at > copied_until).cloned().collect()
@@ -219,7 +222,13 @@ impl<'a> Ties<'a> {
                 actor: caller.unwrap_or(talk).clone(),
                 how: How::Helper,
             });
-            if let Some(parent) = helps.or_else(|| record.log.parent.clone()) {
+            if let Some(mut parent) = helps.or_else(|| record.log.parent.clone()) {
+                if parent.how == How::Helper
+                    && let Some(chief) = by_id.get(&parent.actor[..])
+                    && chief.agent == record.agent
+                {
+                    parent.actor.clone_from(&chief.id);
+                }
                 parents.insert(record.id.clone(), parent);
             }
         }
@@ -245,6 +254,22 @@ impl<'a> Ties<'a> {
                 .collect(),
             names,
         }
+    }
+
+    fn helper_root<'b>(&'b self, id: &str) -> Option<&'b str> {
+        let helper_parent = |id: &str| {
+            let parent = self.parents.get(id)?;
+            (parent.how == How::Helper).then_some(parent.actor.as_str())
+        };
+        let mut root = helper_parent(id)?;
+        // A broken chain that circles back belongs to no conversation.
+        for _ in 0..self.parents.len() {
+            let Some(chief) = helper_parent(root) else {
+                return Some(root);
+            };
+            root = chief;
+        }
+        None
     }
 
     /// A copy begins with everything that happened before it was made. That

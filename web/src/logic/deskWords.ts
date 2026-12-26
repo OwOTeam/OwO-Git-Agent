@@ -59,12 +59,13 @@ export function useDeskWords(desks: Desk[]) {
       case 'asks':
         // A hook does not tell the question, and the records do so a moment later.
         return one.text ? t('desks.does_asks', { text: one.text }) : t('desks.does_asks_plain');
+      case 'asked':
+        return one.text ? t('desks.does_asked', { text: one.text }) : '';
       case 'watches':
       case 'edits':
       case 'calls':
       case 'loads':
-      case 'uses':
-      case 'asked': {
+      case 'uses': {
         const { kind, ...values } = one;
         return t(`desks.does_${kind}`, values);
       }

@@ -174,6 +174,22 @@ pub struct Spell {
     pub steps: Option<(usize, usize)>,
 }
 
+impl Spell {
+    /// A helper gives its question or plan to the one that sent it.
+    /// Permissions still belong to whoever can grant them.
+    pub fn answer_to_chief(&mut self) {
+        if self.state != State::YourTurn {
+            return;
+        }
+        match &self.doing {
+            Doing::Asks { text } => self.doing = Doing::Asked { text: text.clone() },
+            Doing::ShowsPlan => {}
+            _ => return,
+        }
+        self.state = State::Halted;
+    }
+}
+
 /// Everything about one actor that says what it does.
 #[derive(Debug, Clone, Copy)]
 pub struct Seat<'a> {

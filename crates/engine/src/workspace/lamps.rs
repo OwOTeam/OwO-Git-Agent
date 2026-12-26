@@ -60,6 +60,7 @@ impl Workspace {
             Place {
                 agent,
                 id: one.id(),
+                is_helper: one.is_helper(),
                 spells: &one.spells,
                 back_at: self.plan_back_at(agent, since),
             }

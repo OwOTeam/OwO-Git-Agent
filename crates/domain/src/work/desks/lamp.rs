@@ -40,6 +40,7 @@ pub struct Lamp {
 pub struct Place<'a> {
     pub agent: Agent,
     pub id: &'a str,
+    pub is_helper: bool,
     pub spells: &'a [Spell],
     /// When the plan of this agent is there again.
     pub back_at: Option<i64>,
@@ -53,7 +54,7 @@ pub fn lamp(places: &[Place], now: i64) -> Option<Lamp> {
     });
     let mut lit: Vec<(Light, i64, &Place)> = lit.collect();
     // A helper works for a conversation, so that one is named first.
-    lit.sort_by_key(|(light, since, place)| (*light, place.id.contains(':'), *since));
+    lit.sort_by_key(|(light, since, place)| (*light, place.is_helper, *since));
     let (light, since, place) = *lit.first()?;
     let others = lit.iter().filter(|(other, _, _)| *other == light).count() - 1;
     Some(Lamp {

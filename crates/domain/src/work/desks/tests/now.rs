@@ -20,6 +20,7 @@ fn seen(now: Now, since: i64, heard: i64) -> Seen {
         now,
         since,
         heard,
+        heard_ms: heard * 1000,
     }
 }
 
@@ -56,7 +57,7 @@ fn known() -> Vec<Spell> {
 
 fn beside(latest: i64) -> Known {
     Known {
-        latest,
+        latest: latest * 1000,
         presence: Presence::Busy,
         task: OwnTask::None,
         mark: Mark::None,
@@ -222,7 +223,7 @@ fn each_state_of_a_hook_has_its_place_at_the_desks() {
     );
     assert_eq!(
         last(Now::Rests { background: 0 }),
-        (State::Done, Doing::Finished)
+        (State::Halted, Doing::Left { steps: 2 })
     );
     assert_eq!(last(Now::Rests { background: 2 }).0, State::Working);
     assert_eq!(last(Now::Stopped), (State::Halted, Doing::Stopped));
@@ -234,8 +235,9 @@ fn each_state_of_a_hook_has_its_place_at_the_desks() {
 /// The hook is faster than the records, and must not say something else first.
 #[test]
 fn a_hook_knows_the_marks_as_well() {
-    let rests = |mark| {
+    let rests = |mark, steps| {
         let mut spells = known();
+        spells[1].steps = steps;
         let known = Known {
             mark,
             ..beside(200)
@@ -245,8 +247,18 @@ fn a_hook_knows_the_marks_as_well() {
         let last = spells.pop().unwrap();
         (last.state, last.doing)
     };
-    assert_eq!(rests(Mark::Done), (State::Done, Doing::Finished));
-    assert_eq!(rests(Mark::GoesOn), (State::Halted, Doing::Unfinished));
+    assert_eq!(
+        rests(Mark::Done, Some((1, 3))),
+        (State::Done, Doing::Finished)
+    );
+    assert_eq!(
+        rests(Mark::GoesOn, None),
+        (State::Halted, Doing::Unfinished)
+    );
+    assert_eq!(
+        rests(Mark::GoesOn, Some((1, 3))),
+        (State::Halted, Doing::Left { steps: 2 })
+    );
 }
 
 #[test]
@@ -318,8 +330,9 @@ fn a_helper_is_found_by_both_of_its_names() {
 #[test]
 fn a_project_has_the_light_of_whoever_needs_the_user_most() {
     let place = |id: &'static str, spells: &'static [Spell]| Place {
-        agent: Agent::Claude,
+        agent: Agent::Codex,
         id,
+        is_helper: false,
         spells,
         back_at: None,
     };
@@ -343,7 +356,11 @@ fn a_project_has_the_light_of_whoever_needs_the_user_most() {
     assert_eq!(lamp(&[], 300), None);
     assert_eq!(lamp(&[place("a", quiet)], 300), None);
     // The light does not begin anew with each step.
-    let all = [place("a:h", works), place("b", works), place("c", broke)];
+    let helper = Place {
+        is_helper: true,
+        ..place("helper", works)
+    };
+    let all = [helper, place("b", works), place("c", broke)];
     let found = lamp(&all, 300).unwrap();
     assert_eq!(
         (found.light, &found.id[..], found.since, found.others),

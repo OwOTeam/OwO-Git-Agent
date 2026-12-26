@@ -244,7 +244,7 @@ fn desk(
     let is_shown = |id: &str| seated.iter().any(|other| other.id() == id);
     let below = played.iter().filter(|other| {
         let id = &other.actor.id;
-        id.contains(':') && chief(other) == Some(one.id()) && !is_shown(id)
+        other.actor.helper_parent() == Some(one.id()) && !is_shown(id)
     });
     let acts = one.played.acts.iter().rev();
     let folder = acts.clone().find_map(|act| match &act.what {
