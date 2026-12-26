@@ -178,6 +178,7 @@
 | FR-164 | 在别处进行的对话（终端、桌面版、编辑器）也算进用量：单独一组，按天、模型、项目和程序；同一条回答只算一次，从这里派出的任务不重复算；要先得到读取对话的许可，只写走 API 大约多少钱，不算进费用和提醒 | `domain/usage/talks.rs`、`talks/used.rs`、`workspace/talk_usage`、`logic/talkUsage.ts`、`features/usage/Talks` | `usage/talks/tests.rs`、`tests/talk_usage.rs`、`tests/talk_usage_trouble.rs`、`talk-usage.spec` |
 | FR-169 | 同一个对话分成几个文件时，处处都算一个：一张卡片，从头读到尾，整个一起删；回答在新的一份里都读得到的旧对话收进垃圾桶，别的分叉留在看板并写明从哪里分出去；删除会让别的对话丢掉开头时先写明；垃圾桶里有新的，看板上面说一次 | `domain/work/goes_on.rs`、`domain/work/changes.rs`、`domain/board/kin.rs`、`replaced.rs`、`joined.rs`、`beyond.rs`、`talks/removal/`、`talks/said.rs`、`features/board/Fork`、`features/board/TrashNews` | `goes_on.rs`、`kin/tests.rs`、`replaced/tests.rs`、`joined/tests.rs`、`tests/whole_talks.rs`、`tests/last_words.rs`、`numbering.test`、`whole-talks.spec` |
 | FR-170 | 归档和删除分开：归档的对话单独一处，平时收起，只读，能找能取出，桌面版归档的也算；任何对话都能移到垃圾桶，文件不动，放回来和原来一样；垃圾桶分成“你删掉的”和“程序收走的”，各有全选；又接着用的自己回到看板 | `domain/board/binned.rs`、`archived.rs`、`talks/app.rs`、`workspace/at_work.rs`、`workspace/board/archive.rs`、`workspace/board/trash.rs`、`logic/talkArchive.ts`、`logic/talkMenu.ts`、`features/board/TalkArchive`、`features/board/MoreOf` | `binned/tests.rs`、`archived.rs`、`app.rs`、`tests/put_away.rs`、`trashGroups.test`、`put-away.spec` |
+| FR-171 | 服务少占内存：开着“工位”页，内存一直在 400 MB 以下；几天没打开的项目不再占内存，回答和以前一个字不差 | `domain/work`（`Arc<Act>`）、`engine/one_thread.rs`、`workspace/from_records.rs`、`workspace/forgetting.rs`、`talks/unused.rs`、`desks/seen.rs` | `work/scene/tests.rs`、`work/whole/tests.rs`、`one_thread/tests.rs`、`talks/follow/tests.rs`、`shared_records.rs`、`scripts/measure_memory.py` |
 | FR-163 | 侧边栏里看得出哪个项目正在被智能体开发：图标下面两盏小灯轮流亮，点一下到工位；等你决定是橙色问号，额度用完是灰色时钟；侧边栏收起、分组折叠后也看得到；关掉动效时一直亮着并写出来 | `lib/lamps.ts`、`lib/beat.ts`、`lib/appearance.ts`、`logic/lamps.tsx`、`logic/openDesks.ts`、`features/lamps` | `lamps.test`、`beat.test`、`lamps.spec`、`lamps-news.spec` |
 | FR-174 | 一个项目从头到尾用了多少 token：外面的对话、从这里派出的任务和“问 AI”加在一起，同一条回答只算一次；总数和四种（新读取、写入缓存、输出、从缓存重读）写在一起，能按月、模型、智能体看，也能打开用得最多的十个对话；查得到的写“至少”，没有记录的时间另外估算或写“未知”；数过的一直留着；走 API 约多少钱单独一行 | `domain/usage/project.rs`、`domain/usage/earlier.rs`、`domain/usage/talks/in_project.rs`、`workspace/talk_usage/project.rs`、`logic/projectTokens.ts`、`features/usage/ProjectTokens` | `usage/project/tests.rs`、`usage/earlier.rs`、`tests/project_tokens.rs`、`tokens.test`、`project-tokens.spec` |
 
@@ -190,7 +191,7 @@
 | 编号 | 特性 | 要求 | 现状 |
 | --- | --- | --- | --- |
 | NFR-1 | 性能效率：时间 | 启动 ≤ 1 秒；11 个仓库的状态 ≤ 500 毫秒；预演 ≤ 1 秒 | 20 毫秒；32 毫秒；47 到 77 毫秒（均为一侧没有新提交的情况） |
-| NFR-2 | 性能效率：资源 | 服务内存 ≤ 100 MB | 23 MB |
+| NFR-2 | 性能效率：资源 | 服务内存 ≤ 100 MB；读着一个有 1.3 GB 对话的项目、开着“工位”时 ≤ 400 MB（5.124） | 23 MB；后一项只量过试验版，约 210 MB |
 | NFR-3 | 可靠性：容错、可恢复 | 查看不改变仓库；改动可撤回；关窗口或断线不中断、不重复 Git 操作；加载被中断时自己恢复，不留空白（5.18） | 有自动测试；真实仓库前后比对一致 |
 | NFR-4 | 信息安全：保密、真实性 | 只有本机已登录的窗口能访问；密钥不出现在接口和日志里 | 有自动测试 |
 | NFR-5 | 交互能力：可访问 | WCAG 2.2 AA；320 到 1920px 不横向溢出；200% 字号可用；能只用键盘 | 自动检查通过；没有做读屏软件人工测试 |
@@ -1726,7 +1727,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - **谁围着谁**（`lib/seats.ts`）：标题标着 `PM` 或派出过对话的是带队的，坐主位；它派出的对话和子代理围着它，别的对话坐在后面，不连线。有两个带队的时上面出现切换，前面写着“看哪个对话带的队”，窄的时候写在按钮上面；“要你处理”始终是全部的。子代理派出的子代理只写个数。
 - **最多 PM 加 6 个**，其余收成“还有 3 个”。要用户处理的、失败的、在做的先有座位，已经结束的先让出来；坐下的不动，回放时也还是这几个。
 - 从今天零点算起，不足 12 小时就往前补到 12 小时。每 5 秒读一次，内容没变就不重画；上一次没回来就不发下一次（`useResource`）。
-- **记录只读新增的部分**（`talks/follow.rs`）：读到哪里、读懂了什么都留在内存里，下一次从那里接着读；前面 256 个字节变了就从头读。看板也这样读。小卡片用工位刚读过的那一份（`desks/seen.rs`，8 秒内）。没有允许读取的对话不显示，页面写明在哪里打开。
+- **记录只读新增的部分**（`talks/follow.rs`）：读到哪里、读懂了什么都留在内存里（三天没人要就丢掉，见 5.124），下一次从那里接着读；前面 256 个字节变了就从头读。看板也这样读。小卡片用工位刚读过的那一份（`desks/seen.rs`，8 秒内）。没有允许读取的对话不显示，页面写明在哪里打开。
 - **算一次要多久**：页面开着就每 5 秒算一遍，所以每一段休息都要看的时刻只解析一次（`desks/beside.rs`），不在循环里反复解析。
 - **宽度按这一页自己的算**（容器查询）：900px 以上三列，640 到 899 两列，再窄一列。只有一列时，不归带队的那几个排在最后，和带队的一样靠最左边，连线不会从它们身上穿过。
 - **形象**自己画（`Face.tsx`）：Claude Code 是一个说话的气泡，Codex 是坐在箱子里的人。不是官方标志。带子的颜色跟着座位走，时间轴上是同一种颜色。现在只有睁眼和闭眼两种：不清楚、停下和还没来的闭眼，其余都睁着；等你决定和失败的脸留给立体版那一步。
@@ -2402,6 +2403,38 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 - 工位、灯和对话列表每隔几秒就问一次，15 秒以内用上次的答案，不再走一遍文件夹；用户自己点的（读取看板、打开归档、移动、删除）总是重新看。
 - 从不写进去。
 
+### 5.124 服务占多少内存（FR-171）
+
+取舍和量过的数字见 [ADR-0070](adr/0070-one-thread-and-shared-acts.md)。一个大项目一周有十几万条动作，工位每 5 秒要用全部。所以有三条规则：
+
+**动作大家共用一份**（`Arc<Act>`）。读文件的、整理好的记录（`Log`）、合成一个的对话（`whole.rs`）和每次回答（`Played`、`WorkPage`）拿的是同一条。
+
+- 只有要说得不一样的那一条才复制：改到了哪个工作目录、被停下或过了时限、换成对话的编号、提交的完整编号。先看要不要改，再调用 `Arc::make_mut`；它在没有变化时也会复制，所以不要对每一条都调用。
+- 记录里的动作一读出来就写上是谁做的（`Acts::of_actor`），否则每条都要为了名字复制一次。
+- 说过的话（`Words`）也一样，读文件的和整理好的记录共用。
+- 接口里的样子不变，`shared_records.rs` 比对了原文。
+
+**固定的一个线程**（`engine/one_thread.rs` 的 `OneThread`）。工位、小卡片、对话列表、时间线、单个对话和灯的入口都在 `workspace/from_records.rs`，每个只做一件事：把工作交给这个线程。真正的内容在各自文件的 `read_…` 里。
+
+| 遇到什么 | 怎么办 |
+| --- | --- |
+| 几个请求同时来 | 轮流。等 Git、等文件时别的接着算；`scene` 是最长的一步，算完主动让一次 |
+| 窗口关掉、换了页面 | 请求没人等，工作在下一次等待时停下 |
+| 一项工作崩溃 | 只丢这一项，下一项照常算。回答 `00001_unexpected`，不带崩溃时的话，里面可能有对话的内容 |
+| 线程 10 秒没有反应 | 换一个新线程，后来的请求用新的。卡住的那个回来以后做完手里的，再自己结束 |
+| 程序退出 | 不等它；它只读，没有东西要保存 |
+
+读文件和 Git 的输出不在这个线程上，它们在这个运行时自己的后台线程里。新加的、每隔几秒就要从记录算一遍的内容，也从 `from_records.rs` 进去。
+
+**留着的会过期**（`workspace/forgetting.rs`，每分钟看一次）：
+
+- 工位的最后一份 8 秒后就没有用了，没人看时最多约一分钟后丢掉。
+- 一份记录三天没人要，就丢掉读懂的内容和读到哪里（`talks/unused.rs`、`follow.rs`），下次从头读。按“上次有人要是什么时候”算，不按文件的时间；Codex 把所有项目的对话放在一起，所以只有属于正在看的项目时才算“有人要”。
+- 开着的项目里很久没有新内容的对话，只丢“读到哪里”，看板上的内容还在；它又有新内容时从头读一次。
+- 只丢能从文件重读的。钩子说的步骤、给“撤销”留的卡片、还没存盘的用量各有自己的规则，不在这里。
+
+**怎么量**：`python3 scripts/measure_memory.py` 编一个同样大小的项目，另开一份服务，按页面的节奏、三倍速度问 7 分钟，超过 400 MB 就以 1 结束。`--compare <旧的程序>` 比较两个版本的回答是不是逐字节相同。它不碰正在用的服务、设置和对话，三个系统都能跑。
+
 ### 5.127 一个项目从头到尾用了多少 token（FR-174）
 
 取舍见 [ADR-0073](adr/0073-add-up-what-a-project-has-used.md)。看板 → 对话的最上面有一张卡片：先是总数，下面一条分成四段，每段的名称、数量和占比写在旁边。
@@ -2429,7 +2462,6 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 **金额**：一行，“如果都走 API，约多少”，写明订阅不会这样收费。有几次查不到价格时写“至少”，全都查不到就写“未知”。
 
 | 来自 | 怎样折算 |
-| --- | --- |
 | 外面的对话 | 和 5.118 一样 |
 | Claude Code 的任务 | 用订阅的按公布的价格；账本里一轮只有一条，看不出每次请求多长，所以不算长文本加价 |
 | 按密钥或点数收费的任务 | 记下的金额 |
@@ -2670,5 +2702,6 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 | 错误码 | `codes/`、三份译文 |
 | 保存的数据 | 版本号和转换、`openapi.json`、`web/src/api/` 里对应的类型文件 |
 | `logic/` 返回的内容 | 两套界面 |
+| 从对话记录算出来的内容（`domain/work`、`talks/`） | `scripts/measure_memory.py`，和旧版本比一次 `--compare` |
 | 某一套界面增加操作 | 另一套也要有；测试对两套都跑 |
 | 版本号 | `Cargo.toml` 为准，`check_versions.py` 列出其余位置 |

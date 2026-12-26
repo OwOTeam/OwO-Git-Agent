@@ -60,6 +60,7 @@ scripts/check.sh            # 全部检查，约 20 分钟，大部分是浏览�
 scripts/check.sh --quick    # 不含浏览器测试，约 20 到 50 秒
 python3 scripts/caches.py   # 各个工作树的编译缓存占多少；--trim 清旧结果，--clean 全清
 python3 scripts/merge_json.py git rebase main   # 变基时按键合并接口说明和译文，不报假冲突
+python3 scripts/measure_memory.py   # 另开一份发布版，量 7 分钟内存（上限 400 MB）；--compare <旧程序> 比较回答
 cargo test -p owo-git-engine --test integrate   # 只跑一组测试
 cargo run -- serve          # 运行服务
 npm --prefix web run dev    # 界面热更新（5421），代理到 7421 的服务
@@ -105,6 +106,9 @@ Git 和服务：
 - 测试不能碰到使用者的真实配置：浏览器测试用临时的 `GIT_CONFIG_GLOBAL` 和 `GNUPGHOME`，`gh`、GitHub 和 skills.sh 用替身（`e2e/outside.ts`、`e2e/hub.ts`）。推送到 github.com 的测试用 `hosted()`，它让一个本地脚本代替 SSH；不要让测试连真的 GitHub。用到替身的测试必须取 `outside`，否则它不启动。
 - 只跑某个浏览器测试时写完整文件名，例如 `e2e/hub.spec.ts`：`hub` 会匹配到文件夹名里的 `github`。
 - Claude Code 和 Codex 的对话记录没有公开格式，只读，只取需要的字段，读不懂就跳过（`talks/`）。唯一会删除它们的是 `talks/removal.rs`：只删看板垃圾桶里、用户看过清单并确认的（ADR-0034），一个对话的几个文件一起删或都不删（`removal/aside.rs`，没删完的下次读取时改回原名），不要加别的入口。判断一句话是不是用户说的，只用 `talks/words.rs`。用量从同样的记录里数（`talks/used.rs`），只留数字、时间、模型和文件夹，不进账本；算法变了就把 `workspace/talk_usage/shelf.rs` 的 `RULE` 加一（ADR-0065）。日志里不写对话内容。测试的对话放在 `<数据文件夹>/agents/`，不会读到真实的。
+- 动作是大家共用的（`Arc<Act>`）：先看要不要改，再用 `Arc::make_mut`，不要对每一条都调用，也不要 `Act::clone` 整份复制，否则服务又会占到 1 GB（ADR-0070）。
+- 每隔几秒就从对话记录算一遍的内容，入口写在 `workspace/from_records.rs`，由 `OneThread` 在固定的线程上算；不要在里面做会卡住的事（长时间的同步读写、`sleep`），一个卡住，所有项目都要等。
+- 只为了少读一次而留在内存里的内容要会过期，写进 `workspace/forgetting.rs`；不能重读的（钩子的步骤、“撤销”用的卡片）不能放进去。
 - 改写其他程序的设置文件时只动一个条目，读不懂就不写（`skills/switch/write.rs`）。JSON 和 TOML 都不要解析后整份写回，用 `skills/patch.rs` 的 `patched` 和 `patched_toml`，它们只改原文里的那一处；`toml_edit` 自己写出来的会丢掉 CRLF。
 - 终端的输入输出、和模型的对话都不写日志。
 - “问 AI”的模型能用工具：自带的只读，Git 只能提议（`domain/proposal.rs` 的白名单），MCP 工具第一次用时询问。模型读到的内容不可信，不要给它加能直接改东西的工具。

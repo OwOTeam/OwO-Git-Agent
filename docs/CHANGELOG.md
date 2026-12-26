@@ -33,6 +33,7 @@
 - **垃圾桶分成“你删掉的”和“程序收走的”**，各有自己的“全选”。只有“永久删除”、看过清单并确认以后才真的删。
 - **归档的对话单独放。** 在 Claude 桌面版里归档的，和你在这里归档的，都收在“对话”最下面，平时只显示个数，能打开、能找、能取消归档，不会进垃圾桶。桌面版的归档只读取，不改动；在这里做的只记在本程序里。
 - 垃圾桶里有新的作废对话时，看板上面有一行字说明有几个、占多大，点“看看”或“先留着”就不再提。程序不会自己删除。
+- **占用的内存少了很多。** 开着“工位”页时，以前几分钟后会到 1 GB 以上，看过的项目越多占得越多。现在同一份内容只放一次，三天没打开的项目不再占内存。显示的内容不变；很久没打开的大项目，第一次打开会慢几秒到二十几秒。
 
 ### English summary
 
@@ -40,6 +41,7 @@
 - An old conversation only goes to the trash if every answer in it can be read in a newer one. Otherwise it stays and leads to the one that branched off. Before you delete one for good, you see which other conversation would lose its beginning. A line above the board tells you once when something new is in the trash.
 - You can move any conversation to the trash and put it back with its card just as it was. The trash keeps those apart from what the program sorted out. Only “Delete for good” deletes files.
 - Archived conversations have a place of their own below the list, also those archived in the Claude desktop app. That archive is only read.
+- The program needs far less memory. With the desks open, it used to grow to more than 1 GB within minutes, and to keep something of every project you had looked at. What it shows is the same. A large project that you have not opened for three days takes a few seconds longer the first time.
 
 ### 改进
 
