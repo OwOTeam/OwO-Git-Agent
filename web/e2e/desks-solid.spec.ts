@@ -68,6 +68,8 @@ test.describe('with graphics', () => {
   });
 
   test('the names are buttons, for the keyboard as well', async ({ page, world }) => {
+    // Without a graphics card, the processor would draw all the time.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await desks(page, world, 'en', 'solid');
     const button = desk(page, 'Print a note').getByRole('button');
     await expect(button).toHaveAccessibleDescription(/Failed.*“Test the printing” failed.*2 of 4 steps done.*1 failed/);
@@ -100,6 +102,7 @@ test.describe('with graphics', () => {
   });
 
   test('all teams share one office, and a sign leads to its area', async ({ page, world, ui }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await showOffices(page, world);
     await expect(page.getByRole('article')).toHaveCount(14);
     const sign = page.locator('[data-sign="area phones"]').getByRole('button', { name: 'Notepad for phones' });
@@ -107,8 +110,7 @@ test.describe('with graphics', () => {
     await expect(sign).toHaveAttribute('aria-pressed', 'true');
     // Near enough for the second line.
     await expect(desk(page, 'Small screens').getByText('Editing')).toBeVisible();
-    // The office takes a moment to come nearer.
-    await page.waitForTimeout(1_500);
+    await still(page);
     if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/desks-solid-area-${ui}.png` });
     await sign.click();
     await expect(sign).toHaveAttribute('aria-pressed', 'false');
@@ -277,16 +279,18 @@ test.describe('with graphics', () => {
   });
 
   test('somebody new comes in through the door', async ({ page, world, ui }) => {
+    const came = back(60);
     await desks(page, world, 'en', 'solid');
     const range = await page.getByRole('slider', { name: 'Which moment to show' }).evaluate(({ min, max }: HTMLInputElement) => Number(max) - Number(min));
     // A moment of the past stands still, so every picture is one of the way in.
     for (const seconds of [0.3, 0.9, 1.5, 2.0]) {
-      await goTo(page, back(60) + Math.round((seconds * range) / 35));
+      await goTo(page, came + Math.round((seconds * range) / 35));
       await still(page);
       await expect(desk(page, 'Find what still has the old name')).toBeVisible();
       if (process.env.SCREENSHOTS) await page.locator('.solid').screenshot({ path: `${process.env.SCREENSHOTS}/desks-solid-arrival-${ui}-${seconds.toFixed(1)}.png` });
     }
-    await goTo(page, back(61));
+    // The slider goes from minute to minute.
+    await goTo(page, came - 180);
     await expect(desk(page, 'Find what still has the old name')).toContainText('Not here yet');
   });
 
