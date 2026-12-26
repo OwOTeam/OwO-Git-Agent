@@ -133,8 +133,14 @@ test('archived conversations have a place of their own, and nothing there can be
   await archive(page).getByRole('button', { name: 'Labels for parcels', exact: true }).click();
   const window = page.getByRole('dialog', { name: 'Labels for parcels' });
   await expect(window).toContainText('Print labels');
-  await window.getByRole('button', { name: 'More actions for Labels for parcels' }).click();
+  // The menu is in the window, or nobody could click it. Escape only closes the menu.
+  await more(page, 'Labels for parcels').click();
+  await expect(entry(page, 'Take out of the archive')).toBeVisible();
   await expect(entry(page, 'Move to the trash')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(window).toBeVisible();
+  await more(page, 'Labels for parcels').click();
   await entry(page, 'Take out of the archive').click();
   await expect(window).toBeHidden();
   await expect(talks(page).filter({ hasText: 'Labels for parcels' })).toHaveCount(1);
@@ -183,8 +189,15 @@ for (const look of LOOKS) {
     await expect(page.locator('.archived-talk')).toBeVisible();
     await page.locator('.talk-archive').scrollIntoViewIfNeeded();
     await check(page, `${shot}-2-archive`);
+    await page.locator('.archived-talk').click();
+    await page.getByRole('dialog').locator('.actor__more').getByRole('button').click();
+    await expect(page.getByRole('dialog').getByRole('menu')).toBeVisible();
+    await check(page, `${shot}-3-window`);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     await page.getByRole('button', { name: look.trash }).click();
     await expect(page.locator('.trash-group')).toHaveCount(2);
-    await check(page, `${shot}-3-trash`);
+    await check(page, `${shot}-4-trash`);
   });
 }
