@@ -119,6 +119,8 @@ test('says what is lost before a submodule is removed', async ({ page, world, ui
   repo.git('init', '-q', `${PLACE}/tools`);
   await remove.click();
   await expect(page.getByText('There are other repositories in its folder')).toBeVisible();
+  // With wide letters the message lies on the button, so whoever goes on closes it first.
+  await page.locator('.on-top').getByRole('button', { name: 'Dismiss message' }).click();
   inside.git('clean', '-q', '-ffd', 'tools');
 
   await remove.click();

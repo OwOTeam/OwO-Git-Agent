@@ -7,7 +7,7 @@
 .actors__group { display: grid; gap: var(--p-gap); min-width: 0; }
 .actors__group > h2 { margin: 0; }
 .actors__groups--tiles { grid-template-columns: minmax(0, 1fr); }
-.actors__ways { min-width: 0; }
+.actors__ways { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; min-width: 0; }
 .actors__week { display: grid; gap: var(--p-gap); padding-block: var(--p-gap); }
 .actors__week > p { margin: 0; }
 .actors__group > ul:not(.actor-tiles) { display: grid; gap: 0; margin: 0; padding: 0; border: 1px solid var(--p-line); border-radius: var(--p-radius); background: var(--p-ground); list-style: none; }

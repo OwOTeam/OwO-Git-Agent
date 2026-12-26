@@ -99,7 +99,9 @@ export const uneven = (page: Page): Promise<Uneven[]> =>
       if (fills && !stacked && !hasGround(place) && !place.closest('.tabs, [role=tablist], .seg, .tag-sum__parts') && last.part.matches('button:not(.glass)') && !hasGround(last.part) && last.part.textContent?.trim()) {
         const words = last.box.right - parseFloat(getComputedStyle(last.part).paddingRight);
         const gap = room.right - words;
-        if (room.right - last.box.right < NEAR && gap > 6) say('inset', last.part, `${Math.round(gap)}`);
+        // With the margin of `parts/edges.css` its words would stand on the edge, so it only happens to end near it.
+        const isMoved = parseFloat(getComputedStyle(last.part).marginRight) < 0;
+        if (!isMoved && room.right - last.box.right < NEAR && gap > 6) say('inset', last.part, `${Math.round(gap)}`);
       }
     }
     for (const card of top.querySelectorAll('.card, .panel, form, fieldset')) {

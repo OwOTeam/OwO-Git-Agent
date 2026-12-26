@@ -199,7 +199,7 @@ fn find_code(line: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Gh, find_code, locate, usual_places};
+    use super::{find_code, locate, usual_places};
     use std::ffi::OsString;
     use std::path::{Path, PathBuf};
 
@@ -226,6 +226,7 @@ mod tests {
     #[cfg(unix)]
     #[tokio::test]
     async fn says_why_gh_did_not_sign_out() {
+        use super::Gh;
         use std::os::unix::fs::PermissionsExt;
         let folder = tempfile::tempdir().unwrap();
         let gh = folder.path().join("gh");
