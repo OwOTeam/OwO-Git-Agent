@@ -9,7 +9,7 @@
 .transfer__title > :last-child { color: var(--p-muted); font-size: var(--p-small); }
 .transfer__tools { display: flex; margin: -4px -6px 0 0; }
 .transfer__picture { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--p-radius-small); background: var(--p-fill); color: var(--p-muted); }
-.late .transfer__picture { background: var(--p-alarm-soft); color: var(--p-alarm); }
+.transfer.late .transfer__picture { background: var(--p-alarm-soft); color: var(--p-alarm); }
 
 /* Four steps: the finished ones are full, and the one under way as far as Git says. */
 .transfer > .transfer__steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; list-style: none; }
@@ -21,8 +21,8 @@
 .transfer__steps progress::-moz-progress-bar { background: var(--p-accent); }
 .transfer__steps > .done > progress::-webkit-progress-value { background: var(--p-control); }
 .transfer__steps > .done > progress::-moz-progress-bar { background: var(--p-control); }
-.late .transfer__steps > .now > progress::-webkit-progress-value { background: var(--p-alarm); }
-.late .transfer__steps > .now > progress::-moz-progress-bar { background: var(--p-alarm); }
+.transfer.late .transfer__steps > .now > progress::-webkit-progress-value { background: var(--p-alarm); }
+.transfer.late .transfer__steps > .now > progress::-moz-progress-bar { background: var(--p-alarm); }
 /* Too narrow for four words: only the one that counts, below its own part. */
 @container (max-width: 16.5rem) {
   .transfer__steps > li:not(.now) > span { visibility: hidden; }

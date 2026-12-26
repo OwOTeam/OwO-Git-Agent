@@ -26,7 +26,7 @@ export function Columns({ head, left, dock, right, rightLabel, foot, rightKey }:
   const seen = right || (asking && left);
   return (
     <>
-      {head && !asking && <div className="over">{head}</div>}
+      {head && !asking && <div className="over-both">{head}</div>}
       <main className="left on-white" id="main" role="tabpanel" aria-labelledby="view-title" tabIndex={-1}>
         {asking ? (
           <Ask />

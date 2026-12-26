@@ -261,6 +261,9 @@ test('the colour of a run says how it ended', async ({ page, world, outside, ui 
   const ends = await list.locator('.tag, .badge').evaluateAll((labels) => labels.map((label) => Math.round(label.getBoundingClientRect().right)));
   expect(ends).toHaveLength(9);
   expect(Math.max(...ends) - Math.min(...ends)).toBeLessThanOrEqual(1);
+  // The grey ones were once as large as the head of the page.
+  const heights = await list.locator('.tag, .badge').evaluateAll((labels) => labels.map((label) => Math.round(label.getBoundingClientRect().height)));
+  expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1);
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await settled(page);
