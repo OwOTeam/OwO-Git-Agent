@@ -1,7 +1,8 @@
 import type { Page } from '@playwright/test';
-import { check } from './checks';
+import { check, settled } from './checks';
+import { test } from './outside';
 import { widths } from './phones';
-import { expect, open, speak, test } from './world';
+import { call, expect, open, speak } from './world';
 
 /** The room before the first tab, and between the last one and “More”. */
 const gaps = (page: Page) =>
@@ -115,6 +116,30 @@ test.describe('glass, narrow: the top and bottom bars stay inside the window', (
       return { boxes, scrollLeft: document.scrollingElement!.scrollLeft, overflow: document.documentElement.scrollWidth - innerWidth };
     });
 
+  /** What makes the page wider than the window. Fixed boxes and those in something that cuts or scrolls cannot. */
+  const wide = (page: Page) =>
+    page.evaluate(() => {
+      const counts = (element: Element) => {
+        for (let at: Element | null = element; at; at = at.parentElement) {
+          const { overflowX, position } = getComputedStyle(at);
+          if (position === 'fixed' || (at !== element && at !== document.body && overflowX !== 'visible')) return false;
+        }
+        return true;
+      };
+      /** Text can stick out of the box it is in, unless that cuts it. */
+      const right = (element: Element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        const words =
+          getComputedStyle(element).overflowX === 'visible' &&
+          [...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim());
+        return Math.max(element.getBoundingClientRect().right, words ? range.getBoundingClientRect().right : 0) + scrollX;
+      };
+      return [...document.querySelectorAll('body *')]
+        .filter((element) => right(element) > innerWidth + 0.5 && counts(element))
+        .map((element) => `${element.tagName.toLowerCase()}.${element.getAttribute('class')} ends at ${Math.round(right(element))}`);
+    });
+
   test('buttons stay on screen while the window narrows step by step', async ({ page, world }) => {
     const repo = world.repo('shop');
     repo.write('a.txt', '1\n');
@@ -167,25 +192,36 @@ test.describe('glass, narrow: the top and bottom bars stay inside the window', (
     }
   });
 
-  // `names.spec.ts` found the same symptom this way, with a branch name too
-  // long to break anywhere; the element that overflows there is still unknown.
-  test('buttons stay on screen while resizing with a very long branch name', async ({ page, world }) => {
+  // The same way as in `names.spec.ts`, which once found the buttons outside:
+  // with the marks beside the name, and a click on a tab at every width.
+  test('buttons stay on screen while resizing with a very long branch name', async ({ page, world, outside }) => {
     const long = 'feature/2026-12-24-rework-the-whole-payment-and-invoice-workflow-for-customers';
     const repo = world.repo('shop');
     repo.write('a.txt', '1\n');
     repo.commit('feat: start');
+    repo.git('remote', 'add', 'origin', 'https://github.com/ann/shop.git');
     repo.git('switch', '-q', '-c', long);
+    repo.git('branch', `${long}-second-try`);
+    outside.standings['ann/shop'] = { isPrivate: true, owner: { __typename: 'User', login: 'ann' } };
     await open(page, world, [repo]);
-    for (const width of widths([1024, 768, 390, 320])) {
+    await call(page, 'PUT', '/github/token', { token: 'token' });
+    await page.reload();
+    await expect(page.locator('.standing, .standing-mark').first()).toBeAttached();
+    // All widths at once: where it begins says as much as what it is.
+    const wrong: string[] = [];
+    for (const width of widths([1920, 1360, 1024, 768, 390, 320])) {
       await page.setViewportSize({ width, height: 860 });
-      await page.getByRole('tab', { name: 'History' }).click();
-      const history = await edges(page);
-      expect(history.overflow, `overflow on History at ${width}px`).toBeLessThanOrEqual(0);
-      for (const box of history.boxes) expect(box.left, `${box.name} on History at ${width}px`).toBeGreaterThanOrEqual(-1);
-      await page.getByRole('tab', { name: 'Branches and backups' }).click();
-      const branches = await edges(page);
-      expect(branches.overflow, `overflow on Branches at ${width}px`).toBeLessThanOrEqual(0);
-      for (const box of branches.boxes) expect(box.left, `${box.name} on Branches at ${width}px`).toBeGreaterThanOrEqual(-1);
+      for (const tab of ['History', 'Branches and backups']) {
+        await page.getByRole('tab', { name: tab }).click();
+        await settled(page);
+        const now = await edges(page);
+        const found = await wide(page);
+        if (now.overflow > 0) found.push(`the page is ${now.overflow}px too wide`);
+        if (now.scrollLeft) found.push(`the page is scrolled by ${now.scrollLeft}px`);
+        for (const box of now.boxes) if (box.left < -1) found.push(`${box.name} begins at ${Math.round(box.left)}`);
+        wrong.push(...found.map((what) => `${tab} at ${width}px: ${what}`));
+      }
     }
+    expect(wrong).toEqual([]);
   });
 });

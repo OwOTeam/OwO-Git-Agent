@@ -645,9 +645,9 @@
 - [x] [next-ui] **经典界面：德文的分支页在手机宽度下超出屏幕**：320 像素宽时，分支那一行的按钮放不下，面板有 337 像素，超出它的 286 像素。`.branches__actions` 没有 `min-width:0`，没法跟着一起收缩，里面的 `flex-wrap` 也就没机会起作用。
   - [x] 1. 按钮放不下时换到下一行；中文、英文和宽屏的排列不变。给 `.branches__actions` 补上 `min-width:0`（`web/src/classic/styles/views.css`）
   - [x] 2. `spare.spec` 里跳过的那一项检查加回来
-- [ ] [next-bug] **玻璃界面窄屏下，连续改变窗口宽度或者在项目打开时弹出 Ctrl+K，顶部“显示项目”按钮和底部标签栏的按钮会跑到屏幕左边缘以外**：排查 `switcher-logos.spec.ts`（320px，打开 Spot）和既有的 `names.spec.ts`（依次量 1920→320px）时各发现一次，`getBoundingClientRect().left` 是 -10 到 -14px，两处的按钮不是同一个容器，看起来不是同一行代码的问题。两次都不是动画中途，等了 5 到 10 秒也不消失。
+- [x] [next-bug] **玻璃界面窄屏下，连续改变窗口宽度或者在项目打开时弹出 Ctrl+K，顶部“显示项目”按钮和底部标签栏的按钮会跑到屏幕左边缘以外**：排查 `switcher-logos.spec.ts`（320px，打开 Spot）和既有的 `names.spec.ts`（依次量 1920→320px）时各发现一次，`getBoundingClientRect().left` 是 -10 到 -14px，两处的按钮不是同一个容器，看起来不是同一行代码的问题。两次都不是动画中途，等了 5 到 10 秒也不消失。
   - [x] 1. Ctrl+K 弹出项目切换时：原因找到了。`.spot>div` 是没有写 `grid-template-columns` 的单列网格，项目路径这类不会换行的长文本会把这一列撑到内容需要的宽度，不管对话框本身多宽；对话框又是 `overflow:visible`，撑出来的内容就露到页面外，触发横向滚动，浮动的 `.top`/`.tabs` 跟着往左移出屏幕。诊断时量到 320px 下 `scrollWidth` 350、`scrollLeft` 26，和之前报的 26px 对得上。补上 `grid-template-columns:minmax(0,1fr)`；同样没写这一行的 `.alert>div`、`.alert>.window-b` 也一并补上
-  - [ ] 2. 连续改变窗口宽度那一次（`names.spec.ts`，长分支名，不用 Ctrl+K）还没找到是哪个元素撑开的：已排除 `.title .branch`、`Labels`/`.tag`、`.pickrow .name`、侧边栏 `.proj` 这几处，都已经有 `min-width:0` 配 `text-overflow:ellipsis` 或 `overflow-wrap:anywhere`。新增的 `narrow-bars.spec.ts`“buttons stay on screen while resizing with a very long branch name”这条目前预期会失败，留给下一轮带着真实运行结果再查
+  - [x] 2. 连续改变窗口宽度那一次（`names.spec.ts`，长分支名）：现在不再出现，没有另外改样式。`narrow-bars.spec.ts` 的“buttons stay on screen while resizing with a very long branch name”照原来的场景重写（远程、公开或私有的标记、第二个长分支，1920 到 320 六种宽度各点两个标签页），单独跑过一次，通过：没有元素超出窗口，页面也没有横向滚动。原因只能推断：当时按钮在 12px、标签在 16px，-14 和 -10 正好都是页面横着滚了 26px，和第 1 步量到的一样，多半是同一个原因。以后再出现，这条测试会直接写出是哪个元素、从哪个宽度开始
 - [ ] [next-feature] **一眼看清标签有没有同步**：第 1 到 8 步做好了，第 9 步还没有定。
   - [x] 1. 列表里每个标签直接标出状态，带图标和文字：一致、仅在本机、仅在服务器、两边不一样。玻璃界面不用再点开
   - [x] 2. 颜色分开：一致是中性色；仅在本机、仅在服务器是橙色；两边不一样是红色
