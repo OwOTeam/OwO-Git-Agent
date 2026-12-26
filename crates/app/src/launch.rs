@@ -6,8 +6,10 @@ use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
+use owo_git_domain::opening::{GET_GIT, old_git, see_logs, told};
 use owo_git_domain::release::is_too_old;
 use owo_git_engine::git::git_version;
+use owo_git_engine::language::of_system;
 use owo_git_engine::speak::Speaker;
 use owo_git_engine::store::Home;
 use owo_git_engine::{EngineError, Result};
@@ -19,12 +21,10 @@ use crate::{desktop, install, logging, window};
 const START_TRIES: u32 = 100;
 const TRY_EVERY: Duration = Duration::from_millis(100);
 
-/// What to do, for people who see nothing but this.
-const GET_GIT: &str = "Get it from https://git-scm.com/downloads and open OwO! Git Agent again.";
-
 /// Opens the interface. From the menu of the system, nobody sees what is
-/// printed, so a failure is told in another way: here on Linux and macOS, by the
-/// starter on Windows. At the start of the system it only goes into the log.
+/// printed, so a failure is told in another way, and in the language of the
+/// system: here on Linux and macOS, by the starter on Windows. At the start of
+/// the system it only goes into the log.
 pub async fn open(port: u16, options: &OpenOptions) -> Result<()> {
     let home = Home::locate()?;
     let mut log = None;
@@ -38,7 +38,7 @@ pub async fn open(port: u16, options: &OpenOptions) -> Result<()> {
         if options.in_tray {
             tracing::error!(code = error.code, detail = error.detail, "not opened");
         } else if cfg!(unix) && !std::io::stderr().is_terminal() {
-            let text = crate::in_words(error);
+            let text = told(&crate::in_words(error), of_system());
             Speaker::of(&home).say(install::SHOWN, &text).await;
         }
     }
@@ -76,8 +76,7 @@ async fn check_git() -> Result<()> {
     // Only on Windows, where the menu finds the same Git as a terminal. On macOS
     // it finds the old one of Apple, whatever the user has installed.
     if cfg!(windows) && is_too_old(&found) {
-        let text = format!("This one is {found}. {GET_GIT}");
-        return Err(EngineError::new("git_too_old", text));
+        return Err(EngineError::new("git_too_old", old_git(&found)));
     }
     Ok(())
 }
@@ -136,5 +135,5 @@ pub async fn wait_for_service(port: u16, home: &Home) -> Result<()> {
         tokio::time::sleep(TRY_EVERY).await;
     }
     let logs = logging::folder(home).display().to_string();
-    Err(EngineError::new("start_failed", format!("see {logs}")))
+    Err(EngineError::new("start_failed", see_logs(&logs)))
 }

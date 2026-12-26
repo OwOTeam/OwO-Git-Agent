@@ -17,6 +17,7 @@ pub mod gpg;
 pub mod hidden;
 mod journal;
 mod keyed;
+pub mod language;
 pub mod ledger;
 pub mod mcp;
 pub mod measure;

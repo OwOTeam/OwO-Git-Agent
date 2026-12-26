@@ -3,7 +3,7 @@
 use std::path::Path;
 use std::time::Duration;
 
-use owo_git_domain::codes;
+use owo_git_domain::{codes, opening};
 use owo_git_engine::store::Home;
 use owo_git_engine::{EngineError, Result};
 use reqwest::{RequestBuilder, Response, StatusCode};
@@ -30,7 +30,7 @@ pub async fn version(port: u16) -> Result<Option<String>> {
     let response = match request.send().await {
         Ok(response) => response,
         Err(error) if error.is_connect() => return Ok(None),
-        Err(error) => return Err(port_in_use(port, &error.to_string())),
+        Err(error) => return Err(port_in_use(port, Some(&error.to_string()))),
     };
     let body: Value = response.json().await.unwrap_or_default();
     if body["app"] == APP_NAME {
@@ -38,17 +38,12 @@ pub async fn version(port: u16) -> Result<Option<String>> {
             body["version"].as_str().unwrap_or_default().to_owned(),
         ))
     } else {
-        Err(port_in_use(port, "It does not answer like this program."))
+        Err(port_in_use(port, None))
     }
 }
 
-fn port_in_use(port: u16, why: &str) -> EngineError {
-    let text = format!(
-        "Port {port}: {why}\nEnd the program that uses it, or set the variable \
-         OWO_GIT_AGENT_PORT to another number, for example {}.",
-        if port == u16::MAX { port - 1 } else { port + 1 }
-    );
-    EngineError::new("port_in_use", text)
+fn port_in_use(port: u16, why: Option<&str>) -> EngineError {
+    EngineError::new("port_in_use", opening::taken_port(port, why))
 }
 
 /// Asks the service to end. It finishes what it is doing first. No answer is

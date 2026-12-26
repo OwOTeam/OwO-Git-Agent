@@ -5,7 +5,8 @@
 //! one is not, so the shortcuts lead here. Only Windows has this problem; on
 //! other systems this is built, but not installed.
 //!
-//! Nobody sees what the program prints then, so this one shows why it failed.
+//! Nobody sees what the program prints then, so this one shows why it failed, in
+//! the language of the system.
 //!
 //! The hook of an agent leads here as well (ADR-0060). Then this one does all of
 //! it alone: at each step, a second program would cost time for nothing.
@@ -15,13 +16,23 @@ use std::ffi::OsString;
 use std::fs::File;
 use std::process::{Command, ExitCode};
 
+use owo_git_domain::model::Language;
+use owo_git_domain::opening::{ended_at_once, not_started, told};
 use owo_git_engine::follow::answer_hook;
 use owo_git_engine::hidden::hide;
 
 const TITLE: &str = "OwO! Git Agent (Community)";
 /// A sign for a warning, and in front of all other windows. This is a message
-/// box of the system, reached without another library.
-const SHOW: &str = "[void](New-Object -ComObject WScript.Shell).Popup($env:OWO_TEXT, 0, $env:OWO_TITLE, 48 + 4096)";
+/// box of the system, reached without another library. PowerShell knows the
+/// language of the system, so it gets the words in all of them.
+const SHOW: &str = r"
+$text = switch -Wildcard ($PSUICulture) {
+    'zh*' { $env:OWO_TEXT_ZH }
+    'de*' { $env:OWO_TEXT_DE }
+    default { $env:OWO_TEXT }
+}
+[void](New-Object -ComObject WScript.Shell).Popup($text, 0, $env:OWO_TITLE, 48 + 4096)
+";
 
 /// Waits for the other one, so that the pointer shows that something happens.
 fn main() -> ExitCode {
@@ -29,7 +40,7 @@ fn main() -> ExitCode {
     if answer_hook(&options) {
         return ExitCode::SUCCESS;
     }
-    let Err(why) = start(&options) else {
+    let Err([english, chinese, german]) = start(&options) else {
         return ExitCode::SUCCESS;
     };
     // Nobody asked for it when the system starts it. It is in the log.
@@ -37,14 +48,23 @@ fn main() -> ExitCode {
         let _ = hide(&mut Command::new("powershell"))
             .args(["-NoProfile", "-NonInteractive", "-Command", SHOW])
             .env("OWO_TITLE", TITLE)
-            .env("OWO_TEXT", why)
+            .env("OWO_TEXT", english)
+            .env("OWO_TEXT_ZH", chinese)
+            .env("OWO_TEXT_DE", german)
             .status();
     }
     ExitCode::FAILURE
 }
 
-fn start(options: &[OsString]) -> Result<(), String> {
-    let own = std::env::current_exe().map_err(|error| error.to_string())?;
+/// Why it failed: in English, Chinese and German.
+type Words = [String; 3];
+
+fn in_all(words: impl Fn(Language) -> String) -> Words {
+    [Language::English, Language::Chinese, Language::German].map(words)
+}
+
+fn start(options: &[OsString]) -> Result<(), Words> {
+    let own = std::env::current_exe().map_err(|error| in_all(|_| error.to_string()))?;
     let name = format!("owo-git-agent{}", std::env::consts::EXE_SUFFIX);
     let program = own.with_file_name(name);
     let mut command = Command::new(&program);
@@ -60,12 +80,14 @@ fn start(options: &[OsString]) -> Result<(), String> {
     let _ = std::fs::remove_file(&words);
     match status {
         Ok(status) if status.success() => Ok(()),
-        Ok(status) => Err(reason(&String::from_utf8_lossy(&said))
-            .unwrap_or_else(|| format!("It ended at once ({status}). Please install it again."))),
-        Err(error) => Err(format!(
-            "{}: {error}\nPlease install it again.",
-            program.display()
-        )),
+        Ok(status) => Err(match reason(&String::from_utf8_lossy(&said)) {
+            Some(said) => in_all(|language| told(&said, language)),
+            None => in_all(|language| ended_at_once(&status.to_string(), language)),
+        }),
+        Err(error) => {
+            let (program, error) = (program.display().to_string(), error.to_string());
+            Err(in_all(|language| not_started(&program, &error, language)))
+        }
     }
 }
 
@@ -87,5 +109,18 @@ mod tests {
         let wanted = "Git is not installed (00101_x)\nos error: 2";
         assert_eq!(reason(said).as_deref(), Some(wanted));
         assert_eq!(reason(""), None);
+    }
+
+    #[test]
+    fn has_the_words_for_every_language_the_message_can_be_in() {
+        let said = "error: Git is not installed or not in the PATH (00101_git_not_found)\n";
+        let said = reason(said).unwrap();
+        let [english, chinese, german] = in_all(|language| told(&said, language));
+        assert_eq!(english, said);
+        assert!(chinese.starts_with("没有安装 Git"), "{chinese}");
+        assert!(german.starts_with("Git ist nicht installiert"), "{german}");
+        for name in ["OWO_TEXT ", "OWO_TEXT_ZH ", "OWO_TEXT_DE ", "OWO_TITLE,"] {
+            assert!(SHOW.contains(&format!("$env:{name}")), "{name}");
+        }
     }
 }

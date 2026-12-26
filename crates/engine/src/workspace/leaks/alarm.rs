@@ -11,6 +11,7 @@ use serde::Serialize;
 use super::super::fetching::now;
 use super::super::{Workspace, lock};
 use crate::error::Result;
+use crate::language::of_system;
 
 const LATER: Duration = Duration::from_secs(600);
 
@@ -30,7 +31,8 @@ impl Workspace {
         self.alarms(true)
     }
 
-    /// For words outside of the window.
+    /// For words outside of the window. Without a choice and without a window
+    /// that has said its language, that of the computer.
     pub(in super::super) fn language(&self) -> Language {
         let set = self.settings().language;
         let set = set.or(*lock(&self.leaks.language));
@@ -107,16 +109,5 @@ impl Workspace {
             }
         }
         LATER
-    }
-}
-
-/// Without a window and without a choice, the language of the computer.
-fn of_system() -> Language {
-    let names = ["LC_ALL", "LC_MESSAGES", "LANG"];
-    let set = names.iter().filter_map(|name| std::env::var(name).ok());
-    match set.into_iter().find(|value| !value.is_empty()) {
-        Some(value) if value.starts_with("zh") => Language::Chinese,
-        Some(value) if value.starts_with("de") => Language::German,
-        _ => Language::English,
     }
 }
