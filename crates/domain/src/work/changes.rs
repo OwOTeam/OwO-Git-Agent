@@ -1,7 +1,7 @@
 //! Whether an agent can have changed something with a tool. A conversation that
 //! was sent again in other words goes to the trash only if nothing in the
-//! project comes from it, see [`crate::board::kin`]. So whatever is not known to
-//! only look counts as a change.
+//! project comes from it alone, see [`crate::board::replaced`]. So whatever is
+//! not known to only look counts as a change.
 
 use super::line::{Line, is_assignment};
 use crate::git_command::{Effect, Operation, effect};
@@ -20,7 +20,6 @@ const LOOKS: &[&str] = &[
     "NotebookRead",
     "Read",
     "ReadMcpResourceTool",
-    "SendMessage",
     "Skill",
     "TaskCreate",
     "TaskGet",
@@ -37,11 +36,22 @@ const LOOKS: &[&str] = &[
 
 /// How the names of tools begin that only look, on servers of others.
 const LOOKING: &[&str] = &[
-    "describe", "fetch", "find", "get", "list", "query", "read", "search", "show", "status", "view",
+    "describe", "fetch", "find", "get", "list", "read", "search", "show", "status", "view",
+];
+
+/// Words behind these that say that a tool does something else as well. Two
+/// things joined by the first three are never only a look.
+const DOING: &[&str] = &[
+    "and", "or", "then", "add", "append", "apply", "approve", "archive", "assign", "cancel",
+    "change", "clear", "close", "commit", "create", "delete", "disable", "drop", "edit", "enable",
+    "exec", "execute", "fix", "import", "insert", "install", "mark", "merge", "modify", "move",
+    "patch", "post", "publish", "push", "put", "remove", "rename", "replace", "reset", "resolve",
+    "restore", "run", "save", "send", "set", "start", "stop", "submit", "sync", "toggle",
+    "trigger", "update", "upload", "upsert", "write",
 ];
 
 /// The list of the agent, and the headings of its conversation.
-const OWN: &[&str] = &["mark_chapter", "update_plan"];
+const OWN: &[&str] = &["ccd_session__mark_chapter", "ccd_turn__update_plan"];
 
 /// Programs that write nothing but their output, whatever they are told.
 const PRINTS: &[&str] = &[
@@ -53,7 +63,6 @@ const PRINTS: &[&str] = &[
     "column",
     "comm",
     "cut",
-    "date",
     "df",
     "diff",
     "dirname",
@@ -65,12 +74,10 @@ const PRINTS: &[&str] = &[
     "false",
     "fgrep",
     "fi",
-    "file",
     "for",
     "free",
     "grep",
     "head",
-    "hostname",
     "id",
     "jq",
     "ls",
@@ -83,7 +90,6 @@ const PRINTS: &[&str] = &[
     "readlink",
     "realpath",
     "rev",
-    "rg",
     "seq",
     "sha256sum",
     "sleep",
@@ -91,7 +97,6 @@ const PRINTS: &[&str] = &[
     "tail",
     "test",
     "tr",
-    "tree",
     "true",
     "type",
     "uname",
@@ -109,11 +114,27 @@ pub fn may_change(tool: &str, command: &str) -> bool {
         return !only_looks(command);
     }
     if let Some(name) = tool.strip_prefix("mcp__") {
-        let name = name.rsplit("__").next().unwrap_or(name);
-        let first = name.split(['_', '-']).next().unwrap_or(name);
-        return !OWN.contains(&name) && !LOOKING.contains(&first);
+        return !OWN.contains(&name) && !is_look(name.rsplit("__").next().unwrap_or(name));
     }
     !LOOKS.contains(&tool)
+}
+
+/// Whether the name of a tool only speaks of looking, as `list_issues` or
+/// `getIssue`.
+fn is_look(name: &str) -> bool {
+    let mut words = vec![String::new()];
+    for letter in name.chars() {
+        let is_border = !letter.is_alphanumeric() || letter.is_uppercase();
+        if is_border && words.last().is_some_and(|word| !word.is_empty()) {
+            words.push(String::new());
+        }
+        if let Some(word) = words.last_mut().filter(|_| letter.is_alphanumeric()) {
+            word.extend(letter.to_lowercase());
+        }
+    }
+    let mut words = words.iter().map(String::as_str);
+    words.next().is_some_and(|first| LOOKING.contains(&first))
+        && !words.any(|word| DOING.contains(&word))
 }
 
 fn only_looks(command: &str) -> bool {
@@ -149,6 +170,11 @@ fn looks(words: &[&str]) -> bool {
         let mut options = rest.iter();
         options.any(|word| starts.iter().any(|start| word.starts_with(start)))
     };
+    // Also together with others, as in `-uo`.
+    let has_letter = |letters: &[char]| {
+        let mut options = rest.iter().filter_map(|word| word.strip_prefix('-'));
+        options.any(|word| !word.starts_with('-') && word.contains(letters))
+    };
     match program.rsplit('/').next().unwrap_or(program) {
         "git" => {
             let args: Vec<String> = rest.iter().map(|word| (*word).to_owned()).collect();
@@ -157,21 +183,32 @@ fn looks(words: &[&str]) -> bool {
                 Effect::Looks | Effect::Does(Operation::Fetch)
             )
         }
-        "find" | "fd" => !has(&[
-            "-delete", "-exec", "-ok", "-fprint", "-fls", "-x", "-X", "--exec",
-        ]),
-        "sort" => !has(&["-o", "--output"]),
+        "find" => !has(&["-delete", "-exec", "-ok", "-fprint", "-fls"]),
+        "fd" => !has(&["--exec"]) && !has_letter(&['x', 'X']),
+        // Long options can be cut.
+        "sort" => !has(&["--o"]) && !has_letter(&['o']),
         "sed" => !rest.iter().any(|word| edits(word)),
-        "uniq" => rest.iter().filter(|word| !word.starts_with('-')).count() < 2,
+        "uniq" => {
+            let files = rest.iter();
+            files
+                .filter(|word| !word.starts_with('-') || **word == "-")
+                .count()
+                < 2
+        }
+        "date" => !has(&["-s", "--s"]),
+        "file" => !has(&["--c"]) && !has_letter(&['C']),
+        // Runs a program for every file.
+        "rg" => !has(&["--pre", "--hostname-bin"]),
         name => PRINTS.contains(&name),
     }
 }
 
-/// `-i`, also in `-Ei`, and `w file` in the words of the script.
+/// `-i`, also in `-Ei`, a script in a file, and `w file` in the words of one.
 fn edits(word: &str) -> bool {
     let is_option = word.starts_with('-') && !word.starts_with("--");
-    (is_option && word.contains('i'))
-        || word.starts_with("--in-place")
+    (is_option && word.contains(['i', 'f']))
+        || word.starts_with("--i")
+        || word.starts_with("--f")
         || word.contains("w ")
         || word.contains("W ")
 }
@@ -190,6 +227,9 @@ mod tests {
             "sed -n '1,20p' a.txt < b.txt",
             "for f in a b; do cat $f; done",
             "git fetch origin",
+            "sort -k 2 a.txt | uniq -c",
+            "find . -xdev -type f; fd '\\.rs$' src",
+            "date -Is; file a.png",
         ] {
             assert!(!may_change("Bash", command), "{command}");
         }
@@ -201,6 +241,13 @@ mod tests {
             "sed -Ei 's/a/b/' a.txt",
             "find . -name x -delete",
             "sort -o a.txt a.txt",
+            "sort -uo a.txt a.txt",
+            "sort --out=a.txt a.txt",
+            "tree -o a.txt",
+            "uniq - a.txt",
+            "fd -Ix rm",
+            "rg --pre ./a.sh x",
+            "sed -f a.sed a.txt",
             "cargo build",
             "python3 -c 'print(1)'",
             "echo \"$(rm a.txt)\"",
@@ -217,6 +264,7 @@ mod tests {
             "Read",
             "TodoWrite",
             "mcp__github__list_issues",
+            "mcp__github__getIssue",
             "mcp__ccd_turn__update_plan",
         ] {
             assert!(!may_change(tool, ""), "{tool}");
@@ -227,7 +275,13 @@ mod tests {
             "MultiEdit",
             "NotebookEdit",
             "Agent",
+            "SendMessage",
             "mcp__files__write_file",
+            "mcp__files__find_and_replace",
+            "mcp__files__findReplace",
+            "mcp__shop__get-or-create-order",
+            "mcp__database__query",
+            "mcp__planner__update_plan",
             "Whatever",
         ] {
             assert!(may_change(tool, ""), "{tool}");
