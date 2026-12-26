@@ -5,11 +5,10 @@
 mod round;
 mod shelf;
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Instant;
 
 use owo_git_domain::board::Agent;
 use owo_git_domain::prices::PRICES_CHECKED;
@@ -25,7 +24,7 @@ use super::{Workspace, lock};
 use crate::error::{EngineError, Result};
 use crate::ledger::now;
 use crate::store::Home;
-use round::Ours;
+use round::{Ended, Ours};
 use shelf::Shelf;
 
 /// The agents of whom something can be kept, with the names of their folders.
@@ -43,8 +42,8 @@ pub(super) struct TalkUsage {
     /// Changes when a reading has to stop.
     round: AtomicU64,
     progress: watch::Sender<Progress>,
-    /// When everything was read last, and of whom.
-    last: Mutex<Option<(Instant, Vec<Agent>)>>,
+    /// How the last reading ended. `None` if it was stopped.
+    last: Mutex<Option<Ended>>,
     ours: Mutex<Ours>,
 }
 
@@ -79,6 +78,11 @@ pub struct TalkUsageView {
     pub agents: Vec<Agent>,
     /// `None` once everything is read. Until then, the numbers grow.
     pub reading: Option<Progress>,
+    /// Of whom something could not be read or written down. Their numbers are
+    /// missing or wrong, until a later look succeeds.
+    pub failed: Vec<Agent>,
+    /// Records that could not be read, and so are not included.
+    pub unread: usize,
     pub total: Sum,
     /// Only days with an answer.
     pub days: Vec<DayUsage>,
@@ -123,6 +127,20 @@ impl TalkUsage {
         self.folder.join(name.map_or("", |(_, name)| name))
     }
 
+    /// The project of each folder. That looks at the disk, which can take a
+    /// while, so nobody else has to wait for it.
+    fn owners(&self, folders: &[(PathBuf, String)]) -> HashMap<String, Option<String>> {
+        let mut all = BTreeSet::new();
+        for shelf in lock(&self.shelves).values() {
+            all.extend(shelf.answers.folders().into_iter().map(str::to_owned));
+        }
+        let owners = all.into_iter().map(|folder| {
+            let project = owner(folders, Path::new(&folder));
+            (folder, project)
+        });
+        owners.collect()
+    }
+
     /// The user does not want an agent to be read. What was counted goes away.
     /// Without an answer, as in new settings, it is only not shown.
     pub fn obey(&self, refused: impl Fn(Agent) -> bool) {
@@ -135,7 +153,6 @@ impl TalkUsage {
             // Under the lock, so that nobody writes it down again.
             self.round.fetch_add(1, Ordering::Relaxed);
             shelves.remove(agent);
-            *lock(&self.last) = None;
             if folder.exists()
                 && let Err(error) = std::fs::remove_dir_all(&folder)
             {
@@ -195,10 +212,20 @@ impl Workspace {
         offset: i64,
     ) -> TalkUsageView {
         let usage = &self.talk_usage;
+        // In this order: whoever ends a reading first says how.
         let progress = *usage.progress.borrow();
+        let ended = usage.ended(&agents);
+        let reading = match &ended {
+            _ if progress.running => Some(progress),
+            // Somebody stopped it, and the next look begins again.
+            None if !agents.is_empty() => Some(Progress::default()),
+            _ => None,
+        };
+        let (failed, unread) = ended.map_or_else(Default::default, |ended| ended.trouble);
         let tasks = usage.tasks();
+        let owners = usage.owners(&folders);
         let project = |held: &Held| {
-            let now = owner(&folders, Path::new(&held.folder));
+            let now = owners.get(&held.folder).cloned().flatten();
             now.or_else(|| held.project.clone()).unwrap_or_default()
         };
         let mut report = TalkReport::default();
@@ -246,7 +273,9 @@ impl Workspace {
             from: day(first),
             to: day(last),
             agents,
-            reading: progress.running.then_some(progress),
+            reading,
+            failed: failed.into_iter().collect(),
+            unread,
             total: report.total,
             days: days.map(|(day, sum)| DayUsage { day, sum }).collect(),
             models,

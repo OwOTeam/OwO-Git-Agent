@@ -23150,6 +23150,8 @@
      "to",
      "agents",
      "reading",
+     "failed",
+     "unread",
      "total",
      "days",
      "models",
@@ -23201,7 +23203,23 @@
         "type": "null"
        }
       ],
-      "description": "Null once everything is read. Until then, the numbers grow"
+      "description": "Null once everything is read, or as much as could be. Until then, the numbers grow"
+     },
+     "failed": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "claude",
+        "codex"
+       ]
+      },
+      "description": "Of whom something could not be read or written down. Their numbers are missing or wrong until a later request succeeds"
+     },
+     "unread": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Records that could not be read, and so are not included"
      },
      "total": {
       "type": "object",

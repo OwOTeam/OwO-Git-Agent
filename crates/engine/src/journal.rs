@@ -1,6 +1,7 @@
 //! Files with one line for each thing that happened, one file per month.
 //! Adding a line is cheap, and only the months that are asked for are read.
 
+use std::collections::BTreeSet;
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::PathBuf;
 
@@ -47,6 +48,24 @@ impl Journal {
             line.insert(0, b'\n');
         }
         Ok(file.write_all(&line)?)
+    }
+
+    /// Waits until the months of these moments are on the disk for good. Without
+    /// it, a power cut can take what was added in the last seconds.
+    pub fn sync(&self, moments: &[i64]) -> Result<()> {
+        let months: BTreeSet<String> = moments.iter().map(|at| month(*at)).collect();
+        for month in &months {
+            let file = self.folder.join(format!("{month}.jsonl"));
+            // Windows only does it for a file that may be written to.
+            let file = std::fs::OpenOptions::new().append(true).open(file)?;
+            file.sync_all()?;
+        }
+        // Their folder keeps the names of new files.
+        #[cfg(unix)]
+        if !months.is_empty() {
+            std::fs::File::open(&self.folder)?.sync_all()?;
+        }
+        Ok(())
     }
 
     /// Everything from one moment to another, oldest first. `at` tells when an

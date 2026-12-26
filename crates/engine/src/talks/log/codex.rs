@@ -257,11 +257,13 @@ impl Reader {
 /// What one answer used.
 pub(in crate::talks) fn spent(last: &Value) -> Spent {
     let count = |name: &str| last[name].as_u64().unwrap_or(0);
-    // The input includes what came from the cache.
+    // The input includes what came from the cache and what was written to it.
     let cached = count("cached_input_tokens");
+    let written = count("cache_write_input_tokens");
     Spent {
-        input: count("input_tokens").saturating_sub(cached),
+        input: count("input_tokens").saturating_sub(cached + written),
         cache_read: cached,
+        cache_short: written,
         output: count("output_tokens"),
         ..Spent::default()
     }

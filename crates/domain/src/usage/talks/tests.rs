@@ -167,10 +167,10 @@ fn a_price_that_is_not_known_is_not_nothing() {
         ("m2", "claude-new", false),
         ("m3", OPUS, true),
     ];
-    for (id, model, special) in models {
+    for (id, model, unpriced) in models {
         let held = Held {
             model: model.to_owned(),
-            special,
+            unpriced,
             ..held("a")
         };
         answers.add(portion(held, &[answer(id, THURSDAY, 1000)]));

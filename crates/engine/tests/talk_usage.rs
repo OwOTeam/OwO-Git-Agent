@@ -6,7 +6,8 @@ mod common;
 use std::path::Path;
 
 use common::used::{
-    DAY, Fixture, OPUS, WORDS, allow, codex_talk, fixture, line, midnight, open, text, through,
+    DAY, Fixture, OPUS, WORDS, allow, codex_speed, codex_talk, fixture, line, midnight, text,
+    through,
 };
 use owo_git_domain::board::Agent;
 use owo_git_domain::time::rfc3339;
@@ -54,8 +55,15 @@ async fn an_answer_in_several_records_counts_once() {
         (Agent::Claude, Program::Desktop, 4000),
     ];
     assert_eq!(programs, expected);
+    keeps_no_words(&it, "claude");
+}
+
+/// Also not in what is written down when the program ends.
+fn keeps_no_words(it: &Fixture, agent: &str) {
+    it.workspace.stop_counting_talks();
+    assert!(it.data().join(agent).join("read.json").exists());
     let kept = it.kept();
-    assert!(!kept.is_empty() && !kept.contains(WORDS), "{kept}");
+    assert!(!kept.contains(WORDS), "{kept}");
 }
 
 #[tokio::test]
@@ -80,11 +88,7 @@ async fn a_task_of_this_program_does_not_count_twice() {
 
     // The task is deleted. What it used stays in the ledger.
     std::fs::remove_file(task).unwrap();
-    let again = Fixture {
-        workspace: open(&it.home),
-        ..it
-    };
-    assert_eq!(again.sums().await, (2, 40));
+    assert_eq!(it.again().sums().await, (2, 40));
 }
 
 #[tokio::test]
@@ -107,10 +111,7 @@ async fn reads_on_where_it_stopped() {
     assert_eq!(changed.len(), whole.len());
     let next = text(&[line("m4", at + 3, 8)]);
     std::fs::write(&file, format!("{changed}{half}\n{next}")).unwrap();
-    let it = Fixture {
-        workspace: open(&it.home),
-        ..it
-    };
+    let it = it.again();
     assert_eq!(it.sums().await, (4, 15));
 
     // Something else under the same name. What was used before stays used.
@@ -129,10 +130,7 @@ async fn nothing_is_written_down_twice() {
     assert_eq!(it.sums().await, (2, 3));
     let kept = it.kept();
     // The program ended before it wrote down how far it was.
-    let it = Fixture {
-        workspace: open(&it.home),
-        ..it
-    };
+    let it = it.again();
     assert_eq!(it.sums().await, (2, 3));
     assert_eq!(it.kept(), kept);
 }
@@ -240,10 +238,7 @@ async fn a_work_tree_that_is_gone_still_belongs_to_its_project() {
     let expected = [(String::new(), 2), (it.id.clone(), 1)];
     assert_eq!(outputs(it.week().await), expected);
     it.repo.git(&["worktree", "remove", path]);
-    let it = Fixture {
-        workspace: open(&it.home),
-        ..it
-    };
+    let it = it.again();
     assert_eq!(outputs(it.week().await), expected);
 }
 
@@ -276,5 +271,54 @@ async fn codex_counts_as_well() {
         .map(|item| (item.program, item.sum.output))
         .collect();
     assert_eq!(programs, [(Program::Terminal, 4), (Program::Desktop, 4)]);
-    assert!(view.total.cost > 0 && view.total.unpriced == 0);
+    keeps_no_words(&it, "codex");
+}
+
+#[tokio::test]
+async fn codex_has_a_price_only_at_a_known_speed() {
+    let it = fixture().await;
+    // Nobody says at which speed: the model can have one of its own.
+    let mut lines = codex_talk("a", None, &[(10, 1)]);
+    // Of another conversation, which says nothing about this one.
+    lines.insert(2, codex_speed("b", Some("default")));
+    it.codex("a", &lines);
+    let total = it.week().await.total;
+    assert_eq!((total.requests, total.cost, total.unpriced), (1, 0, 1));
+
+    let speeds = [(None, "a"), (Some("default"), "b"), (Some("priority"), "c")];
+    for (speed, talk) in speeds {
+        let mut lines = codex_talk(talk, None, &[(10, 1)]);
+        lines.insert(2, codex_speed(talk, speed));
+        it.codex(talk, &lines);
+    }
+    let total = it.week().await.total;
+    assert_eq!((total.requests, total.unpriced), (3, 2));
+    assert_eq!(total.cost, 10 * 5000 + 30_000);
+}
+
+#[tokio::test]
+async fn codex_can_report_without_an_answer() {
+    let it = fixture().await;
+    let mut lines = codex_talk("a", None, &[(100, 5)]);
+    // Only how full the conversation is, such as after it was summed up.
+    let full = json!({ "input_tokens": 0, "output_tokens": 0, "total_tokens": 900 });
+    let info = json!({ "total_token_usage": full, "last_token_usage": full });
+    let told = json!({ "type": "token_count", "info": info });
+    lines.insert(
+        2,
+        json!({ "timestamp": rfc3339(midnight()), "type": "event_msg", "payload": told }),
+    );
+    // Written to the cache, which is a part of what was sent.
+    let answers = lines.iter_mut();
+    for line in
+        answers.filter(|line| line["payload"]["info"]["last_token_usage"]["input_tokens"] == 100)
+    {
+        let last = &mut line["payload"]["info"]["last_token_usage"];
+        last["cached_input_tokens"] = json!(60);
+        last["cache_write_input_tokens"] = json!(10);
+    }
+    it.codex("a", &lines);
+    let total = it.week().await.total;
+    assert_eq!((total.requests, total.output), (1, 5));
+    assert_eq!((total.input, total.cached), (100, 60));
 }

@@ -113,6 +113,11 @@ impl Fixture {
     /// Once everything is read. What was read a moment ago is not read again.
     pub async fn told(&self, span: Span, offset: i64) -> TalkUsageView {
         tokio::time::sleep(Duration::from_millis(1100)).await;
+        self.told_soon(span, offset).await
+    }
+
+    /// The same, but also right after another look.
+    pub async fn told_soon(&self, span: Span, offset: i64) -> TalkUsageView {
         for _ in 0..500 {
             let view = self.workspace.talk_usage(span.clone(), offset);
             let view = view.await.unwrap();
@@ -144,6 +149,14 @@ impl Fixture {
         file
     }
 
+    /// The next process. Whatever this one only knew in memory is gone.
+    pub fn again(self) -> Self {
+        Fixture {
+            workspace: open(&self.home),
+            ..self
+        }
+    }
+
     /// Everything that is kept of the numbers, as text.
     pub fn kept(&self) -> String {
         let mut all = String::new();
@@ -165,7 +178,8 @@ impl Fixture {
 /// there and came back, and what that is together.
 pub fn codex_talk(talk: &str, meta: Option<Value>, answers: &[(u64, u64)]) -> Vec<Value> {
     let event = |kind: &str, payload: Value| json!({ "timestamp": rfc3339(midnight()), "type": kind, "payload": payload });
-    let mut own = json!({ "id": talk, "cwd": "/p", "source": "cli", "originator": "codex_cli_rs" });
+    let mut own = json!({ "id": talk, "cwd": "/p", "source": "cli", "originator": "codex_cli_rs",
+        "base_instructions": { "text": WORDS } });
     if let Some(Value::Object(meta)) = meta {
         for (name, value) in meta {
             own[name] = value;
@@ -174,6 +188,10 @@ pub fn codex_talk(talk: &str, meta: Option<Value>, answers: &[(u64, u64)]) -> Ve
     let mut lines = vec![
         event("session_meta", own),
         event("turn_context", json!({ "cwd": "/p", "model": "gpt-5.5" })),
+        event(
+            "response_item",
+            json!({ "type": "message", "role": "user", "content": [{ "type": "input_text", "text": WORDS }] }),
+        ),
     ];
     let mut sum = (0, 0);
     for (sent, back) in answers {
@@ -186,4 +204,14 @@ pub fn codex_talk(talk: &str, meta: Option<Value>, answers: &[(u64, u64)]) -> Ve
         lines.extend([told.clone(), told]);
     }
     lines
+}
+
+/// What Codex writes when somebody changes a setting of a conversation.
+pub fn codex_speed(talk: &str, speed: Option<&str>) -> Value {
+    let mut settings = json!({ "model": "gpt-5.5" });
+    if let Some(speed) = speed {
+        settings["service_tier"] = json!(speed);
+    }
+    json!({ "timestamp": rfc3339(midnight()), "type": "event_msg", "payload": {
+        "type": "thread_settings_applied", "thread_id": talk, "thread_settings": settings } })
 }

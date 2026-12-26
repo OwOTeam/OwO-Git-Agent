@@ -101,4 +101,14 @@ fn counts_every_answer_once() {
         .map(|spent| (spent.input, spent.cache_read, spent.output))
         .collect();
     assert_eq!(numbers, [(6, 4, 1), (4, 16, 2)]);
+    let mut written = usage(100, 60, 5);
+    written["cache_write_input_tokens"] = json!(10);
+    let expected = Spent {
+        input: 30,
+        cache_read: 60,
+        cache_short: 10,
+        output: 5,
+        ..Spent::default()
+    };
+    assert_eq!(super::spent(&written), expected);
 }

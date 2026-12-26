@@ -37,6 +37,8 @@ pub(super) struct Shelf {
     places: Places,
     /// Bytes that were read since the places were written down.
     unsaved: u64,
+    /// Moments of portions that may not have reached the disk yet.
+    unsynced: Vec<i64>,
 }
 
 impl Shelf {
@@ -45,7 +47,10 @@ impl Shelf {
         let journal = Journal::new(folder.clone());
         journal.forget_before(since);
         let mut answers = Answers::default();
+        // The program before this one may have ended before it was sure.
+        let mut unsynced = Vec::new();
         for portion in journal.between(0, FAR, |portion: &Portion| portion.at)? {
+            unsynced.push(portion.at);
             answers.add(portion);
         }
         let places = std::fs::read(folder.join("read.json")).unwrap_or_default();
@@ -62,6 +67,7 @@ impl Shelf {
             journal,
             answers,
             unsaved: 0,
+            unsynced,
         })
     }
 
@@ -75,7 +81,9 @@ impl Shelf {
         all.retain(|record, _| records.contains(&**record));
     }
 
-    /// Numbers first: whoever reads a record twice only wastes time.
+    /// Numbers first: whoever reads a record twice only wastes time. After an
+    /// error, this shelf knows answers that are not on the disk, and would never
+    /// write them down. So it has to be opened again.
     pub fn keep(
         &mut self,
         record: String,
@@ -85,6 +93,7 @@ impl Shelf {
     ) -> Result<()> {
         for portion in portions {
             if let Some(news) = self.answers.add(portion) {
+                self.unsynced.push(news.at);
                 self.journal.add(news.at, &news)?;
             }
         }
@@ -100,9 +109,38 @@ impl Shelf {
         if self.unsaved == 0 {
             return Ok(());
         }
+        // A place that outlives its numbers would hide them for ever.
+        self.journal.sync(&self.unsynced)?;
+        self.unsynced.clear();
         let text = serde_json::to_vec(&self.places).map_err(std::io::Error::from)?;
         write_private(&self.folder.join("read.json"), &text)?;
         self.unsaved = 0;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use owo_git_domain::usage::talks::{Answer, Held};
+
+    use super::*;
+
+    #[test]
+    fn a_place_never_outlives_its_numbers() {
+        let folder = tempfile::tempdir().unwrap();
+        let mut shelf = Shelf::open(folder.path().to_owned(), 0).unwrap();
+        let portion = Portion {
+            at: 5,
+            held: Held::default(),
+            answers: vec![Answer(1, 5, [1; 5])],
+        };
+        let counted = Counted::default();
+        shelf
+            .keep("a".to_owned(), vec![portion], counted, 1)
+            .unwrap();
+        // The numbers are gone before anybody was sure of them.
+        std::fs::remove_file(folder.path().join("1970-01.jsonl")).unwrap();
+        assert!(shelf.save().is_err());
+        assert!(!folder.path().join("read.json").exists());
     }
 }

@@ -49,6 +49,8 @@ struct State {
     model: String,
     /// An answer was counted, so that beginning is over.
     is_under_way: bool,
+    /// Somebody has chosen the usual speed, which is the one with a price.
+    is_usual: bool,
 }
 
 /// One file with a conversation, or with what a helper did.
@@ -67,19 +69,29 @@ type Same = (String, Held);
 struct Found(BTreeMap<Same, BTreeMap<u64, Answer>>);
 
 impl Library {
-    /// All records of an agent, the latest first.
-    pub(crate) fn all_records(&self, agent: Agent) -> Vec<File> {
-        let mut entries = match agent {
-            Agent::Claude => self.places.claude.as_deref().map(of_claude),
-            Agent::Codex => self.places.codex.as_deref().map(super::codex::files),
+    /// All records of an agent, the latest first. It is an error if there are
+    /// some that cannot be listed.
+    pub(crate) fn all_records(&self, agent: Agent) -> io::Result<Vec<File>> {
+        type List = fn(&Path) -> Vec<Entry>;
+        let (root, folder, list): (_, _, List) = match agent {
+            Agent::Claude => (&self.places.claude, "projects", of_claude),
+            Agent::Codex => (&self.places.codex, "sessions", super::codex::files),
+        };
+        let Some(root) = root.as_deref() else {
+            return Ok(Vec::new());
+        };
+        if let Err(error) = std::fs::read_dir(root.join(folder))
+            && error.kind() != io::ErrorKind::NotFound
+        {
+            return Err(error);
         }
-        .unwrap_or_default();
+        let mut entries = list(root);
         entries.sort_by_key(|entry| std::cmp::Reverse(entry.changed));
         let named = entries.into_iter().map(|entry| File {
             key: fingerprint(entry.path.to_string_lossy().as_bytes()),
             entry,
         });
-        named.collect()
+        Ok(named.collect())
     }
 }
 
@@ -186,6 +198,11 @@ impl File {
 impl Found {
     fn add(&mut self, held: Held, id: &str, at: &str, spent: &Spent) {
         let Some(when) = seconds(at) else { return };
+        // Not an answer. Codex, for example, also reports how full a
+        // conversation is, and then only a sum is above zero.
+        if *spent == Spent::default() {
+            return;
+        }
         let answer = Answer::new(id, when, spent);
         // The first seven letters are the month, in UTC like the files.
         let month = at.get(..7).unwrap_or_default().to_owned();
@@ -279,7 +296,7 @@ impl State {
             project: None,
             program: Program::of_claude(line.entrypoint.as_deref().unwrap_or_default()),
             model,
-            special: !(usual("speed") && usual("service_tier")),
+            unpriced: !(usual("speed") && usual("service_tier")),
         };
         // A copied line can keep the name of the conversation it comes from.
         // Either of them can be one of our tasks.
@@ -294,7 +311,12 @@ impl State {
     }
 
     fn codex(&mut self, line: &str, found: &mut Found) {
-        let signs = ["\"session_meta\"", "\"turn_context\"", "\"token_count\""];
+        let signs = [
+            "\"session_meta\"",
+            "\"turn_context\"",
+            "\"token_count\"",
+            "\"thread_settings_applied\"",
+        ];
         if !signs.iter().any(|sign| line.contains(sign)) {
             return;
         }
@@ -309,10 +331,22 @@ impl State {
                 let model = payload["model"].as_str().unwrap_or_default();
                 self.model = model.to_owned();
             }
-            _ if payload["type"].as_str() == Some("token_count") => {
-                self.answered(&payload["info"], at, found);
-            }
-            _ => {}
+            _ => match payload["type"].as_str().unwrap_or_default() {
+                "token_count" => self.answered(&payload["info"], at, found),
+                "thread_settings_applied" => self.settled(payload),
+                _ => {}
+            },
+        }
+    }
+
+    /// The only line that names the speed, and it is only written when somebody
+    /// changes a setting (`thread_settings.rs` of Codex, 2026-12-26). Without a
+    /// name, the model can have another speed of its own.
+    fn settled(&mut self, payload: &Value) {
+        let whose = payload["thread_id"].as_str().unwrap_or(&self.source);
+        if whose == self.talk {
+            let speed = &payload["thread_settings"]["service_tier"];
+            self.is_usual = speed.as_str() == Some("default");
         }
     }
 
@@ -346,7 +380,8 @@ impl State {
         if !total.is_object() || self.talk.is_empty() {
             return;
         }
-        self.is_under_way = true;
+        let spent = codex::spent(&info["last_token_usage"]);
+        self.is_under_way |= spent != Spent::default();
         let sum = |name: &str| total[name].as_u64().unwrap_or(0);
         let (sent, cached) = (sum("input_tokens"), sum("cached_input_tokens"));
         let id = format!("{}\n{sent}:{cached}:{}", self.source, sum("output_tokens"));
@@ -358,8 +393,8 @@ impl State {
             project: None,
             program: self.program,
             model: self.model.clone(),
-            special: false,
+            unpriced: !self.is_usual,
         };
-        found.add(held, &id, at, &codex::spent(&info["last_token_usage"]));
+        found.add(held, &id, at, &spent);
     }
 }

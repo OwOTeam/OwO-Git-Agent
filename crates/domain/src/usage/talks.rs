@@ -77,9 +77,10 @@ pub struct Held {
     #[serde(default)]
     pub program: Program,
     pub model: String,
-    /// Faster or cheaper than usual, at a price that is not in the list.
+    /// The price in the list does not hold: it was answered faster or cheaper
+    /// than usual, or nobody says whether it was.
     #[serde(default, skip_serializing_if = "is_false")]
-    pub special: bool,
+    pub unpriced: bool,
     /// The project of that folder when it was read. A work tree can be gone
     /// later, and then nothing else says to whom it belonged. It stands last,
     /// because it says nothing about which conversation this is.
@@ -183,6 +184,11 @@ impl Answers {
         self.known.is_empty()
     }
 
+    /// Where the conversations were begun, each folder once.
+    pub fn folders(&self) -> BTreeSet<&str> {
+        self.held.iter().map(|held| &*held.folder).collect()
+    }
+
     /// Returns what was not known yet, which is all that has to be written down.
     pub fn add(&mut self, mut portion: Portion) -> Option<Portion> {
         let (place, has_learned) = self.place(&portion.held);
@@ -257,7 +263,7 @@ impl Answers {
                 estimated: false,
             };
             let cost = spent.cost(wanted.agent, &held.model, at);
-            let cost = cost.filter(|_| !held.special);
+            let cost = cost.filter(|_| !held.unpriced);
             let tokens = Tokens {
                 input,
                 cached: cache_read,
@@ -282,9 +288,9 @@ impl Answers {
 
     /// Where the ledger has what was used: in conversations of tasks, and of
     /// helpers that they have sent out. Somebody can go on with such a
-    /// conversation in a terminal. The next turn of the task may bring that into
-    /// the ledger, so the whole conversation is left to it: missing is better
-    /// than counted twice.
+    /// conversation in a terminal. The next turn of the task reports the sum of
+    /// the whole conversation, that part included (ADR-0065). So all of it is
+    /// left to the ledger, and is missing until then.
     fn ours(&self, tasks: &BTreeSet<String>) -> Vec<bool> {
         let helps = self.held.iter();
         let helps = helps.filter_map(|held| Some((&held.talk, held.helps.as_ref()?)));

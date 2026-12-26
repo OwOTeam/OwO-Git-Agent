@@ -138,7 +138,9 @@ impl Workspace {
             match &event {
                 Event::Used(used) => self.ledger.task(agent, project, used),
                 // What it uses is in the ledger, and must not count twice.
-                Event::Known(talk) => self.talk_usage.know(vec![talk.clone()]),
+                Event::Known(talk) => {
+                    self.talk_usage.know(vec![talk.clone()]);
+                }
                 Event::Limits { windows, credits } => {
                     self.see_plan(agent, windows, credits.as_ref())
                 }
