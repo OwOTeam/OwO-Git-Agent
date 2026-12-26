@@ -67,9 +67,9 @@
   /* 工位：要你处理的编号，结果的浅底，六个座位的颜色。跳过偏橙的 --lane-2，它会和“要你处理”混淆 */
   --p-alarm-strong:var(--alarm); --p-on-alarm:var(--on-alarm); --p-alarm-soft:var(--alarm-soft); --p-good-soft:var(--good-soft); --p-good-ink:var(--good-ink);
   --p-seat-1:var(--lane-1); --p-seat-2:var(--lane-3); --p-seat-3:var(--lane-5); --p-seat-4:var(--lane-4); --p-seat-5:var(--p-kind-history); --p-seat-6:var(--lane-0);
-  /* 工位的立体版：地板、底座、桌面、侧面、身子、面罩、眼睛、箱子和盖子、地上的线、灯光、影子、墙、地毯、叶子 */
+  /* 工位的立体版：地板、底座、桌面、侧面、身子、面罩、眼睛、箱子和盖子、地上的线、灯光、窗、影子、墙、地毯、叶子 */
   --m-floor:color-mix(in srgb,var(--group) 55%,var(--fill)); --m-mat:var(--card); --m-desk:var(--card); --m-side:var(--fill); --m-body:var(--card); --m-visor:color-mix(in srgb,var(--ink) 86%,var(--act)); --m-eye:var(--card); --m-pupil:var(--m-visor);
-  --m-lid:color-mix(in srgb,var(--strong) 34%,var(--card)); --m-line:var(--strong); --m-lamp:var(--act-soft); --m-shade:#0c1220; --m-wall:color-mix(in srgb,var(--group) 40%,var(--card)); --m-carpet:color-mix(in srgb,var(--group) 45%,var(--card)); --m-leaf:color-mix(in srgb,var(--good) 26%,var(--strong));
+  --m-lid:color-mix(in srgb,var(--strong) 34%,var(--card)); --m-line:var(--strong); --m-lamp:var(--act-soft); --m-pane:var(--act-soft); --m-shade:#0c1220; --m-wall:color-mix(in srgb,var(--group) 40%,var(--card)); --m-carpet:color-mix(in srgb,var(--group) 45%,var(--card)); --m-leaf:color-mix(in srgb,var(--good) 26%,var(--strong));
   color-scheme:light;
 }
 :root[data-theme=dark] {
@@ -87,7 +87,7 @@
   --lane-0:#a9b2c3; --lane-1:#7fabe8; --lane-2:#d3a26b; --lane-3:#76bfa3; --lane-4:#cf9bc0; --lane-5:#aaa7e2;
   --p-kind-tracked:#9cc2f5; --p-kind-history:#6690d0; --p-kind-ignored:#e0a765; --p-kind-new:#cfd2dc; --p-heat-high:#b4d4fc;
   --p-weight-1:#f0cb45; --p-weight-2-soft:#4f3a27; --p-weight-2-ink:#ffb77d;
-  --m-floor:color-mix(in srgb,var(--bg) 55%,var(--card)); --m-desk:var(--fill); --m-side:var(--card); --m-body:color-mix(in srgb,var(--ink) 74%,var(--card)); --m-visor:var(--group); --m-eye:var(--act-ink); --m-pupil:var(--group); --m-lid:var(--knob); --m-lamp:var(--act-ink); --m-wall:color-mix(in srgb,var(--card) 80%,var(--fill)); --m-carpet:color-mix(in srgb,var(--card) 82%,var(--fill)); --m-leaf:color-mix(in srgb,var(--good) 22%,var(--knob));
+  --m-floor:color-mix(in srgb,var(--bg) 55%,var(--card)); --m-desk:var(--fill); --m-side:var(--card); --m-body:color-mix(in srgb,var(--ink) 74%,var(--card)); --m-visor:var(--group); --m-eye:var(--act-ink); --m-pupil:var(--group); --m-lid:var(--knob); --m-lamp:var(--act-ink); --m-pane:color-mix(in srgb,var(--act-ink) 30%,var(--card)); --m-wall:color-mix(in srgb,var(--card) 80%,var(--fill)); --m-carpet:color-mix(in srgb,var(--card) 82%,var(--fill)); --m-leaf:color-mix(in srgb,var(--good) 22%,var(--knob));
   --src:#c3c8d4; --src-soft:#2f323b; --calc:#b9cae3; --calc-soft:#333d4f; --inf:#efd27c; --inf-soft:#403c33;
   --hover:rgb(255 255 255/.07); --press:rgb(255 255 255/.13); --veil:rgb(8 10 16/.36);
   /* brightness 把背后的亮色压暗，白字才看得清 */

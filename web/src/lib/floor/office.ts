@@ -143,7 +143,7 @@ export function officeOf({ teams, closed, alone, shape }: Wish): Office {
     const desks = places.slice(closed.length, closed.length + atWall);
     open = {
       id: 'open',
-      ...{ x: 0, z: back + 2.7, half, back, front: back + WALL, lead: null, pile: { x: 0, z: 0 } },
+      ...{ x: 0, z: back + 2.7, half, back, front: back + WALL + 0.8, lead: null, pile: { x: 0, z: 0 } },
       seats: desks.map(({ x, z }, at) => ({ x, z, turn: 0, guest: null, line: null, key: `open/${at}` })),
     };
     desks.forEach(({ x, z }, at) => {

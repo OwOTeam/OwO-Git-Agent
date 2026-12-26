@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest';
 import type { Desk, DeskSpell, DeskState } from '../src/api/desks';
 import { ANGLE, eyeOf, fitted, HOME, lookedAt, onScreen, turned, zoomed } from '../src/lib/floor/camera';
 import { capacity, officeOf, type Office, type Wish } from '../src/lib/floor/office';
+import { areaPlate, covered, deskPlate, placePlates, roomPlate, seenOf, type Box } from '../src/lib/floor/plates';
 import { openTeams, isAwake, type Team } from '../src/lib/floor/teams';
 import { ahead, apart, walking, wayBetween } from '../src/lib/floor/ways';
+import { makeLens } from '../src/features/desks/solid/lens';
 import { lookAt } from '../src/lib/desks';
 import { seated } from '../src/lib/seats';
 
@@ -164,5 +166,50 @@ describe('areas for teams', () => {
   it('gives fewer seats where there is less room', () => {
     const members = ['a', 'b', 'c'].map((id, at) => desk(id, NOW - at, at === 2 ? 'working' : 'done'));
     expect(seated([], members, (who) => lookAt(who, [], NOW), 2).toSorted()).toEqual(['a', 'c']);
+  });
+});
+
+describe('names in the whole office', () => {
+  const NARROW = { width: 812, height: 440 };
+  const USUAL = { width: 1032, height: 440 };
+  const TALL = { width: 1052, height: 480 };
+  const WIDE = { width: 1592, height: 660 };
+  /** One line from afar, and two where there is room. */
+  const [ONE, TWO] = [{ width: 172, height: 30 }, { width: 212, height: 47 }];
+  const cases = [
+    ['one team', wish([6]), USUAL, TWO],
+    ['one team and one who works alone', wish([6], 1), USUAL, TWO],
+    ['one team and one who works alone, wide', wish([6], 1), WIDE, TWO],
+    ['one team and one who works alone, narrow', wish([6], 1), NARROW, ONE],
+    ['two teams', wish([6, 4], 1), TALL, ONE],
+    ['three teams', wish([1, 2, 6], 2, 1), TALL, ONE],
+    ['three teams, wide', wish([1, 2, 6], 2, 1), WIDE, ONE],
+    ['four teams', wish([6, 4, 5, 3], 0, 1), WIDE, ONE],
+  ] as const;
+
+  it.each(cases)('cover neither each other nor a face: %s', (_, one, size, name) => {
+    const office = officeOf({ ...one, shape: size.width / size.height });
+    const lens = makeLens();
+    lens.fit(office, size, 56);
+    const { sight } = lens;
+    const all = [...office.areas, ...(office.open ? [office.open] : [])];
+    const chairs = chairsOf(office);
+    const signs = one.teams.length > 1 ? all : office.open ? [office.open] : [];
+    const plates = [
+      ...chairs.map((chair) => deskPlate(sight, chair.key, chair, 'claude', name)),
+      ...signs.map((area) => areaPlate(sight, area.id, area, { width: 150, height: 30 })),
+      ...office.rooms.map((room) => roomPlate(sight, room.id, room, { width: 240, height: 30 })),
+    ];
+    const seen = chairs.map((chair) => seenOf(sight, chair, 'claude'));
+    const taken: Box[] = [{ left: 4, top: size.height - 80, right: 130, bottom: size.height - 8 }, { left: size.width - 190, top: size.height - 44, right: size.width - 4, bottom: size.height - 8 }];
+    const placed = placePlates(plates, seen, size, taken, new Map());
+    const boxes = plates.map(({ id, width, height }) => {
+      const { left, top } = placed.get(id)!;
+      return { id, box: { left, top, right: left + width, bottom: top + height } };
+    });
+    const clashes = boxes.flatMap(({ id, box }, at) => boxes.slice(at + 1).filter((other) => covered(box, other.box) > 0).map((other) => `${id} on ${other.id}`));
+    expect(clashes).toEqual([]);
+    const hidden = seen.flatMap(({ face }, at) => boxes.filter(({ box }) => covered(face, box) > 0.35).map(({ id }) => `${id} on the face of ${chairs[at]!.key}`));
+    expect(hidden).toEqual([]);
   });
 });

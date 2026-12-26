@@ -1,7 +1,7 @@
 import { Object3D, Scene } from 'three';
 import { isMoving } from '../../../lib/appearance';
 import { isGoingOn } from '../../../lib/desks';
-import type { Roads } from '../../../lib/floor/comings';
+import { SETTLE, WALK_IN, type Roads } from '../../../lib/floor/comings';
 import { isUnderWay, movesAt, movesOf, walkOf, type Arrival, type Move } from '../../../lib/floor/moves';
 import { officeOf, type Office } from '../../../lib/floor/office';
 import { areaPlate, deskPlate, isInView, roomPlate, seenOf, targetOf, type Plate, type Seen, type Target } from '../../../lib/floor/plates';
@@ -118,8 +118,10 @@ export function makeStage(view: HTMLElement, layer: HTMLElement, findMark: FindM
     const beat: Beat = { isLive, time: isMoving() && isLive && !clockwork.isRested() ? time : null, rate, around: from.around, bench: office.bench };
     hall.lower(from.around);
 
-    const all = moves(cast);
     const { all: present, grown, hasChanged } = roster.present();
+    // Whoever has just been given work comes in with it. Before, there is nobody to throw a letter to.
+    const newcomers = new Set(present.filter(({ times }) => times.since < WALK_IN + SETTLE).map(({ one }) => one.id));
+    const all = moves(cast).filter(({ kind, who }) => kind !== 'letter' || !newcomers.has(who));
     let hasMoved = isFirst || hasChanged || all.length > 0;
     // A moment of the past that stands still needs one picture, whatever is on its way in it.
     let isBusy = isTurning || (isLive && all.length > 0);

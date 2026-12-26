@@ -142,7 +142,7 @@ export default function Solid({ state, words, isMoving, onGiveUp }: Props) {
   };
   return (
     <>
-      <section className="solid" data-parts={Math.min(3, parts)} data-near={area !== null || parts < 2 || undefined}>
+      <section className="solid" data-parts={Math.min(3, parts)} data-near={area !== null ? 'area' : crews.length < 2 ? 'all' : undefined}>
         <div ref={box} className="solid__view" role="application" tabIndex={0} aria-label={t('desks.office')} aria-describedby="solid-keys" />
         <div ref={layer} className="solid__names">
           {crews.map(({ lead, others: rest }) =>

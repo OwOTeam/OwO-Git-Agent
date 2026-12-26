@@ -89,12 +89,12 @@ export function deskPlate(sight: Sight, id: string, desk: Place, agent: string, 
   };
 }
 
-/** The name of an area, at its front edge: left, right or in the middle. */
+/** The name of an area, before its front edge, where nobody sits: left, right or in the middle. Else just behind the edge. */
 export function areaPlate(sight: Sight, id: string, { x, half, front }: { x: number; half: number; front: number }, { width, height }: Size): Plate {
   const edge = (side: number) => see(sight, { x: x + side, y: 0, z: front - 0.4 });
   const [left, middle, right] = [edge(-half + 0.7), edge(0), edge(half - 0.7)];
   const near = Math.max(left.y, right.y);
-  return { id, width, height, near: near + 1000, wishes: [[left.x, left.y - height], [right.x - width, right.y - height], [middle.x - width / 2, middle.y - height], [left.x, left.y + GAP]] };
+  return { id, width, height, near: near + 1000, wishes: [[left.x, left.y], [right.x - width, right.y], [middle.x - width / 2, middle.y], [left.x, left.y - height], [right.x - width, right.y - height]] };
 }
 
 /** The name on a room of a team that rests. */
@@ -144,7 +144,7 @@ export function placePlates(plates: Plate[], seen: Seen[], room: Size, taken: Bo
       }
       const moved = Math.abs(spot[0] - wish[0]) + Math.abs(spot[1] - wish[1]);
       // A little of a name hidden is as bad as much of it.
-      return (names > 0 ? 60 + names * 200 : 0) + (faces > 0.05 ? 25 + faces * 80 : 0) + over * 200 + signs * 6 + moved * 0.12 + DISTANCES[choice]! - (before.get(plate.id) === choice ? STAY : 0);
+      return (names > 0 ? 60 + names * 200 : 0) + (faces > 0.05 ? 25 + faces * 80 : 0) + over * 200 + signs * 14 + moved * 0.12 + DISTANCES[choice]! - (before.get(plate.id) === choice ? STAY : 0);
     };
     const costs = plate.wishes.map(cost);
     const choice = costs.indexOf(Math.min(...costs));

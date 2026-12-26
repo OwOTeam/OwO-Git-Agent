@@ -6,6 +6,7 @@ import {
   DynamicDrawUsage,
   InstancedMesh,
   MeshBasicMaterial,
+  MeshLambertMaterial,
   MeshStandardMaterial,
   Object3D,
   PlaneGeometry,
@@ -18,7 +19,7 @@ import {
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { drawGlow, drawMark, drawWords, MARK_SIZE, type FindMark, type Paint, type Tone } from './paint';
 
-/** `matte` and `smooth` lie in the light. `plain` shines by itself. */
+/** `matte` and `smooth` lie in the light, and `smooth` shines a little. `plain` has a light of its own. */
 export type Finish = 'matte' | 'smooth' | 'plain';
 
 interface Batch {
@@ -59,7 +60,10 @@ export function makeStock(scene: Object3D, paint: Paint, findMark: FindMark) {
     return one;
   };
   const finish = (name: Finish) =>
-    once(materials, name, () => (name === 'plain' ? new MeshBasicMaterial({ toneMapped: false }) : new MeshStandardMaterial({ roughness: name === 'matte' ? 0.82 : 0.5 })));
+    once(materials, name, () => {
+      if (name === 'plain') return new MeshBasicMaterial({ toneMapped: false });
+      return name === 'matte' ? new MeshLambertMaterial() : new MeshStandardMaterial({ roughness: 0.5 });
+    });
 
   const piece = (name: string, shape: () => BufferGeometry, material: string, of: () => Material, colour: string, casts = false): Piece => {
     const batch = once(batches, `${name} ${material} ${casts}`, () => ({ shape: once(shapes, name, shape), of: of(), casts, mesh: null, count: 0 }));
@@ -77,7 +81,7 @@ export function makeStock(scene: Object3D, paint: Paint, findMark: FindMark) {
       const mesh = new InstancedMesh(batch.shape, batch.of, old ? old.instanceMatrix.count * 2 : 16);
       mesh.instanceMatrix.setUsage(DynamicDrawUsage);
       mesh.castShadow = batch.casts;
-      mesh.receiveShadow = batch.of instanceof MeshStandardMaterial;
+      mesh.receiveShadow = !(batch.of instanceof MeshBasicMaterial);
       mesh.frustumCulled = false;
       if (old) {
         mesh.instanceMatrix.array.set(old.instanceMatrix.array);

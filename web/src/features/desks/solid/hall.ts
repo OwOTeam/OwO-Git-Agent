@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Mesh, MeshBasicMaterial, Object3D } from 'three';
+import { BufferAttribute, BufferGeometry, ExtrudeGeometry, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, Shape, SphereGeometry } from 'three';
 import type { Area, Office } from '../../../lib/floor/office';
 import { along, type Curve, type Point } from '../../../lib/floor/ways';
 import { lay, put, type Stock } from './stock';
@@ -14,26 +14,31 @@ const MAT = 'var(--m-mat)';
 export const WALL_HIGH = 1.9;
 const WALL_SIDE = 1.2;
 const DOOR = 1.9;
+const WINDOW = 3;
+/** Windows are where nothing else is at the wall. At most so many. */
+const WINDOWS = 3;
 
-/** A plate with round corners, with its upper side at the origin. */
-function slab(stock: Stock, wide: number, deep: number, thick: number, round: number, colour: string) {
-  const root = new Object3D();
-  put(root, stock.bar(wide - 2 * round, thick, deep, colour), 0, -thick / 2);
-  for (const side of [-1, 1]) {
-    put(root, stock.bar(round, thick, deep - 2 * round, colour), side * (wide / 2 - round / 2), -thick / 2);
-    for (const end of [-1, 1]) {
-      const corner = put(root, stock.rod(1.5, 0.3, colour), side * (wide / 2 - round), -thick / 2, end * (deep / 2 - round));
-      corner.scale.set(round / 1.5, thick / 0.3, round / 1.5);
-    }
-  }
-  return root;
+/** A plate with round corners, with its upper side at the origin. In one piece, or one would see the seams. */
+function slab(wide: number, deep: number, thick: number, round: number) {
+  const [x, y] = [wide / 2, deep / 2];
+  const edge = new Shape()
+    .moveTo(round - x, -y)
+    .lineTo(x - round, -y)
+    .absarc(x - round, round - y, round, -Math.PI / 2, 0, false)
+    .lineTo(x, y - round)
+    .absarc(x - round, y - round, round, 0, Math.PI / 2, false)
+    .lineTo(round - x, y)
+    .absarc(round - x, y - round, round, Math.PI / 2, Math.PI, false)
+    .lineTo(-x, round - y)
+    .absarc(round - x, round - y, round, Math.PI, 1.5 * Math.PI, false);
+  return new ExtrudeGeometry(edge, { depth: thick, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, -thick, 0);
 }
 
 function plant(stock: Stock, size: number) {
   const root = new Object3D();
   put(root, stock.rod(0.34, 0.5, LID, 'matte', true, 0.26), 0, 0.25);
   for (const at of [0, 1, 2, 3, 4]) {
-    const leaf = put(root, stock.ball(0.3, 'var(--m-leaf)', 'matte', true), Math.cos(at * 1.257) * 0.24, 0.92 + (at % 2) * 0.18, Math.sin(at * 1.257) * 0.24);
+    const leaf = put(root, stock.form('leaf', () => new SphereGeometry(0.3, 10, 7), 'var(--m-leaf)', 'matte', true), Math.cos(at * 1.257) * 0.24, 0.92 + (at % 2) * 0.18, Math.sin(at * 1.257) * 0.24);
     leaf.scale.set(0.62, 1.5, 0.62);
     leaf.rotation.set(Math.sin(at * 1.257) * 0.5, 0, -Math.cos(at * 1.257) * 0.5);
   }
@@ -83,40 +88,62 @@ export function makeHall(stock: Stock, scene: Object3D) {
   const paint = new MeshBasicMaterial({ toneMapped: false });
   // The same object as in the paint box, so it changes with the theme.
   paint.color = stock.tone('var(--m-line)').colour;
+  const ground = { floor: new MeshLambertMaterial(), carpet: new MeshLambertMaterial() };
+  ground.floor.color = stock.tone(FLOOR).colour;
+  ground.carpet.color = stock.tone('var(--m-carpet)').colour;
+  let slabs: Mesh[] = [];
   const lines = put(root, new Mesh(new BufferGeometry(), paint));
   lines.frustumCulled = false;
   let drawn = '';
 
-  function walls({ half, back, front, door, areas: all, empty }: Office) {
+  function lies(into: Object3D, kind: keyof typeof ground, shape: BufferGeometry, y: number, z: number) {
+    const mesh = put(into, new Mesh(shape, ground[kind]), 0, y, z);
+    mesh.receiveShadow = true;
+    slabs.push(mesh);
+  }
+
+  function walls({ half, back, front, door, areas: all, empty, rooms }: Office) {
     const wall = (from: number, to: number) => put(built, stock.bar(to - from, WALL_HIGH, 0.22, WALL, 'matte', true), (from + to) / 2, WALL_HIGH / 2, back - 0.1);
     wall(-half, door.x - DOOR / 2);
     wall(door.x + DOOR / 2, half);
     for (const side of [-1, 1]) put(built, stock.bar(0.12, WALL_HIGH + 0.12, 0.34, LID, 'matte'), door.x + side * (DOOR / 2 + 0.03), WALL_HIGH / 2, back - 0.1);
     put(built, stock.bar(DOOR + 0.18, 0.12, 0.34, LID, 'matte'), door.x, WALL_HIGH + 0.06, back - 0.1);
-    // It stands open, to the outside.
-    const leaf = put(built, stock.bar(DOOR - 0.1, WALL_HIGH - 0.06, 0.07, MAT, 'smooth'), door.x + DOOR / 2 - 0.12, WALL_HIGH / 2, back - 1);
-    leaf.rotation.y = 1.35;
+    // It stands open, folded back to the wall.
+    const leaf = put(built, new Object3D(), door.x - DOOR - 0.12, 0, back + 0.1);
+    put(leaf, stock.bar(DOOR - 0.1, WALL_HIGH - 0.06, 0.08, MAT, 'smooth'), 0, WALL_HIGH / 2);
+    put(leaf, stock.bar(0.1, 0.34, 0.1, SIDE, 'smooth'), 0.2 - DOOR / 2, 0.92, 0.06);
     lay(put(built, stock.bar(DOOR - 0.1, 0.9, 0.02, SIDE), door.x, 0.02, back + 0.55));
-    for (const at of [-0.62, -0.2]) window(at * half);
     sides = [-1, 1].map((side) => put(built, stock.bar(0.22, 1, front - back - 2.6, WALL, 'matte', true), side * (half - 0.05), 0, (front + back) / 2 - 1.3));
 
-    function window(x: number) {
-      put(built, stock.bar(3, 0.95, 0.1, LID), x, 1.2, back + 0.02);
-      for (const pane of [-1, 1]) put(built, stock.bar(1.32, 0.78, 0.04, 'var(--m-lamp)', 'plain'), x + pane * 0.71, 1.2, back + 0.07);
-    }
-    put(built, plant(stock, 1), -half + 0.95, 0, back + 0.9);
-    put(built, plant(stock, 0.85), door.x - DOOR / 2 - 0.8, 0, back + 0.62);
+    /** What is at the wall already: from the left to the right. */
+    const taken: [number, number][] = [[door.x - 1.6 * DOOR, door.x + 0.6 * DOOR]];
+    const stands = (thing: Object3D, x: number, z: number, wide: number) => {
+      put(built, thing, x, 0, back + z);
+      taken.push([x - wide / 2, x + wide / 2]);
+    };
+    for (const { x } of rooms) taken.push([x - 2, x + 2]);
+    const place = empty[0] ?? (all.length < 2 ? { x: -0.62 * half - 3.3, z: 0 } : null);
+    if (place) stands(shelf(stock), Math.max(place.x, -half + 3), 0.3, 2.6);
+    stands(plant(stock, 1), -half + 0.95, 0.9, 1);
+    stands(plant(stock, 0.85), door.x - 1.6 * DOOR - 0.5, 0.62, 0.9);
+    for (const { x } of empty.slice(1)) stands(plant(stock, 1.1), x, 1.2, 0.6);
     if (all.length < 3) put(built, plant(stock, 0.95), -half + 1.1, 0, front - 1.7);
-    const place = empty[0] ?? (all.length < 2 ? { x: -0.62 * half - 3.3, z: back + 1.9 } : null);
-    if (place) put(built, shelf(stock), Math.max(place.x, -half + 3), 0, back + 0.3);
-    for (const { x } of empty.slice(1)) put(built, plant(stock, 1.1), x, 0, back + 1.2);
+
+    let windows = 0;
+    for (let x = -half + 2.6; x < half - 2 && windows < WINDOWS; x += 0.5) {
+      if (taken.some(([from, to]) => x + WINDOW / 2 + 0.2 > from && x - WINDOW / 2 - 0.2 < to)) continue;
+      put(built, stock.bar(WINDOW, 0.95, 0.1, LID), x, 1.2, back + 0.02);
+      for (const pane of [-1, 1]) put(built, stock.bar(1.32, 0.78, 0.04, 'var(--m-pane)', 'plain'), x + pane * 0.71, 1.2, back + 0.07);
+      windows++;
+      x += WINDOW + 1.6;
+    }
   }
 
   function area({ id, x, z, half, back, front, lead }: Area, isAlone: boolean) {
-    const ground = put(built, new Object3D(), x, 0, z);
-    if (!isAlone) put(ground, slab(stock, 2 * half, front - back - 0.9, 0.06, 1.3, 'var(--m-carpet)'), 0, 0.03, (front + back) / 2 - z + 0.35);
-    if (lead) put(ground, stock.rod(isAlone ? 3.05 : 2.5, LEAD_STEP, MAT, 'matte', false, isAlone ? 3.12 : 2.56), lead.x - x, LEAD_STEP / 2, lead.z - z - 0.1);
-    areas.set(id, ground);
+    const place = put(built, new Object3D(), x, 0, z);
+    if (!isAlone) lies(place, 'carpet', slab(2 * half, front - back - 0.9, 0.06, 1.3), 0.03, (front + back) / 2 - z + 0.35);
+    if (lead) put(place, stock.rod(isAlone ? 3.05 : 2.5, LEAD_STEP, MAT, 'matte', false, isAlone ? 3.12 : 2.56), lead.x - x, LEAD_STEP / 2, lead.z - z - 0.1);
+    areas.set(id, place);
   }
 
   /** A closed door and a dark window. The name is written on it by the page. */
@@ -133,10 +160,12 @@ export function makeHall(stock: Stock, scene: Object3D) {
     /** Builds everything anew. That only happens when the areas or the size of the window change. */
     arrange: (office: Office) => {
       built.removeFromParent();
+      for (const { geometry } of slabs) geometry.dispose();
+      slabs = [];
       built = put(root, new Object3D());
       areas = new Map();
       const { half, back, front, open, rooms } = office;
-      put(built, slab(stock, 2 * half, front - back + 0.3, 0.3, 1.5, FLOOR), 0, 0, (front + back) / 2);
+      lies(built, 'floor', slab(2 * half, front - back + 0.3, 0.3, 1.5), 0, (front + back) / 2);
       const under = lay(put(built, stock.blur('shadow', 2.5 * half, (front - back) * 1.45, 'var(--m-shade)'), 0, -0.62, (front + back) / 2 + 0.8));
       under.renderOrder = -1;
       for (const one of office.areas) area(one, office.areas.length === 1);
@@ -146,10 +175,10 @@ export function makeHall(stock: Stock, scene: Object3D) {
     },
     /** How much of an area is there, from 0 to 1. It appears before whoever leads it comes in. */
     grow: (id: string, grown: number) => {
-      const ground = areas.get(id);
-      if (!ground) return;
-      ground.visible = grown > 0;
-      ground.scale.set(Math.max(0.001, grown), 1, Math.max(0.001, grown));
+      const place = areas.get(id);
+      if (!place) return;
+      place.visible = grown > 0;
+      place.scale.set(Math.max(0.001, grown), 1, Math.max(0.001, grown));
     },
     /** The lines from those who lead to the others. */
     connect: (all: Map<string, Curve>) => {
@@ -169,8 +198,8 @@ export function makeHall(stock: Stock, scene: Object3D) {
       });
     },
     release: () => {
-      lines.geometry.dispose();
-      paint.dispose();
+      for (const { geometry } of [lines, ...slabs]) geometry.dispose();
+      for (const material of [paint, ground.floor, ground.carpet]) material.dispose();
     },
   };
 }

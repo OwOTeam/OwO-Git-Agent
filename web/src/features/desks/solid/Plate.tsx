@@ -103,7 +103,10 @@ export function RoomSign({ sign, name, looks, onClick }: Omit<SignProps, 'note' 
       <button type="button" title={t('desks.open_area')} aria-describedby={id} onClick={onClick}>
         {name}
       </button>
-      <small id={id}>{[t('desks.count_desks', { count: looks.length }), ...counts.map(([state, count]) => `${t(`desks.state_${state}`)} ${count}`)].join(' · ')}</small>
+      <small id={id}>
+        {t('desks.count_desks', { count: looks.length })}
+        <span className="plate__states">{counts.map(([state, count]) => ` · ${t(`desks.state_${state}`)} ${count}`)}</span>
+      </small>
     </div>
   );
 }

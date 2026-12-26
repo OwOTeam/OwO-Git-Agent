@@ -75,10 +75,10 @@
   /* The desks: the numbers of what the user has to do, and six seats. Lane 1 is nearly orange, which would look the same. */
   --p-alarm-strong: var(--color-warning); --p-on-alarm: var(--color-text-primary); --p-alarm-soft: var(--color-warning-soft); --p-good-soft: var(--color-success-soft); --p-good-ink: var(--color-success-ink);
   --p-seat-1: var(--color-lane-0); --p-seat-2: var(--color-lane-2); --p-seat-3: var(--color-lane-4); --p-seat-4: var(--color-lane-3); --p-seat-5: var(--color-lane-5); --p-seat-6: var(--p-kind-history);
-  /* The desks, solid: floor, mats, tops, sides, bodies, visors, eyes, boxes and lids, lines on the floor, light, shadow, walls, carpets and leaves */
+  /* The desks, solid: floor, mats, tops, sides, bodies, visors, eyes, boxes and lids, lines on the floor, light, windows, shadow, walls, carpets and leaves */
   --m-floor: color-mix(in srgb, var(--color-background) 60%, var(--color-surface-container-highest)); --m-mat: var(--color-surface); --m-desk: var(--color-surface); --m-side: var(--color-surface-container-highest);
   --m-body: var(--color-surface); --m-visor: color-mix(in srgb, var(--color-text-primary) 84%, var(--color-primary)); --m-eye: var(--color-surface); --m-pupil: var(--m-visor);
-  --m-lid: color-mix(in srgb, var(--color-border-strong) 34%, var(--color-surface)); --m-line: var(--color-border-strong); --m-lamp: var(--color-info-soft); --m-shade: #0c1220;
+  --m-lid: color-mix(in srgb, var(--color-border-strong) 34%, var(--color-surface)); --m-line: var(--color-border-strong); --m-lamp: var(--color-info-soft); --m-pane: var(--color-info-soft); --m-shade: #0c1220;
   --m-wall: color-mix(in srgb, var(--color-background) 45%, var(--color-surface)); --m-carpet: color-mix(in srgb, var(--color-background) 55%, var(--color-surface)); --m-leaf: color-mix(in srgb, var(--good) 26%, var(--color-border-strong));
 
   --shadow-sm: 0 1px 2px rgb(15 30 55 / 0.16);
@@ -173,7 +173,7 @@
   --p-weight-1: #f0cb45; --p-weight-2-soft: #4f3a27; --p-weight-2-ink: #ffb77d;
   --m-floor: color-mix(in srgb, var(--color-surface) 70%, var(--color-surface-container-highest)); --m-mat: var(--color-surface-container-highest); --m-desk: var(--color-knob);
   --m-body: color-mix(in srgb, var(--color-text-primary) 76%, var(--color-surface)); --m-visor: var(--color-background); --m-eye: var(--color-primary-ink); --m-pupil: var(--color-background);
-  --m-lid: color-mix(in srgb, var(--color-knob) 70%, var(--color-border-strong)); --m-lamp: var(--color-primary-ink);
+  --m-lid: color-mix(in srgb, var(--color-knob) 70%, var(--color-border-strong)); --m-lamp: var(--color-primary-ink); --m-pane: color-mix(in srgb, var(--color-primary-ink) 30%, var(--color-surface));
   --m-wall: color-mix(in srgb, var(--color-surface) 45%, var(--color-surface-container-highest)); --m-carpet: color-mix(in srgb, var(--color-surface) 30%, var(--color-surface-container-highest)); --m-leaf: color-mix(in srgb, var(--good) 22%, var(--color-knob));
 
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);

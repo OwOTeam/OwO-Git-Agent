@@ -44,7 +44,10 @@ export function makeLens() {
       size = room;
       const all = [...office.areas, ...(office.open ? [office.open] : [])];
       const { half, back, front } = office;
-      const edges: Corner[] = [-0.9, 0.9].flatMap((side) => [{ point: { x: side * half, y: WALL_HIGH, z: back } }, { point: { x: side * half * 0.92, y: -0.2, z: front - 0.6 } }]);
+      const edges: Corner[] = [-0.9, 0.9].flatMap((side) => [
+        { point: { x: side * half, y: WALL_HIGH + 0.15, z: back }, above: 6 },
+        { point: { x: side * half * 0.92, y: -0.3, z: front } },
+      ]);
       const whole = fitted([...all.flatMap(placesOf).flatMap((desk) => cornersOf(desk, above)), ...edges], size, office.above);
       far = whole.far;
       const before = home;
