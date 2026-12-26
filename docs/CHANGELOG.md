@@ -13,6 +13,26 @@
 - 几个询问接连出现时（AI 要用工具、把代码交给云端），焦点不再留在上一个的“同意”上。
 - 开关一个 skill 时，只改智能体设置文件里的那一处，不再把整个文件重新排版，Windows 的换行也照旧。关掉再打开，文件和原来一字不差；只有原来就空着的一组，或者原来没有这个文件时，样子可能不同，内容一样。让 Codex 多等一会儿的设置也这样写。
 
+### 新增
+
+- 第一次打开时，引导会自己播放：点一下“看一遍”，约 75 秒看完能做什么，不用先有项目。能暂停、跳过，也能一步步看；看完可以再挑看板、工位、AI 帮手和交给智能体。
+- “设置 → 通用”里可以接着看、从头看，或只看其中一段。已经在用的人会收到一次提示。
+
+### 变化
+
+- 认位置的导览改成可选，在引导的最后一页和设置里。看完会回到原来的视图。
+
+### 修复
+
+- 在引导里添加完项目，不再显示同一个“添加”按钮。
+- 在引导里换界面后，焦点落在主按钮上，按回车不会再关掉引导。
+
+### English summary
+
+- The introduction now plays by itself: about 75 seconds that show what you can do, without a project of your own. Pause it, skip it, or go step by step, and then choose more parts to watch.
+- Settings → General lets you go on where you stopped, start again, or watch a single part. The tour of the window is optional.
+- Fixed: projects that were just added in the introduction are no longer offered again, and Enter no longer closes it after a change of the interface.
+
 ## [1.0.0] - 2026-12-27
 
 代号 **Big Bang**，第一个公开版本。OwO! Git Agent 是在自己电脑上运行的 Git 客户端：一处管理所有项目，动手之前先看结果，也可以让 AI、Claude Code 和 Codex 帮忙。[安装方法](https://github.com/OwOTeam/OwO-Git-Agent#下载安装)。

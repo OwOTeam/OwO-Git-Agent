@@ -77,7 +77,7 @@
 | FR-45 | “改动”里的每个操作都再确认一次，可以关掉 | `logic/agree.ts` | `advanced.spec` |
 | FR-46 | 从看板阅读对话，或在 Claude 里继续 | `talks/transcript.rs`、`workspace/talk.rs`、`features/tools/Talk` | `board.rs`、`feedback.spec` |
 | FR-47 | 项目文件夹里的内嵌终端 | `engine/terminal.rs`、`workspace/terminals.rs`、`features/terminal` | `api.spec`、`feedback.spec` |
-| FR-48 | 首次使用引导，可跳过，可重看 | `logic/guide.ts`、`features/guide` | `feedback.spec` |
+| FR-48 | 首次使用引导，可跳过，可重看：先放短片（FR-168），再添加项目，认位置可选 | `logic/guide.ts`、`features/guide` | `feedback.spec`、`film.spec` |
 | FR-49 | 显示仓库是公开还是私有、属于谁 | `github/standing.rs`、`parts/Standing` | `standing.rs`、`feedback.spec`（模拟 GitHub） |
 | FR-50 | 贡献者：每个人的提交、增删行数和时间分布；历史的切换按钮上写明各有多少 | `domain/contributors.rs`、`workspace/people.rs`、`lib/contributions.ts`、`logic/historyParts.ts`、`features/people`、`features/history` | `contributors.rs`、`counts.rs`、`looking.test`、`feedback.spec`、`counts.spec` |
 | FR-51 | 显示代码的地方都按语言上色：差异、编辑、冲突、逐行作者、Markdown、AI 回答、skill | `lib/highlight.ts`、`lib/diffColours.ts`、`features/code.tsx` | `code.test`、`code.spec`、`ask.spec` |
@@ -170,6 +170,7 @@
 | FR-148 | 别人只改了文件里那一行的标记，还是原来那张卡片：标签、重要程度、指定的对话、AI 建议和手动排的位置都在；Codex 的对话改了名，下次读取就看得到。只写进用户看到的那一行，说不准就不写。把状态写进标题和文件还没做 | `domain/board/same.rs`、`domain/board/lines.rs`、`domain/board/numbering.rs`、`domain/board/away.rs`、`domain/board/title.rs`、`talks/codex.rs` | `same.rs`、`away.rs`、`finished.rs`、`lines/tests.rs`、`tests/same_cards.rs`、`tests/two_windows.rs`、`tests/board_files.rs` |
 | FR-162 | 给本程序加星：“关于”页一个按钮，登录后点一下就行；没登录时请用户去 GitHub 加星，并给出捐赠链接；用过一阵后自己问一次 | `github/star.rs`、`workspace/github.rs`、`logic/star.ts`、`lib/deeds.ts`、`features/about/Star.tsx` | `star.rs`（模拟 GitHub）、`deeds.test`、`star.spec` |
 | FR-165 | 社区版：每次打开时提示只能用于个人学习和研究、不可商用；名称处处带 (Community) | `logic/opening.ts`、`features/guide/Opening.tsx`、`lib/version.ts`、`install/mod.rs`、`desktop/src/name.ts` | `looking.test`、`opening.spec`、`no-consoles.ps1` |
+| FR-168 | 自动播放的引导：基础 7 章不超过 90 秒，进阶的自己挑；能暂停、手动、跳过、接着看，设置里能单看一章 | `lib/film.ts`、`lib/watched.ts`、`logic/film.ts`、`logic/chapters.ts`、`features/guide/film` | `film.test`、`film.spec` |
 
 编号 FR-39 和章节 5.18、5.19 没有使用过，不补。
 
@@ -559,7 +560,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 
 设置里的 `read_claude`、`read_codex` 各有三种状态：没决定、允许、不允许。没决定等于不允许：只数文件个数，不打开任何一个。
 
-- **一次询问，对所有项目生效。** 问题是全局窗口（`Tool` 的 `consent`），不属于某个项目。第一次打开看板时自动弹出一次；直接关掉不算允许，看板上留一个按钮。首次引导会演示看板，期间不弹。
+- **一次询问，对所有项目生效。** 问题是全局窗口（`Tool` 的 `consent`），不属于某个项目。第一次打开看板时自动弹出一次；直接关掉不算允许，看板上留一个按钮。首次引导开着时不弹。
 - **决定之后才有分类。** 没决定时看板只显示说明，并写明原来有几张卡片。允许后先读完，再显示各栏，同时提示读了几个对话、有几张卡片。
 - 不允许时，看板照样可以记自己的待办。需要许可的操作（“读取对话”、从卡片打开对话）会再次询问，不报错。
 - 答案存好之后才通知看板读取（`announceTalks`），否则服务还不知道新的答案。
@@ -592,6 +593,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - **社区版**（FR-165）：从 GitHub 下载的都是社区版，不可商用（ADR-0028）。
   - 名称处处带 `(Community)`：标题栏、任务栏、系统菜单、托盘、系统通知、“关于”和发布的标题。安装的文件夹和 Electron 的 `productName` 不带，否则更新找不到旧程序。macOS 的 `.app` 带着，因为访达和聚焦搜索显示的就是文件名，而 macOS 上本来就不自己更新。不带它的旧快捷方式和旧 `.app` 在安装时换掉；Windows 任务管理器里关掉的开机启动照旧是关的。
   - 每次打开时先出现一个窗口，写明只能用于个人学习和研究、不可商用，和取得商业授权的联系方式。按一下“知道了”才继续，焦点就在这个按钮上。算一次打开的是新的窗口或标签页；重新加载页面、从托盘里再显示出来不算（记在 `sessionStorage`）。它排在引导和更新说明之前，选图标的询问在它们都关掉以后才出现（`Opening` 的 `children`）。已经有窗口开着时它先等（`useFreePage`）：刚打开就点关闭，先问的是“关闭窗口”，提示不能盖在上面。
+  - 每次打开时先出现一个窗口，写明只能用于个人学习和研究、不可商用，和取得商业授权的联系方式。按一下“知道了”才继续，焦点就在这个按钮上。算一次打开的是新的窗口或标签页；重新加载页面、从托盘里再显示出来不算（记在 `sessionStorage`）。它排在引导和更新说明之前，选图标的询问在它们都关掉以后才出现（`Opening` 的 `children`）。更新说明的窗口里，没听说过新引导的人会多看到一个入口（5.121）。
 - **代号**：给人看的名字，1.0.0 叫 `Big Bang`（ADR-0061）。写在 `domain/release.rs` 的 `CODE_NAME` 和 `web/package.json` 的 `codename`，由 `check_versions.py` 比对。“关于”、`--version`、日志和发布的标题写它，标题栏不写。
 - **发布的构建号**：正式发布在几台电脑上编译，号码由 `release.yml` 产生一次、用 `OWO_BUILD` 传给每一台，时间是 UTC；草稿的标题也写着它。
 - **Wayland**：窗口不知道自己的位置，也不知道自己被最小化了。所以只记住大小；要显示窗口时，没有焦点就先隐藏再显示。
@@ -2084,6 +2086,49 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 - **存到一半停下**（`rest.rs`、`workspace/board/files.rs`）：第二个文件先写，里面记着它属于哪一份第一个文件（指纹 `first`），并把自己上一次的内容整个留着，只留一次（`before`）。读取时指纹对得上就用新的；对不上、却和 `before` 的对得上，说明第一个文件没写成，用上一次的，等于这次没有保存过。两个都对不上是旧版本写过第一个文件，按卡片编号合起来。
 - **会丢或跟错，并且不提示的**：在当前分支上读到那一行不见了，就当作删掉了，用户加的东西跟着去掉，所以储藏改动、读取一次、再取回来，东西不会回来；同一组里几行同时改了标记又换了先后，按先后猜，可能跟到另一行。
 - 文字也改了的，算另一件事。
+
+### 5.121 自动播放的引导（FR-168）
+
+第一次打开时先放一段会动的短片，再添加项目。选它而不是录像的理由见 [ADR-0067](adr/0067-guide-from-real-parts.md)。
+
+**先后**（`logic/guide.ts` 的 `GuidePage`）：
+
+| 页面 | 是什么 | 之后 |
+| --- | --- | --- |
+| `welcome` | 语言、外观、界面，和“看一遍”“自己一步步看”“跳过引导” | `film`；跳过时，没有项目的去 `projects`，有的直接关掉 |
+| `film` | 短片，占满标题栏以下的整个窗口 | `more`；中途离开和跳过一样 |
+| `more` | 挑进阶的几章看，或者直接开始 | `film` 或 `projects` |
+| `projects` | 添加项目；短片没看完的，写着停在哪一章 | `ready` |
+| `ready` | 还有什么没设置；有项目时有“带我认位置” | 关掉，或 `tour` |
+| `tour` | 在真实的窗口里依次点亮各个位置（`Tour.tsx`） | `ready`，并回到开始前打开的那个视图 |
+
+从设置里打开时（`way` 是 `settings`），看完或关掉都回到设置。从提示里打开时（`page`）只是关掉。
+
+**时钟**（`logic/film.ts` 的 `useFilm`，计算在 `lib/film.ts`）：
+
+- 一章（`Chapter`）有一到两步，一步配一句话，分成几拍（`Beat`）。画面只取决于步和拍。一步的长度取两者中长的：动作的时间，或读完这句话的时间（中文每秒 5.5 个字，英文和德文每秒 15 个字母）。
+- 自动播放时一步接一步。按了“上一步”“下一步”就改成手动，停在每一步的最后，直到再按“播放”。
+- 窗口失去焦点、被切到后台，或上面盖了别的弹窗，就停下；回来时从这一句重新开始。自己按了暂停的，回来还是暂停。
+- 动效关掉时没有时钟，每一步直接显示做完的样子。
+- 按键：空格是暂停和播放，左右键是上一步和下一步，Esc 离开。焦点在按钮上时，空格按的是那个按钮。
+- 进度条和剩余时间每秒更新 60 次，直接写进元素，不经过 React。
+
+**章节**（`logic/chapters.ts`）：基础 7 章 `BASIC`，进阶目前 4 章 `EXTRA`（看板、工位、AI 帮手、交给智能体）。只列做好了的。每个视图由哪一章介绍写在 `EXPLAINED`，新视图不写就过不了类型检查。基础部分三种语言都不超过 90 秒，由 `film.test` 检查。
+
+**场景**（`features/guide/film/scenes`）：
+
+- 用真实的控件搭，数据在 `sample.ts`，按 `api/types` 写。不发请求，不读项目。
+- 整个画面是 `inert`，对读屏软件隐藏：里面的按钮按不了，要说的都在上面那句话里（`aria-live`）。
+- 指针去的位置用 `data-at` 标出，也可以是一行的 `data-key`。窄窗口里没有显示的位置就不指。
+- 位置的变化用 `lib/flip.ts`，和预演的动画相同。为此两套界面 `Files` 的每一行都有 `data-key`。
+- 窄窗口用容器查询决定省掉什么，因为场景只占窗口的一部分。
+- 场景和播放器打开时才加载（`parts/part.tsx`）；弹窗本身一直在，没加载成时能重试。
+
+**记住什么**（`lib/watched.ts`，`localStorage` 的 `owo-guide`）：基础部分停在哪一章（记名称，以后在前面加了章节也不会错）、看过哪些章、有没有听说过新的引导。第一章里停下的不算。只有看到最后一步结束、或用“下一步”走完的才算看过，跳过的不算。
+
+**已经在用的人**：只告诉一次。更新后第一次打开的窗口“更新成功！”里多一个“看新的引导”；没有出现那个窗口的，在角落里提示一次。两者只出现一个。
+
+**设置**：“设置 → 通用”的“使用引导”（`GuideSettings.tsx`，两套界面共用）有“接着看”“从头看”“带我认位置”和每一章一个按钮，看过的打勾。
 
 ## 6. 数据
 

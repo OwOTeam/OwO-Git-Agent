@@ -192,6 +192,7 @@ Git 和服务：
 - 被忽略的文件只由 `ignore` 开头的接口列出，不要并进 `Git::files`：看板、Wiki 和 AI 都用它。唯一的例外是用户自己选的待办文件，由 `papers.rs` 的 `shelf_of` 单独加进去。
 - 经典界面里盖住页面的部分用 `classic/cover.ts` 的 `useCover`，它负责焦点和 Esc；弹窗用各界面的 `Window` 或 `Dialog`，按钮放在 `footer`，不要放进会滚动的内容里。
 - 引导用 `data-tour` 找到各个位置。改名或移走这些元素时，两套界面都要留着它。
+- 引导短片的场景只用编好的数据（`features/guide/film/sample.ts`），不发请求，不读项目。它的时间都走 `logic/film.ts`，不要在场景里另设计时器，否则暂停不了。
 - `Packed` 用 `gridRowEnd` 排列子项，子项不要自己设行。
 - 点按钮打开的菜单用 `parts/Lifted.tsx`，不要自己写 `<div className="menu">`：提示在浏览器的顶层，会把普通元素盖住。
 - 提示固定在右上角，位置只在 `parts/OnTop.tsx` 决定，两套界面一样（所有者指定）。不要让它避开某个按钮，也不要在显示时移动它：新的排在下面，关掉的先留着位置（`lib/notices.ts`）。测试用 `e2e/checks.ts` 的 `inItsPlace`。新的弹窗在关闭按钮上写 `data-close`。
@@ -237,6 +238,7 @@ Git 和服务：
 | Electron 的版本 | 先读它的不兼容变化；`docs/THIRD_PARTY.md`、`desktop/package.json`；重跑 `electron.spec` |
 | 可预览的格式 | `lib/formats.ts`、`lib/fileIcon.ts`、声音和影片还有 `domain/media.rs`（由测试比对）、`README.md` 的“预览和对比”、`docs/DESIGN.md` 5.13 |
 | GitHub 的接口 | 先核对现行文档；`e2e/hub.ts`、`tests/hosting.rs` 和 `tests/publishing.rs` 的替身要跟着改；`docs/DESIGN.md` 5.17 |
+| 操作的流程、新的视图 | 看一遍引导短片里对应的那一章：场景是另外摆的，流程变了它不会报错。`logic/chapters.ts` 的 `EXPLAINED`、`features/guide/film/scenes`、三份译文的 `film.*`、`docs/DESIGN.md` 5.121 |
 | 支持的包管理器、锁文件的格式 | 先核对现行格式；`domain/packages`、`engine/packages`、`tests/packages.rs` 和 `tests/packages_more.rs` 的样例、`lib/packages.ts` 的 `LIMITS`；`README.md` 的“依赖包”、`docs/DESIGN.md` 5.90 |
 | Mermaid、Temml 的版本 | 先看安全公告；`figures.test`、`figures.spec`，并看一遍截图；`docs/THIRD_PARTY.md`、ADR-0053 里的体积 |
 | 任何依赖的增减和升级 | 运行 `scripts/third_party.py`，更新“关于”页的清单 |
