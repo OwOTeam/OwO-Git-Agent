@@ -175,10 +175,13 @@ impl Board {
         let at = at.map(|branch| (*branch).clone());
         let is_worth_it = card.more.branch.is_some() || card.is_kept();
         if let Some(task) = card.away_on(at).filter(|_| is_worth_it) {
-            let more = &mut self.more;
-            more.away
-                .retain(|other| !other.is_same(&card.id, &card.more.seen));
-            more.away.push(task);
+            // Another branch can have the same line with something else on it,
+            // and one that comes back right now has got its new id already.
+            let is_older = |other: &Away| !other.is_back && other.branch == task.branch;
+            let is_same = |other: &Away| other.is_same(&card.id, &card.more.seen);
+            let away = &mut self.more.away;
+            away.retain(|other| !(is_older(other) && is_same(other)));
+            away.push(task);
         }
         true
     }

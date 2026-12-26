@@ -56,14 +56,44 @@ impl<'a> Group<'a> {
         (self.cards.len(), self.lines.len(), self.ticks) == (1, 1, 0)
     }
 
+    /// Whether both branches have one tick. Which lines the old ticks were that
+    /// share a card, nobody knows, so with more of them each branch has its own.
+    pub(super) fn has_one_tick(&self) -> bool {
+        let cards = self.cards.iter().filter(|card| card.was_done_box());
+        let lines = self.lines.iter().filter(|line| line.is_done_box());
+        (cards.count() + self.ticks, lines.count()) == (1, 1)
+    }
+
+    /// The lines that both branches have. Of lines that say the very same, all
+    /// or none go along: what goes to one of three would go to another one on
+    /// the way back. `home` are the tasks that wait on this branch.
+    pub(super) fn on_both(&self, home: &[&Away], has_one_tick: bool) -> Pairs {
+        let mut pairs = Pairs::new();
+        for (at, line) in self.lines.iter().enumerate() {
+            let text = |line: &Finding| line.seen.as_ref().map(|seen| seen.text.clone());
+            let own = text(line);
+            let is_like = |other: &&&Finding| text(other) == own;
+            let place = self.lines[..at].iter().filter(is_like).count();
+            let lines = self.lines.iter().filter(is_like).count();
+            let cards = 0..self.cards.len();
+            let cards: Vec<usize> = cards
+                .filter(|card| is_as_before(self.cards[*card], line))
+                .collect();
+            let is_free = home.iter().all(|task| !task.is_line(line));
+            if cards.len() == lines && is_free && (has_one_tick || !line.is_done_box()) {
+                pairs.push((cards[place], at));
+            }
+        }
+        pairs
+    }
+
     /// Lines that say the same as before come first, wherever they are now, and
     /// what is left goes by its order.
-    pub(super) fn pairs(&self, only_unchanged: bool) -> Pairs {
+    pub(super) fn pairs(&self) -> Pairs {
         let mut pairs = Pairs::new();
         let mut cards: Vec<usize> = (0..self.cards.len()).collect();
         let is_as_many = self.cards.len() == self.lines.len();
-        let ways = [is_as_before, has_same_marks];
-        for fits in &ways[..if only_unchanged { 1 } else { 2 }] {
+        for fits in [is_as_before, has_same_marks] {
             // Of two lines `Test`, the first one can be `[WIP] Test` now. Then
             // the second one is still the second one.
             if is_as_many {
@@ -91,7 +121,7 @@ impl<'a> Group<'a> {
         let left: Vec<usize> = (0..self.cards.len()).filter(is_left).collect();
         let is_new = |at: &usize| pairs.iter().all(|(_, line)| line != at);
         let new: Vec<usize> = (0..self.lines.len()).filter(is_new).collect();
-        if !only_unchanged && left.len() == new.len() {
+        if left.len() == new.len() {
             pairs.extend(left.into_iter().zip(new));
         }
         pairs

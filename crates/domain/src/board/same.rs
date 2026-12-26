@@ -38,7 +38,7 @@ impl Card {
         self.found_stage.unwrap_or(self.stage)
     }
 
-    fn was_done_box(&self) -> bool {
+    pub(super) fn was_done_box(&self) -> bool {
         self.reason == Some(Reason::Ticked) && self.stage_of_line() == Stage::Done
     }
 
@@ -82,14 +82,20 @@ impl Board {
         let mut lost: Vec<String> = Vec::new();
         for mut group in self.groups(findings).into_values() {
             let had_cards = !group.cards.is_empty();
+            let has_one_tick = group.has_one_tick();
             let mut home = Vec::new();
             if is_switch {
                 home = group.take_back(branches);
             }
             let is_simple = home.is_empty() && group.is_simple();
-            back.extend(home);
             group.leave_out_old_ticks();
-            let pairs = group.pairs(is_switch && !is_simple);
+            let pairs = if is_switch && !is_simple {
+                let home = home.iter().map(|(at, _)| &self.more.away[*at]);
+                group.on_both(&home.collect::<Vec<_>>(), has_one_tick)
+            } else {
+                group.pairs()
+            };
+            back.extend(home);
             if !group.is_certain(&pairs) {
                 let ids = group.cards.iter().map(|card| card.id.clone());
                 unclear.extend(ids.map(|id| (id, None)));

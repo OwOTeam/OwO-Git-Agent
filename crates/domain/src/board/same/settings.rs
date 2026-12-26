@@ -162,6 +162,29 @@ fn a_file_in_the_middle_of_a_merge_takes_nothing_away() {
     }
 }
 
+#[test]
+fn of_three_equal_lines_none_takes_what_belongs_to_the_other_branch() {
+    let mut it = project(&["[ ] Sort"; 3], &["[ ] Sort"]);
+    it.give(2, "main");
+    it.switch();
+    assert_eq!(it.settings()["main"], None);
+    it.give(1, "other");
+    for expected in ["main", "other", "main"] {
+        it.switch();
+        for name in ["main", "other"] {
+            let there = it.at(name);
+            assert_eq!(there.is_some(), name == expected, "{name}");
+        }
+    }
+    // A new branch has the same lines, and what is on them.
+    let mut it = project(&["[ ] Sort"; 3], &["[ ] Sort"; 3]);
+    it.give(2, "main");
+    for _ in 0..2 {
+        it.switch();
+        assert!(it.at("main").is_some());
+    }
+}
+
 fn line(dice: &mut Dice) -> String {
     let sign = [" ", " ", " ", "x"][dice.roll(4)];
     let mark = ["", "", "[api] ", "[ui] "][dice.roll(4)];
@@ -209,8 +232,14 @@ fn check(before: &Project, after: &Project) {
         let current = Some(branch(after.current));
         let is_home = |task: &&Away| task.raw == raw && task.branch == current;
         let home = before.board.more.away.iter().filter(is_home).count();
-        let belongs_here = place.is_some() || before.home(&name).unwrap().branch == current;
-        if belongs_here && lines >= cards.count() + home {
+        let cards = cards.count();
+        let has_to_stay = match &place {
+            None => before.home(&name).unwrap().branch == current,
+            // Lines that say the same go to the other branch if all of them can.
+            Some(text) if is_switch => lines == cards && home == 0 && text.starts_with("- [ ]"),
+            Some(_) => lines >= cards,
+        };
+        if has_to_stay {
             let there = there.cloned().flatten();
             let there = there.unwrap_or_else(|| panic!("{name} is gone\n{}", story()));
             assert!(is(&there, &raw), "{name} is at {there}\n{}", story());
@@ -241,8 +270,18 @@ fn every_setting_stays_at_its_line_or_with_its_branch() {
             trip.switch();
             check(&it, &trip);
             trip.switch();
-            let (now, before) = (trip.settings(), it.settings());
-            assert_eq!(now, before, "{:#?}", it.files);
+            let now = trip.settings();
+            for (name, before) in it.settings() {
+                let there = now.get(&name);
+                // From the other branch, it can have come along to the same line.
+                let is_same = there == Some(&before) || (before.is_none() && there.is_some());
+                assert!(
+                    is_same,
+                    "{name}\n{:#?}\n{:#?}\n{now:#?}",
+                    it.files,
+                    it.settings()
+                );
+            }
 
             let before = it.clone();
             if dice.roll(4) == 0 {
