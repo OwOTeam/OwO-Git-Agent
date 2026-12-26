@@ -280,12 +280,8 @@ async fn says_why_it_cannot_work() {
         tree: true,
         ..new("x")
     };
-    let error = all
-        .workspace
-        .begin_task(&all.id, missing)
-        .await
-        .unwrap_err();
-    assert_eq!(error.code, "agent_not_found");
+    let begun = all.workspace.begin_task(&all.id, missing).await;
+    assert_eq!(begun.unwrap_err().code, "agent_not_found");
     // Nothing is left of the attempt.
     assert_eq!(all.workspace.tasks(&all.id).unwrap().len(), 1);
     assert_eq!(all.repo.git(&["branch", "--list", "task/*"]), "");
