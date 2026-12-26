@@ -74,8 +74,11 @@ export function Tip({ id, text, children }: { id: string; text: string; children
       onClick={(event) => {
         if (words.current?.contains(event.target as Node) || !area.current?.closest(COVERED)) return;
         // It lies on the button that covers the whole row, and must not be a hole in it.
+        // Whatever opens gives the focus back to that button when it closes.
+        const button = buttonOf(area.current);
+        button?.focus();
         shut();
-        buttonOf(area.current)?.click();
+        button?.click();
       }}
     >
       {children}

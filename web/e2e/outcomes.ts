@@ -21,7 +21,7 @@ export const ROWS = [
   { id: 'limit', title: 'Check the sums', label: 'Failed', colour: 'red', why: 'The quota is used up' },
   { id: 'cut', title: 'Fold the paper', label: 'Not clear if it is done', colour: 'grey' },
   { id: 'closed', title: 'Order the ink', label: 'Waits for your answer', colour: 'grey', why: 'Asked at the end: Black or blue?' },
-  { id: 'old', title: 'Pack the boxes', label: 'Stopped with 1 step left', colour: 'grey' },
+  { id: 'old', title: 'Pack the boxes', label: 'Stopped with 2 steps left', colour: 'grey' },
   { id: 'permits', title: 'Empty the tray', label: 'Waits for your permission', colour: 'orange' },
   { id: 'runs', title: 'Test the printer', label: 'Working', colour: 'blue' },
   { id: 'lead', title: 'Printing 2.0', label: 'Working', colour: 'blue' },
@@ -55,7 +55,7 @@ export function outcomes(world: World) {
   talk('cut', { title: 'Fold the paper', lines: [user(150, 'Fold the paper'), ...list(149, 'k1', 1, 'Look', 'Fold')] });
   talk('closed', { title: 'Order the ink', lines: [user(155, 'Order the ink'), says(154, 'l1', 'Black or blue?')] });
   const twoDays = 48 * 60;
-  talk('old', { title: 'Pack the boxes', is: 'idle', lines: [user(twoDays, 'Pack the boxes'), ...list(twoDays - 1, 'm1', 2, 'Fold', 'Fill', 'Close'), says(twoDays - 2, 'm2', 'They are full.')] });
+  talk('old', { title: 'Pack the boxes', is: 'idle', lines: [user(twoDays, 'Pack the boxes'), ...list(twoDays - 1, 'm1', 1, 'Fold', 'Fill', 'Close'), says(twoDays - 2, 'm2', 'They are folded.')] });
 
   talk('permits', { title: 'Empty the tray', lines: [user(160, 'Empty the tray'), uses(3, 'n1', 'Bash', { command: 'rm tray', description: 'Empty it' })] });
   write(join(agentsOf(world), 'sessions/permits.json'), [{ sessionId: 'permits', status: 'waiting', waitingFor: 'permission prompt' }]);

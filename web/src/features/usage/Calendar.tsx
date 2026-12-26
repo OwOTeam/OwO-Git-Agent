@@ -43,7 +43,9 @@ export function Calendar({ usage, source, measure, chosen, onChoose }: Props) {
     const box = cell.getBoundingClientRect();
     const all = figure.current!.getBoundingClientRect();
     const x = box.left + box.width / 2 - all.left;
-    const above = days.find((item) => item.day === cell.dataset.day)!.weekday < 4;
+    const { weekday } = days.find((item) => item.day === cell.dataset.day)!;
+    // Below the last row, it would stand out of the panel.
+    const above = weekday < 4 || weekday === 6;
     const y = (above ? box.top : box.bottom) - all.top;
     setPointed({ day: cell.dataset.day!, x, y, left: x > all.width / 2, above });
   };

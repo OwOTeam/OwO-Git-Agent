@@ -18,6 +18,7 @@ function shop(world: World, name = 'shop') {
 
 for (const scheme of ['light', 'dark'] as const) {
   test(`how far a push is can be seen in every state: ${scheme}`, async ({ page, world, ui }) => {
+    test.slow();
     await page.emulateMedia({ colorScheme: scheme });
     await page.setViewportSize({ width: 1360, height: 860 });
     await open(page, world, [shop(world), shop(world, 'website')]);

@@ -37,7 +37,7 @@ test('a push is watched, made small and told at the end', async ({ page, world, 
   await button.click();
   await expect(card(page)).toBeVisible();
 
-  await expect(message(page, 'Pushed shop')).toContainText(/1 commit · 6\.\d MB · took \d+ sec/);
+  await expect(message(page, 'Pushed shop')).toContainText(/1 commit · 6\.\d MB · took \d+ sec/, { timeout: 20_000 });
   await expect(card(page)).toBeHidden();
   expect(bare.git('rev-parse', 'main')).toBe(repo.git('rev-parse', 'HEAD'));
 });

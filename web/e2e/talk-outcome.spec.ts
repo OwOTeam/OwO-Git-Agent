@@ -129,7 +129,8 @@ test('the details explain it in words, and the labels there stand on their line'
   await show(page, world);
   await named(page, 'Printing 2.0').click();
   const lead = details(page, 'Printing 2.0');
-  const sent = (name: string) => lead.locator('.actor-thing__line').filter({ has: named(page, name) });
+  // Below, among those who change the same files, somebody can stand once more.
+  const sent = (name: string) => lead.locator('.actor-thing__line').filter({ has: named(page, name) }).first();
   await expect(labelIn(sent('Two sizes'))).toHaveText('Working');
   await settled(page);
   for (const name of ['Two sizes', 'Find the ends']) expect(Math.abs(await above(sent(name))), name).toBeLessThan(1);

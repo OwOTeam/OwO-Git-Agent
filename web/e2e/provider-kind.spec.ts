@@ -139,6 +139,7 @@ test('OpenAI and ChatGPT stand apart by who pays', async ({ page, world, model, 
     await page.getByRole('button', { name: /^(Settings|设置|Einstellungen)$/ }).first().click();
     await page.getByRole('tab', { name: /^(AI services|AI 服务|KI-Dienste)$/ }).click();
     const list = page.getByRole('combobox', { name: look.label });
+    await expect(list.locator('optgroup')).toHaveCount(look.groups.length);
     expect(await list.locator('optgroup').evaluateAll((groups) => groups.map((group) => (group as HTMLOptGroupElement).label))).toEqual(look.groups);
     await expect(list.locator('optgroup').nth(0).locator('option')).toHaveText(['ChatGPT']);
     await expect(list.locator('optgroup').nth(1).locator('option')).toContainText(['OpenAI API', 'DeepSeek']);
