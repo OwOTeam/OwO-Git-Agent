@@ -79,6 +79,10 @@ the records that Claude Code and Codex keep anyway, so there is nothing to repor
 - **Give subagents and sessions that you start a title** that names their part of the work.
 - **Change files with the tools for it.** Files that a command changed are missing in the list and in the warning about
   two conversations at the same place.
+- **End your turn so that the user can see how it came out.** Each conversation shows this, and it is read from the
+  record: a question in your last line means that you wait for an answer, and open steps in your task list mean that you
+  have stopped halfway. So tick what is done, and ask your question last. A title with `[WIP]` or `[paused]` says that
+  the work goes on, also after your last words; with `[done]` it is over.
 - A task on the board can be given to a conversation. Then the card says so, and you need not write your name into it.
 
 ## What the board finds in your answers

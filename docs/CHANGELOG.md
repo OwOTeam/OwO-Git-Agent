@@ -36,6 +36,13 @@
 
 ### 改进
 
+- **看得出一个对话做没做完。** 看板 → 对话里，以前没在工作的都写“开着，没在工作”。现在写最后一轮做得怎样：
+  - “做完了”“等你回答”“停下了，还差 3 步”“被停下了”“失败了”。问题和失败的原因直接写在下面。
+  - 这是从对话的记录里看出来的，标题不写 `[WIP]`、`[done]` 也认得出；写了的，会一起算进去。记录里看不出来的写“看不出做没做完”，不猜。
+  - 橙色只表示现在轮到你了。关掉的、一天没有动静的，字还在，不再是橙色。
+  - 指上去，或用键盘走到那一行，看得到为什么；打开对话也写着。
+- **工位和对话清单说的一样。** 标题写着 `[WIP]` 这类标记、又停下来的，工位上现在写“停下了，等你接着说”，以前写“做完了”。
+- 对话详情的“它派出的”里，标签和旁边的字对齐了。
 - **点了以后不再一下子跳。** 两套界面都一样：
   - 展开和收起是推开的，下面的内容跟着移，按钮不会突然换位置。例如新建任务里勾上“做完后运行检查”，“开始”按钮慢慢往下让。
   - 暂存一个文件、置顶一个项目、卡片换一栏时，它从原来的地方滑过去，其余的让出位置。
@@ -56,6 +63,7 @@
 
 ### English summary
 
+- Board → Conversations now says how the last turn of each conversation came out: done, waits for your answer, stopped with steps left, stopped by you, or failed. It used to say “Open, not working” for all of them. No mark in the title is needed, and what the record does not say is called “not clear”, never guessed. Orange means it is your turn now; what is closed or was quiet for a day is no longer orange. The desks say the same, so a conversation with `[WIP]` in its title that has come to rest counts as stopped there, not as done.
 - After a click, things no longer jump: parts are pushed open and shut, rows slide to their new places, and new pages fade in. Typing, arrow keys, shortcuts and what refreshes by itself are as quick as before. With motion switched off, everything is in its place at once.
 - A conversation that Claude Code went on with in another file is one card now, reads from the first word to the last, and is deleted as a whole or not at all. What you did to its older cards is kept.
 - An old conversation only goes to the trash if every answer in it can be read in a newer one. Otherwise it stays and leads to the one that branched off. Before you delete one for good, you see which other conversation would lose its beginning. A line above the board tells you once when something new is in the trash.
