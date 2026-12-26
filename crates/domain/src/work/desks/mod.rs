@@ -24,7 +24,7 @@ use serde::Serialize;
 use super::category::Category;
 use super::presence::Presence;
 use super::scene::Played;
-pub use now::follow;
+pub use now::{Known, OwnTask, follow};
 pub use spells::spells;
 pub use watch::watch;
 

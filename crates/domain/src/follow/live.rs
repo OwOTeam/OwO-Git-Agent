@@ -5,8 +5,10 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 
 use serde::Serialize;
 
-use super::{Deed, Happened, Reason, Step, Who};
+use super::{CLOCK, Deed, Happened, Reason, Step, Who};
 use crate::board::Agent;
+use crate::time::seconds;
+use crate::work::{Act, What};
 
 /// Milliseconds. A step that began so shortly after the end of a turn belongs
 /// to that turn: no model answers faster.
@@ -19,6 +21,8 @@ pub const PATIENCE: i64 = 6_000;
 const LOST: i64 = 600_000;
 /// Milliseconds. What is older is only in the records.
 const KEPT: i64 = 24 * 3_600_000;
+/// Seconds. The records round down, and two clocks are read one after the other.
+pub(crate) const SLACK: i64 = 2;
 const MOST_ACTORS: usize = 500;
 const MOST_STEPS: usize = 64;
 
@@ -110,6 +114,15 @@ impl Live {
         if what == Happened::Stopped || what == Happened::Left {
             self.end_helpers(&who, &what, at);
         }
+        // The clock was set back. Everything new would look too old until the
+        // time from before is reached again.
+        if self
+            .actors
+            .get(&who)
+            .is_some_and(|actor| actor.heard - at > CLOCK)
+        {
+            self.actors.remove(&who);
+        }
         if !self.actors.contains_key(&who) {
             self.make_room(at);
         }
@@ -179,6 +192,26 @@ impl Live {
         answered.count() + usize::from(early.is_some()) > 0
     }
 
+    /// The records know the end of some steps that no hook has told. A message
+    /// can be lost, and Codex says nothing after a step that failed or was
+    /// refused (2026-12-25). Both name a step in the same way.
+    pub fn settle(&mut self, who: &Who, acts: &[Act]) {
+        let Some(actor) = self.actors.get_mut(who) else {
+            return;
+        };
+        let is_over = |id: &str| {
+            let mut own = acts.iter().rev().filter(|act| act.id == id);
+            own.any(|act| act.to.is_some())
+        };
+        actor.steps.retain(|id, _| !is_over(id));
+        // A question about a step that nobody knows ends with the next one.
+        let is_step = |act: &&Act| !matches!(act.what, What::Answered { .. });
+        let steps = acts.iter().filter(is_step);
+        let begun = steps.filter_map(|act| seconds(&act.from)).max();
+        let is_past = |asked: i64| begun.is_some_and(|begun| begun > asked / 1000 + SLACK);
+        actor.early.take_if(|(_, asked)| is_past(*asked));
+    }
+
     /// Where somebody was heard of.
     pub fn projects(&self) -> BTreeSet<&str> {
         self.actors
@@ -190,7 +223,8 @@ impl Live {
     /// Everybody in a project. `now` is in milliseconds.
     pub fn seen(&self, project: &str, now: i64) -> Vec<Seen> {
         let here = self.actors.iter().filter(|(_, actor)| {
-            actor.project == project && actor.turn != Turn::Left && now - actor.heard < KEPT
+            let is_recent = now - actor.heard < KEPT && actor.heard - now <= CLOCK;
+            actor.project == project && actor.turn != Turn::Left && is_recent
         });
         let mut seen: Vec<Seen> = here
             .map(|(who, actor)| {

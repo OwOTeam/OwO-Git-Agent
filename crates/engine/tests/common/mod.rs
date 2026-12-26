@@ -2,6 +2,7 @@
 #![allow(dead_code, clippy::unwrap_used)]
 
 pub mod asking;
+pub mod follow;
 pub mod hosted;
 pub mod hub;
 pub mod ignored;

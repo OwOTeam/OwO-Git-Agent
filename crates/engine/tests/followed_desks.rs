@@ -7,53 +7,14 @@ mod common;
 use std::path::Path;
 
 use common::TestRepo;
-use common::talks::{Fixture, ago, answer, fixture, result, user};
+use common::follow::{last, now};
+use common::talks::{Fixture, answer, fixture, result, user};
 use owo_git_domain::board::Agent;
 use owo_git_domain::work::category::Category;
 use owo_git_domain::work::desks::lamp::Light;
 use owo_git_domain::work::desks::needs::Wish;
 use owo_git_domain::work::desks::{Doing, State, Why};
-use owo_git_engine::follow::{Ear, step};
-use owo_git_engine::store::Home;
-use owo_git_engine::workspace::{Desk, DesksView, Heard, ProjectLamp};
 use serde_json::{Value, json};
-
-fn now() -> i64 {
-    let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
-    i64::try_from(since.unwrap().as_millis()).unwrap()
-}
-
-impl Fixture {
-    async fn follow(&self) {
-        self.workspace.listen(7).unwrap();
-        self.workspace.follow(&self.id, true).await.unwrap();
-    }
-
-    /// A message of a hook, so many seconds ago.
-    async fn hook(&self, before: i64, event: &str, more: Value) {
-        let folder = self.repo.path.clone();
-        let mut message = json!({ "hook_event_name": event, "session_id": "a", "cwd": folder });
-        let fields = more.as_object().unwrap().clone();
-        message.as_object_mut().unwrap().extend(fields);
-        let at = now() - before * 1000;
-        let step = step(Agent::Claude, message.to_string().as_bytes(), at).unwrap();
-        let ear = Ear::find(&Home::isolated_in(self.home.path())).unwrap();
-        assert_eq!(self.workspace.hear_step(&ear.key, step).await, Heard::Kept);
-    }
-
-    async fn view(&self) -> DesksView {
-        self.workspace.desks(&self.id, &ago(300)).await.unwrap()
-    }
-
-    async fn desk(&self) -> Desk {
-        let desks = self.view().await.desks;
-        desks.into_iter().find(|desk| desk.id == "a").unwrap()
-    }
-
-    async fn lamps(&self) -> Vec<ProjectLamp> {
-        self.workspace.lamps().await.unwrap()
-    }
-}
 
 /// Runs a test, by the records.
 fn tests() -> Value {
@@ -68,12 +29,6 @@ async fn at_work() -> Fixture {
     it.claude("a", "[WIP] Export", &events);
     it.open("a", "busy");
     it
-}
-
-fn last(desk: &Desk) -> (State, Doing) {
-    let last = desk.spells.last().unwrap();
-    assert_eq!(last.to, None);
-    (last.state, last.doing.clone())
 }
 
 #[tokio::test]
@@ -160,6 +115,7 @@ async fn somebody_who_was_closed_by_force_does_not_work() {
     assert!(!desk.live);
     assert_eq!(last(&desk), (State::Unclear, Doing::CutOff));
     assert_eq!(it.lamps().await, []);
+    assert_eq!(it.listed("a").await, None);
 }
 
 #[tokio::test]

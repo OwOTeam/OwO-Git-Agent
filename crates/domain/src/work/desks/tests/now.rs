@@ -54,8 +54,17 @@ fn known() -> Vec<Spell> {
     ]
 }
 
+fn beside(latest: i64) -> Known {
+    Known {
+        latest,
+        presence: Presence::Busy,
+        task: OwnTask::None,
+        now: 300,
+    }
+}
+
 fn followed(mut spells: Vec<Spell>, seen: &Seen, latest: i64) -> (Vec<Spell>, bool) {
-    let is_live = follow(&mut spells, seen, latest, Presence::Busy, 300);
+    let is_live = follow(&mut spells, seen, &beside(latest));
     (spells, is_live)
 }
 
@@ -76,10 +85,11 @@ fn a_hook_changes_only_the_present() {
         spells[2],
         spell(220, None, State::Working, Doing::Edits { path })
     );
-    // It began before the last sign of the records, which lie on the way.
+    // It began before the last sign of the records. What is over stays.
     let (spells, _) = followed(known(), &seen(Now::Thinks, 90, 220), 200);
     assert_eq!(spells.len(), 2);
-    assert_eq!((spells[0].to, spells[1].from), (Some(90), 90));
+    assert_eq!(spells[0], known()[0]);
+    assert_eq!((spells[1].from, &spells[1].doing), (100, &Doing::Thinks));
     // Nothing is known of it yet.
     let (spells, _) = followed(Vec::new(), &seen(Now::Thinks, 220, 220), 0);
     assert_eq!((spells.len(), spells[0].state), (1, State::Working));
@@ -102,6 +112,93 @@ fn the_records_count_when_they_know_more() {
     // But a new turn has begun since.
     let (spells, _) = followed(ended, &seen(Now::Thinks, 230, 230), 220);
     assert_eq!(spells[2].doing, Doing::Thinks);
+}
+
+#[test]
+fn a_message_that_is_missing_takes_nothing_from_the_past() {
+    // A command failed at 110, and Codex did not say so. Ten steps came since.
+    let mut past = vec![spell(100, Some(110), State::Working, runs("Fails"))];
+    past.extend((11..21).map(|at| {
+        let doing = if at % 2 == 0 {
+            Doing::Reads
+        } else {
+            Doing::Thinks
+        };
+        spell(at * 10, Some(at * 10 + 10), State::Working, doing)
+    }));
+    let mut spells = past.clone();
+    spells.push(spell(210, None, State::Working, Doing::Thinks));
+    for now in [Now::Does { deed: tests() }, Now::Asks { deed: tests() }] {
+        let (spells, is_live) = followed(spells.clone(), &seen(now, 100, 215), 212);
+        assert!(is_live);
+        assert_eq!(spells[..past.len()], past);
+        assert_eq!((spells.len(), spells[past.len()].from), (12, 210));
+    }
+}
+
+#[test]
+fn a_hook_knows_more_than_that_nothing_was_heard() {
+    let silent = |from| spell(from, None, State::Working, Doing::Silent { since: 100 });
+    let edits = Doing::Edits {
+        path: "a.rs".to_owned(),
+    };
+    let quiet = vec![
+        spell(100, Some(280), State::Working, edits.clone()),
+        silent(280),
+    ];
+    let file = File {
+        folder: None,
+        path: "a.rs".to_owned(),
+    };
+    let deed = Deed::Edits { files: vec![file] };
+    // It has asked before the records call it silent.
+    let asks = Now::Asks { deed: deed.clone() };
+    let (spells, _) = followed(quiet.clone(), &seen(asks, 120, 120), 100);
+    assert_eq!((spells.len(), spells[0].to), (2, Some(120)));
+    assert_eq!((spells[1].from, spells[1].state), (120, State::YourTurn));
+    // Or it is still at the same step.
+    let does = Now::Does { deed };
+    let (spells, _) = followed(quiet, &seen(does, 100, 100), 100);
+    assert_eq!(spells, [spell(100, None, State::Working, edits)]);
+}
+
+#[test]
+fn an_end_that_no_hook_tells_counts_at_once() {
+    // The plan of Codex is used up a second after its last message.
+    let (why, what) = (Why::Limit, String::new());
+    let mut broke = known();
+    broke[1].to = Some(221);
+    broke.push(spell(221, None, State::Failed, Doing::Broke { why, what }));
+    let last = seen(Now::Thinks, 220, 220);
+    assert_eq!(followed(broke.clone(), &last, 221), (broke.clone(), true));
+    // The user has gone on since.
+    let (spells, _) = followed(broke, &seen(Now::Thinks, 223, 223), 221);
+    assert_eq!(spells.last().unwrap().doing, Doing::Thinks);
+}
+
+#[test]
+fn a_task_of_this_program_is_not_asked_about_in_a_terminal() {
+    let mut waits = known();
+    waits[1] = spell(100, None, State::YourTurn, Doing::WantsPermission);
+    let of = |now: Now, task| {
+        let mut spells = waits.clone();
+        let known = Known {
+            task,
+            ..beside(200)
+        };
+        let is_live = follow(&mut spells, &seen(now, 220, 220), &known);
+        (spells.last().unwrap().doing.clone(), is_live)
+    };
+    let (does, asks) = (
+        || Now::Does { deed: tests() },
+        || Now::Asks { deed: tests() },
+    );
+    let wants = (Doing::WantsPermission, false);
+    assert_eq!(of(does(), OwnTask::Waits), wants);
+    assert_eq!(of(asks(), OwnTask::Waits), wants);
+    // It has its answer, or this program is about to hear of the question.
+    assert_eq!(of(asks(), OwnTask::Works), wants);
+    assert_eq!(of(does(), OwnTask::Works), (runs(""), true));
 }
 
 #[test]
@@ -138,7 +235,11 @@ fn whoever_is_gone_is_not_followed() {
     let works = |heard| seen(Now::Does { deed: Deed::Reads }, heard, heard);
     let at = |heard, presence| {
         let mut spells = known();
-        let is_live = follow(&mut spells, &works(heard), 200, presence, 300);
+        let known = Known {
+            presence,
+            ..beside(200)
+        };
+        let is_live = follow(&mut spells, &works(heard), &known);
         (spells.len(), is_live)
     };
     // It was closed by force and could not say so.
@@ -150,6 +251,35 @@ fn whoever_is_gone_is_not_followed() {
         followed(known(), &seen(Now::Unclear, 220, 220), 200),
         (known(), false)
     );
+}
+
+#[test]
+fn a_question_of_codex_waits_for_longer_than_an_hour() {
+    let at = |agent, now: Now| {
+        let mut spells = known();
+        spells[1].to = Some(200);
+        spells.push(spell(200, None, State::Unclear, Doing::CutOff));
+        let mut seen = seen(now, 200, 200);
+        seen.who.agent = agent;
+        let known = Known {
+            presence: Presence::Quiet,
+            now: 200 + 2 * 3600,
+            ..beside(200)
+        };
+        let is_live = follow(&mut spells, &seen, &known);
+        let last = spells.pop().unwrap();
+        (last.from, last.state, is_live)
+    };
+    let (asks, does) = (
+        || Now::Asks { deed: tests() },
+        || Now::Does { deed: tests() },
+    );
+    // Its records are quiet because it waits.
+    assert_eq!(at(Agent::Codex, asks()), (200, State::YourTurn, true));
+    // Nobody can say any more whether it still works.
+    assert_eq!(at(Agent::Codex, does()), (200, State::Unclear, false));
+    // Claude Code has taken away the file of the conversation.
+    assert_eq!(at(Agent::Claude, asks()), (200, State::Unclear, false));
 }
 
 #[test]

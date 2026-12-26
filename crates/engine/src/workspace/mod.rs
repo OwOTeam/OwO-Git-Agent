@@ -77,7 +77,7 @@ pub use chatgpt::ChatGptView;
 pub use chats::{Answered, Chat, ChatSummary};
 pub use connect::ToolsView;
 pub use credit::{DayCredit, DayView};
-pub use desks::{Desk, DeskPage, DesksView};
+pub use desks::{Desk, DeskPage, DesksView, Followed};
 pub use dropped::Place;
 pub use following::Heard;
 pub use forecast::{Forecast, Plan, RulesAfter, RulesAhead, Target, Told};
@@ -120,7 +120,7 @@ pub use updates::{Outcome, UpdateNews};
 pub use usage::{Source, UsageView};
 pub use visits::{Stopped, VisitsChange, VisitsView};
 pub use wiki::{WikiPlace, WikiView};
-pub use work::{ActorView, ChangedPath, Followed, Lately, NamedCommit, WorkPage, WorkView};
+pub use work::{ActorView, ChangedPath, Lately, NamedCommit, WorkPage, WorkView};
 
 pub use crate::transfer::{Large, Load, Outcome as TransferOutcome, Peer};
 

@@ -12,7 +12,7 @@ use owo_git_domain::work::bonds::bonds;
 use owo_git_domain::work::desks::events::{Event, merged};
 use owo_git_domain::work::desks::merges::{Made, Span, Target, merges};
 use owo_git_domain::work::desks::needs::{Need, Wish};
-use owo_git_domain::work::desks::{Spell, watch};
+use owo_git_domain::work::desks::{OwnTask, Spell, watch};
 use owo_git_domain::work::scene::Played;
 use owo_git_domain::work::times::rows;
 
@@ -41,12 +41,18 @@ impl Workspace {
         (tickets.unwrap_or_default(), runs.unwrap_or_default())
     }
 
-    /// Conversations of tasks of this program that wait for a permission.
-    pub(super) fn asking_conversations(&self, id: &str) -> Result<BTreeSet<String>> {
+    /// Conversations of tasks of this program that are at work.
+    pub(super) fn conversations_of_tasks(&self, id: &str) -> Result<BTreeMap<String, OwnTask>> {
         let tasks = self.tasks(id)?.into_iter();
-        let asking = tasks.filter(|task| task.state == task::State::Asking);
-        let asking = asking.filter_map(|task| self.task(id, &task.id).ok()?.conversation);
-        Ok(asking.collect())
+        let active = tasks.filter(|task| task.state.is_active());
+        let conversations = active.filter_map(|task| {
+            let state = match task.state {
+                task::State::Asking => OwnTask::Waits,
+                _ => OwnTask::Works,
+            };
+            Some((self.task(id, &task.id).ok()?.conversation?, state))
+        });
+        Ok(conversations.collect())
     }
 
     /// When the commits of those who work for somebody came into a branch that

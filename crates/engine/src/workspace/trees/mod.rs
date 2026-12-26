@@ -87,6 +87,21 @@ impl Workspace {
         })
     }
 
+    /// All other folders of every project, each with the id of the project it
+    /// belongs to first. Of a project that is a further folder itself, the main
+    /// one is among them.
+    pub(super) fn further_trees(&self) -> Vec<(PathBuf, String)> {
+        let parents = self.parents().into_iter();
+        let trees = parents.flat_map(|repo| {
+            let shared = shared_storage(Path::new(&repo.path));
+            let main = shared.filter(|shared| shared.ends_with(".git"));
+            let main = main.and_then(|shared| shared.parent().map(Path::to_path_buf));
+            let folders = folders_beside(&repo).into_iter().chain(main);
+            folders.map(move |folder| (folder, repo.id.clone()))
+        });
+        trees.collect()
+    }
+
     /// Settings of a further folder are those of its project.
     pub(super) fn update_parent(&self, entry: RepoEntry) -> Result<RepoEntry> {
         let parent = self.project(&entry.id)?;

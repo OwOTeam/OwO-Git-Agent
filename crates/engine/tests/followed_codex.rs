@@ -1,0 +1,200 @@
+//! What Codex does not say, although it is followed: the end of a step that was
+//! refused, and a turn that broke off. And a task of this program, which has the
+//! same hook. The conversations are invented.
+#![allow(clippy::unwrap_used)]
+
+mod common;
+
+use std::path::Path;
+
+use common::follow::{last, now};
+use common::talks::{Fixture, ago, find, fixture};
+use owo_git_domain::board::Agent;
+use owo_git_domain::time::rfc3339;
+use owo_git_domain::work::desks::lamp::Light;
+use owo_git_domain::work::desks::{Doing, State, Why};
+use owo_git_engine::follow::{Ear, step};
+use owo_git_engine::store::Home;
+use owo_git_engine::workspace::{Followed, Heard};
+use serde_json::{Value, json};
+
+/// A conversation of Codex. Times are seconds since 1970.
+struct Codex<'a> {
+    it: &'a Fixture,
+    talk: &'a str,
+    lines: Vec<Value>,
+}
+
+impl<'a> Codex<'a> {
+    fn note(&mut self, at: i64, kind: &str, payload: Value) {
+        let line = json!({ "timestamp": rfc3339(at), "type": kind, "payload": payload });
+        self.lines.push(line);
+        let file = format!("codex/sessions/2026/12/26/rollout-{}.jsonl", self.talk);
+        self.it.write(Path::new(&file), &self.lines);
+    }
+
+    fn begin(it: &'a Fixture, talk: &'a str, parent: Option<&str>, at: i64) -> Codex<'a> {
+        let lines = Vec::new();
+        let mut codex = Codex { it, talk, lines };
+        let begun = json!({ "id": talk, "cwd": it.repo.path, "parent_thread_id": parent });
+        codex.note(at, "session_meta", begun);
+        let words = json!([{ "type": "input_text", "text": "Sort the list" }]);
+        let ask = json!({ "type": "message", "role": "user", "content": words });
+        codex.note(at, "response_item", ask);
+        codex
+    }
+
+    fn call(&mut self, at: i64, id: &str) {
+        let arguments = json!({ "command": ["bash", "-lc", "cargo test"] }).to_string();
+        let call = json!({ "type": "function_call", "name": "shell", "call_id": id, "arguments": arguments });
+        self.note(at, "response_item", call);
+    }
+
+    fn result(&mut self, at: i64, id: &str, output: &str) {
+        let result = json!({ "type": "function_call_output", "call_id": id, "output": output });
+        self.note(at, "response_item", result);
+    }
+}
+
+fn step_of(id: &str) -> Value {
+    json!({ "tool_name": "Bash", "tool_use_id": id, "tool_input": { "command": "cargo test" } })
+}
+
+#[tokio::test]
+async fn a_step_that_codex_does_not_end_is_over_when_the_records_say_so() {
+    let it = fixture().await;
+    let start = now() / 1000 - 55;
+    let hook = async |after: i64, event: &str, id: &str| {
+        let at = (start + after) * 1000;
+        it.hook_of(Agent::Codex, "x", at, event, step_of(id)).await;
+    };
+    // Two that do the same. Only one of them has a hook.
+    let mut both = ["x", "y"].map(|talk| Codex::begin(&it, talk, None, start));
+    both.iter_mut().for_each(|one| one.call(start + 5, "c1"));
+    it.follow().await;
+    hook(5, "PreToolUse", "c1").await;
+    hook(6, "PermissionRequest", "c1").await;
+    assert_eq!(last(&it.desk_of("x").await).0, State::YourTurn);
+    assert_eq!(it.listed("x").await, Some(Followed::Asks));
+
+    // It was refused, and no message says so. The next ones go on.
+    for one in &mut both {
+        one.result(start + 15, "c1", "rejected by the user");
+        for (id, at) in [("c2", 17), ("c3", 27)] {
+            one.call(start + at, id);
+            one.result(start + at + 8, id, "Exit code: 0");
+        }
+        one.call(start + 45, "c4");
+    }
+    for (id, at) in [("c2", 17), ("c3", 27)] {
+        hook(at, "PreToolUse", id).await;
+        hook(at + 8, "PostToolUse", id).await;
+    }
+    hook(45, "PreToolUse", "c4").await;
+    let (followed, alone) = (it.desk_of("x").await, it.desk_of("y").await);
+    assert!(followed.live && !alone.live);
+    assert_eq!(followed.spells, alone.spells);
+    assert_eq!(last(&followed).0, State::Working);
+    assert!(it.view().await.needs.is_empty());
+    assert_eq!(it.listed("x").await, Some(Followed::Goes));
+}
+
+#[tokio::test]
+async fn a_turn_of_codex_that_breaks_off_is_over_everywhere() {
+    let it = fixture().await;
+    let start = now() / 1000 - 30;
+    let mut codex = Codex::begin(&it, "x", None, start);
+    codex.call(start + 5, "c1");
+    codex.result(start + 25, "c1", "Exit code: 0");
+    it.follow().await;
+    for (at, event) in [(5, "PreToolUse"), (25, "PostToolUse")] {
+        let at = (start + at) * 1000;
+        it.hook_of(Agent::Codex, "x", at, event, step_of("c1"))
+            .await;
+    }
+    assert_eq!(it.listed("x").await, Some(Followed::Goes));
+    // Right after the last message, and there is none about this.
+    let full =
+        json!({ "type": "error", "message": "x", "codex_error_info": "usage_limit_exceeded" });
+    codex.note(start + 26, "event_msg", full);
+    let (why, what) = (Why::Limit, String::new());
+    let broke = (State::Failed, Doing::Broke { why, what });
+    assert_eq!(last(&it.desk_of("x").await), broke);
+    assert_eq!(it.lamps().await[0].lamp.light, Light::Limit);
+    assert_eq!(it.listed("x").await, None);
+}
+
+/// The stand-ins for agents are programs that Windows cannot start.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_task_that_wants_a_permission_waits_in_this_program() {
+    use std::sync::Arc;
+    use std::time::Duration;
+
+    use owo_git_domain::model::AgentPolicy;
+    use owo_git_domain::task::{self, Permission};
+    use owo_git_engine::workspace::{NewTask, Workspace};
+
+    let it = fixture().await;
+    let program = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/agents/codex");
+    let own = Workspace::open(Home::isolated_in(it.home.path())).unwrap();
+    let own = Arc::new(own.with_agents(Path::new("/no/claude"), &program));
+    let mut entry = own.repo(&it.id).unwrap();
+    entry.agent_policy = AgentPolicy::Allow;
+    own.update(entry).unwrap();
+    own.listen(7).unwrap();
+    own.follow(&it.id, true).await.unwrap();
+    let new = NewTask {
+        agent: Agent::Codex,
+        permission: Permission::Manual,
+        tree: false,
+        push: false,
+        model: None,
+        text: "write a file".to_owned(),
+        check: None,
+        card: None,
+    };
+    let begun = own.begin_task(&it.id, new).await.unwrap().id;
+    let talk = loop {
+        let now = own.task(&it.id, &begun).unwrap();
+        if let (task::State::Asking, Some(talk)) = (now.state, now.conversation) {
+            break talk;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    };
+    // The agent reads the settings of the user, so its hook speaks as well.
+    let start = now() / 1000 - 20;
+    Codex::begin(&it, &talk, None, start).call(start + 5, "c1");
+    Codex::begin(&it, "helper", Some(&talk), start).call(start + 5, "c1");
+    let key = Ear::find(&Home::isolated_in(it.home.path())).unwrap().key;
+    let look = async |helper: Option<&str>, event: &str, after: i64| {
+        let mut message = step_of("c1");
+        message["hook_event_name"] = json!(event);
+        message["session_id"] = json!(talk);
+        if let Some(helper) = helper {
+            message["agent_id"] = json!(helper);
+        }
+        message["cwd"] = json!(it.repo.path);
+        let at = (start + after) * 1000;
+        let step = step(Agent::Codex, message.to_string().as_bytes(), at).unwrap();
+        assert_eq!(own.hear_step(&key, step).await, Heard::Kept);
+        let desks = own.desks(&it.id, &ago(300)).await.unwrap().desks;
+        let desk = desks
+            .into_iter()
+            .find(|desk| desk.id == helper.unwrap_or(&talk))
+            .unwrap();
+        let lamps = own.lamps().await.unwrap();
+        (last(&desk), desk.live, lamps[0].lamp.light)
+    };
+    let waits = (State::YourTurn, Doing::WantsPermission);
+    for (event, after) in [("PreToolUse", 5), ("PermissionRequest", 6)] {
+        let expected = (waits.clone(), false, Light::Waits);
+        assert_eq!(look(None, event, after).await, expected, "{event}");
+        // Nobody could answer a helper in a terminal either.
+        let (helper, _, _) = look(Some("helper"), event, after).await;
+        assert_eq!(helper.0, State::Working, "{event}");
+    }
+    let work = own.work(&it.id, Default::default()).await.unwrap();
+    assert_eq!(find(&work, &talk).hook, None);
+    own.stop_task(&it.id, &begun).await.unwrap();
+}

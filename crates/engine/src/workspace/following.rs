@@ -6,7 +6,7 @@
 //! So a step is only ever shown. Nothing is done, allowed or given out because
 //! of one.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -14,13 +14,13 @@ use std::time::{Duration, Instant};
 use owo_git_domain::board::Agent;
 use owo_git_domain::follow::{Deed, Happened, Live, PATIENCE, Seen, Step, Who};
 use owo_git_domain::work::places::placed;
+use owo_git_domain::work::scene::Played;
 use serde::{Deserialize, Serialize};
 
 use super::places::without_prefix;
 use super::{Workspace, lock};
 use crate::error::Result;
 use crate::follow::{Ear, News, NewsView, now};
-use crate::git::Git;
 use crate::store::{Home, read_json, write_json};
 
 /// Agents begin new work trees while they work.
@@ -73,17 +73,30 @@ pub enum Heard {
 
 impl Following {
     pub fn open(home: &Home) -> Result<Self> {
-        let file = home.config.join("followed.json");
         Ok(Following {
-            rules: Mutex::new(read_json(&file)?.unwrap_or_default()),
+            rules: Mutex::new(read_json(&file_in(home))?.unwrap_or_default()),
             live: Mutex::default(),
             ear: Mutex::default(),
             roots: tokio::sync::Mutex::default(),
             news: Arc::default(),
             lit: Mutex::default(),
-            file,
+            file: file_in(home),
         })
     }
+
+    /// Saved first: a consent that was taken back must not come again.
+    fn change(&self, change: impl FnOnce(&mut Rules)) -> Result<()> {
+        let mut rules = lock(&self.rules);
+        let mut new = rules.clone();
+        change(&mut new);
+        write_json(&self.file, &new)?;
+        *rules = new;
+        Ok(())
+    }
+}
+
+fn file_in(home: &Home) -> PathBuf {
+    home.config.join("followed.json")
 }
 
 impl Workspace {
@@ -92,25 +105,22 @@ impl Workspace {
     }
 
     /// The user wants to see what outside agents do in a project, or not any
-    /// more.
+    /// more. A work tree has no consent of its own.
     pub async fn follow(&self, id: &str, on: bool) -> Result<()> {
-        self.set_followed(&self.repo(id)?.id, on)?;
+        self.set_followed(&self.project(id)?.id, on)?;
         // Its work trees are not known yet.
         *self.following.roots.lock().await = None;
         Ok(())
     }
 
-    /// Saved first: a consent that was taken back must not come again.
     pub(super) fn set_followed(&self, id: &str, on: bool) -> Result<()> {
         if self.is_followed(id) != on {
-            let mut rules = lock(&self.following.rules);
-            let mut new = rules.clone();
-            match on {
-                true => new.projects.insert(id.to_owned()),
-                false => new.projects.remove(id),
-            };
-            write_json(&self.following.file, &new)?;
-            *rules = new;
+            self.following.change(|rules| {
+                match on {
+                    true => rules.projects.insert(id.to_owned()),
+                    false => rules.projects.remove(id),
+                };
+            })?;
         }
         if !on {
             lock(&self.following.live).forget(id);
@@ -121,8 +131,19 @@ impl Workspace {
 
     /// The service listens on this port from now on.
     pub fn listen(&self, port: u16) -> Result<()> {
+        self.forget_unknown()?;
         lock(&self.following.ear).port = Some(port);
         self.listen_if_wanted()
+    }
+
+    /// Nobody can see or take back a consent for something that is no project.
+    fn forget_unknown(&self) -> Result<()> {
+        let known: BTreeSet<String> = self.repos().into_iter().map(|repo| repo.id).collect();
+        if lock(&self.following.rules).projects.is_subset(&known) {
+            return Ok(());
+        }
+        self.following
+            .change(|rules| rules.projects.retain(|id| known.contains(id)))
     }
 
     /// The service ends.
@@ -137,8 +158,9 @@ impl Workspace {
 
     /// Without a project to follow there is no ear, and hooks end at once.
     fn listen_if_wanted(&self) -> Result<()> {
-        let is_wanted = !lock(&self.following.rules).projects.is_empty();
+        // Two switches at once: whoever comes last here decides.
         let mut hearing = lock(&self.following.ear);
+        let is_wanted = !lock(&self.following.rules).projects.is_empty();
         match (hearing.port, &hearing.ear) {
             (Some(port), None) if is_wanted => {
                 hearing.ear = Some(Ear::open(&self.home, port)?);
@@ -197,11 +219,24 @@ impl Workspace {
         lock(&self.following.live).seen(id, now())
     }
 
+    /// The same, after the records have ended what no hook has ended.
+    pub(super) fn settled_now(&self, id: &str, played: &[Played]) -> Vec<Seen> {
+        let mut live = lock(&self.following.live);
+        let now = now();
+        for who in live.seen(id, now).into_iter().map(|seen| seen.who) {
+            let mut all = played.iter();
+            if let Some(own) = all.find(|one| who.is_at(one.actor.agent, &one.actor.id)) {
+                live.settle(&who, &own.acts);
+            }
+        }
+        live.seen(id, now)
+    }
+
     /// The user has answered an agent in its own terminal. Nothing is told to
     /// the agent, only the state is another one. `false` if it did not wait any
     /// more. `since` are seconds since 1970, as they were shown.
     pub fn was_answered(&self, id: &str, agent: Agent, actor: &str, since: i64) -> Result<bool> {
-        let id = self.repo(id)?.id;
+        let id = self.project(id)?.id;
         let mut live = lock(&self.following.live);
         let is_it = |who: &Who| who.is_at(agent, actor);
         let seen = live.seen(&id, now()).into_iter().map(|seen| seen.who);
@@ -232,8 +267,8 @@ impl Workspace {
         self.following.news.after(after).await
     }
 
-    /// All projects with their folders, and the further work trees of those
-    /// that are followed.
+    /// All projects with their folders and further work trees, also those that
+    /// nobody follows: such a tree can lie inside of a project that is followed.
     pub(super) async fn folders_of_projects(&self) -> Vec<(PathBuf, String)> {
         let mut known = self.following.roots.lock().await;
         let repos = self.repos();
@@ -242,17 +277,14 @@ impl Workspace {
         if let Some(roots) = known.as_ref().filter(is_fresh) {
             return roots.folders.clone();
         }
-        let mut folders = Vec::new();
-        for repo in repos.iter().filter(|repo| self.is_followed(&repo.id)) {
-            // One that is gone for now has no work trees to look for.
-            let trees = Git::new(&repo.path).worktrees().await.unwrap_or_default();
-            let trees = trees.iter().map(|tree| (real(tree), repo.id.clone()));
-            folders.extend(trees);
+        // A work tree that is a project itself belongs to nobody else.
+        let own = repos.iter();
+        let own = own.map(|repo| (real(Path::new(&repo.path)), repo.id.clone()));
+        let mut found: BTreeMap<PathBuf, String> = own.collect();
+        for (tree, project) in self.further_trees() {
+            found.entry(real(&tree)).or_insert(project);
         }
-        // Of two for the same folder, the last counts: a work tree that is a
-        // project itself.
-        let own = repos.into_iter();
-        folders.extend(own.map(|repo| (real(Path::new(&repo.path)), repo.id)));
+        let folders: Vec<(PathBuf, String)> = found.into_iter().collect();
         *known = Some(Roots {
             read: Instant::now(),
             projects,

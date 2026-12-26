@@ -144,9 +144,6 @@ fn wait_for<T>(what: &str, mut look: impl FnMut() -> Option<T>) -> T {
 async fn the_service_takes_a_step_only_with_its_key() {
     let folder = tempfile::tempdir().unwrap();
     let home = Home::isolated_in(folder.path());
-    // A project of an earlier time is followed, so the service opens its ear.
-    let followed = json!({ "schema_version": 1, "content": { "projects": ["x"] } });
-    std::fs::write(folder.path().join("followed.json"), followed.to_string()).unwrap();
     let port = {
         let free = TcpListener::bind("127.0.0.1:0").unwrap();
         free.local_addr().unwrap().port()
@@ -160,35 +157,39 @@ async fn the_service_takes_a_step_only_with_its_key() {
             .spawn()
             .unwrap(),
     );
-    let ear = wait_for("the ear", || Ear::find(&home));
-    assert_eq!(ear.port, port);
     let token = wait_for("the token", || {
         std::fs::read_to_string(folder.path().join("token")).ok()
     });
-
     let client = reqwest::Client::builder().no_proxy().build().unwrap();
     let url = |path: &str| format!("http://127.0.0.1:{port}/api/v1{path}");
+    let connects = || std::net::TcpStream::connect(("127.0.0.1", port)).ok();
+    wait_for("the service", connects);
+    assert!(Ear::find(&home).is_none());
+
+    // The user follows a project, and only then somebody listens.
+    let project = tempfile::tempdir().unwrap();
+    let made = Command::new("git")
+        .args(["init", "-q"])
+        .current_dir(project.path())
+        .status();
+    assert!(made.unwrap().success());
+    let paths = json!({ "paths": [project.path()] });
+    let added = client
+        .post(url("/projects"))
+        .bearer_auth(&token)
+        .json(&paths);
+    let added: Value = added.send().await.unwrap().json().await.unwrap();
+    let id = added[0]["repo"]["id"].as_str().unwrap();
+    let follow = client.put(url(&format!("/projects/{id}/follow")));
+    let follow = follow.bearer_auth(&token).json(&json!({ "on": true }));
+    assert_eq!(follow.send().await.unwrap().status().as_u16(), 204);
+    let ear = Ear::find(&home).unwrap();
+    assert_eq!(ear.port, port);
     let who = json!({ "agent": "claude", "talk": "a", "helper": null });
     let step = json!({ "who": who, "at": 0, "folder": "/p", "what": { "kind": "asked" } });
     let say = async |key: &str| {
-        let request = client
-            .post(url("/agents/steps"))
-            .bearer_auth(key)
-            .json(&step);
-        let mut answer = request.send().await;
-        // The ear is open a moment before the service answers.
-        for _ in 0..100 {
-            if answer.is_ok() {
-                break;
-            }
-            tokio::time::sleep(Duration::from_millis(50)).await;
-            answer = client
-                .post(url("/agents/steps"))
-                .bearer_auth(key)
-                .json(&step)
-                .send()
-                .await;
-        }
+        let request = client.post(url("/agents/steps")).bearer_auth(key);
+        let answer = request.json(&step).send().await;
         answer.unwrap().status().as_u16()
     };
     assert_eq!(say(&ear.key).await, 204);

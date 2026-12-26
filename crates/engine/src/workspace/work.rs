@@ -6,7 +6,6 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use owo_git_domain::board::{Agent, Step, Talk, shorten};
-use owo_git_domain::follow::{Now, Seen};
 use owo_git_domain::time::rfc3339;
 use owo_git_domain::work::apart::{Job, Tally, Took, jobs, tally, took};
 use owo_git_domain::work::bonds::Bond;
@@ -17,8 +16,8 @@ use owo_git_domain::work::totals::{Totals, totals};
 use owo_git_domain::work::{Act, Actor, End, What};
 use serde::{Deserialize, Serialize};
 
-use super::Workspace;
 use super::board::now_seconds;
+use super::{Followed, Workspace};
 use crate::error::{EngineError, Result};
 use crate::git::Git;
 
@@ -66,15 +65,6 @@ pub struct ActorView {
     pub totals: Totals,
     /// What its hook says. `None` if it is not followed right now.
     pub hook: Option<Followed>,
-}
-
-/// As much of a hook as a list needs.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Followed {
-    /// It has asked the user, and nothing has been heard of it since.
-    Asks,
-    Goes,
 }
 
 /// Everybody, whoever was active last first.
@@ -162,7 +152,7 @@ impl Workspace {
             trashed,
         } = found;
         let bonds = self.bonds(id, &played).await?;
-        let heard = self.followed_now(&self.project_id(id));
+        let followed = self.followed_in(id, &played)?;
         tracing::info!(
             actors = played.len(),
             bonds = bonds.len(),
@@ -170,7 +160,7 @@ impl Workspace {
             "work read"
         );
         Ok(WorkView {
-            actors: played.iter().map(|one| view(one, &heard)).collect(),
+            actors: played.iter().map(|one| view(one, &followed)).collect(),
             bonds,
             week: this_week(&played),
             older,
@@ -205,11 +195,12 @@ impl Workspace {
             .ok_or_else(unknown)?;
         // The others say who started it, and who is meant by a message.
         let played = self.play(id, &talks).await?;
+        let followed = self.followed_in(id, &played)?;
         let mut played = played
             .into_iter()
             .find(|one| one.actor.agent == agent && one.actor.id == actor)
             .ok_or_else(unknown)?;
-        let shown = view(&played, &self.followed_now(id));
+        let shown = view(&played, &followed);
         let files = changed(&played, &PathBuf::from(self.project(id)?.path));
         let mut jobs = jobs(&played.acts);
         let took = took(&jobs);
@@ -354,7 +345,7 @@ fn changed(played: &Played, project: &Path) -> Vec<ChangedPath> {
     files.into_iter().collect()
 }
 
-fn view(played: &Played, heard: &[Seen]) -> ActorView {
+fn view(played: &Played, followed: &[(Agent, String, Followed)]) -> ActorView {
     let actor = &played.actor;
     let going = actor.presence.is_going(&actor.active_at, now_seconds());
     let running = played.acts.iter().rev().find_map(|act| match &act.what {
@@ -368,18 +359,9 @@ fn view(played: &Played, heard: &[Seen]) -> ActorView {
         beside: tally(&played.acts),
         totals: totals(actor.agent, &played.acts),
         actor: actor.clone(),
-        hook: heard
+        hook: followed
             .iter()
-            .find(|seen| seen.who.is_at(actor.agent, &actor.id))
-            .and_then(followed),
-    }
-}
-
-/// At rest, the records say more. Without news for long, nobody knows.
-fn followed(seen: &Seen) -> Option<Followed> {
-    match seen.now {
-        Now::Asks { .. } => Some(Followed::Asks),
-        Now::Thinks | Now::Does { .. } => Some(Followed::Goes),
-        _ => None,
+            .find(|(agent, id, _)| *agent == actor.agent && *id == actor.id)
+            .map(|(_, _, followed)| *followed),
     }
 }

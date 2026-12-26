@@ -24,6 +24,7 @@ use owo_git_domain::work::{End, What};
 use serde::Serialize;
 
 use around::chosen;
+pub use seated::Followed;
 use seated::Seated;
 pub(super) use seen::LastSeen;
 
@@ -73,6 +74,8 @@ pub struct DesksView {
     pub events: Vec<Event>,
     /// Whoever waits longest comes first.
     pub needs: Vec<Need>,
+    /// Id of the project. News are told by it, also if a work tree is open.
+    pub project: String,
     /// The user wants to follow agents in this project, so there can be news.
     pub followed: bool,
 }
@@ -138,6 +141,7 @@ impl Workspace {
             events,
             needs: wanted,
             followed: self.is_followed(&self.project_id(id)),
+            project: self.project_id(id),
         })
     }
 
