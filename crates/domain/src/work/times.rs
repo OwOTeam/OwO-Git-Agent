@@ -1,6 +1,8 @@
 //! When the conversations were at work, when they paused, and since when two of
 //! them got in each other's way. All times in here are seconds since 1970.
 
+use std::sync::Arc;
+
 use serde::Serialize;
 
 use super::bonds::{Party, Reach};
@@ -38,8 +40,8 @@ pub struct Meeting {
 
 /// When something happened. Most acts are a moment. A command and a helper take
 /// a while, and the conversation waits for them.
-pub fn moments<'a>(acts: impl IntoIterator<Item = &'a Act>, now: i64) -> Vec<Range> {
-    let moment = |act: &Act| {
+pub fn moments<'a>(acts: impl IntoIterator<Item = &'a Arc<Act>>, now: i64) -> Vec<Range> {
+    let moment = |act: &Arc<Act>| {
         let from = seconds(&act.from)?;
         let to = match (&act.what, act.end) {
             // Nobody waits for one in the background.
@@ -238,7 +240,7 @@ mod tests {
                 to: to.map(str::to_owned),
                 ..act("c", at, ran(background))
             };
-            moments([&act], start + 500)[0].1 - start
+            moments([&Arc::new(act)], start + 500)[0].1 - start
         };
         assert_eq!(of(false, End::Done, Some("2026-12-25T10:01:00Z")), 60);
         assert_eq!(of(false, End::Running, None), 500);

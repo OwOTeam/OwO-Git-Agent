@@ -1,7 +1,8 @@
+use super::super::What;
 use super::super::goes_on::Kind;
 use super::super::links::{Dispatch, How};
 use super::super::presence::Open;
-use super::super::record::{Closing, Ending};
+use super::super::record::{Closing, Ending, apart};
 use super::super::scene::{Played, scene};
 use super::super::tests::{act, started};
 use super::*;
@@ -52,7 +53,7 @@ fn record(id: &str, acts: Vec<Act>) -> Record {
             began_at: times.clone().min().unwrap_or_default(),
             active_at: times.max().unwrap_or_default(),
             endings: endings.collect(),
-            acts,
+            acts: acts.into_iter().map(Arc::new).collect(),
             ..Log::default()
         }),
         before: Vec::new(),
@@ -147,7 +148,7 @@ fn a_conversation_that_was_continued_twice_is_one() {
         },
     );
     let log = Arc::make_mut(&mut lead.log);
-    log.acts.push(tells);
+    log.acts.push(Arc::new(tells));
     log.dispatches.push(Dispatch {
         id: "c1".to_owned(),
         actor: "lead".to_owned(),
@@ -284,7 +285,8 @@ fn helpers_of_the_old_record_belong_to_the_new_one() {
     }
 
     // A fork has copies of them, too. They stay with the one that sent them.
-    let a = record("a", [&a.log.acts[..], &[asked(8), answered(9)]].concat());
+    let own = a.log.acts.iter().map(|act| Act::clone(act));
+    let a = record("a", own.chain([asked(8), answered(9)]).collect());
     let fork = record(
         "b",
         vec![answered(1), sent("c2", "h2"), asked(5), answered(6)],
@@ -295,6 +297,23 @@ fn helpers_of_the_old_record_belong_to_the_new_one() {
         played.iter().map(|one| one.actor.id.clone()).collect()
     };
     assert_eq!(names(vec![a, fork, same, old]), ["a", "a:h2", "b"]);
+}
+
+#[test]
+fn joining_leaves_what_was_read_as_it_was() {
+    let runs = act("r1", &at(1), What::ran("Test", "cargo test", true));
+    let sent = done("c1", 1, started(Some("h1"), true));
+    let a = record("a", vec![asked(0), runs, sent, answered(1)]);
+    let b = record("b", vec![answered(1), asked(5), answered(6)]);
+    let fork = record("f", vec![asked(0), answered(1), asked(8), answered(9)]);
+    let helper = helper("a:h1", "a", vec![answered(2)]);
+    let read = vec![fork, helper, b, a];
+    let before = apart(&read);
+    let first = play(read.clone());
+    assert_eq!(read, before);
+    // Asked again, and as if nobody shared anything.
+    assert_eq!(play(read), first);
+    assert_eq!(play(before), first);
 }
 
 #[test]

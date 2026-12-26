@@ -3,6 +3,7 @@
 //! start from this, so they never say different things.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use owo_git_domain::board::{Agent, Stage, title};
 use owo_git_domain::time::seconds;
@@ -95,7 +96,7 @@ impl Workspace {
         let (tickets, runs) = self.line_of_work(now);
         let acts = || {
             let acts = played.iter();
-            acts.flat_map(|one| one.acts.iter().map(|act| (one.actor.agent, act)))
+            acts.flat_map(|one| one.acts.iter().map(|act| (one.actor.agent, &**act)))
         };
         let stays = stays(acts(), &tickets, &runs);
         let habits = Habits::new(acts().map(|(_, act)| act), &stays);
@@ -150,7 +151,7 @@ impl Workspace {
 /// When it did something last, or came to rest. What the user has typed in the
 /// meantime is no sign of the agent.
 fn last_sign(one: &Played) -> i64 {
-    let asked = |act: &&Act| !matches!(act.what, What::Asked { .. });
+    let asked = |act: &&Arc<Act>| !matches!(act.what, What::Asked { .. });
     let acts = one.acts.iter().filter(asked);
     let acts = acts.flat_map(|act| [Some(&act.from), act.to.as_ref()]);
     let ends = one.endings.iter().map(|ending| Some(&ending.at));

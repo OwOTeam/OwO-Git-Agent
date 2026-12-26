@@ -12,7 +12,8 @@ license = "CC-BY-NC-SA-4.0"
 [workspace.dependencies]
 owo-git-domain = { path = "crates/domain" }
 owo-git-engine = { path = "crates/engine" }
-serde = { version = "1.0.230", features = ["derive"] }
+# `rc`: what several answers share is written like everything else.
+serde = { version = "1.0.230", features = ["derive", "rc"] }
 serde_json = "1.0.157"
 tokio = { version = "1.55.0", features = ["macros", "rt-multi-thread", "process", "io-util", "sync", "time", "fs", "net", "signal"] }
 tracing = "0.1.45"

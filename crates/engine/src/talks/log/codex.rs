@@ -20,7 +20,7 @@ impl Reader {
     pub fn new(actor: &str) -> Self {
         Reader {
             actor: actor.to_owned(),
-
+            acts: Acts::of_actor(actor),
             ..Reader::default()
         }
     }
@@ -98,6 +98,7 @@ impl Reader {
                 let text = texts(&payload["content"]);
                 if let Some(own) = request(&text) {
                     if self.log.opening.is_empty() {
+                        self.course.open(&text);
                         self.log.opening = text;
                     }
                     let id = format!("{at}:asked");
@@ -152,7 +153,7 @@ impl Reader {
         let model = self.log.model.clone();
         let id = format!("tokens:{}:{}", sum("input_tokens"), sum("output_tokens"));
         self.acts.note(id, at, What::Answered { model });
-        if let Some(act) = self.acts.all.last_mut() {
+        if let Some(act) = self.acts.last() {
             act.spent = Some(spent(last));
         }
     }

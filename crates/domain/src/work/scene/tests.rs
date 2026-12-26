@@ -1,6 +1,6 @@
 use super::super::names::Letter;
 use super::super::presence::Open;
-use super::super::record::Log;
+use super::super::record::{Log, apart};
 use super::super::tests::act;
 use super::*;
 use crate::board::Agent;
@@ -21,7 +21,7 @@ fn record(id: &str, active_at: &str, acts: Vec<Act>) -> Record {
         log: Arc::new(Log {
             began_at: "2026-12-25T10:00:00Z".to_owned(),
             active_at: active_at.to_owned(),
-            acts,
+            acts: acts.into_iter().map(Arc::new).collect(),
             ..Log::default()
         }),
         before: Vec::new(),
@@ -47,13 +47,8 @@ fn of<'a>(scene: &'a [Played], id: &str) -> &'a Played {
     scene.iter().find(|one| one.actor.id == id).unwrap()
 }
 
-fn target(act: &Act) -> Option<&str> {
-    match &act.what {
-        What::Asked { by: name } | What::Told { whom: name } | What::Started { whom: name, .. } => {
-            name.as_deref()
-        }
-        _ => None,
-    }
+fn target(act: &Arc<Act>) -> Option<&str> {
+    act.what.whom()
 }
 
 #[test]
@@ -79,7 +74,7 @@ fn a_started_conversation_is_tied_to_its_parent() {
     };
     let by = Some("local_b".to_owned());
     let asked = act("c4", "2026-12-25T10:00:03Z", What::Asked { by });
-    log(&mut lead).acts.push(asked);
+    log(&mut lead).acts.push(Arc::new(asked));
     log(&mut lead).received.push(letter("lead", "local_b"));
     let mut child = record(
         "child",
@@ -206,10 +201,41 @@ fn a_copy_shows_only_what_is_its_own() {
     };
     assert_eq!((ids("first"), ids("second")), (vec!["a", "b"], vec!["c"]));
     let own = &of(&scene, "second").acts[0];
-    assert_eq!(own.actor, "second");
+    assert_eq!(&own.actor[..], "second");
     let place = What::Edited {
         folder: Some("/p".to_owned()),
         path: "src/a.rs".to_owned(),
     };
     assert_eq!(own.what, place);
+}
+
+#[test]
+fn only_what_says_something_else_here_is_copied() {
+    let at = "2026-12-25T10:00:02Z";
+    let model = "opus".to_owned();
+    let path = "/p/src/a.rs".to_owned();
+    let acts = vec![
+        act("m", at, What::Answered { model }),
+        act("q", at, What::Asked { by: None }),
+        act("e", at, What::Edited { folder: None, path }),
+        told("t", "other"),
+        told("n", "nobody"),
+    ];
+    let records = [record("a", "2", acts), record("other", "1", Vec::new())];
+    let roots = [PathBuf::from("/p")];
+    let before = apart(&records);
+    let first = scene(&records, &roots, 0);
+    // Whoever asks next finds what was read, and gets the same answer.
+    assert_eq!(records, before[..]);
+    assert_eq!(scene(&records, &roots, 0), first);
+    assert_eq!(scene(&before, &roots, 0), first);
+
+    let is_shared = |id: &str| {
+        let is_it = |act: &&Arc<Act>| act.id == id;
+        let read = records[0].log.acts.iter().find(is_it).unwrap();
+        let shown = of(&first, "a").acts.iter().find(is_it).unwrap();
+        Arc::ptr_eq(read, shown)
+    };
+    assert_eq!(["m", "q", "t"].map(is_shared), [true; 3]);
+    assert_eq!(["e", "n"].map(is_shared), [false; 2]);
 }

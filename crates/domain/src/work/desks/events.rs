@@ -1,6 +1,8 @@
 //! What passed between two desks, each from a line in a record. The words are
 //! not in here, only what kind it was.
 
+use std::sync::Arc;
+
 use serde::Serialize;
 
 use super::merges::Merge;
@@ -39,7 +41,7 @@ pub struct Event {
 
 /// What somebody handed out, wrote and got back. Whoever is meant is only named
 /// if the records make it clear.
-pub fn passed(actor: &str, acts: &[Act]) -> Vec<Event> {
+pub fn passed(actor: &str, acts: &[Arc<Act>]) -> Vec<Event> {
     let mut found = Vec::new();
     for act in acts {
         let Some(at) = seconds(&act.from) else {

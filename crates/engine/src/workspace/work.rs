@@ -4,6 +4,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use owo_git_domain::board::{Agent, Step, Talk, shorten};
 use owo_git_domain::time::rfc3339;
@@ -124,7 +125,7 @@ pub struct WorkPage {
     /// How long all of them took.
     pub took: Vec<Took>,
     /// The latest ones, in the order of time.
-    pub acts: Vec<Act>,
+    pub acts: Vec<Arc<Act>>,
     /// How many there are, with those that were left out.
     pub total: usize,
 }
@@ -194,7 +195,7 @@ impl Workspace {
         let mut jobs = jobs(&played.acts);
         let took = took(&jobs);
         jobs.truncate(SHOWN_JOBS);
-        let is_later = |act: &Act| {
+        let is_later = |act: &Arc<Act>| {
             let last = act.to.as_ref().unwrap_or(&act.from);
             since.is_none_or(|since| last.as_str() > since) || act.end == End::Running
         };
@@ -294,15 +295,20 @@ async fn check_commits(git: &Git, played: &mut [Played]) -> Result<()> {
     let named: Vec<String> = named.into_iter().collect();
     let full = git.full_ids(&named).await?;
     for one in played {
-        one.acts.retain_mut(|act| match &mut act.what {
-            What::Committed { commit, .. } => match full.get(commit) {
-                Some(id) => {
-                    commit.clone_from(id);
-                    true
-                }
-                None => false,
-            },
-            _ => true,
+        one.acts.retain_mut(|act| {
+            let What::Committed { commit, .. } = &act.what else {
+                return true;
+            };
+            let Some(id) = full.get(commit) else {
+                return false;
+            };
+            // Most are named by the short id, and only those are copied.
+            if id != commit
+                && let What::Committed { commit, .. } = &mut Arc::make_mut(act).what
+            {
+                commit.clone_from(id);
+            }
+            true
         });
     }
     Ok(())

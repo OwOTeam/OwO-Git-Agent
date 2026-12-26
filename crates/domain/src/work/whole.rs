@@ -12,7 +12,7 @@ use std::sync::Arc;
 
 use super::links::{How, Parent};
 use super::record::{Log, Record, Words};
-use super::{Act, End, What};
+use super::{Act, End};
 use crate::board::kin::Copied;
 use crate::board::{Agent, Talk};
 
@@ -172,14 +172,14 @@ fn joined(mut parts: Vec<Record>) -> Option<Record> {
 
 /// Everything that is in one of them. [`super::settle`] puts the same acts
 /// together, and a newer record knows more about them, so it comes first.
-fn acts(older: &[Record], newest: &Log) -> Vec<Act> {
+fn acts(older: &[Record], newest: &Log) -> Vec<Arc<Act>> {
     let known: BTreeSet<&str> = newest.acts.iter().map(|act| &act.id[..]).collect();
     let mut acts = newest.acts.clone();
     for act in older.iter().rev().flat_map(|part| &part.log.acts) {
         let mut act = act.clone();
         // Nobody would hear of its end any more.
         if act.end == End::Running && !known.contains(&act.id[..]) {
-            act.end = End::Unclear;
+            Arc::make_mut(&mut act).end = End::Unclear;
         }
         acts.push(act);
     }
@@ -259,11 +259,11 @@ fn name_helpers(talk: &mut Record, helpers: &[Record]) {
     let names = own.filter_map(|helper| Some((helper.id.split_once(':')?.1, &helper.id)));
     let names: BTreeMap<&str, &String> = names.collect();
     for act in &mut Arc::make_mut(&mut talk.log).acts {
-        if let What::Asked { by: whom } | What::Told { whom } | What::Started { whom, .. } =
-            &mut act.what
-            && let Some(id) = whom.as_ref().and_then(|name| names.get(&name[..]))
+        let id = act.what.whom().and_then(|name| names.get(name));
+        if let Some(id) = id.map(|id| (*id).clone())
+            && let Some(whom) = Arc::make_mut(act).what.whom_mut()
         {
-            *whom = Some((*id).clone());
+            *whom = Some(id);
         }
     }
 }

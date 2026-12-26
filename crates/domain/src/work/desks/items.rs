@@ -2,6 +2,7 @@
 //! same command usually takes. Commands in the line are here in any case.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use serde::Serialize;
 
@@ -100,8 +101,8 @@ fn begin(from: i64, stay: Option<&Stay>) -> Option<i64> {
 }
 
 /// In the order in which they began.
-pub fn items(acts: &[Act], stays: &BTreeMap<String, Stay>, habits: &Habits) -> Vec<Item> {
-    let item = |act: &Act| {
+pub fn items(acts: &[Arc<Act>], stays: &BTreeMap<String, Stay>, habits: &Habits) -> Vec<Item> {
+    let item = |act: &Arc<Act>| {
         let stay = stays.get(&act.id);
         let beside = act.what.is_beside();
         if !beside && stay.is_none() {

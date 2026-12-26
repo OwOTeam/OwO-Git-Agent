@@ -2,6 +2,7 @@
 //! too late, twice, or never. Each rule here is about one of these.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
+use std::sync::Arc;
 
 use serde::Serialize;
 
@@ -195,7 +196,7 @@ impl Live {
     /// The records know the end of some steps that no hook has told. A message
     /// can be lost, and Codex says nothing after a step that failed or was
     /// refused (2026-12-25). Both name a step in the same way.
-    pub fn settle(&mut self, who: &Who, acts: &[Act]) {
+    pub fn settle(&mut self, who: &Who, acts: &[Arc<Act>]) {
         let Some(actor) = self.actors.get_mut(who) else {
             return;
         };
@@ -205,7 +206,7 @@ impl Live {
         };
         actor.steps.retain(|id, _| !is_over(id));
         // A question about a step that nobody knows ends with the next one.
-        let is_step = |act: &&Act| !matches!(act.what, What::Answered { .. });
+        let is_step = |act: &&Arc<Act>| !matches!(act.what, What::Answered { .. });
         let steps = acts.iter().filter(is_step);
         let begun = steps.filter_map(|act| seconds(&act.from)).max();
         let is_past = |asked: i64| begun.is_some_and(|begun| begun > asked / 1000 + SLACK);

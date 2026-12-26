@@ -1,6 +1,7 @@
 //! What came of a conversation, added up from its acts.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use serde::Serialize;
 
@@ -29,7 +30,7 @@ pub struct Totals {
 
 /// `acts` in the order of time. An answer that stands in several conversations,
 /// because one is a copy of the other, was paid once.
-pub fn totals(agent: Agent, acts: &[Act], endings: &[Ending]) -> Totals {
+pub fn totals(agent: Agent, acts: &[Arc<Act>], endings: &[Ending]) -> Totals {
     let mut found = Totals {
         steps: steps(acts, endings),
         ..Totals::default()
@@ -66,7 +67,7 @@ pub fn totals(agent: Agent, acts: &[Act], endings: &[Ending]) -> Totals {
 
 /// The list as it stands. Whatever the agent does later without a new one, this
 /// one ended with its last words.
-fn steps(acts: &[Act], endings: &[Ending]) -> Option<(usize, usize)> {
+fn steps(acts: &[Arc<Act>], endings: &[Ending]) -> Option<(usize, usize)> {
     let mut lists = acts.iter().rev();
     let (at, plan) = lists.find_map(|act| Some((&act.from, Plan::of(&act.what)?)))?;
     let mut later = endings.iter().rev().take_while(|ending| ending.at >= *at);
@@ -133,7 +134,8 @@ mod tests {
             commit("4"),
             plan(1),
             plan(2),
-        ];
+        ]
+        .map(Arc::new);
         let found = totals(Agent::Claude, &acts, &[]);
         assert_eq!(found.files.len(), 1);
         assert_eq!(found.commits, ["1a2b3c4"]);
@@ -150,6 +152,7 @@ mod tests {
             step,
         };
         let acts = [act("p", "3", what), act("q", "7", What::Asked { by: None })];
+        let acts = acts.map(Arc::new);
         let steps = |at: &str, how| {
             let at = at.to_owned();
             totals(Agent::Claude, &acts, &[Ending { at, how }]).steps
@@ -167,7 +170,8 @@ mod tests {
             answer("m1", "claude-opus-5-6", 1000),
             answer("m1", "claude-opus-5-6", 1000),
             answer("m2", "claude-new", 10),
-        ];
+        ]
+        .map(Arc::new);
         let found = totals(Agent::Claude, &acts, &[]);
         assert_eq!(found.spent.map(|spent| spent.output), Some(1010));
         assert_eq!((found.cost, found.unpriced), (Some(20_000_000), 1));

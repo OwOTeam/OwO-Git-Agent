@@ -25,7 +25,7 @@ fn at(second: i64) -> i64 {
 fn act(id: &str, from: i64, to: Option<i64>, end: End, what: What) -> Act {
     Act {
         id: id.to_owned(),
-        actor: "a".to_owned(),
+        actor: "a".into(),
         from: rfc3339(at(from)),
         to: to.map(|to| rfc3339(at(to))),
         what,
@@ -97,7 +97,7 @@ impl Scene {
         let played = Played {
             actor,
             before: Vec::new(),
-            acts,
+            acts: acts.into_iter().map(Arc::new).collect(),
             step: None,
             end: None,
             endings,

@@ -1,7 +1,11 @@
 //! Invented records. Nobody's real words are in here.
 
-use super::*;
+use std::sync::Arc;
+
+use owo_git_domain::work::Act;
 use serde_json::json;
+
+use super::*;
 
 fn log(events: &[Value]) -> Log {
     let mut reader = Reader {
@@ -23,6 +27,10 @@ fn call(at: &str, id: &str, name: &str, input: Value) -> Value {
 fn result(at: &str, id: &str, output: &str, more: Value) -> Value {
     json!({ "type": "user", "timestamp": at, "toolUseResult": more,
         "message": { "content": [{ "type": "tool_result", "tool_use_id": id, "content": output }] } })
+}
+
+fn asked(at: &str, id: &str, text: &str) -> Value {
+    json!({ "type": "user", "uuid": id, "timestamp": at, "message": { "content": text } })
 }
 
 fn of<'a>(log: &'a Log, id: &str) -> &'a Act {
@@ -202,4 +210,32 @@ fn counts_what_answers_used() {
         (9, 0, true)
     );
     assert_eq!(spent(&json!({})), None);
+}
+
+#[test]
+fn a_log_stays_as_it_is_when_its_file_goes_on() {
+    let runs = |at: &str, id: &str| {
+        let input = json!({ "command": "cargo test", "description": "Run the tests" });
+        call(at, id, "Bash", input)
+    };
+    let mut reader = Reader::new("a", false);
+    reader.take(&asked("2026-12-25T10:00:00Z", "u1", "Sort the list"));
+    reader.take(&runs("2026-12-25T10:00:01Z", "1"));
+    let first = reader.clone().finish();
+    reader.take(&result("2026-12-25T10:00:05Z", "1", "ok", Value::Null));
+    reader.take(&asked("2026-12-25T10:00:09Z", "u2", "And the other one"));
+    let later = reader.clone().finish();
+
+    assert_eq!(
+        (of(&first, "1").end, of(&later, "1").end),
+        (End::Running, End::Done)
+    );
+    assert_eq!((first.acts.len(), later.acts.len()), (3, 4));
+    assert_eq!((first.words.acts.len(), later.words.acts.len()), (1, 2));
+    assert_eq!(first.words.opening, later.words.opening);
+    assert_eq!(&of(&first, "1").actor[..], "a");
+    // Both have the same ones, except for the one that has ended meanwhile.
+    let both = first.acts.iter().zip(&later.acts);
+    let same = both.map(|(first, later)| Arc::ptr_eq(first, later));
+    assert_eq!(same.collect::<Vec<_>>(), [true, true, false]);
 }

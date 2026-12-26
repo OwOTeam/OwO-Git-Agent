@@ -246,24 +246,40 @@ pub(super) fn collect(folder: &Path, depth: usize, found: &mut Vec<PathBuf>) {
 
 /// The acts of one file. A record has one line for the beginning of a tool and
 /// another one for its end.
+///
+/// Whoever reads on in the file later has the same acts as the log that is made
+/// now. One that ends meanwhile is copied then, and the log keeps its own.
 #[derive(Default, Clone)]
 struct Acts {
-    all: Vec<Act>,
+    actor: Arc<str>,
+    all: Vec<Arc<Act>>,
     calls: HashMap<String, usize>,
 }
 
 impl Acts {
+    fn of_actor(actor: &str) -> Self {
+        Acts {
+            actor: actor.into(),
+            ..Acts::default()
+        }
+    }
+
     /// Something without a duration.
     fn note(&mut self, id: String, at: &str, what: What) {
-        self.all.push(Act {
+        self.all.push(Arc::new(Act {
             id,
-            actor: String::new(),
+            actor: self.actor.clone(),
             from: at.to_owned(),
             to: Some(at.to_owned()),
             what,
             end: End::Done,
             spent: None,
-        });
+        }));
+    }
+
+    /// The one that was noted last.
+    fn last(&mut self) -> Option<&mut Act> {
+        self.all.last_mut().map(Arc::make_mut)
     }
 
     /// A tool that begins. Records can say it twice.
@@ -273,19 +289,24 @@ impl Acts {
         }
         self.calls.insert(call.to_owned(), self.all.len());
         self.note(call.to_owned(), at, what);
-        if let Some(act) = self.all.last_mut() {
+        if let Some(act) = self.last() {
             (act.to, act.end) = (None, End::Running);
         }
     }
 
-    fn of(&mut self, call: &str) -> Option<&mut Act> {
+    fn shared(&mut self, call: &str) -> Option<&mut Arc<Act>> {
         let index = self.calls.get(call)?;
         self.all.get_mut(*index)
     }
 
+    fn of(&mut self, call: &str) -> Option<&mut Act> {
+        self.shared(call).map(Arc::make_mut)
+    }
+
     /// The first end counts. Whatever follows is only told again.
     fn end(&mut self, call: &str, at: &str, end: End) {
-        if let Some(act) = self.of(call).filter(|act| act.end == End::Running) {
+        let running = self.shared(call).filter(|act| act.end == End::Running);
+        if let Some(act) = running.map(Arc::make_mut) {
             (act.to, act.end) = (Some(at.to_owned()), end);
         }
     }
@@ -294,22 +315,29 @@ impl Acts {
 /// Collects what was said, and where the agent came to rest.
 #[derive(Default, Clone)]
 struct Course {
-    words: Words,
+    /// Shared with the logs, like the acts.
+    words: Arc<Words>,
     endings: Vec<Ending>,
 }
 
 impl Course {
+    /// The first message.
+    fn open(&mut self, text: &str) {
+        Arc::make_mut(&mut self.words).opening = quoted(text);
+    }
+
     fn say(&mut self, at: &str, text: &str) {
         if !text.trim().is_empty() {
             let (at, text) = (at.to_owned(), quoted(text));
-            self.words.said.push(Quote { at, text });
+            Arc::make_mut(&mut self.words).said.push(Quote { at, text });
         }
     }
 
     /// The words of an act, such as a message to somebody.
     fn attach(&mut self, act: &str, text: &str) {
         if !text.trim().is_empty() {
-            self.words.acts.insert(act.to_owned(), quoted(text));
+            let words = Arc::make_mut(&mut self.words);
+            words.acts.insert(act.to_owned(), quoted(text));
         }
     }
 
@@ -324,9 +352,8 @@ impl Course {
         self.endings.push(Ending { at, how });
     }
 
-    fn write(mut self, log: &mut Log) {
-        self.words.opening = quoted(&log.opening);
-        log.words = Arc::new(self.words);
+    fn write(self, log: &mut Log) {
+        log.words = self.words;
         log.endings = self.endings;
     }
 }

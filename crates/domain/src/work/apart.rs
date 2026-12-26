@@ -1,5 +1,7 @@
 //! What goes on beside a conversation: commands in the background, and helpers.
 
+use std::sync::Arc;
+
 use serde::Serialize;
 
 use super::category::Category;
@@ -50,7 +52,7 @@ pub struct Took {
     pub unclear: usize,
 }
 
-pub fn tally<'a>(acts: impl IntoIterator<Item = &'a Act>) -> Tally {
+pub fn tally<'a>(acts: impl IntoIterator<Item = &'a Arc<Act>>) -> Tally {
     let mut tally = Tally::default();
     for act in acts.into_iter().filter(|act| act.what.is_beside()) {
         *match act.end {
@@ -66,8 +68,8 @@ pub fn tally<'a>(acts: impl IntoIterator<Item = &'a Act>) -> Tally {
 
 /// The commands in the background. What still runs comes first, and then the
 /// latest.
-pub fn jobs<'a>(acts: impl IntoIterator<Item = &'a Act>) -> Vec<Job> {
-    let job = |act: &Act| match &act.what {
+pub fn jobs<'a>(acts: impl IntoIterator<Item = &'a Arc<Act>>) -> Vec<Job> {
+    let job = |act: &Arc<Act>| match &act.what {
         What::Ran {
             note,
             background: true,
@@ -145,10 +147,11 @@ mod tests {
     }
 
     fn minutes(spans: &[(u8, u8)]) -> (i64, i64) {
-        let acts: Vec<Act> = spans
+        let acts: Vec<Arc<Act>> = spans
             .iter()
             .enumerate()
             .map(|(id, (from, to))| ran(&id.to_string(), "cargo test", *from, Some(*to)))
+            .map(Arc::new)
             .collect();
         let took = took(&jobs(&acts));
         (took[0].seconds / 60, took[0].added / 60)
@@ -174,7 +177,8 @@ mod tests {
             lost,
             ran("3", "cargo test", 3, None),
             ran("4", "sleep 60", 0, Some(1)),
-        ];
+        ]
+        .map(Arc::new);
         let jobs = jobs(&acts);
         let ids: Vec<_> = jobs.iter().map(|job| &job.id[..]).collect();
         assert_eq!(ids, ["3", "2", "4", "1"]);
@@ -209,7 +213,8 @@ mod tests {
             started(false),
             front,
             ran("1", "make", 0, Some(1)),
-        ];
+        ]
+        .map(Arc::new);
         let expected = Tally {
             running: 1,
             done: 1,

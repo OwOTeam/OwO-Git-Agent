@@ -53,8 +53,8 @@ pub struct Log {
     pub active_at: String,
     /// The first message, with everything the program put around it.
     pub opening: String,
-    /// Without the name of the actor, which is the same for all.
-    pub acts: Vec<Act>,
+    /// Shared with whoever reads on in the file, and with everybody who asks.
+    pub acts: Vec<Arc<Act>>,
     /// Calls that start conversations of their own.
     pub dispatches: Vec<Dispatch>,
     /// Calls that start helpers. Their ids are only known when they are done.
@@ -116,6 +116,18 @@ impl Record {
             (None, None) => &self.id,
         }
     }
+}
+
+/// The same records without anything that is shared, to compare with.
+#[cfg(test)]
+pub(super) fn apart(records: &[Record]) -> Vec<Record> {
+    let mut records = records.to_vec();
+    for record in &mut records {
+        for act in &mut Arc::make_mut(&mut record.log).acts {
+            *act = Arc::new(Act::clone(act));
+        }
+    }
+    records
 }
 
 /// The helpers whose ids stand in the answers to the calls that sent them, and

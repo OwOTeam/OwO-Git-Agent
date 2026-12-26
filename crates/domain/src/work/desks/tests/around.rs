@@ -134,7 +134,7 @@ fn the_usual_time_needs_a_reason() {
     let none = BTreeMap::new();
     let usual = |acts: &[Act]| {
         let habits = Habits::new(acts.iter(), &none);
-        let running = [ran("now", 9000, None, End::Running, true)];
+        let running = [ran("now", 9000, None, End::Running, true).into()];
         let item = items(&running, &none, &habits).remove(0);
         (item.usual, item.is_long_from.map(|from| from - at(9000)))
     };
@@ -148,7 +148,7 @@ fn the_usual_time_needs_a_reason() {
     assert_eq!(usual(&known), (Some(200), Some(900)));
 
     let habits = Habits::new(known.iter(), &none);
-    let running = [ran("now", 0, None, End::Running, true)];
+    let running = [ran("now", 0, None, End::Running, true).into()];
     let items = items(&running, &none, &habits);
     let long = |chief, now| needs("a", chief, Some(true), &[], &items, at(now));
     assert!(long(false, 800).is_empty() && long(true, 1000).is_empty());
@@ -165,7 +165,7 @@ fn a_command_in_the_foreground_stands_in_the_line_too() {
     };
     let stays = BTreeMap::from([("t".to_owned(), stay)]);
     let habits = Habits::default();
-    let acts = [ran("t", 60, None, End::Running, false)];
+    let acts = [ran("t", 60, None, End::Running, false).into()];
     let items = items(&acts, &stays, &habits);
     assert_eq!(items.len(), 1);
     assert_eq!(items[0].line, Some((at(60), None)));

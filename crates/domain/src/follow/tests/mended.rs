@@ -1,20 +1,22 @@
 //! What is put right later: an end that no message told, and a clock.
 
+use std::sync::Arc;
+
 use super::*;
 use crate::time::rfc3339;
 use crate::work::{Act, End, What};
 
-fn act(id: &str, from: i64, to: Option<i64>) -> Act {
+fn act(id: &str, from: i64, to: Option<i64>) -> Arc<Act> {
     let at = |seconds: i64| rfc3339(T / 1000 + seconds);
-    Act {
+    Arc::new(Act {
         id: id.to_owned(),
-        actor: "a".to_owned(),
+        actor: "a".into(),
         from: at(from),
         to: to.map(at),
         what: What::ran("", "cargo test", false),
         end: to.map_or(End::Running, |_| End::Failed),
         spent: None,
-    }
+    })
 }
 
 #[test]

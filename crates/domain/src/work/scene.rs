@@ -19,7 +19,8 @@ pub struct Played {
     pub actor: Actor,
     /// Ids of the older records it is made of, see [`super::whole`].
     pub before: Vec<String>,
-    pub acts: Vec<Act>,
+    /// Shared with the records, except for those that say something else here.
+    pub acts: Vec<Arc<Act>>,
     /// The step of the task list that is worked on.
     pub step: Option<String>,
     /// How the call ended that started a helper. `None` for a conversation, and
@@ -83,13 +84,17 @@ pub fn scene(records: &[Record], roots: &[PathBuf], now: i64) -> Vec<Played> {
         if copied_until.is_empty() {
             copied_until.clone_from(&record.copied_until);
         }
+        let name: Arc<str> = record.id.as_str().into();
         for act in &mut acts {
-            act.actor.clone_from(&record.id);
-            ties.resolve(record, act);
-            if let What::Edited { folder, path } = &mut act.what
-                && let Some((root, inside)) = placed(path, roots)
+            // Only what is changed is copied. The records keep theirs.
+            if act.actor != name {
+                Arc::make_mut(act).actor = name.clone();
+            }
+            if let Some(what) = ties
+                .resolved(record, act)
+                .or_else(|| at_home(&act.what, roots))
             {
-                (*folder, *path) = (Some(root), inside);
+                Arc::make_mut(act).what = what;
             }
         }
         ends.extend(acts.iter().filter_map(|act| match &act.what {
@@ -125,6 +130,17 @@ pub fn scene(records: &[Record], roots: &[PathBuf], now: i64) -> Vec<Played> {
     }
     played.sort_by(|a, b| b.actor.active_at.cmp(&a.actor.active_at));
     played
+}
+
+/// A change of a file, by its work tree and its place inside of it. `None` if it
+/// is something else, or lies outside the project.
+fn at_home(what: &What, roots: &[PathBuf]) -> Option<What> {
+    let What::Edited { path, .. } = what else {
+        return None;
+    };
+    let (root, path) = placed(path, roots)?;
+    let folder = Some(root);
+    Some(What::Edited { folder, path })
 }
 
 /// Whether a helper goes on after its call has ended, because somebody wrote to
@@ -234,7 +250,7 @@ impl<'a> Ties<'a> {
     /// A copy begins with everything that happened before it was made. That
     /// belongs to the conversation it was copied from. Returns until when, or
     /// nothing.
-    fn cut_history(&self, record: &Record, acts: &mut Vec<Act>) -> String {
+    fn cut_history(&self, record: &Record, acts: &mut Vec<Arc<Act>>) -> String {
         let parent = self.parents.get(&record.id);
         let parent = parent.filter(|parent| parent.how == How::Copy);
         let Some(source) = parent.and_then(|parent| self.records.get(&parent.actor[..])) else {
@@ -247,8 +263,9 @@ impl<'a> Ties<'a> {
         last
     }
 
-    /// Replaces the names of the program by the ids of the conversations.
-    fn resolve(&self, record: &Record, act: &mut Act) {
+    /// The same with the ids of the conversations instead of the names that the
+    /// program has for them. `None` if nothing changes.
+    fn resolved(&self, record: &Record, act: &Act) -> Option<What> {
         let talk = record.talk();
         let find = |name: &str| {
             let own = format!("{talk}:{name}");
@@ -257,23 +274,24 @@ impl<'a> Ties<'a> {
             let found = found.map(|record| record.id.clone());
             found.or_else(|| self.names.get(name).cloned())
         };
-        match &mut act.what {
-            What::Asked { by: name } | What::Told { whom: name } => {
-                *name = name.take().and_then(|name| find(&name));
+        let known = act.what.whom();
+        let mut found = known.and_then(find);
+        if let What::Started { .. } = act.what {
+            found = self.children.get(&act.id).cloned().or(found);
+            let log = &record.log;
+            let is_talk = log.dispatches.iter().any(|call| call.id == act.id);
+            // Proposed to the user, and nobody took it.
+            if is_talk && found.is_none() && !log.started.contains_key(&act.id) {
+                let name = "proposal".to_owned();
+                return Some(What::Other { name });
             }
-            What::Started { whom, .. } => {
-                let child = self.children.get(&act.id).cloned();
-                *whom = child.or_else(|| whom.take().and_then(|name| find(&name)));
-                let log = &record.log;
-                let is_talk = log.dispatches.iter().any(|call| call.id == act.id);
-                // Proposed to the user, and nobody took it.
-                if is_talk && whom.is_none() && !log.started.contains_key(&act.id) {
-                    let name = "proposal".to_owned();
-                    act.what = What::Other { name };
-                }
-            }
-            _ => {}
         }
+        if found.as_deref() == known {
+            return None;
+        }
+        let mut what = act.what.clone();
+        *what.whom_mut()? = found;
+        Some(what)
     }
 }
 

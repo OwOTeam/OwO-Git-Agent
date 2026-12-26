@@ -7,7 +7,7 @@ use owo_git_domain::work::links::Dispatch;
 use owo_git_domain::work::names::Letter;
 use owo_git_domain::work::record::{Closing, Log};
 use owo_git_domain::work::spent::Spent;
-use owo_git_domain::work::{Act, End, What};
+use owo_git_domain::work::{End, What};
 use serde_json::Value;
 
 use super::super::lines::{id_of_error, trouble};
@@ -21,6 +21,7 @@ impl Reader {
     pub fn new(actor: &str, helps: bool) -> Self {
         Reader {
             actor: actor.to_owned(),
+            acts: Acts::of_actor(actor),
             helps,
             ..Reader::default()
         }
@@ -108,6 +109,7 @@ impl Reader {
         }
         if self.log.opening.is_empty() {
             self.log.opening.clone_from(&text);
+            self.course.open(&text);
         }
         let id = event["uuid"].as_str().unwrap_or(at).to_owned();
         let by = if let Some((from, words)) = letter(&text) {
@@ -146,15 +148,11 @@ impl Reader {
         }
         if is_real || failed {
             let model = if is_real { model } else { "" }.to_owned();
-            self.acts.all.push(Act {
-                id,
-                actor: String::new(),
-                from: at.to_owned(),
-                to: Some(at.to_owned()),
-                what: What::Answered { model },
-                end: if failed { End::Failed } else { End::Done },
-                spent: spent(&message["usage"]).filter(|_| is_real),
-            });
+            self.acts.note(id, at, What::Answered { model });
+            if let Some(act) = self.acts.last() {
+                act.end = if failed { End::Failed } else { End::Done };
+                act.spent = spent(&message["usage"]).filter(|_| is_real);
+            }
         }
         for block in message["content"].as_array().into_iter().flatten() {
             if block["type"].as_str() == Some("tool_use") {
