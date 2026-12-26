@@ -30,6 +30,7 @@
   "error.key_reused": "两个不同的请求用了同一个编号，请重试。",
   "common.cancel": "取消",
   "common.close": "关闭",
+  "common.choices": "可以选的",
   "common.details": "详细信息",
   "common.dismiss": "关闭提示",
   "common.loading": "正在加载……",

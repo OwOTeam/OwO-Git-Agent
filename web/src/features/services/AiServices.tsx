@@ -8,6 +8,7 @@ import { useProviderForm, useProviders } from '../../logic/models';
 import { useQuotas } from '../../logic/quota';
 import { useShell } from '../../logic/shell';
 import { useKit } from '../../parts/kit';
+import { PickField } from '../../parts/PickField';
 import { HookCard } from '../follow/HookCard';
 import { ProviderKeys } from '../ProviderKeys';
 import { VisitsCard } from '../visits/VisitsCard';
@@ -244,19 +245,15 @@ function ProviderForm({ provider, onSaved }: { provider: Provider; onSaved: () =
         </Field>
       )}
       <Field label={t('models.model')} hint={t('models.model_hint')}>
-        <input
+        <PickField
           className={names.input}
-          list="model-names"
+          label={t('models.model')}
+          options={models}
           value={form.model}
           spellCheck={false}
-          onChange={(event) => form.setModel(event.target.value)}
+          onChange={form.setModel}
         />
       </Field>
-      <datalist id="model-names">
-        {models.map((name) => (
-          <option key={name} value={name} />
-        ))}
-      </datalist>
       <div className={names.row}>
         <Button icon={RefreshCw} busy={busy === 'models'} onClick={() => void form.loadModels()}>
           {t('models.load')}

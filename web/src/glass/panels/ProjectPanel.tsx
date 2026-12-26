@@ -9,6 +9,7 @@ import { Address } from '../../features/Address';
 import { LogoChoices } from '../../features/pictures';
 import { AiChoices } from '../../features/AiChoices';
 import { HookChoice } from '../../features/secrets/HookChoice';
+import { PickField } from '../../parts/PickField';
 import { Btn, Field } from '../kit';
 
 interface Props {
@@ -50,19 +51,15 @@ export function ProjectPanel({ project, groups, onClose, onChanged }: Props) {
           </Field>
           {!around && (
             <Field label={t('project.group')} hint={t('project.group_hint')}>
-              <input
-                list="project-groups"
+              <PickField
+                label={t('project.group')}
+                options={groups}
                 value={draft.group}
-                onChange={(event) => change({ group: event.target.value })}
+                onChange={(group) => change({ group })}
               />
             </Field>
           )}
         </div>
-        <datalist id="project-groups">
-          {groups.map((group) => (
-            <option key={group} value={group} />
-          ))}
-        </datalist>
         {logo.data && logo.data.candidates.length > 0 && (
           <LogoChoices
             project={project}

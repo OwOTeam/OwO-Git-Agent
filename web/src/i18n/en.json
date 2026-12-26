@@ -30,6 +30,7 @@
   "error.key_reused": "Two different requests used the same number. Please try again.",
   "common.cancel": "Cancel",
   "common.close": "Close",
+  "common.choices": "Choices",
   "common.details": "Details",
   "common.dismiss": "Dismiss message",
   "common.loading": "Loading …",

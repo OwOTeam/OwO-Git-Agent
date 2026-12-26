@@ -167,6 +167,7 @@ Git 和服务：
 - 玻璃界面的页面只用 `glass/Columns.tsx` 的 `Columns` 或 `Whole`（各处通过 Kit 的 `Panes` 和 `Page`），不要自己写 `<main>`，否则“问 AI”打不开。新增页面时加进 `e2e/ask-everywhere.spec.ts` 的清单。
 - 页面顶部的 36px 在桌面窗口里属于标题栏。要占满窗口的元素放在 `#root` 里；高度用 `--page-height`，不要用 `100vh` 或 `100dvh`，否则弹窗会盖住标题栏。
 - 选择项目的下拉框用 `features/ProjectSelect.tsx`，不要另写 `<select>`。列表由页面画的下拉框（`appearance: base-select`）打开时，点别处和 Esc 只关列表：自己监听这两样的地方先问 `lib/windows.ts` 的 `listIsOpen`。
+- 带建议的输入框用 `parts/PickField.tsx`，不要用 `<datalist>`：它在桌面窗口里不能滚动，长列表的后半截选不到。
 - 弹窗一律用各界面的 `Window`、`Dialog` 或 `Alert`，它们用 `parts/useModal.ts` 处理焦点、Esc 和点空白处。会丢东西的确认、自己弹出来的询问和进行中的操作要加 `stays`；自己会保存的输入框加 `data-kept`。
 - Chromium 会自己联网（下载词典等）。`desktop/src/main.ts` 的 `host-resolver-rules` 只放行 `127.0.0.1`，不要去掉；升级 Electron 后用 `--log-net-log` 查一次它还想连哪里。
 - 用户同意之前会执行的东西只能用允许清单（`domain/trial.rs`、`domain/proposal.rs`），不要改成禁止清单：Git 的长选项能缩写，`--no-dry-run` 能推翻 `--dry-run`。判断一行命令时用 `git_command/shell.rs` 的 `only_git`，不要按空格拆；改了它就跑 `tests/shell_words.rs`，它和真的 bash 对照。改了命令的分类或清单就用 `ROUNDS=3000 SEED=<任意数>` 多跑几次 `tests/harmless.rs`。

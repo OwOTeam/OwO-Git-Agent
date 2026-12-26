@@ -30,6 +30,7 @@
   "error.key_reused": "Zwei verschiedene Anfragen hatten dieselbe Nummer. Bitte versuche es erneut.",
   "common.cancel": "Abbrechen",
   "common.close": "Schließen",
+  "common.choices": "Auswahl",
   "common.details": "Details",
   "common.dismiss": "Meldung schließen",
   "common.loading": "Wird geladen …",

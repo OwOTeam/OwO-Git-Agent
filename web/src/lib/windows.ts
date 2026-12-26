@@ -27,7 +27,7 @@ export function contentTop(): number {
 
 /** A menu or the list of a select field is open. The next click or Escape only closes that. */
 export const listIsOpen = () =>
-  document.querySelector('.context-menu:popover-open') !== null ||
+  document.querySelector(':is(.context-menu, .pick-list):popover-open') !== null ||
   // Only browsers that know `:open` let the page draw such a list.
   (CSS.supports('selector(:open)') && document.querySelector('select:open') !== null);
 
