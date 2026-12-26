@@ -94,6 +94,9 @@ test('in a narrow window the lines of the board fill it', async ({ page, world, 
       const last = (await page.locator(`${name} > :last-child`).boundingBox())!;
       expect(Math.abs(last.x + last.width - lanes.x - lanes.width), `${name} at ${width}`).toBeLessThanOrEqual(1);
     }
+    // The words of a quiet button begin at the edge, also in the next line.
+    const paddings = await page.locator('.board-tools__help button').evaluateAll((all) => [...new Set(all.map((one) => getComputedStyle(one).paddingInlineStart))]);
+    expect(paddings).toHaveLength(1);
     await check(page, `${ui}-board-even-${width}`);
   }
 });
