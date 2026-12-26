@@ -10,6 +10,7 @@ use owo_git_domain::work::goes_on::Kind;
 use serde_json::Value;
 
 use super::lines::{Content, Line, Message, is_useful};
+use super::removal::restored;
 use super::tasks::TaskList;
 use super::words::{self, Words};
 use super::{Entry, Place, entry, may_belong};
@@ -52,7 +53,7 @@ fn list(root: &Path, is_wanted: impl Fn(&str) -> bool) -> Vec<Entry> {
         let Ok(sessions) = std::fs::read_dir(project.path()) else {
             continue;
         };
-        let paths = sessions.flatten().map(|session| session.path());
+        let paths = sessions.flatten().map(|session| restored(session.path()));
         let paths = paths.filter(|path| path.extension().is_some_and(|ending| ending == "jsonl"));
         found.extend(paths.filter_map(|path| entry(path, Agent::Claude)));
     }

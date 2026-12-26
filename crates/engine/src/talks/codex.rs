@@ -12,6 +12,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::lines::signed;
+use super::removal::restored;
 use super::tasks::TaskList;
 use super::words::own_words;
 use super::{Entry, Place, entry, may_belong};
@@ -33,14 +34,14 @@ fn collect(folder: &Path, depth: usize, found: &mut Vec<Entry>) {
         return;
     };
     for item in items.flatten() {
-        let path = item.path();
+        let path = restored(item.path());
         if path.is_dir() {
             if depth > 1 {
                 collect(&path, depth - 1, found);
             }
             continue;
         }
-        let name = item.file_name().to_string_lossy().into_owned();
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
         if name.ends_with(".jsonl") || name.ends_with(".jsonl.zst") {
             found.extend(entry(path, Agent::Codex));
         }

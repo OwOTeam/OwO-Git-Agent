@@ -404,7 +404,7 @@
 | `POST /trash/move` | `{ talks }`，把对话移到垃圾桶。文件不动，用 `PUT /trash` 放回。几个里有一个不行就都不移：`30870_talk_running`（开着，或一小时内有动静）、`30871_talk_archived`、`30872_talk_of_task` |
 | `GET /archive` | 归档的对话，最近的在前：`[{ agent, talk, title, opening, at, by }]`，`by` 是 `app`（在 Claude 桌面版里归档）或 `user`（在这里归档） |
 | `PUT /archive` | `{ talks, archived }`，归档或取出，返回新的列表。只记在本程序的数据里，桌面版不变 |
-| `POST /trash/preview` | `{ talks }`，删除这些对话会怎样，什么都不改：`[{ talk, bytes, pieces, refused, files_stay }]`。`pieces` 是文件个数：一个对话的几个文件一起删，有一个不能删就都留下。`refused` 是不能删的原因：`running`（还开着，或一小时内有动静）、`wanted`（不在垃圾桶里）、`changed`、`elsewhere`（别的项目里也有这个对话的文件）、`failed`，可以删时为 `null`。`bytes` 包括附带的文件；`files_stay` 为真表示它们被别的对话引用，会留下 |
+| `POST /trash/preview` | `{ talks }`，删除这些对话会怎样，什么都不改：`[{ talk, bytes, pieces, refused, files_stay, beginning_of }]`。`pieces` 是文件个数：一个对话的几个文件一起删，有一个不能删就都留下。`refused` 是不能删的原因：`running`（还开着，或一小时内有动静）、`wanted`（不在垃圾桶里）、`changed`、`elsewhere`（别的项目里也有这个对话的文件）、`failed`，可以删时为 `null`。删除以后还可能是 `partly`（删掉了一部分文件，剩下的删不掉，还在）和 `gone`（早就被别人删掉了）。`beginning_of` 是会丢掉开头的对话，格式和卡片的 `sources` 相同：它们从这里分出去，只抄了最后几条，以前的别处没有。`bytes` 包括附带的文件；`files_stay` 为真表示它们被别的对话引用，会留下 |
 | `POST /trash/delete` | `{ talks: [{ talk, bytes }] }`，**永久删除**对话文件，返回 `{ board, talks }`，`talks` 的结构同上。`bytes` 必须是预览里的数，和现在的对不上就不删 |
 | `GET /mentions?words` | 对话里同时出现这些词的卡片：`[{ card, quote }]`。每行一个词，最多 12 个、共 400 字节。只读允许读取的对话，不发给模型 |
 | `DELETE /summary` | 撤销模型的归纳和它建议的顺序 |

@@ -20635,7 +20635,8 @@
      "bytes",
      "pieces",
      "refused",
-     "files_stay"
+     "files_stay",
+     "beginning_of"
     ],
     "properties": {
      "talk": {
@@ -20662,13 +20663,22 @@
        "changed",
        "elsewhere",
        "failed",
+       "partly",
+       "gone",
        null
       ],
-      "description": "Why it stays"
+      "description": "Why it stays. `partly`: some of its files were deleted, and the others could not be. `gone`: somebody else had deleted it already"
      },
      "files_stay": {
       "type": "boolean",
       "description": "Attached files stay, because another conversation uses them"
+     },
+     "beginning_of": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/CardSource"
+      },
+      "description": "Conversations that branched off from it and have only its last messages. What came before is nowhere else"
      }
     }
    },
