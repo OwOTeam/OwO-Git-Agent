@@ -171,6 +171,34 @@ test('closing is asked for once and can be changed later', async ({ page, world,
   await last(page, 'setClosing').toBe('quit');
 });
 
+test.describe('at the start', () => {
+  test.use({ tellsEdition: true });
+
+  test('the question about closing is not covered by the notice', async ({ page, world }) => {
+    await inWindow(page);
+    // The notice waits for the projects, as on a slow computer.
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    await page.route(/\/api\/v1\/projects$/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto(await world.start());
+    await expect(page.locator('main')).toBeVisible({ timeout: 20_000 });
+    await tell(page, { type: 'closing' });
+    const question = page.locator('dialog[open]').filter({ hasText: 'What should closing the window do?' });
+    await expect(question).toBeVisible();
+    const loaded = page.waitForResponse(/\/api\/v1\/projects$/);
+    answer();
+    await loaded;
+    await question.getByRole('radio', { name: /Keep it in the tray/ }).check();
+    await question.getByRole('button', { name: 'Close window' }).click();
+    await expect.poll(() => told(page, 'close')).toEqual(['tray']);
+    // Whoever brings the window back still reads it.
+    await expect(page.getByRole('dialog', { name: 'OwO! Git Agent (Community)' })).toBeVisible();
+  });
+});
+
 test('a pushed secret is told at once, also while somebody is looking', async ({ page, world }) => {
   await inWindow(page);
   const { repo, remote } = shared(world);

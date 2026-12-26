@@ -3,7 +3,7 @@ import type { ComponentProps, ReactNode } from 'react';
 import { useI18n } from '../../i18n';
 import { SHOWN_NAME } from '../../lib/version';
 import { DEVELOPER, REPOSITORY } from '../../logic/about';
-import { useEdition, useWhatIsNew } from '../../logic/opening';
+import { useEdition, useFreePage, useWhatIsNew } from '../../logic/opening';
 import { useUpdate } from '../../logic/update';
 import { useKit } from '../../parts/kit';
 import { OutLink } from '../../parts/OutLink';
@@ -19,6 +19,7 @@ type Props = ComponentProps<typeof Guide> & {
 export function Opening({ children, ...guide }: Props) {
   const edition = useEdition();
   const { updated, closeUpdated } = useUpdate();
+  if (!useFreePage()) return null;
   if (!edition.isSeen) return <Edition onClose={edition.see} />;
   if (updated) return <Updated version={updated} onClose={closeUpdated} />;
   return (

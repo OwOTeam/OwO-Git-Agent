@@ -1,10 +1,25 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useI18n } from '../i18n';
 import { inLanguage, sectionOf } from '../lib/changelog';
 import { later } from '../lib/later';
 import { useResource } from '../lib/useResource';
+import { isCovered } from '../lib/windows';
 
 const SEEN = 'owo-edition-seen';
+
+/**
+ * Whether the page is free for what comes up by itself. Whoever closes the
+ * window right after opening it is asked about that first.
+ */
+export function useFreePage() {
+  const [isFree, setFree] = useState(() => !isCovered());
+  useEffect(() => {
+    if (isFree) return;
+    const timer = setInterval(() => setFree(!isCovered()), 200);
+    return () => clearInterval(timer);
+  }, [isFree]);
+  return isFree;
+}
 
 /** Says at each start which edition this is. A page that is only loaded again belongs to the same start. */
 export function useEdition() {
