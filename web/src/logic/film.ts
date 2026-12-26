@@ -42,6 +42,8 @@ interface Options {
 
 /** What comes in does come in, or a pause at the wrong moment would leave nothing to see. */
 const ARRIVES = 'film-in';
+/** Milliseconds between a window that comes to the front and the click that did it. */
+const SAME_CLICK = 200;
 
 /**
  * The clock of the guide. Everything that is shown follows from the place and
@@ -106,19 +108,23 @@ export function useFilm({ film, moving, covered, start, auto: startsAuto, scene,
 
   // What moves by itself stops and goes on together with the clock.
   useLayoutEffect(() => {
-    if (!moving) return;
     for (const animation of scene.current?.getAnimations({ subtree: true }) ?? []) {
       if (animation instanceof CSSAnimation && animation.animationName === ARRIVES) continue;
-      if (running) {
+      // At the end of a step, what moves comes to its end. The sign for "busy" has none.
+      const isEndless = animation.effect?.getTiming().iterations === Infinity;
+      if (running && moving) {
         if (animation.playState === 'paused') animation.play();
-      } else if (!isOver() && animation.playState === 'running') animation.pause();
+      } else if ((isEndless || (moving && !isOver())) && animation.playState === 'running') animation.pause();
     }
-  }, [running, beat, place, round]);
-  useLayoutEffect(onTick, [place, lengths, moving, auto]);
+  }, [running, moving, beat, place, round]);
+  useLayoutEffect(() => {
+    onTick();
+  }, [place, lengths, moving, auto]);
 
   // Another window came to the front: wait, and begin the sentence again
   // afterwards. Whoever has pressed "Pause" finds it paused.
   const isAway = useRef(false);
+  const cameAt = useRef(-Infinity);
   const goes = useRef(running);
   goes.current = running;
   const leave = () => {
@@ -128,6 +134,7 @@ export function useFilm({ film, moving, covered, start, auto: startsAuto, scene,
   const come = () => {
     if (!isAway.current || document.hidden || covered) return;
     isAway.current = false;
+    cameAt.current = performance.now();
     go(spot.current.place, true);
     setRunning(true);
   };
@@ -150,6 +157,27 @@ export function useFilm({ film, moving, covered, start, auto: startsAuto, scene,
     else comes.current();
   }, [covered]);
 
+  // The click that brings the window back goes on to what lies under it. The
+  // film has begun again by then, and must not be stopped by the same click.
+  const broughtBack = useRef(false);
+  useEffect(() => {
+    const press = () => {
+      broughtBack.current = isAway.current || performance.now() - cameAt.current < SAME_CLICK;
+    };
+    const over = () => {
+      broughtBack.current = false;
+    };
+    addEventListener('pointerdown', press, true);
+    addEventListener('keydown', over, true);
+    // After the page itself has heard of the click.
+    addEventListener('click', over);
+    return () => {
+      removeEventListener('pointerdown', press, true);
+      removeEventListener('keydown', over, true);
+      removeEventListener('click', over);
+    };
+  }, []);
+
   const resume = () => {
     isAway.current = false;
     if (moving) setRunning(true);
@@ -162,7 +190,7 @@ export function useFilm({ film, moving, covered, start, auto: startsAuto, scene,
     running: running && moving,
     round,
     toggle: () => {
-      if (!moving) return;
+      if (!moving || broughtBack.current) return;
       if (running && auto) {
         isAway.current = false;
         return setRunning(false);
