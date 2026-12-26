@@ -7,10 +7,10 @@
 use std::path::Path;
 
 use serde_json::{Map, Value, json};
-use toml_edit::{Array, ArrayOfTables, DocumentMut, Item, Table, value};
+use toml_edit::{Array, ArrayOfTables, DocumentMut, Item, RawString, Table, value};
 
 use super::super::agents::{Agent, Switch};
-use super::super::patch::patched;
+use super::super::patch::{patched, patched_toml};
 use super::super::settings_file::{rewrite, unreadable};
 use super::{OFF, ON, OVERRIDES, json_in, read_json, same_skill};
 use crate::error::{EngineError, Result};
@@ -66,7 +66,7 @@ pub(in crate::skills) fn write(
             set_listed(&file, keys, name, !enabled)
         }
         (Switch::CodexConfig { user }, None) => change(&home.join(user), |text| {
-            toml_with(text, |content| set_codex(content, name, folder, enabled))
+            patched_toml(text, |content| set_codex(content, name, folder, enabled))
         }),
         (Switch::TomlList { user }, None) => set_grok(&home.join(user), name, enabled),
         (Switch::CodexConfig { .. } | Switch::TomlList { .. } | Switch::None, _) => {
@@ -216,7 +216,7 @@ fn set_codex(content: &mut DocumentMut, name: &str, folder: &Path, enabled: bool
 
 fn set_grok(file: &Path, name: &str, enabled: bool) -> Result<()> {
     let put = |text: &str| {
-        toml_with(text, |content| {
+        patched_toml(text, |content| {
             let list = content
                 .entry("skills")
                 .or_insert_with(|| Item::Table(Table::new()))
@@ -231,7 +231,7 @@ fn set_grok(file: &Path, name: &str, enabled: bool) -> Result<()> {
         })
     };
     let take = |text: &str, tidies: bool| {
-        toml_with(text, |content| {
+        patched_toml(text, |content| {
             let Some(skills) = content.get_mut("skills") else {
                 return Some(());
             };
@@ -240,7 +240,18 @@ fn set_grok(file: &Path, name: &str, enabled: bool) -> Result<()> {
                 return Some(());
             };
             let list = list.as_array_mut()?;
+            // The first one stands right behind the bracket, the others behind
+            // a space. Whoever is the first now stands where that one stood.
+            let place = list
+                .get(0)
+                .and_then(|first| first.decor().prefix().cloned());
             list.retain(|known| known.as_str() != Some(name));
+            if let Some(first) = list.get_mut(0) {
+                let own = first.decor().prefix().and_then(RawString::as_str);
+                if own.is_none_or(|own| own.trim().is_empty()) {
+                    first.decor_mut().set_prefix(place.unwrap_or_default());
+                }
+            }
             if list.is_empty() && tidies {
                 skills.remove("disabled");
                 if skills.is_empty() {
@@ -265,12 +276,6 @@ fn json_with(text: &str, edit: impl Fn(&mut Map<String, Value>) -> Option<()>) -
         return Some(text.to_owned());
     }
     patched(text, &content)
-}
-
-fn toml_with(text: &str, edit: impl Fn(&mut DocumentMut) -> Option<()>) -> Option<String> {
-    let mut content: DocumentMut = text.parse().ok()?;
-    edit(&mut content)?;
-    Some(content.to_string())
 }
 
 #[cfg(test)]

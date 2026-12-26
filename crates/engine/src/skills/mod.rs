@@ -23,7 +23,7 @@ pub use agents::AgentView;
 use agents::{AGENTS, Agent, find_agent};
 pub use market::{Audit, MARKET, Market, MarketSkill, MarketSkillDetail};
 pub use pack::{Pack, PackOrder, PackPlace, write_source};
-pub(crate) use patch::patched;
+pub(crate) use patch::{patched, patched_toml};
 pub(crate) use settings_file::{read, replace, replace_if, rewrite, unreadable};
 pub use switch::SkillState;
 

@@ -1,11 +1,14 @@
 //! Changes the settings of an agent as text, and touches only what is another
-//! value afterwards. The
-//! rest stays letter by letter: lists in one line, empty lines, a key that is
-//! there twice, and the way a number is written.
+//! value afterwards. The rest stays letter by letter: lists in one line, empty
+//! lines, a key that is there twice, and the way a number is written.
+
+mod toml;
 
 use serde::Serialize;
 use serde_json::ser::{PrettyFormatter, Serializer};
 use serde_json::{Map, Value};
+
+pub(crate) use toml::patched_toml;
 
 /// `text` with `new` as its content. `None` if the result would say something
 /// else than `new`, or if `text` holds no object.
@@ -248,7 +251,8 @@ impl Patch<'_> {
         for (key, value) in added {
             let gap = if text.is_empty() { &first } else { &next };
             text.push_str(gap);
-            let indent = gap.rsplit_once('\n').map(|(_, indent)| indent);
+            // The comma can also stand at the beginning of the line.
+            let indent = gap.rsplit_once('\n').map(|(_, line)| space(line));
             if let Some(key) = key {
                 text.push_str(&serde_json::to_string(key).ok()?);
                 text.push_str(if indent.is_some() { ": " } else { ":" });

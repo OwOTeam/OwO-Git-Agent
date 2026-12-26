@@ -10,12 +10,12 @@ use owo_git_domain::requests::{WANTED_LIMIT, patience};
 use owo_git_domain::visits::Visitor;
 use serde::Serialize;
 use serde_json::{Value, json};
-use toml_edit::{DocumentMut, value};
+use toml_edit::value;
 
 use super::Workspace;
 use crate::agents::{Pushing, command};
 use crate::error::{EngineError, Result};
-use crate::skills::{replace, replace_if, unreadable};
+use crate::skills::{patched_toml, replace, replace_if, unreadable};
 use crate::talks::{claude_settings, folder_of};
 
 const NAME: &str = "owo-git-agent";
@@ -229,11 +229,12 @@ fn with_claude_limit(mut entry: Value) -> Value {
 /// Only the one line in the entry of this program is different. `None` if there
 /// is no such entry, or if the file cannot be read.
 fn with_limit(text: &str) -> Option<String> {
-    let mut content: DocumentMut = text.parse().ok()?;
-    let entry = content.get_mut("mcp_servers")?.get_mut(NAME)?;
-    let entry = entry.as_table_like_mut()?;
-    entry.insert(LIMIT, value(i64::try_from(WANTED_LIMIT).ok()?));
-    Some(content.to_string())
+    patched_toml(text, |content| {
+        let entry = content.get_mut("mcp_servers")?.get_mut(NAME)?;
+        let entry = entry.as_table_like_mut()?;
+        entry.insert(LIMIT, value(i64::try_from(WANTED_LIMIT).ok()?));
+        Some(())
+    })
 }
 
 #[cfg(test)]
@@ -251,6 +252,11 @@ mod tests {
         assert_eq!(with_limit(&changed).unwrap(), expected);
         let other = expected.replace("= 600", "= 30.5");
         assert_eq!(with_limit(&other).unwrap(), expected);
+        // As Windows writes it, and without an end of the last line.
+        let windows = text.trim_end().replace('\n', "\r\n");
+        let expected = expected.trim_end().replace('\n', "\r\n");
+        assert_eq!(with_limit(&windows).unwrap(), expected);
+        assert_eq!(with_limit(&expected).unwrap(), expected);
         // In one line, as some people write it.
         let short = "mcp_servers.owo-git-agent = { command = \"b\" }\n";
         assert!(

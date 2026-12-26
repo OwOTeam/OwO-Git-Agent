@@ -20,6 +20,8 @@ fn everything_else_stays_as_it_was_written() {
         "{\"a\":1,\"b\":[true,null]}",
         "{ \"a\": 1 }",
         " { \"a\": 1,\n   \"b\": 2 }\n\n",
+        "{\n  \"a\": 1\n, \"b\": 2\n}\n",
+        "{\n    \"a\": 1\n  , \"b\": 2\n}",
     ] {
         let added = with(text, |content| {
             content.insert("new".to_owned(), json!({ "list": [{ "k": 1 }] }));
@@ -44,6 +46,10 @@ fn a_new_part_stands_like_its_neighbours() {
     assert_eq!(
         with("{\r\n\t\"a\": 0\r\n}", add),
         "{\r\n\t\"a\": 0,\r\n\t\"b\": [\r\n\t\t1\r\n\t]\r\n}"
+    );
+    assert_eq!(
+        with("{\n  \"a\": 0\n, \"c\": 0\n}", add),
+        "{\n  \"a\": 0\n, \"c\": 0\n, \"b\": [\n  1\n]\n}"
     );
     let push = |content: &mut Map<String, Value>| {
         content["l"].as_array_mut().unwrap().push(json!({ "k": 1 }));

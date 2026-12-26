@@ -22,6 +22,7 @@ fn off_and_on_again_leaves_every_letter_as_it_was() {
         "{\n  \"permissions\": { \"allow\": [\"Bash(ls)\", \"Read\"] },\n\n  \"n\": 1.50\n}\n",
         "{\r\n\t\"twice\": 1,\r\n\t\"twice\": 2\r\n}",
         "{\"a\":1,\"b\":[true,null]}",
+        "{\n  \"a\": 1\n, \"b\": 2\n}\n",
         "{ \"skillOverrides\": { \"x\": \"off\" }, \"disabledSkills\": [\"x\"], \"skills\": { \"disabled\": [\"x\"] } }\n",
         // It was empty before, and not at the end. So it stays.
         "{\n  \"skillOverrides\": {},\n  \"disabledSkills\": [],\n  \"skills\": { \"disabled\": [] },\n  \"a\": 1\n}\n",
@@ -45,14 +46,82 @@ fn off_and_on_again_leaves_every_letter_as_it_was() {
             assert_eq!(after(agent, file, text, &steps), text, "{agent}");
         }
     }
-    let config = "# mine\nmodel = \"x\" # fast\n\n[tools]\na = [1,\n 2]\n";
-    for (agent, file) in [
-        ("codex", ".codex/config.toml"),
-        ("grok", ".grok/config.toml"),
+}
+
+const TOML: [(&str, &str); 2] = [
+    ("codex", ".codex/config.toml"),
+    ("grok", ".grok/config.toml"),
+];
+
+#[test]
+fn off_and_on_again_leaves_every_letter_of_toml_as_it_was() {
+    let texts = [
+        "# mine\nmodel = \"x\" # fast\n\n[tools]\na = [1,\n 2]\n",
+        "# mine\r\nmodel = \"x\"\r\n\r\n[tools]\r\na = [1,\r\n 2]\r\n",
+        "model = \"x\"\n\n[tools]\na = 1",
+        "model = \"x\"\r\n\r\n[tools]\r\na = 1",
+        // Not every line ends in the same way, also within a text.
+        "a = 1\nb = \"\"\"\r\nx\ny\"\"\"\r\n[tools]\nc = 1\n",
+        // What stands at the end stays at the end.
+        "a = 1\r\n\r\n# the end",
+        "# only this\n",
+    ];
+    for (agent, file) in TOML {
+        for text in texts {
+            // Nothing to do, so nothing is written.
+            assert_eq!(after(agent, file, text, &[("demo", true)]), text);
+            let off = after(agent, file, text, &[("demo", false)]);
+            assert!(off.contains("demo"), "{agent}: {off}");
+            for line in text
+                .split_inclusive('\n')
+                .filter(|line| line.ends_with('\n'))
+            {
+                assert!(off.contains(line), "{agent}: {line:?} in {off:?}");
+            }
+            assert_eq!(off.ends_with('\n'), text.ends_with('\n'), "{off:?}");
+            if text.matches('\n').count() == text.matches("\r\n").count() {
+                assert!(!off.replace("\r\n", "").contains('\n'), "{off:?}");
+            }
+            assert_eq!(after(agent, file, &off, &[("demo", true)]), text, "{agent}");
+            let steps = [("a1", false), ("b2", false), ("a1", true), ("b2", true)];
+            assert_eq!(after(agent, file, text, &steps), text, "{agent}");
+        }
+    }
+}
+
+#[test]
+fn a_list_of_the_user_keeps_its_form() {
+    let file = ".grok/config.toml";
+    let text = "[skills]\r\ndisabled = [\r\n  \"one\", # why\r\n  \"two\",\r\n]\r\nb = 1";
+    let steps = [("demo", false), ("demo", true)];
+    assert_eq!(after("grok", file, text, &steps), text);
+    assert_eq!(after("grok", file, text, &[("one", false)]), text);
+    // It was empty before, so it stays.
+    let text = "[skills]\ndisabled = []\nb = 1\n";
+    assert_eq!(after("grok", file, text, &steps), text);
+    let text = "[skills]\ndisabled = [\"one\", \"two\"]\nb = 1\n";
+    assert_eq!(
+        after("grok", file, text, &[("one", true)]),
+        "[skills]\ndisabled = [\"two\"]\nb = 1\n"
+    );
+}
+
+/// Nobody can tell from the file afterwards what was there. It says the same.
+#[test]
+fn what_was_empty_can_look_different_afterwards() {
+    let steps = [("demo", false), ("demo", true)];
+    for (text, result) in [
+        (
+            "{\n  \"a\": 1,\n  \"skillOverrides\": {}\n}\n",
+            "{\n  \"a\": 1\n}\n",
+        ),
+        ("{ }", "{}"),
+        ("", "{}\n"),
     ] {
-        let off = after(agent, file, config, &[("demo", false)]);
-        assert!(off.starts_with(config) && off.contains("demo"), "{off}");
-        assert_eq!(after(agent, file, &off, &[("demo", true)]), config);
+        assert_eq!(after("claude", CLAUDE, text, &steps), result);
+    }
+    for (agent, file) in TOML {
+        assert_eq!(after(agent, file, "", &steps), "");
     }
 }
 
