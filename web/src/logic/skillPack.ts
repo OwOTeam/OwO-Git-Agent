@@ -4,6 +4,7 @@ import type { Pack, PackCheck, PackPlace, Project } from '../api/types';
 import { useI18n } from '../i18n';
 import { announce } from '../lib/changed';
 import { useResource } from '../lib/useResource';
+import { isCovered } from '../lib/windows';
 import { useToolsQuestion } from './agentTools';
 import { useGuide } from './guide';
 import { useAction, useShell } from './shell';
@@ -41,7 +42,7 @@ export function PackOffer({ project: shown }: { project: Project | undefined }) 
     }
     // Never on top of something else, such as the question about the logo.
     const ask = () => {
-      if (document.querySelector('dialog[open]')) return;
+      if (isCovered()) return;
       clearInterval(timer);
       seen.current.add(project.id);
       open({ kind: 'pack', project });

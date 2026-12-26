@@ -3,6 +3,7 @@ import { api, toApiError } from '../api/client';
 import { useI18n } from '../i18n';
 import { askLater, ENOUGH, isTimeToAsk, neverAsk, onDeed } from '../lib/deeds';
 import { useResource } from '../lib/useResource';
+import { isCovered } from '../lib/windows';
 import { useGuide } from './guide';
 import { useAction, useShell } from './shell';
 import { useTools } from './tools';
@@ -32,7 +33,8 @@ function useGiving() {
           await (on ? api.put('/github/star', undefined) : api.remove('/github/star'));
         } catch (error) {
           const problem = elsewhere(error);
-          if (!problem) throw error;
+          // Taking it back is not a reason to ask for one.
+          if (!problem || !on) throw error;
           return open({ kind: 'star', problem, byItself });
         }
         neverAsk();
@@ -83,6 +85,7 @@ function isWriting() {
   // The editor for code is in a root of its own.
   return !!at && (at.shadowRoot !== null || at.matches('textarea, [contenteditable], input:not([type=checkbox], [type=radio])'));
 }
+const isFree = () => isTimeToAsk() && !isCovered() && !isWriting();
 
 /** Asks for a star once the program was of use. Never whoever has given one. */
 export function StarPrompt() {
@@ -92,38 +95,38 @@ export function StarPrompt() {
     if (page !== null) return;
     let timer = 0;
     let isLooking = false;
-    let isGone = false;
+    const stop = () => {
+      clearInterval(timer);
+      timer = 0;
+    };
     const look = async () => {
-      if (isLooking || !isTimeToAsk()) return;
+      if (!isTimeToAsk()) return stop();
+      if (isLooking || !isFree()) return;
       isLooking = true;
+      let problem: StarProblem | null = null;
       try {
+        // Only now: until the window was free, somebody may have signed in or given one.
         const { starred } = await read();
-        if (starred) neverAsk();
-        else wait(starred === null ? 'github_signed_out' : null);
+        if (starred) return neverAsk();
+        if (starred === null) problem = 'github_signed_out';
       } catch (error) {
-        const problem = elsewhere(error);
-        if (problem) wait(problem);
+        problem = elsewhere(error) ?? null;
         // Nobody knows without the internet whether there is a star already.
-        else askLater(ENOUGH);
+        if (!problem) return askLater(ENOUGH);
       } finally {
         isLooking = false;
       }
+      if (!timer || !isFree()) return;
+      // Put off before it is there: another window, or this one after it was loaded again, must not ask as well.
+      askLater();
+      open({ kind: 'star', problem, byItself: true });
     };
-    const wait = (problem: StarProblem | null) => {
-      if (isGone) return;
-      clearInterval(timer);
-      timer = window.setInterval(() => {
-        // Never on top of something else.
-        if (document.querySelector('dialog[open]') || isWriting()) return;
-        clearInterval(timer);
-        if (isTimeToAsk()) open({ kind: 'star', problem, byItself: true });
-      }, 400);
-    };
-    const stop = onDeed(() => void look());
+    const forget = onDeed(() => {
+      if (!timer && isTimeToAsk()) timer = window.setInterval(() => void look(), 400);
+    });
     return () => {
-      isGone = true;
-      clearInterval(timer);
       stop();
+      forget();
     };
   }, [page, open]);
   return null;

@@ -70,10 +70,14 @@ export function useTalk(project: Project, source: CardSource, toWords = false) {
   const first = earlier?.first ?? latest.data?.first ?? 0;
   const messages = [...(earlier?.messages ?? []), ...(latest.data?.messages ?? [])];
   const load = (limit?: number) =>
-    run('earlier', async () => {
-      const page = await api.get<TalkPage>(base, limit ? { before: first, limit } : { before: first });
-      setEarlier({ ...page, messages: [...page.messages, ...(earlier?.messages ?? [])] });
-    });
+    run(
+      'earlier',
+      async () => {
+        const page = await api.get<TalkPage>(base, limit ? { before: first, limit } : { before: first });
+        setEarlier({ ...page, messages: [...page.messages, ...(earlier?.messages ?? [])] });
+      },
+      !limit,
+    );
   // Once the words were found, more earlier messages must not move the page again.
   const [isLooking, setLooking] = useState(toWords);
   const isLoaded = latest.data !== undefined && latest.data !== null;

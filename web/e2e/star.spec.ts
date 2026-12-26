@@ -86,6 +86,8 @@ test('the window fits in every language, dark and on a phone', async ({ page, wo
 
 const asking = (page: Page) => page.getByRole('dialog', { name: 'Give OwO! Git Agent a star?' });
 
+const deeds = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('owo-star-question')!) as { done: number; asksAt: number | null });
+
 /** Has worked with it for a while, and then does one more thing. */
 async function works(page: Page, world: World, done = 49, asksAt = 50) {
   const repo = world.repo('shop');
@@ -93,12 +95,11 @@ async function works(page: Page, world: World, done = 49, asksAt = 50) {
   await open(page, world, [repo]);
   await page.evaluate((deeds) => localStorage.setItem('owo-star-question', JSON.stringify(deeds)), { done, asksAt });
   await page.getByRole('button', { name: 'Stage all', exact: true }).click();
+  await expect.poll(async () => (await deeds(page)).done).toBe(done + 1);
 }
-const deeds = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('owo-star-question')!) as { done: number; asksAt: number | null });
 
 test('asks once by itself after a while, and never again after an answer', async ({ page, world, ui }) => {
   await works(page, world, 48);
-  await expect.poll(async () => (await deeds(page)).done).toBe(49);
   await page.waitForTimeout(1000);
   await expect(asking(page)).toHaveCount(0);
   await page.getByRole('button', { name: 'Unstage all' }).click();

@@ -16,7 +16,7 @@ export function OutLink({ href, icon: Icon = ArrowUpRight, children }: { href: s
 /** The first thing to do in a window, when it is done on another page. */
 export function LinkButton({ href, icon: Icon = ExternalLink, onOpen, children }: { href: string; icon?: LucideIcon; onOpen?: () => void; children: ReactNode }) {
   return (
-    <a className="link-button" href={href} target="_blank" rel="noreferrer" onClick={onOpen}>
+    <a className="link-button" href={href} target="_blank" rel="noreferrer" onClick={onOpen} onAuxClick={onOpen}>
       <Icon size={16} aria-hidden />
       <span>{children}</span>
     </a>

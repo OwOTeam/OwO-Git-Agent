@@ -351,18 +351,19 @@ export function useAction() {
   /** What still says that an action failed. */
   const failures = useRef(new Map<string, number>());
   const run = useCallback(
-    async (name: string, action: () => Promise<unknown>): Promise<boolean> => {
+    /** `isDeed` is false for what loads by itself. */
+    async (name: string, action: () => Promise<unknown>, isDeed = true): Promise<boolean> => {
       setBusy(name);
       try {
         await action();
-        countDeed();
+        if (isDeed) countDeed();
         // It worked now, so nobody should read that it did not.
         const failure = failures.current.get(name);
         if (failure !== undefined) dismiss(failure);
         failures.current.delete(name);
         return true;
       } catch (error) {
-        const failure = fail(error, () => void run(name, action));
+        const failure = fail(error, () => void run(name, action, isDeed));
         if (failure !== undefined) failures.current.set(name, failure);
         return false;
       } finally {

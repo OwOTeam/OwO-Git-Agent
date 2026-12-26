@@ -24,12 +24,16 @@ export function useTerminals(project: Project, onEmpty: () => void) {
   // Whoever opens the panel wants to type, so there is always one.
   useEffect(() => {
     let current = true;
-    void run('list', async () => {
-      const found = await api.get<TerminalInfo[]>(base);
-      if (!current) return;
-      setAll(found);
-      if (!found.length) await add();
-    });
+    void run(
+      'list',
+      async () => {
+        const found = await api.get<TerminalInfo[]>(base);
+        if (!current) return;
+        setAll(found);
+        if (!found.length) await add();
+      },
+      false,
+    );
     return () => {
       current = false;
     };

@@ -12,7 +12,7 @@ export function Star() {
   const { Button, names } = useKit();
   const { starred, busy, change } = useStar();
   return (
-    <div className={`about-star ${names.row}`} data-starred={starred || undefined}>
+    <div className={`about-star ${names.row}`} data-starred={starred || undefined} data-busy={busy || undefined}>
       {/* A button that is busy cannot be pressed and loses the focus, and then the window could not give it back. */}
       <Button icon={busy ? Loader2 : StarIcon} label={starred ? t('star.given_long') : undefined} onClick={change}>
         {t(starred ? 'star.given' : 'star.give')}

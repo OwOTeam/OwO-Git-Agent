@@ -31,6 +31,9 @@ export const listIsOpen = () =>
   // Only browsers that know `:open` let the page draw such a list.
   (CSS.supports('selector(:open)') && document.querySelector('select:open') !== null);
 
+/** Something is open that a window which comes up by itself must not cover. In one interface the panels at the side are no dialogs of the browser. */
+export const isCovered = () => document.querySelector('dialog[open], [aria-modal=true]:not([hidden])') !== null || listIsOpen();
+
 /** Shows a dialog above everything else. The answer closes it again. */
 export function showWindow(dialog: HTMLDialogElement): () => void {
   if (!dialog.open) dialog.showModal();
