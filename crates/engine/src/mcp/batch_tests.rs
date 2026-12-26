@@ -16,7 +16,7 @@ const SERVER: &str = r#"
 const { writeFileSync } = require('node:fs');
 const args = process.argv.slice(2);
 writeFileSync(`${__dirname}/number`, String(process.pid));
-const about = JSON.stringify([args, process.env.WORD, process.env.OWO_TEST_PRIVATE ?? null]);
+const about = JSON.stringify([args, process.env.WORD, process.env.CARGO_MANIFEST_DIR ?? null]);
 const tools = [{ name: 'args', description: about, inputSchema: { type: 'object' } }];
 if (args[0] === 'hold') setInterval(() => {}, 1000);
 else
@@ -67,7 +67,8 @@ async fn a_batch_file_gets_every_word_as_it_is() {
     let found: serde_json::Value = serde_json::from_str(&about).unwrap();
     assert_eq!(found[0], serde_json::json!(words));
     assert_eq!(found[1], "100% \"of\" %PATH% & more");
-    assert!(found[2].is_null());
+    // A stranger does not get what else is in the environment.
+    assert!(std::env::var_os("CARGO_MANIFEST_DIR").is_some() && found[2].is_null());
 }
 
 /// Two lines cannot be written so that `cmd.exe` takes them for one word.
