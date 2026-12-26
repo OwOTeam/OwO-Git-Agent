@@ -1,7 +1,7 @@
 import { flushSync } from 'react-dom';
 import { giveUpGlass, isMoving } from '../lib/appearance';
 
-/** The only place that starts animations by script, so one switch stops all. */
+/** For what only this interface moves. What both do after a click is in `lib/unfold.ts`, `flip.ts` and `arrive.ts`. */
 export function run(element: Element, frames: Keyframe[], options: KeyframeAnimationOptions) {
   if (isMoving()) element.animate(frames, { fill: 'backwards', ...options });
 }

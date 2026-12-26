@@ -23,6 +23,12 @@
 
 ### 改进
 
+- **点了以后不再一下子跳。** 两套界面都一样：
+  - 展开和收起是推开的，下面的内容跟着移，按钮不会突然换位置。例如新建任务里勾上“做完后运行检查”，“开始”按钮慢慢往下让。
+  - 暂存一个文件、置顶一个项目、卡片换一栏时，它从原来的地方滑过去，其余的让出位置。
+  - 换标签页、加载完成时，新的内容淡入；菜单从按钮那边出来。
+  - 打字、方向键、快捷键、拖动和自己刷新的内容照旧马上到位，不会拖慢你。动画没放完也能接着点。
+  - 不想要的话，在“设置 → 通用”里关掉动效，内容一样，只是马上到位。
 - **一个对话处处都算一个。** Claude Code 有时换个文件接着说，以前看板上会多出一张卡片，看起来像没用的副本。现在：
   - 只有一张卡片，标题跟着最新的走。你在旧卡片上加的标签、说明、位置和指定的对话都合到这一张上。
   - 打开对话能从第一句读到最后一句，换文件的地方有一行小字。查找能找到每个文件里的话。
@@ -37,6 +43,7 @@
 
 ### English summary
 
+- After a click, things no longer jump: parts are pushed open and shut, rows slide to their new places, and new pages fade in. Typing, arrow keys, shortcuts and what refreshes by itself are as quick as before. With motion switched off, everything is in its place at once.
 - A conversation that Claude Code went on with in another file is one card now, reads from the first word to the last, and is deleted as a whole or not at all. What you did to its older cards is kept.
 - An old conversation only goes to the trash if every answer in it can be read in a newer one. Otherwise it stays and leads to the one that branched off. Before you delete one for good, you see which other conversation would lose its beginning. A line above the board tells you once when something new is in the trash.
 - You can move any conversation to the trash and put it back with its card just as it was. The trash keeps those apart from what the program sorted out. Only “Delete for good” deletes files.

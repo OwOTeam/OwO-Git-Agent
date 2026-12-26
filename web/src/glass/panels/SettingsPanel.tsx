@@ -5,6 +5,7 @@ import { useQuit } from '../../logic/models';
 import { SECTIONS, useShell } from '../../logic/shell';
 import { onTabKeys } from '../../lib/tabKeys';
 import { About } from '../../features/about/About';
+import { useBrings } from '../../parts/useBrings';
 import { useTabRow } from '../../parts/useTabRow';
 import { SigningSettings } from '../../features/SigningSettings';
 import { TalkSourceSettings } from '../../features/board/TalkSources';
@@ -29,7 +30,7 @@ export function SettingsTabs() {
   const chosen = section ?? 'general';
   const row = useTabRow(chosen);
   return (
-    <div ref={row} className="tabline" role="tablist" aria-label={t('settings.title')} onKeyDown={onTabKeys}>
+    <div ref={row} className="tabline" role="tablist" aria-label={t('settings.title')} onKeyDown={onTabKeys} onClickCapture={useBrings(chosen)}>
       {SECTIONS.map((id) => (
         <button
           key={id}

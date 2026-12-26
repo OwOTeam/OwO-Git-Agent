@@ -50,6 +50,9 @@
 | 代码 | `features/code.tsx` |
 | 显示不了的文件 | `features/files/TooLarge.tsx` |
 | 高低不一的卡片 | `parts/Packed.tsx` |
+| 点一下才展开的内容 | `parts/Unfold.tsx`：`<Unfold>{open && …}</Unfold>`；`<details>` 用 `Details`，或 Kit 的 `Disclose` |
+| 会增删、换位置的清单 | `parts/Gliding.tsx`，代替 `<ul>`、`<ol>` |
+| 切换后换掉的内容 | `parts/useBrings.ts`；Kit 的 `Views` 已经带了 |
 | 选择项目 | `features/ProjectSelect.tsx`，带项目的标志 |
 | 一排可能放不下的标签页 | `parts/useTabRow.ts`：能拖动，选中的始终看得见 |
 | 弹窗 | 各界面的 `Window`、`Dialog`、`Alert`；点空白处会关，要用户回答的加 `stays` |

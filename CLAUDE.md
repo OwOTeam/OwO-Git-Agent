@@ -176,6 +176,9 @@ Git 和服务：
 - 工位的立体版（`features/desks/solid`）：只有这个文件夹能引用 `three`，站哪里、走到哪、从哪看都写在 `lib/floor`，不引用它。样子只由时刻算出来，不要存“走到一半”的状态。画布里不写项目和对话里的文字。不要用 `PMREMGenerator` 和环境贴图：没有好显卡时页面会停住好几秒。每帧都会变的数值不要当作形状的尺寸，每个新尺寸都会留下一份形状。
 - 测试的浏览器没有显卡，工位默认是平面版。要测立体版，用 `e2e/graphics.ts` 的 `SOFTWARE` 和 `lendGraphics`；不要在程序里加绕过检查的开关。
 - 页面顶部的 36px 在桌面窗口里属于标题栏。要占满窗口的元素放在 `#root` 里；高度用 `--page-height`，不要用 `100vh` 或 `100dvh`，否则弹窗会盖住标题栏。
+- 点一下才出现或消失的内容不要硬切：`{open && …}` 外面包 `parts/Unfold.tsx` 的 `Unfold`，`<details>` 只用同一个文件的 `Details`（`smooth.test` 会检查），会增删或换位置的清单用 `parts/Gliding.tsx`，切换按钮的外层加 `useBrings`。该不该动只由 `lib/byHand.ts` 决定，不要自己判断；按位置画线的地方（对话的关系图）不能滑，只淡入（设计文档 5.125）。
+- 行换到另一个清单要滑过去时，两边的 `Gliding` 用同一个 `flock`，行有相同的 `data-key`。`.gone-row` 是已经去掉的行的照片，按类名或文字找元素时别把它算进去。
+- 量动画用 `e2e/frames.ts` 的 `film`，它逐帧记下位置；要停在一半看，用 `halfway`。
 - 选择项目的下拉框用 `features/ProjectSelect.tsx`，不要另写 `<select>`。列表由页面画的下拉框（`appearance: base-select`）打开时，点别处和 Esc 只关列表：自己监听这两样的地方先问 `lib/windows.ts` 的 `listIsOpen`。
 - 带建议的输入框用 `parts/PickField.tsx`，不要用 `<datalist>`：它在桌面窗口里不能滚动，长列表的后半截选不到。
 - 弹窗一律用各界面的 `Window`、`Dialog` 或 `Alert`，它们用 `parts/useModal.ts` 处理焦点、Esc 和点空白处。会丢东西的确认、自己弹出来的询问和进行中的操作要加 `stays`；自己会保存的输入框加 `data-kept`。

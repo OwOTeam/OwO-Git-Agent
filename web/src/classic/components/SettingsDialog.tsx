@@ -5,6 +5,7 @@ import { onTabKeys } from '../../lib/tabKeys';
 import { useQuit } from '../../logic/models';
 import { SECTIONS, useShell, type SettingsSection } from '../../logic/shell';
 import { About } from '../../features/about/About';
+import { useBrings } from '../../parts/useBrings';
 import { useTabRow } from '../../parts/useTabRow';
 import { SigningSettings } from '../../features/SigningSettings';
 import { TalkSourceSettings } from '../../features/board/TalkSources';
@@ -33,7 +34,7 @@ export function SettingsDialog({ section, onSection, onClose }: Props) {
   const row = useTabRow(section);
   return (
     <Dialog title={t('settings.title')} size="large" onClose={onClose}>
-      <div ref={row} className="tabs" role="tablist" aria-label={t('settings.title')} onKeyDown={onTabKeys}>
+      <div ref={row} className="tabs" role="tablist" aria-label={t('settings.title')} onKeyDown={onTabKeys} onClickCapture={useBrings(section)}>
         {SECTIONS.map((name) => (
           <button
             key={name}
