@@ -1,6 +1,7 @@
-//! Whom the desks and the lamps show: each conversation once, also if it has
-//! several records. The other views still show the records.
+//! Each conversation once, also if it has several records. The desks, the lamps,
+//! the list of conversations and its maps all begin here.
 
+use owo_git_domain::board::Talk;
 use owo_git_domain::board::trash::Trashed;
 use owo_git_domain::work::record::Record;
 use owo_git_domain::work::scene::Played;
@@ -15,9 +16,18 @@ impl Workspace {
         let since = Lately::Week.since().unwrap_or_default();
         let (mut talks, trash) = self.talks_at_work(id).await?;
         talks.retain(|talk| talk.updated_at >= since);
-        let mut records = whole(self.records(&talks).await?);
-        remember(&mut records, &trash);
+        let records = self.whole_talks(&talks, &trash).await?;
         self.play(id, records).await
+    }
+
+    pub(in crate::workspace) async fn whole_talks(
+        &self,
+        talks: &[Talk],
+        trash: &[Trashed],
+    ) -> Result<Vec<Record>> {
+        let mut records = whole(self.records(talks).await?);
+        remember(&mut records, trash);
+        Ok(records)
     }
 }
 

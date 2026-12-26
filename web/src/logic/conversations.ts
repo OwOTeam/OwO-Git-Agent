@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
 import type { Agent, Card, Project, WorkActor, WorkPage, WorkView } from '../api/types';
 import { useI18n, type Translate } from '../i18n';
-import { branchesOf, byAgent, cardsOf, featuresOf, helpersOf, isSame, runningBehind, type ActorId } from '../lib/actors';
+import { branchesOf, byAgent, cardsOf, featuresOf, goesBy, helpersOf, runningBehind, type ActorId } from '../lib/actors';
 import { drawnOf } from '../lib/bonds';
 import { modelName } from '../lib/modelName';
 import { sameContent, useResource } from '../lib/useResource';
@@ -92,17 +92,18 @@ export function useConversations(project: Project, state: BoardState) {
     groups: byAgent(actors),
     all,
     showAll: () => setAll(true),
-    named: (id: ActorId) => actors.find((actor) => isSame(actor, id)),
+    /** Also by an id that a card remembers from an older record. */
+    named: (id: ActorId) => actors.find((actor) => goesBy(actor, id)),
     branches: (id: ActorId) => branchesOf(actors, id),
     bonds,
     ties: (id: ActorId) => tiesOf(bonds, actors, id),
     /** The lines of a map that no record names. */
     drawn: drawnOf(bonds, actors),
-    helpers: (id: ActorId) => helpersOf(actors, id).length,
-    cards: (id: ActorId) => cardsOf(cards, id),
+    helpers: (actor: WorkActor) => helpersOf(actors, actor).length,
+    cards: (actor: WorkActor) => cardsOf(cards, actor),
     /** What it is about, in the words of its own card. */
-    about: (id: ActorId) => cardsOf(cards, id).find((card) => card.origin === 'talk' && card.note)?.note,
-    features: (id: ActorId) => featuresOf(cardsOf(cards, id)),
+    about: (actor: WorkActor) => cardsOf(cards, actor).find((card) => card.origin === 'talk' && card.note)?.note,
+    features: (actor: WorkActor) => featuresOf(cardsOf(cards, actor)),
   };
 }
 

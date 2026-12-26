@@ -89,7 +89,7 @@ test('connected ones come together', () => {
   expect(far([...group(0), ...group(1)])).toBeLessThan(far(apart) * 0.75);
 });
 
-const person = (name: string) => ({ ...id(name), parent: null }) as WorkActor;
+const person = (name: string) => ({ ...id(name), before: [], parent: null }) as unknown as WorkActor;
 const card = (name: string, origin: Card['origin'], ...workers: [talk: string | null, claimed: boolean][]) =>
   ({ id: name, origin, workers: workers.map(([talk, claimed]) => ({ agent: 'claude', talk, claimed })) }) as Card;
 

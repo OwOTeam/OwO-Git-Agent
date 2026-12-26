@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use owo_git_domain::work::presence::Open;
+use owo_git_domain::work::presence::{Open, open};
 use serde_json::Value;
 
 /// These files are tiny. Anything else in the folder is something else.
@@ -37,11 +37,8 @@ impl Opened {
             let file: Value = serde_json::from_str(text).ok()?;
             // Another conversation may only mention this one.
             let is_own = file["sessionId"].as_str() == Some(talk);
-            match file["status"].as_str().filter(|_| is_own)? {
-                "busy" => Some(Open::Busy),
-                "idle" => Some(Open::Idle),
-                _ => None,
-            }
+            let text = |name: &str| file[name].as_str().filter(|_| is_own);
+            Some(open(Some(text("status")?), text("waitingFor")))
         });
         Some(said.unwrap_or(Open::Unsaid))
     }
@@ -73,7 +70,11 @@ mod tests {
             ),
             ("2.json", r#"{"sessionId":"b","status":"idle","from":"c"}"#),
             ("3.json", r#"{"sessionId":"d","status":"dreaming"}"#),
-            ("4.json", "e and no JSON"),
+            (
+                "4.json",
+                r#"{"sessionId":"g","status":"waiting","waitingFor":"permission prompt"}"#,
+            ),
+            ("5.json", "e and no JSON"),
         ] {
             std::fs::write(sessions.join(name), text).unwrap();
         }
@@ -83,6 +84,7 @@ mod tests {
             ("b", Some(Open::Idle)),
             ("c", Some(Open::Unsaid)),
             ("d", Some(Open::Unsaid)),
+            ("g", Some(Open::Asks)),
             ("e and", Some(Open::Unsaid)),
             ("x-y", None),
         ] {

@@ -83,6 +83,11 @@ impl Signs {
 }
 
 impl Making<'_> {
+    /// Whether nothing goes on now before the user allows it.
+    fn asks(&self) -> bool {
+        self.seat.wants_permission || self.seat.presence == Presence::Asks
+    }
+
     fn add(&mut self, from: i64, to: Option<i64>, state: State, doing: Doing) {
         // Nothing lasts for less than a second, except what goes on.
         if to.is_some_and(|to| to <= from) {
@@ -165,7 +170,7 @@ impl Making<'_> {
         let seat = self.seat;
         let is_last = until.is_none();
         // First of all: a command has already begun when it waits for the user.
-        if is_last && seat.wants_permission {
+        if is_last && self.asks() {
             return self.add(from, None, State::YourTurn, Doing::WantsPermission);
         }
         let Some(since) = self.signs.last() else {
@@ -208,6 +213,11 @@ impl Making<'_> {
         cuts.dedup();
         for (at, start) in cuts.iter().enumerate() {
             let end = cuts.get(at + 1).copied().or(next);
+            // One of its helpers can ask, after it has said its own words.
+            if end.is_none() && self.seat.presence == Presence::Asks {
+                self.add(*start, None, State::YourTurn, Doing::WantsPermission);
+                continue;
+            }
             let (state, doing) = match self.waits(&beside, *start) {
                 Some(waits) => waits,
                 None => self.verdict(turn, from, how, *start, end.is_none()),

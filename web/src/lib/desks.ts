@@ -76,8 +76,11 @@ export function lastSeen({ spells }: Desk): { how: 'since' | 'until'; at: number
   const last = spells.at(-1);
   if (!last) return null;
   if (isGoingOn(last.state)) return { how: 'since', at: spells[0]!.from };
-  const active = spells.findLast(({ state }) => isGoingOn(state));
-  return { how: 'until', at: active?.to ?? last.from };
+  const active = spells.findLastIndex(({ state }) => isGoingOn(state));
+  if (active < 0) return { how: 'until', at: last.from };
+  // It can have been silent for long before it said its last words.
+  const rests = spells.slice(active + 1).find(({ state }) => state !== 'unclear');
+  return { how: 'until', at: rests?.from ?? spells[active]!.to ?? last.from };
 }
 
 /** A desk that several things are wanted from has the number of the first one. */

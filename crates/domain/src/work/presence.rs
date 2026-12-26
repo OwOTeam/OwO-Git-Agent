@@ -14,14 +14,33 @@ pub const STILL_GOING: i64 = 3600;
 pub enum Open {
     Busy,
     Idle,
+    /// It cannot go on before the user allows something.
+    Asks,
     /// It is open, but the words about it are new to this program.
     Unsaid,
+}
+
+/// `waits_for` is what comes with "waiting". The words are those that Claude
+/// Code documents for `claude agents --json` (looked up on 2026-12-26).
+pub fn open(status: Option<&str>, waits_for: Option<&str>) -> Open {
+    match (status, waits_for) {
+        (Some("busy"), _) => Open::Busy,
+        (Some("idle"), _) => Open::Idle,
+        // The question stands in the record, which says more about it.
+        (Some("waiting"), Some("input needed")) => Open::Busy,
+        // Somebody looks at a window of the agent. Nothing is at work.
+        (Some("waiting"), Some("dialog open")) => Open::Idle,
+        (Some("waiting"), _) => Open::Asks,
+        _ => Open::Unsaid,
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Presence {
     Busy,
+    /// In the middle of its work, and the user has to allow the next step.
+    Asks,
     /// Open, and waits for the user.
     Idle,
     /// Something happened a moment ago. More is not known.
@@ -40,6 +59,7 @@ pub fn presence(agent: Agent, open: Option<Open>, active_at: &str, now: i64) -> 
     match (agent, open) {
         (_, Some(Open::Busy)) => Presence::Busy,
         (_, Some(Open::Idle)) => Presence::Idle,
+        (_, Some(Open::Asks)) => Presence::Asks,
         (Agent::Claude, None) => Presence::Quiet,
         _ if is_recent(active_at, now) => Presence::Recent,
         _ => Presence::Quiet,
@@ -66,7 +86,7 @@ impl Presence {
     /// agent does not wait for it.
     pub(super) fn lets_run(self, apart: bool) -> bool {
         match self {
-            Presence::Busy | Presence::Recent => true,
+            Presence::Busy | Presence::Asks | Presence::Recent => true,
             Presence::Idle => apart,
             Presence::Quiet => false,
         }
@@ -86,6 +106,20 @@ mod tests {
         assert_eq!(claude(Some(Open::Busy), 9000), Presence::Busy);
         assert_eq!(claude(Some(Open::Idle), 60), Presence::Idle);
         assert_eq!(claude(Some(Open::Unsaid), 60), Presence::Recent);
+        assert_eq!(claude(Some(Open::Asks), 9000), Presence::Asks);
+        for (status, waits_for, found) in [
+            ("busy", None, Open::Busy),
+            ("idle", None, Open::Idle),
+            ("waiting", Some("permission prompt"), Open::Asks),
+            ("waiting", Some("sandbox request"), Open::Asks),
+            ("waiting", None, Open::Asks),
+            ("waiting", Some("input needed"), Open::Busy),
+            ("waiting", Some("dialog open"), Open::Idle),
+            ("dreaming", None, Open::Unsaid),
+        ] {
+            assert_eq!(open(Some(status), waits_for), found, "{status}");
+        }
+        assert_eq!(open(None, None), Open::Unsaid);
         // Closed is closed, even a second later.
         assert_eq!(claude(None, 1), Presence::Quiet);
         let codex = |later| presence(Agent::Codex, None, AT, at + later);

@@ -10,6 +10,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
+use super::links::{How, Parent};
 use super::record::{Log, Record, Words};
 use super::{Act, End, What};
 use crate::board::Agent;
@@ -30,8 +31,11 @@ pub fn whole(records: Vec<Record>) -> Vec<Record> {
     let ids: Vec<String> = talks.iter().map(|talk| talk.id.clone()).collect();
     let mut together: BTreeMap<usize, Vec<Record>> = BTreeMap::new();
     for (at, mut talk) in talks.into_iter().enumerate() {
-        if let Some(last) = cuts.get(&at) {
+        if let Some((last, source)) = cuts.get(&at) {
             cut(&mut talk, last);
+            let actor = ids[newest[*source]].clone();
+            let how = How::Copy;
+            Arc::make_mut(&mut talk.log).parent = Some(Parent { actor, how });
         }
         // They only say which one is a copy, and that is known now.
         talk.answers.clear();
@@ -165,14 +169,14 @@ fn last_of(next: &[Option<usize>], from: usize) -> usize {
     after.take(next.len() + 1).last().unwrap_or(from)
 }
 
-/// Until when the records of a fork only repeat another conversation.
-fn cuts(pairs: &[Pair], newest: &[usize]) -> BTreeMap<usize, String> {
-    let mut cuts: BTreeMap<usize, String> = BTreeMap::new();
+/// Until when the records of a fork only repeat another conversation, and which.
+fn cuts(pairs: &[Pair], newest: &[usize]) -> BTreeMap<usize, (String, usize)> {
+    let mut cuts: BTreeMap<usize, (String, usize)> = BTreeMap::new();
     for pair in pairs {
         if newest[pair.source] != newest[pair.copy] {
             let known = cuts.entry(pair.copy).or_default();
-            if *known < pair.last {
-                known.clone_from(&pair.last);
+            if known.0 < pair.last {
+                *known = (pair.last.clone(), pair.source);
             }
         }
     }
@@ -207,6 +211,8 @@ fn joined(mut parts: Vec<Record>) -> Option<Record> {
     log.began_at = all.clone().map(|part| began(part).to_owned()).min()?;
     log.active_at = logs.iter().map(|log| log.active_at.clone()).max()?;
     log.opening = logs[0].opening.clone();
+    // What it was copied from, if it is a fork. Its own records are itself.
+    log.parent = logs.iter().find_map(|log| log.parent.clone());
     log.acts = acts(&parts, &own.log);
     log.dispatches = logs.iter().flat_map(|log| log.dispatches.clone()).collect();
     log.helpers = logs.iter().flat_map(|log| log.helpers.clone()).collect();

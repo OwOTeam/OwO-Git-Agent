@@ -1,7 +1,8 @@
 /* The desks. Both interfaces share it, so it only uses --p-* and measures the page and not the window */
 .desks { container: desks / inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(var(--p-gap) * 2); align-content: start; min-width: 0; }
-.desks :is(h2, h3, p, ol, ul) { margin: 0; padding: 0; }
-.desks :is(ol, ul) { list-style: none; }
+/* The words of others keep their lists: `.desk-said` */
+.desks :is(h2, h3, p, ol, ul):not(:where(.desk-said *)) { margin: 0; padding: 0; }
+.desks :is(ol, ul):not(:where(.desk-said *)) { list-style: none; }
 .desks__head { display: flex; flex-wrap: wrap; gap: var(--p-gap) calc(var(--p-gap) * 2); align-items: center; justify-content: space-between; min-width: 0; }
 .desks__head > p { flex: 1 1 18rem; }
 .desks__team { display: flex; flex-wrap: wrap; gap: 6px var(--p-gap); align-items: center; min-width: 0; max-width: 100%; }
@@ -108,7 +109,6 @@
 .desk-times__track > svg { position: absolute; inset: 0; display: block; overflow: visible; }
 .desk-times__track > small { position: absolute; top: 2px; color: var(--p-muted); font-size: var(--p-tiny); font-variant-numeric: tabular-nums; line-height: 18px; white-space: nowrap; transform: translateX(-50%); }
 .desk-times__track > small[data-edge=start] { transform: none; }
-.desk-times__track > small[data-edge=end] { transform: translateX(-100%); }
 .desk-times__track path { fill: none; }
 .desk-times__track [data-of=hour] { stroke: var(--p-line); }
 .desk-times__track [data-of=fork] { stroke: var(--desk-tint); stroke-width: 2; }
@@ -158,18 +158,20 @@
 .desk-card.desk-card { display: flex; flex-direction: column; box-sizing: border-box; width: min(360px, calc(100vw - 24px)); min-width: 0; max-width: none; max-height: min(640px, calc(var(--page-height) - 24px)); padding: 0; overflow: hidden; outline: 0; }
 .desk-card > header { display: grid; flex: none; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 14px 10px 10px 16px; }
 .desk-card > header .desk-face { width: 44px; height: 44px; }
-.desk-card :is(h2, h3, p, ol, ul, blockquote) { margin: 0; padding: 0; }
+.desk-card :is(h2, h3, p, ol, ul, blockquote):not(:where(.desk-said *)) { margin: 0; padding: 0; }
 .desk-card h2 { font-size: var(--p-title); line-height: 1.35; overflow-wrap: anywhere; }
 .desk-card > header p { font-size: var(--p-tiny); }
 .desk-card > .desk-card__body { min-height: 0; padding: 2px 16px 16px; overflow-y: auto; overscroll-behavior: contain; }
 .desk-card__body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; min-width: 0; font-size: .875rem; line-height: 1.45; overflow-wrap: anywhere; }
-.desk-card__body :is(ol, ul) { list-style: none; margin: 0; padding: 0; }
-.desk-card__body :is(p, h3, blockquote) { margin: 0; }
-.desk-card__body h3 { margin-bottom: 4px; color: var(--p-muted); font-size: var(--p-tiny); font-weight: 500; }
+.desk-card__body :is(ol, ul):not(:where(.desk-said *)) { list-style: none; margin: 0; padding: 0; }
+.desk-card__body :is(p, h3, blockquote):not(:where(.desk-said *)) { margin: 0; }
+.desk-card__body h3:not(:where(.desk-said *)) { margin-bottom: 4px; color: var(--p-muted); font-size: var(--p-tiny); font-weight: 500; }
 .desk-card__line { display: flex; flex-wrap: wrap; gap: 4px var(--p-gap); align-items: center; }
 .desk-card__doing { display: grid; gap: 4px; }
 .desk-card__doing > p:first-child { font-weight: 600; }
-.desk-card__body blockquote { padding: 8px 12px; border-radius: var(--p-radius-small); background: var(--p-fill); white-space: pre-wrap; }
+.desk-card__body blockquote { padding: 8px 12px; border-radius: var(--p-radius-small); background: var(--p-fill); }
+/* A heading in somebody's words is no heading of the card */
+.desk-said.desk-said [data-level] { font-size: 1em; }
 .desk-card__body p + .address { margin-top: 6px; }
 .desk-items { display: grid; gap: 6px; }
 .desk-items li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 8px; align-items: start; }
@@ -178,7 +180,7 @@
 .desk-letters li { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 8px; align-items: baseline; }
 .desk-letters svg { align-self: start; margin-top: 3px; color: var(--p-muted); }
 .desk-letters time { color: var(--p-muted); font-size: var(--p-tiny); font-variant-numeric: tabular-nums; }
-.desk-letters [data-copyable] { margin-top: 2px; color: var(--p-muted); white-space: pre-wrap; }
+.desk-letters .desk-said { margin-top: 2px; color: var(--p-muted); }
 
 @container desks (max-width: 899.98px) { .desks__floor { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container desks (max-width: 639.98px) {

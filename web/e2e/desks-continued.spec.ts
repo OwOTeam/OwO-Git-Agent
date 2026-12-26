@@ -1,7 +1,7 @@
 import { realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
-import { placeOf, user, write } from './atWork';
+import { list, parts, placeOf, user, write } from './atWork';
 import { check } from './checks';
 import { expect, test, type Repo, type World } from './world';
 import { desk, desks, says } from './workshop';
@@ -16,7 +16,7 @@ const recordIn = (world: World, repo: Repo) => {
     write(join(placeOf(world, cwd), `${id}.jsonl`), [{ type: 'custom-title', customTitle: `[done-PM] ${title}` }, { ...first, cwd }, ...rest]);
 };
 
-test('teams with the same name are told apart, and one that goes on in a new record stays', async ({ page, world }) => {
+test('teams with the same name are told apart, and one that goes on in a new record stays', async ({ page, world, ui }) => {
   const repo = await desks(page, world);
   await expect(page.getByText(TEAMS)).toHaveCount(0);
   const record = recordIn(world, repo);
@@ -35,13 +35,21 @@ test('teams with the same name are told apart, and one that goes on in a new rec
   await expect(desk(page, before)).toBeVisible();
 
   // Its agent goes on in a new record, which begins with a copy of the last messages.
-  record('phone', 'Notepad 2.0', [...shared, user(40, 'Now the phone'), says(10, 't3', 'It runs on the phone.')]);
+  record('phone', 'Notepad 2.0', [...shared, user(40, 'Now the phone'), says(10, 't3', 'It runs on the **phone**.\n\nOpen:\n- the pictures\n- the sounds')]);
   await expect(other).not.toHaveText(before, { timeout: 15_000 });
   await expect(teams).toHaveCount(2);
   await expect(other).toHaveAttribute('aria-pressed', 'true');
   await desk(page, (await other.textContent())!).getByRole('button').click();
   const card = page.getByRole('dialog', { name: /^Notepad 2\.0, until/ });
+  // As it is meant, without the signs of Markdown.
   await expect(card).toContainText('It runs on the phone.');
+  await expect(card.getByRole('listitem').filter({ hasText: /^the pictures$/ })).toHaveCSS('list-style-type', 'disc');
+  await check(page, `${ui}-desks-last-words`);
+  await page.keyboard.press('Escape');
+
+  // The list has it once, too.
+  await parts(page).getByRole('button', { name: 'Conversations' }).click();
+  await expect(list(page, 'Claude Code').getByRole('button', { name: /Notepad 2\.0/ })).toHaveCount(2);
 });
 
 test('the choice of a team says what it is for, also with long names', async ({ page, world, ui }) => {

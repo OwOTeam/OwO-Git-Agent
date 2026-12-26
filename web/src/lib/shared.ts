@@ -29,8 +29,10 @@ export function sharedOf(bonds: WorkBond[], cards: Card[], actors: WorkActor[]):
     found.set(name, known);
   };
   const order = new Map(actors.filter((actor) => !isHelper(actor)).map((actor, at) => [keyOf(actor), at]));
+  // A card can name an older record of a conversation.
+  const names = new Map(actors.flatMap((actor) => [actor.id, ...actor.before].map((id) => [keyOf({ agent: actor.agent, id }), keyOf(actor)])));
   for (const card of cards) {
-    const workers = card.workers.flatMap(({ agent, talk }) => (talk ? [keyOf({ agent, id: talk })] : []));
+    const workers = card.workers.flatMap(({ agent, talk }) => (talk ? [names.get(keyOf({ agent, id: talk })) ?? ''] : []));
     const talks = [...new Set(workers)].filter((key) => order.has(key));
     const isGiven = card.origin !== 'talk' && card.workers.some(({ claimed }) => claimed);
     if (talks.length > 1 || (talks.length === 1 && isGiven)) add('card', card.id, talks);

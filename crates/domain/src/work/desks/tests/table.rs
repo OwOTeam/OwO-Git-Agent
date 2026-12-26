@@ -43,6 +43,19 @@ fn a_task_that_wants_a_permission_is_for_the_user() {
 }
 
 #[test]
+fn an_agent_that_says_it_waits_for_a_permission_is_for_the_user() {
+    let wants = (State::YourTurn, Doing::WantsPermission);
+    let mut edit = edited(10);
+    (edit.to, edit.end) = (None, End::Running);
+    // Long ago as well, and however silent it is.
+    let last = |acts, endings, now| Scene::new(Presence::Asks, acts, endings).at(now).last();
+    assert_eq!(last(vec![asked(0), edit], vec![], 9000), wants);
+    // A helper asks, after the conversation has said its words.
+    let runs = ran("t", 60, None, End::Running, true);
+    assert_eq!(last(vec![asked(0), runs], vec![said(90)], 200), wants);
+}
+
+#[test]
 fn a_command_waits_in_the_line_before_it_runs() {
     let scene = |background, stay| {
         let command = ran("t", 100, None, End::Running, background);

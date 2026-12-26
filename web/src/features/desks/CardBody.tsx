@@ -8,6 +8,7 @@ import { Address } from '../Address';
 import { AnsweredButton } from './Answered';
 import { Exchange } from './Exchange';
 import { ItemMark, StateTag, Steps } from './Marks';
+import { Said } from './Said';
 
 interface Props {
   desk: Desk;
@@ -49,7 +50,7 @@ export function CardBody({ desk, state, words }: Props) {
       {page?.task && (
         <section>
           <h3>{t('desks.task')}</h3>
-          <p data-copyable>{page.task}</p>
+          <Said text={page.task} />
         </section>
       )}
       {items.length > 0 && (
@@ -73,7 +74,9 @@ export function CardBody({ desk, state, words }: Props) {
       {last && (
         <section>
           <h3>{t('desks.last_words')}</h3>
-          <blockquote data-copyable>{last.text}</blockquote>
+          <blockquote>
+            <Said text={last.text} />
+          </blockquote>
         </section>
       )}
       {!page && !error && <Loading />}

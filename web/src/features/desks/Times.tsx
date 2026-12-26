@@ -73,7 +73,7 @@ const Lanes = memo(
         {ticks.map(
           ({ at, place, says }) =>
             says && (
-              <small key={at} style={{ left: `${place * 100}%` }} data-edge={place < 0.04 ? 'start' : place > 0.96 ? 'end' : undefined}>
+              <small key={at} style={{ left: `${place * 100}%` }} data-edge={place < 0.04 ? 'start' : undefined}>
                 {says === 'day' ? time(at) : clock(at)}
               </small>
             ),

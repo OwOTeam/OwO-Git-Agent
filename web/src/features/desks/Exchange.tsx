@@ -4,6 +4,7 @@ import { eventKey, type DesksState } from '../../logic/desks';
 import type { DeskWords } from '../../logic/deskWords';
 import { useKit } from '../../parts/kit';
 import { EVENT_ICONS } from './events';
+import { Said } from './Said';
 
 /** What passed between a desk and the others, the latest first. */
 export function Exchange({ desk, page, state, words }: { desk: Desk; page: DeskPage | undefined; state: DesksState; words: DeskWords }) {
@@ -28,7 +29,7 @@ export function Exchange({ desk, page, state, words }: { desk: Desk; page: DeskP
                   {words.event(event)}
                   {other && ` · ${words.nameOf(other)}`}
                 </p>
-                {letter && <p data-copyable>{letter}</p>}
+                {letter && <Said text={letter} />}
               </div>
             </li>
           );

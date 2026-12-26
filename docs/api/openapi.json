@@ -26341,6 +26341,7 @@
     "required": [
      "agent",
      "id",
+     "before",
      "title",
      "model",
      "folder",
@@ -26367,6 +26368,13 @@
      "id": {
       "type": "string",
       "description": "Of a helper: the conversation, `:`, and its own id"
+     },
+     "before": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Ids of the older records that it is made of, because its agent went on in a new one. They lead to it, too"
      },
      "title": {
       "type": "string"
@@ -26419,11 +26427,12 @@
       "type": "string",
       "enum": [
        "busy",
+       "asks",
        "idle",
        "recent",
        "quiet"
       ],
-      "description": "`recent`: something happened within an hour, and more is not known"
+      "description": "`asks`: the user has to allow the next step. `recent`: something happened within an hour, and more is not known"
      },
      "began_at": {
       "type": "string"

@@ -69,13 +69,15 @@ export interface WorkActor {
   agent: Agent;
   /** Of a helper: the conversation, `:`, and its own id. */
   id: string;
+  /** Ids of the older records it is made of. A card can still name one of them. */
+  before: string[];
   title: string;
   model: string | null;
   folder: string;
   branch: string | null;
   parent: { actor: string; how: 'helper' | 'instructions' | 'copy' } | null;
-  /** `recent`: something happened within an hour, and more is not known. */
-  presence: 'busy' | 'idle' | 'recent' | 'quiet';
+  /** `asks`: the user has to allow the next step. `recent`: something happened within an hour, and more is not known. */
+  presence: 'busy' | 'asks' | 'idle' | 'recent' | 'quiet';
   began_at: string;
   active_at: string;
   going: boolean;

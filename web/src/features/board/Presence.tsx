@@ -10,6 +10,7 @@ export function Presence({ actor }: { actor: WorkActor }) {
   const { Tag } = useKit();
   const { going, presence } = actor;
   if (actor.hook === 'asks') return <Tag {...RESULTS.approval}>{t('talks.asked_you')}</Tag>;
+  if (presence === 'asks') return <Tag {...RESULTS.approval}>{t('desks.does_wants_permission')}</Tag>;
   if (actor.hook === 'goes' || (presence === 'busy' && going)) {
     return (
       <Tag tone="active" icon={Loader2}>

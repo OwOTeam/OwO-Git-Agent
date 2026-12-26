@@ -55,6 +55,8 @@ impl Lately {
 pub struct ActorView {
     #[serde(flatten)]
     pub actor: Actor,
+    /// Ids of the older records that it is made of.
+    pub before: Vec<String>,
     /// It is worked on now.
     pub going: bool,
     /// The step or the command that runs. `None` if nothing says so.
@@ -138,7 +140,9 @@ impl Workspace {
             .collect();
         let older = known - talks.len();
         Ok(AtWork {
-            played: self.play(id, self.records(&talks).await?).await?,
+            played: self
+                .play(id, self.whole_talks(&talks, &trashed).await?)
+                .await?,
             older,
             trashed: trashed.len(),
         })
@@ -183,24 +187,25 @@ impl Workspace {
         // Helpers are named after their conversation.
         let wanted = actor.split(':').next().unwrap_or(actor);
         let recent = Lately::Week.since().unwrap_or_default();
-        let (talks, _) = self.talks_at_work(id).await?;
+        let (talks, trash) = self.talks_at_work(id).await?;
         let is_wanted = |talk: &Talk| talk.agent == agent && talk.id == wanted;
         let talks: Vec<Talk> = talks
             .into_iter()
             .filter(|talk| is_wanted(talk) || talk.updated_at >= recent)
             .collect();
         let unknown = || EngineError::new("unknown_talk", actor);
-        let talk = talks
-            .iter()
-            .find(|talk| is_wanted(talk))
-            .ok_or_else(unknown)?;
         // The others say who started it, and who is meant by a message.
-        let played = self.play(id, self.records(&talks).await?).await?;
+        let records = self.whole_talks(&talks, &trash).await?;
+        let played = self.play(id, records).await?;
         let followed = self.followed_in(id, &played)?;
         let mut played = played
             .into_iter()
-            .find(|one| one.actor.agent == agent && one.actor.id == actor)
+            .find(|one| one.actor.agent == agent && one.is(actor))
             .ok_or_else(unknown)?;
+        // A conversation begins in its first record, and its list is in the last.
+        let record = |id: &str| talks.iter().find(|one| one.agent == agent && one.id == id);
+        let last = record(&played.actor.id);
+        let first = played.before.iter().find_map(|id| record(id)).or(last);
         let shown = view(&played, &followed);
         let files = changed(&played, &PathBuf::from(self.project(id)?.path));
         let mut jobs = jobs(&played.acts);
@@ -213,7 +218,6 @@ impl Workspace {
         played.acts.retain(is_later);
         let total = played.acts.len();
         let acts = played.acts.split_off(total.saturating_sub(limit));
-        let own = actor == talk.id;
         let ids: Vec<&str> = shown.totals.commits.iter().map(String::as_str).collect();
         let subjects = self.git(id)?.subjects(&ids).await?;
         let commits = shown.totals.commits.iter().map(|id| NamedCommit {
@@ -221,14 +225,12 @@ impl Workspace {
             id: id.clone(),
         });
         let commits = commits.collect();
-        let steps = talk.requests.last().map(|ask| ask.steps.clone());
+        let steps = last.and_then(|talk| talk.requests.last());
         Ok(WorkPage {
             actor: shown,
-            goal: match own {
-                true => shorten(talk.opening(), GOAL_CHARS),
-                false => String::new(),
-            },
-            steps: steps.filter(|_| own).unwrap_or_default(),
+            // A helper has no record of its own here, so both stay empty.
+            goal: first.map_or_else(String::new, |talk| shorten(talk.opening(), GOAL_CHARS)),
+            steps: steps.map(|ask| ask.steps.clone()).unwrap_or_default(),
             files,
             commits,
             jobs,
@@ -367,6 +369,7 @@ fn view(played: &Played, followed: &[(Agent, String, Followed)]) -> ActorView {
         beside: tally(&played.acts),
         totals: totals(actor.agent, &played.acts),
         actor: actor.clone(),
+        before: played.before.clone(),
         hook: followed
             .iter()
             .find(|(agent, id, _)| *agent == actor.agent && *id == actor.id)

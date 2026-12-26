@@ -1,12 +1,13 @@
-//! A long conversation goes on in a new record. The desks show it as one.
+//! A long conversation goes on in a new record. Every view shows it as one.
 #![allow(clippy::unwrap_used)]
 
 mod common;
 
-use common::talks::{Fixture, ago, answer, fixture, result, user};
+use common::talks::{Fixture, ago, answer, find, fixture, result, user};
 use owo_git_domain::board::Agent;
 use owo_git_domain::work::desks::events::Kind;
 use owo_git_domain::work::desks::needs::Wish;
+use owo_git_domain::work::links::How;
 use owo_git_engine::workspace::{Desk, DeskPage, DesksView};
 use serde_json::{Value, json};
 
@@ -155,6 +156,20 @@ async fn a_conversation_that_goes_on_in_a_new_record_keeps_its_desk() {
     let new = it.page("new").await;
     let [page, new] = [page, new].map(|page| serde_json::to_value(page).unwrap());
     assert_eq!(page, new);
+
+    // The list and the map have it once, too, and know it by both ids.
+    let work = it.work().await;
+    let mut all: Vec<_> = work.actors.iter().map(|one| &one.actor.id[..]).collect();
+    all.sort_unstable();
+    assert_eq!(all, ["export", "new", "old:h7"]);
+    let whole = find(&work, "new");
+    assert_eq!(
+        (&whole.before, &whole.actor.parent),
+        (&vec!["old".to_owned()], &None)
+    );
+    let page = it.of("old").await;
+    assert_eq!(page, it.of("new").await);
+    assert_eq!((&page.actor, page.goal.is_empty()), (whole, false));
 }
 
 #[tokio::test]
@@ -182,4 +197,9 @@ async fn a_fork_has_a_desk_of_its_own() {
     let page = it.page("new").await;
     let said: Vec<_> = page.said.iter().map(|quote| &quote.text[..]).collect();
     assert_eq!(said, ["It has columns now."]);
+
+    let work = it.work().await;
+    let parent = find(&work, "new").actor.parent.clone().unwrap();
+    assert_eq!((&parent.actor[..], parent.how), ("old", How::Copy));
+    assert_eq!(find(&work, "old").actor.parent, None);
 }

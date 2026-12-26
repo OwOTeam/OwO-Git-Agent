@@ -25,6 +25,8 @@ const STEPS = [5, 10, 15, 30, 60, 120, 180, 360].map((minutes) => minutes * MINU
 const LABEL = 64;
 /** And after one that also names the day. */
 const DAY_LABEL = 150;
+/** The moment that is shown stands at the end most of the time. */
+const END_LABEL = 96;
 
 export const placeIn = ({ from, to }: Span, at: number) => Math.max(0, Math.min(1, (at - from) / (to - from)));
 
@@ -54,7 +56,8 @@ export function ticksIn(range: Span, width: number): TimeTick[] {
     const place = placeIn(range, at);
     const first = ticks[0];
     // The day stands only in front of the first one. That takes room, so what is too close stays without words.
-    const says = !first ? 'day' : first.says === 'day' && isBefore(first.at, range.to) && (place - first.place) * width < DAY_LABEL ? null : 'clock';
+    const isCovered = (1 - place) * width < END_LABEL || (first && isBefore(first.at, range.to) && (place - first.place) * width < DAY_LABEL);
+    const says = isCovered ? null : first ? 'clock' : 'day';
     ticks.push({ at, place, says });
   }
   return ticks;

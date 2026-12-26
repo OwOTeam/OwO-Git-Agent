@@ -65,6 +65,8 @@ test('desks with the same name are told apart by when they were at work', () => 
   const seen = (...spells: DeskSpell[]) => lastSeen(desk('a', { spells }));
   expect(seen(spell(100, 200, 'working'), spell(200, 300, 'done'), spell(300, null, 'halted'))).toEqual({ how: 'until', at: 200 });
   expect(seen(spell(100, 200, 'halted'), spell(200, null, 'in_line'))).toEqual({ how: 'since', at: 100 });
+  expect(seen(spell(100, 200, 'working'), spell(200, 500, 'unclear'), spell(500, null, 'done'))).toEqual({ how: 'until', at: 500 });
+  expect(seen(spell(100, 200, 'working'), spell(200, null, 'unclear'))).toEqual({ how: 'until', at: 200 });
   // All that is known of the day is that it rests.
   expect(seen(spell(100, null, 'done'))).toEqual({ how: 'until', at: 100 });
   expect(seen()).toBeNull();
@@ -175,7 +177,8 @@ test('one line for each state, and the hours at the place of the user', () => {
   const night = new Date(2026, 11, 25, 16).getTime() / 1000;
   const says = ticksIn({ from: night, to: night + 12 * 3600 }, 1000).map((tick) => tick.says);
   expect(says.slice(0, 4)).toEqual(['day', null, 'clock', 'clock']);
-  expect(ticks.every((tick) => tick.says)).toBe(true);
+  // The time that is shown now needs the room of the last two.
+  expect(ticks.map((tick) => tick.says !== null)).toEqual(ticks.map((_, at) => at < ticks.length - 2));
   expect(endOf(one)).toBe(300);
   expect(endOf(desk('b'))).toBe(Infinity);
 });

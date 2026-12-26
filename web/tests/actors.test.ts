@@ -6,6 +6,7 @@ const totals = { files: [], commits: [], steps: null, spent: null, cost: null, u
 const actor = (id: string, part: Partial<WorkActor> = {}): WorkActor => ({
   agent: 'claude',
   id,
+  before: [],
   title: id,
   model: null,
   folder: '/shop',
@@ -70,6 +71,9 @@ test('a card adds up what runs behind it', () => {
   const actors = [actor('a', { beside: beside(2) }), actor('b', { beside: beside(1) }), actor('c', { beside: beside(9) }), actor('a', { agent: 'codex', beside: beside(9) })];
   expect(runningBehind(actors, card)).toBe(3);
   expect(runningBehind([], card)).toBe(0);
+  // The card still names the record in which the conversation began.
+  expect(runningBehind([actor('new', { before: ['a'], beside: beside(4) })], card)).toBe(4);
+  expect(helpersOf([actor('a:1', { parent: { actor: 'new', how: 'helper' } })], actor('new', { before: ['a'] }))).toHaveLength(1);
 });
 
 test('the features of a conversation are the labels of its cards', () => {

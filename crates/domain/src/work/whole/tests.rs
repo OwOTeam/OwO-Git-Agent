@@ -148,11 +148,17 @@ fn a_fork_stays_a_conversation_of_its_own() {
     let own = &played[1];
     assert_eq!((&own.copied_until, &own.actor.began_at), (&at(3), &at(4)));
     assert_eq!(own.endings.len(), 1);
-    assert_eq!(own.actor.parent, None);
+    let copied = |played: &Played| {
+        let parent = played.actor.parent.clone().unwrap();
+        (parent.actor, parent.how)
+    };
+    assert_eq!(copied(own), ("a".to_owned(), How::Copy));
+    assert_eq!(played[0].actor.parent, None);
 
     // It went on in another record. A copy of all of it is no other case.
     let more = record("g", vec![answered(5), asked(8), answered(9)]);
     let played = play(vec![more, a(), fork]);
+    assert_eq!(copied(&played[1]), ("a".to_owned(), How::Copy));
     let theirs = vec!["u4", "m5", "u8", "m9"];
     assert_eq!(
         told(&played),
