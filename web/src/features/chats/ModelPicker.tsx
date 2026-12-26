@@ -1,9 +1,10 @@
 import { Bot, CircleAlert, Settings2 } from 'lucide-react';
 import type { AnswerSource, ModelChoice, Project } from '../../api/types';
 import { useI18n } from '../../i18n';
-import { allTokens, runsWhere } from '../../lib/usage';
+import { allTokens, paidBy, runsWhere } from '../../lib/usage';
 import { useChatModel, useModelPicker } from '../../logic/chatModel';
 import { CHATGPT_USAGE } from '../../logic/chatgpt';
+import { isGateway } from '../../logic/providers';
 import { useLowQuota } from '../../logic/quota';
 import { useShell } from '../../logic/shell';
 import { useTools } from '../../logic/tools';
@@ -43,6 +44,9 @@ export function ModelButton({ project, disabled }: { project: Project; disabled:
     </span>
   );
 }
+
+/** Beside where it runs: what the user pays with. Nothing to say for an own machine, nor for a gateway. */
+const BY = { plan: 'model.by_plan', key: 'model.by_key', own: null } as const;
 
 /** Which model answers questions about this project. Everything else keeps the usual one. */
 export function ModelWindow({ project, onClose }: { project: Project; onClose: () => void }) {
@@ -102,18 +106,21 @@ export function ModelWindow({ project, onClose }: { project: Project; onClose: (
       )}
       {offers.error && <Problem error={offers.error} onRetry={offers.reload} />}
       {offers.loading && <Loading label={t('model.loading')} />}
-      {shown.map(({ provider, models, error, refused, passedOn, refuses }) => (
-        <Card key={provider.id} title={provider.name} mark={<Tag>{t(runsWhere(provider))}</Tag>}>
-          {refused && <p className={names.muted}>{t('model.refused')}</p>}
-          {error && <p className={names.muted}>{t('model.no_list', { reason: explain(error) })}</p>}
-          <div className="model-list" role="radiogroup" aria-label={provider.name}>
-            {models.map((model) =>
-              option({ provider: provider.id, model }, model, passedOn(model) ? t('model.passed_on') : null, refuses(model)),
-            )}
-            {!models.length && <span className={names.muted}>{t('model.not_found')}</span>}
-          </div>
-        </Card>
-      ))}
+      {shown.map(({ provider, models, error, refused, passedOn, refuses }) => {
+        const by = isGateway(provider) ? null : BY[paidBy(provider)];
+        return (
+          <Card key={provider.id} title={provider.name} mark={<Tag>{[t(runsWhere(provider)), by && t(by)].filter(Boolean).join(' · ')}</Tag>}>
+            {refused && <p className={names.muted}>{t('model.refused')}</p>}
+            {error && <p className={names.muted}>{t('model.no_list', { reason: explain(error) })}</p>}
+            <div className="model-list" role="radiogroup" aria-label={provider.name}>
+              {models.map((model) =>
+                option({ provider: provider.id, model }, model, passedOn(model) ? t('model.passed_on') : null, refuses(model)),
+              )}
+              {!models.length && <span className={names.muted}>{t('model.not_found')}</span>}
+            </div>
+          </Card>
+        );
+      })}
     </Window>
   );
 }

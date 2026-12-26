@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { canChat, costKind, isAllPlan, isPassedOn, priceOf, readPrice, runsWhere, timeText } from '../src/lib/usage';
+import { canChat, costKind, isAllPlan, isPassedOn, paidBy, priceOf, readPrice, runsWhere, timeText } from '../src/lib/usage';
 
 const sum = { requests: 1, input: 10, cached: 0, output: 5, cost: 7, unpriced: 0 };
 
 describe('usage', () => {
+  it('tells OpenAI from ChatGPT by who pays', () => {
+    const by = (plan: boolean, local: boolean) => paidBy({ plan, local });
+    expect([by(false, false), by(true, false), by(false, true)]).toEqual(['key', 'plan', 'own']);
+  });
+
   it('reads prices as people write them', () => {
     expect([' 2 ', '0.15', '0,15', '$1.5', '0'].map(readPrice)).toEqual([2000, 150, 150, 1500, 0]);
     expect(['', 'two', '-1', '1.2.3', '1e9'].map(readPrice)).toEqual([null, null, null, null, null]);

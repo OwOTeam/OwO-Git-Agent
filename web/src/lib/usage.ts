@@ -59,6 +59,9 @@ export const canChat = (model: string) => !OTHER_WORK.test(model);
 /** Ollama runs these on its own servers. The service decides by the same rule (`is_passed_on`). */
 export const isPassedOn = (model: string) => /[:-]cloud$/i.test(model.trim());
 
+/** Who pays: a plan the user has signed in with, a key that is billed by use, or nobody, because it runs on the user's own machines. */
+export const paidBy = ({ plan, local }: { plan: boolean; local: boolean }) => (plan ? 'plan' : local ? 'own' : 'key');
+
 /** Where a provider runs, with a certain model. The own network is not a cloud, but not this computer either. */
 export const runsWhere = ({ local, this_computer }: { local: boolean; this_computer: boolean }, model = '') =>
   !local || isPassedOn(model) ? 'models.cloud' : this_computer ? 'models.local' : 'models.network';

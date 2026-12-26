@@ -114,3 +114,36 @@ test('says the same in the settings', async ({ page, world, model, ui }) => {
     await page.keyboard.press('Escape');
   }
 });
+
+test('OpenAI and ChatGPT stand apart by who pays', async ({ page, world, model, ui }) => {
+  await open(page, world, []);
+  await useModel(page, model);
+  for (const id of ['openai', 'deepseek']) await call(page, 'PUT', `/providers/${id}`, { base_url: CLOUD, model: 'large', key: 'test-only' });
+  // As after a sign-in.
+  await page.route('**/api/v1/providers', async (route) => {
+    const response = await route.fetch();
+    const providers = await response.json();
+    for (const provider of providers) if (provider.id === 'chatgpt') provider.ready = true;
+    await route.fulfill({ response, json: providers });
+  });
+  const looks = [
+    { language: 'en', width: 1360, label: 'Questions and commit messages', groups: ['Subscriptions', 'API keys', 'Your own machines'], hint: 'A subscription does not cover it.' },
+    { language: 'zh-CN', width: 860, label: '问 AI、写提交说明', groups: ['订阅账号', 'API 密钥', '自己的设备'], hint: '和订阅是两回事' },
+    { language: 'de', width: 320, label: 'Fragen und Commit-Nachrichten', groups: ['Abos', 'API-Schlüssel', 'Eigene Geräte'], hint: 'Ein Abo deckt das nicht ab.' },
+  ] as const;
+  await call(page, 'PUT', '/settings', { ...(await call(page, 'GET', '/settings')), default_provider: 'openai' });
+  for (const look of looks) {
+    await page.setViewportSize({ width: look.width, height: 860 });
+    await speak(page, look.language);
+    if (look.width < 1000) await page.getByRole('button', { name: /^(Show projects|显示项目列表|Projekte anzeigen)/ }).first().click();
+    await page.getByRole('button', { name: /^(Settings|设置|Einstellungen)$/ }).first().click();
+    await page.getByRole('tab', { name: /^(AI services|AI 服务|KI-Dienste)$/ }).click();
+    const list = page.getByRole('combobox', { name: look.label });
+    expect(await list.locator('optgroup').evaluateAll((groups) => groups.map((group) => (group as HTMLOptGroupElement).label))).toEqual(look.groups);
+    await expect(list.locator('optgroup').nth(0).locator('option')).toHaveText(['ChatGPT']);
+    await expect(list.locator('optgroup').nth(1).locator('option')).toContainText(['OpenAI API', 'DeepSeek']);
+    await expect(dialog(page).getByText(look.hint)).toBeVisible();
+    await check(page, `${ui}-services-paid-${look.language}-${look.width}`);
+    await page.keyboard.press('Escape');
+  }
+});

@@ -86,7 +86,8 @@ pub const PROVIDERS: &[ProviderSpec] = &[
     },
     ProviderSpec {
         id: "openai",
-        name: "OpenAI",
+        // Not only "OpenAI": ChatGPT is from the same company, and stands beside it in every list.
+        name: "OpenAI API",
         protocol: Protocol::OpenAiResponses,
         base_url: "https://api.openai.com/v1",
         model: "gpt-6.3-astra",

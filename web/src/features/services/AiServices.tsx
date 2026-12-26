@@ -3,8 +3,9 @@ import { useState } from 'react';
 import { GIT_OPERATIONS } from '../../api/taskTypes';
 import type { Agent, GitOperation, Provider } from '../../api/types';
 import { useI18n } from '../../i18n';
-import { runsWhere } from '../../lib/usage';
+import { isPassedOn, paidBy, runsWhere } from '../../lib/usage';
 import { useProviderForm, useProviders } from '../../logic/models';
+import { isGateway } from '../../logic/providers';
 import { useQuotas } from '../../logic/quota';
 import { useShell } from '../../logic/shell';
 import { useKit } from '../../parts/kit';
@@ -17,6 +18,18 @@ import { VisitsCard } from '../visits/VisitsCard';
 import { Subscriptions } from './Subscriptions';
 import '../usage/usage.css';
 
+/** OpenAI and ChatGPT are one company, and differ in who pays. So the list is sorted by that. */
+const PAID = [
+  ['plan', 'services.subscriptions'],
+  ['key', 'services.keys'],
+  ['own', 'services.own'],
+] as const;
+
+const PAYS = { plan: 'services.pays_plan', key: 'services.pays_key', own: 'services.pays_own' } as const;
+
+/** Nobody knows what a gateway of the user costs, nor a model that the local program passes on. */
+const paysHint = (item: Provider) => (isGateway(item) || isPassedOn(item.current_model) ? null : PAYS[paidBy(item)]);
+
 /** In the settings: who does the work, and with which account. */
 export function AiServices() {
   const { t } = useI18n();
@@ -28,10 +41,11 @@ export function AiServices() {
   if (!providers.data) return <Loading />;
   const ready = all.filter((item) => item.ready || isUsed(item));
   const keyed = all.filter((item) => !item.plan);
+  const chosen = ready.find((item) => item.id === settings.default_provider);
   return (
     <>
       <Card title={t('services.who')}>
-        <Choice label={t('services.questions')}>
+        <Choice label={t('services.questions')} hint={chosen && paysHint(chosen) && t(paysHint(chosen)!)}>
           <select
             className={names.input}
             aria-label={t('services.questions')}
@@ -39,11 +53,20 @@ export function AiServices() {
             onChange={(event) => void saveSettings({ default_provider: event.target.value })}
           >
             {!settings.default_provider && <option value="">{t('services.nobody')}</option>}
-            {ready.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
+            {PAID.map(([by, title]) => {
+              const those = ready.filter((item) => paidBy(item) === by);
+              return (
+                those.length > 0 && (
+                  <optgroup key={by} label={t(title)}>
+                    {those.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                )
+              );
+            })}
           </select>
         </Choice>
         <Choice label={t('services.tasks')} hint={t('services.each_project')}>
