@@ -69,6 +69,12 @@ test('a task gets the chosen model, and the project can keep it', async ({ page,
     await openView(page, view);
     await page.getByRole('button', { name: another }).first().click();
     await page.locator('.model-fields').scrollIntoViewIfNeeded();
+    // The switches beside them must not leave a label one letter wide.
+    if (ui === 'glass') {
+      const labels = page.locator('.choice > strong').filter({ hasText: /^(Agent|Rechte|智能体|权限)$/ });
+      await expect(labels).toHaveCount(2);
+      for (const label of await labels.all()) expect((await label.boundingBox())!.height).toBeLessThan(30);
+    }
     await check(page, `${ui}-models-form-${language}`);
   }
 });

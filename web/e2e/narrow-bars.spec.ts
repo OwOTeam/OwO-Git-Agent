@@ -2,6 +2,15 @@ import type { Page } from '@playwright/test';
 import { check } from './checks';
 import { expect, open, speak, test } from './world';
 
+/** The room before the first tab, and between the last one and “More”. */
+const gaps = (page: Page) =>
+  page.evaluate(() => {
+    const bar = document.querySelector('.tabs:has(> .tab-set)')!;
+    const tabs = [...bar.querySelectorAll('.tab-set > button')].map((button) => button.getBoundingClientRect());
+    const more = bar.querySelector('.more-views')!.getBoundingClientRect();
+    return [tabs[0]!.left - bar.getBoundingClientRect().left, more.left - tabs.at(-1)!.right].map(Math.round);
+  });
+
 /** Where a name, an icon or a count ends up, and whether it overlaps a neighbour. */
 async function overlaps(page: Page) {
   return page.evaluate(() => {
@@ -46,6 +55,8 @@ test.describe('classic bottom bar: the count of one tab must not cover the name 
         for (const scheme of ['light', 'dark'] as const) {
           await page.emulateMedia({ colorScheme: scheme });
           await expect.poll(() => overlaps(page)).toEqual([]);
+          // Short names do not make the tabs huddle in the middle: they begin at the edge, and end where “More” begins.
+          expect(await gaps(page)).toEqual([0, 0]);
           if (width === 320 && language === 'zh-CN' && scheme === 'light') await check(page, 'classic-narrow-at-320');
         }
       }
