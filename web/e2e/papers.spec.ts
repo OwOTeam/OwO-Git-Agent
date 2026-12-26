@@ -92,6 +92,27 @@ test('shows plans and lists of the project, and ticks a box when asked to', asyn
   await expect(page.getByRole('heading', { name: /window\.md/ }).first()).toBeVisible();
 });
 
+test('undo means the same line, also if it got another mark meanwhile', async ({ page, world }) => {
+  const repo = world.repo('shop');
+  repo.write('TODO.md', '- [ ] Tests\n- [ ] Tests\n');
+  repo.commit('docs: plans');
+  await open(page, world, [repo]);
+  await openView(page, 'Board');
+  const planned = card(lane(page, 'Planned'), 'Tests');
+  await expect(planned).toHaveCount(2);
+  // The second line has the id of the first card now, and the board does not know it yet.
+  repo.write('TODO.md', '- [ ] [WIP] Tests\n- [ ] Tests\n');
+  await planned.first().dragTo(lane(page, 'Done'));
+  const question = page.getByRole('dialog').filter({ hasText: 'Tick the box in the file, too?' });
+  await expect(question).toContainText('TODO.md, line 1');
+  await question.getByRole('button', { name: 'Move', exact: true }).click();
+  await expect(card(lane(page, 'Done'), 'Tests')).toHaveCount(1);
+  expect(repo.read('TODO.md')).toBe('- [x] [WIP] Tests\n- [ ] Tests\n');
+  await page.getByRole('button', { name: 'Undo' }).last().click();
+  await expect(card(lane(page, 'Done'), 'Tests')).toHaveCount(0);
+  expect(repo.read('TODO.md')).toBe('- [ ] [WIP] Tests\n- [ ] Tests\n');
+});
+
 test('a plan never goes to a model', async ({ page, world, model }) => {
   const repo = planned(world);
   await open(page, world, [repo]);

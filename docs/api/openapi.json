@@ -19378,6 +19378,7 @@
      "order",
      "trash",
      "away",
+     "moved",
      "kept_in"
     ],
     "properties": {
@@ -19536,6 +19537,13 @@
         }
        }
       }
+     },
+     "moved": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "string"
+      },
+      "description": "Cards that have another id than before this change, by the old one. Empty most of the time"
      },
      "kept_in": {
       "type": "string",

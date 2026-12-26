@@ -7,7 +7,6 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use owo_git_domain::board::away::Away;
 use owo_git_domain::board::find::{Context, find};
 use owo_git_domain::board::lookup::{Hit, Shown, lookup};
 use owo_git_domain::board::order::Rule;
@@ -32,11 +31,14 @@ use crate::git::LogQuery;
 use crate::store::Home;
 use crate::talks::Library;
 
+mod away;
 mod claims;
 mod files;
 mod names;
 mod trash;
 
+pub use away::AwayView;
+use away::away_view;
 pub use claims::ClaimWish;
 use files::{read_board, write_board};
 pub use names::NamingCost;
@@ -93,29 +95,11 @@ pub struct BoardView {
     pub trash: Vec<Trashed>,
     /// Tasks in files of other branches, by branch and file.
     pub away: Vec<AwayView>,
+    /// Cards that have another id than before this change, by the old one. The
+    /// window that asked for the change still knows them by that.
+    pub moved: BTreeMap<String, String>,
     /// The file of this program with the board.
     pub kept_in: String,
-}
-
-/// How many cards have their lines there. They are not on the board now.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct AwayView {
-    pub branch: String,
-    pub path: String,
-    pub count: usize,
-}
-
-fn away_view(away: &[Away]) -> Vec<AwayView> {
-    let mut count: BTreeMap<(&str, &str), usize> = BTreeMap::new();
-    for task in away {
-        *count.entry((&task.branch, &task.path)).or_default() += 1;
-    }
-    let views = count.into_iter().map(|((branch, path), count)| AwayView {
-        branch: branch.to_owned(),
-        path: path.to_owned(),
-        count,
-    });
-    views.collect()
 }
 
 /// How the cards are sorted, with all that is needed to go back to it.
@@ -151,6 +135,7 @@ impl BoardView {
             files: board.shelf.clone(),
             trash: board.more.trash.clone(),
             away: away_view(&board.more.away),
+            moved: board.more.moved.clone(),
             kept_in: file.display().to_string(),
             order: OrderView {
                 rule: board.more.order,

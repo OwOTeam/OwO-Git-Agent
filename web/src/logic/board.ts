@@ -155,10 +155,13 @@ export function useBoard(project: Project) {
   };
   /** Changes one box in a file of the project. The card follows the file. */
   const tick = async (card: Card, ticked: boolean) => {
-    const send = (value: boolean) => api.put<Board>(`${base}/cards/${card.id}/tick`, { ticked: value });
+    let { id } = card;
+    const send = (value: boolean) => api.put<Board>(`${base}/cards/${id}/tick`, { ticked: value });
     const finish = (found: Board) => {
       // The file is changed now, which the other views show.
       announce(project.id);
+      // Its line can have got another mark meanwhile. "Undo" means the same line.
+      id = found.moved[id] ?? id;
       return found;
     };
     if (!(await change('tick', () => send(ticked).then(finish)))) return false;

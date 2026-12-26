@@ -183,8 +183,9 @@ async fn the_line_that_the_user_sees_is_changed_and_not_the_one_with_its_id() {
     let ticked = workspace.tick_card(id, &first, true).await.unwrap();
     assert_eq!(it.repo.read("TODO.md"), "- [x] [WIP] Tests\n- [ ] Tests\n");
     assert_eq!(lines(&ticked, "Tests"), [(1, Some(1)), (2, None)]);
-    // Taking it back means the same line, too.
-    let first = id_at(&ticked, 1);
+    // Whoever takes it back finds out which card it is now.
+    let first = ticked.moved[&first].clone();
+    assert_eq!(first, id_at(&ticked, 1));
     it.repo.write("TODO.md", "- [x] Tests\n- [ ] Tests\n");
     workspace.tick_card(id, &first, false).await.unwrap();
     assert_eq!(it.repo.read("TODO.md"), "- [ ] Tests\n- [ ] Tests\n");

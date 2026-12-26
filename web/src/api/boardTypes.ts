@@ -109,8 +109,10 @@ export interface Board {
   order: { rule: BoardRule; mine: string[]; suggested_at: string | null };
   /** Conversations that came to nothing, newest first. */
   trash: Trashed[];
-  /** Tasks in files of other branches. They are not on the board now. */
+  /** Cards of lines that are only on other branches. They are not on the board now. */
   away: { branch: string; path: string; count: number }[];
+  /** Cards that have another id than before this change, by the old one. */
+  moved: Record<string, string>;
   /** The file of this program with the board. */
   kept_in: string;
 }
