@@ -47,17 +47,20 @@ export function TasksScene({ step, beat }: SceneProps) {
           <h3>
             {t('film.made_amount')} <TaskMark state={isAccepted ? 'accepted' : isReady ? 'ready' : 'working'} />
           </h3>
-          {isReady && (
-            <div className={names.row}>
-              <span data-at="accept">
-                <Button kind="primary" icon={Check} disabled={isAccepted}>
-                  {t('task.accept')}
-                </Button>
-              </span>
-              <Button icon={Undo2} disabled={isAccepted}>
-                {t('task.discard')}
-              </Button>
-            </div>
+          {/* Once it is accepted, there is nothing left to decide. */}
+          {isAccepted ? (
+            <Told icon={Check}>{t('task.accepted')}</Told>
+          ) : (
+            isReady && (
+              <div className={names.row}>
+                <span data-at="accept">
+                  <Button kind="primary" icon={Check}>
+                    {t('task.accept')}
+                  </Button>
+                </span>
+                <Button icon={Undo2}>{t('task.discard')}</Button>
+              </div>
+            )
           )}
           {course.map(({ name, about }) => (
             <p key={about} className="task__tool film-in">
@@ -81,7 +84,6 @@ export function TasksScene({ step, beat }: SceneProps) {
           )}
         </div>
       </div>
-      {isAccepted && <Told icon={Check}>{t('task.accepted')}</Told>}
     </Frame>
   );
 }

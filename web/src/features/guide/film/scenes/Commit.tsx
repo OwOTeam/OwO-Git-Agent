@@ -33,7 +33,7 @@ export function CommitScene({ step, beat, still }: SceneProps) {
           <Stage picture={isDone ? after : before} files marked={new Set(isDone ? ['a3'] : [])} target={isDone ? 'a3' : undefined} label="" />
         </Moving>
       ) : (
-        <div className="film-two" data-show={isOpen && !isStaged ? 'right' : undefined}>
+        <div className="film-two" data-show={isOpen && step === 0 ? 'right' : undefined}>
           <Moving moment={String(isStaged)} className="film-changes">
             <h3>
               {t('changes.unstaged')} <span className={names.muted}>{isStaged ? 0 : 3}</span>
