@@ -4,6 +4,7 @@ import type { ModelChoice, Project, Provider } from '../api/types';
 import { useI18n } from '../i18n';
 import { canChat, isPassedOn } from '../lib/usage';
 import { useResource } from '../lib/useResource';
+import { withNames } from './providers';
 import { useAction, useShell } from './shell';
 
 export interface Offer {
@@ -24,9 +25,11 @@ const same = (one: ModelChoice | null, two: ModelChoice | null) =>
 
 /** Which model answers questions about a project. */
 export function useChatModel(project: Project) {
+  const { t } = useI18n();
   const { settings } = useShell();
   const providers = useResource(`providers:${settings.default_provider}`, () => api.get<Provider[]>('/providers'));
-  const find = (id: string | null) => providers.data?.find((item) => item.id === id);
+  const all = withNames(providers.data ?? [], t);
+  const find = (id: string | null) => all.find((item) => item.id === id);
   const usual = find(settings.default_provider);
   const choice = project.chat_model;
   const text = (name: string | undefined, model: string) => (name ? `${name} · ${model}` : model);
@@ -53,7 +56,7 @@ export function useModelPicker(project: Project, onDone: () => void) {
   const [chosen, choose] = useState<ModelChoice | null>(project.chat_model);
   const [search, setSearch] = useState('');
   const offers = useResource('chat-models', async () => {
-    const ready = (await api.get<Provider[]>('/providers')).filter((item) => item.ready);
+    const ready = withNames(await api.get<Provider[]>('/providers'), t).filter((item) => item.ready);
     return Promise.all(ready.map((provider) => offerOf(provider, project)));
   });
   const shown = useMemo(() => {

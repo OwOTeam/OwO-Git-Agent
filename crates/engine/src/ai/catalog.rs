@@ -28,6 +28,8 @@ pub enum JsonSupport {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct ProviderSpec {
     pub id: &'static str,
+    /// Unless the user has given it a name.
+    #[serde(skip)]
     pub name: &'static str,
     #[serde(skip)]
     pub protocol: Protocol,
@@ -52,6 +54,9 @@ pub struct ProviderSpec {
     #[serde(skip)]
     pub private: bool,
 }
+
+/// The one whose address the user enters.
+pub const CUSTOM: &str = "custom";
 
 const COMPATIBLE: ProviderSpec = ProviderSpec {
     id: "",
@@ -120,6 +125,13 @@ pub const PROVIDERS: &[ProviderSpec] = &[
         private: true,
         ..COMPATIBLE
     },
+    // Any other gateway or server. The user enters its address and may name it.
+    ProviderSpec {
+        id: CUSTOM,
+        name: "Custom gateway (OpenAI-compatible)",
+        needs_key: false,
+        ..COMPATIBLE
+    },
     ProviderSpec {
         id: "ollama",
         name: "Ollama",
@@ -134,12 +146,6 @@ pub const PROVIDERS: &[ProviderSpec] = &[
         base_url: "http://127.0.0.1:1234/v1",
         needs_key: false,
         json: JsonSupport::Schema,
-        ..COMPATIBLE
-    },
-    ProviderSpec {
-        id: "custom",
-        name: "OpenAI-compatible",
-        needs_key: false,
         ..COMPATIBLE
     },
     ProviderSpec {

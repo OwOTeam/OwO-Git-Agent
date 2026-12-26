@@ -2922,6 +2922,18 @@
             "type": "null"
            }
           ]
+         },
+         "name": {
+          "anyOf": [
+           {
+            "type": "string",
+            "maxLength": 40
+           },
+           {
+            "type": "null"
+           }
+          ],
+          "description": "Only for `custom`. Empty: its usual name. Missing or null: as before"
          }
         }
        }
@@ -17826,6 +17838,7 @@
     "required": [
      "id",
      "name",
+     "named",
      "base_url",
      "model",
      "needs_key",
@@ -17846,6 +17859,10 @@
      },
      "name": {
       "type": "string"
+     },
+     "named": {
+      "type": "boolean",
+      "description": "The user has given it this name. Only `custom` can have one"
      },
      "base_url": {
       "type": "string"

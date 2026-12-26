@@ -306,15 +306,13 @@ async fn a_model_tidies_the_board_and_can_be_undone() {
     let server = FakeServer::streaming(&chat_reply(&reply.to_string())).await;
     let fixture = fixture().await;
     let change = ProviderChange {
+        name: None,
         base_url: server.url.clone(),
         model: "test-model".to_owned(),
         key: None,
     };
-    fixture
-        .workspace
-        .save_provider("custom", change)
-        .await
-        .unwrap();
+    let saved = fixture.workspace.save_provider("custom", change);
+    saved.await.unwrap();
     let settings = Settings {
         default_provider: Some("custom".to_owned()),
         read_claude: Some(true),

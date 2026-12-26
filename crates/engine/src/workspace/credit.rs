@@ -10,7 +10,7 @@ use serde::Serialize;
 use super::quota::{DOLLAR, account};
 use super::usage::{DAY, UsageView, check_offset};
 use super::{Workspace, keys::FoundKey};
-use crate::ai::{PROVIDERS, ProviderSpec, find_provider};
+use crate::ai::{PROVIDERS, ProviderSpec};
 use crate::error::{EngineError, Result};
 
 #[derive(Debug, Clone, Serialize)]
@@ -88,8 +88,7 @@ impl Workspace {
             };
             let (provider, key) = owner.clone();
             found.push(DayCredit {
-                name: find_provider(&provider)
-                    .map_or_else(|| provider.clone(), |spec| spec.name.to_owned()),
+                name: self.name_of(&provider),
                 alias: names.get(&owner).cloned().unwrap_or_default(),
                 provider,
                 key,
@@ -136,7 +135,7 @@ impl Workspace {
         let (before, after) = (left(from.max(quota.since))?, left(to)?);
         Ok(Some(DayCredit {
             provider: spec.id.to_owned(),
-            name: spec.name.to_owned(),
+            name: self.name_of(spec.id),
             key: id.to_owned(),
             alias: key.map_or_else(String::new, |key| key.alias.clone()),
             reported: false,

@@ -195,12 +195,18 @@ test('sets up a model and asks before code leaves the computer', async ({ page, 
   await page.getByRole('button', { name: 'Open AI settings' }).click();
   await page.getByRole('button', { name: 'Add a provider' }).click();
   const dialog = page.getByRole('dialog').last();
-  await dialog.getByLabel('Provider').selectOption('custom');
+  await dialog.getByLabel('Provider').selectOption({ label: 'Custom gateway (OpenAI-compatible)' });
+  // Without an address there is nothing to save.
+  await dialog.getByRole('button', { name: 'Save and use' }).click();
+  await expect(dialog.getByLabel('Address')).toBeFocused();
+  await dialog.getByLabel('Name', { exact: true }).fill('Work gateway');
   await dialog.getByLabel('Address').fill(model.url);
   await dialog.getByRole('button', { name: 'Load list' }).click();
   await expect(dialog.getByText('2 models available')).toBeVisible();
   await dialog.getByRole('button', { name: 'Save and test' }).click();
-  await expect(page.getByText('OpenAI-compatible answers: ok')).toBeVisible();
+  await expect(page.getByText('Work gateway answers: ok')).toBeVisible();
+  // Its name stands wherever a model is chosen.
+  await expect(dialog.getByLabel('Provider').locator('option:checked')).toHaveText('Work gateway');
 
   // A cloud provider: the question comes before any request.
   await dialog.getByLabel('Provider').selectOption('deepseek');

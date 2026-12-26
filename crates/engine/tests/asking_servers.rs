@@ -63,6 +63,7 @@ async fn servers_of_both_generations_are_asked_about_once() {
         // From now on nobody is asked, until the user takes it back.
         let server = chat_server(&calls).await;
         let change = ProviderChange {
+            name: None,
             base_url: server.url.clone(),
             model: "test-model".to_owned(),
             key: None,

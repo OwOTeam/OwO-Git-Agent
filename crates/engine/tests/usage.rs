@@ -18,6 +18,7 @@ use tokio::sync::mpsc;
 
 async fn use_provider(workspace: &Workspace, provider: &str, url: &str, model: &str) {
     let change = ProviderChange {
+        name: None,
         base_url: url.to_owned(),
         model: model.to_owned(),
         key: Some("test-key".to_owned()),

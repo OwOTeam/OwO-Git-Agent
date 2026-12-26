@@ -26,7 +26,8 @@ use tokio::sync::mpsc;
 
 pub use balance::balances;
 pub use catalog::{
-    JsonSupport, PROVIDERS, Protocol, ProviderSpec, find_provider, is_local_url, is_this_computer,
+    CUSTOM, JsonSupport, PROVIDERS, Protocol, ProviderSpec, find_provider, is_local_url,
+    is_this_computer,
 };
 pub use http::{check_url, directly_if_local};
 pub use sse::EventReader;

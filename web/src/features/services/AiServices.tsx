@@ -21,11 +21,11 @@ export function AiServices() {
   const { Card, Choice, Loading, Problem, names } = useKit();
   const { settings, saveSettings } = useShell();
   const state = useProviders();
-  const { providers, isUsed } = state;
+  const { providers, all, isUsed } = state;
   if (providers.error && !providers.data) return <Problem error={providers.error} onRetry={providers.reload} />;
   if (!providers.data) return <Loading />;
-  const ready = providers.data.filter((item) => item.ready || isUsed(item));
-  const keyed = providers.data.filter((item) => !item.plan);
+  const ready = all.filter((item) => item.ready || isUsed(item));
+  const keyed = all.filter((item) => !item.plan);
   return (
     <>
       <Card title={t('services.who')}>
@@ -198,6 +198,18 @@ function ProviderForm({ provider, onSaved }: { provider: Provider; onSaved: () =
   const { Button, Field, Tag, names } = useKit();
   const form = useProviderForm(provider, onSaved);
   const { busy, inUse, models } = form;
+  const address = (
+    <Field label={t('models.url')} hint={t(form.isGateway ? 'models.gateway_url' : 'models.url_hint')}>
+      <input
+        className={names.input}
+        value={form.url}
+        spellCheck={false}
+        required={form.isGateway}
+        placeholder={provider.base_url || 'https://…/v1'}
+        onChange={(event) => form.setUrl(event.target.value)}
+      />
+    </Field>
+  );
   return (
     <form
       className={names.stack}
@@ -206,11 +218,19 @@ function ProviderForm({ provider, onSaved }: { provider: Provider; onSaved: () =
         void form.save();
       }}
     >
-      {(inUse || !provider.primary) && (
+      {(inUse || !(provider.primary || form.isGateway)) && (
         <div className={names.row}>
           {inUse && <Tag tone="active" icon={Check}>{t('models.in_use')}</Tag>}
-          {!provider.primary && <Tag tone="open">{t('models.untested')}</Tag>}
+          {!(provider.primary || form.isGateway) && <Tag tone="open">{t('models.untested')}</Tag>}
         </div>
+      )}
+      {form.isGateway && (
+        <>
+          <Field label={t('models.gateway_name')} hint={t('models.gateway_name_hint')}>
+            <input className={names.input} value={form.name} maxLength={40} onChange={(event) => form.setName(event.target.value)} />
+          </Field>
+          {address}
+        </>
       )}
       {!form.hasKeys && (
         <Field label={t('models.key')} hint={form.keyHint}>
@@ -247,15 +267,7 @@ function ProviderForm({ provider, onSaved }: { provider: Provider; onSaved: () =
           </span>
         )}
       </div>
-      <Field label={t('models.url')} hint={t('models.url_hint')}>
-        <input
-          className={names.input}
-          value={form.url}
-          spellCheck={false}
-          placeholder={provider.base_url || 'https://…/v1'}
-          onChange={(event) => form.setUrl(event.target.value)}
-        />
-      </Field>
+      {!form.isGateway && address}
       <div className={names.row}>
         <Button busy={busy === 'test'} onClick={() => void form.test()}>
           {t('models.test')}

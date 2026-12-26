@@ -281,6 +281,7 @@ async fn access_to_the_plan_never_goes_anywhere_else() {
         ("", Some("x".to_owned())),
     ] {
         let change = ProviderChange {
+            name: None,
             base_url: base_url.to_owned(),
             model: "x".to_owned(),
             key,

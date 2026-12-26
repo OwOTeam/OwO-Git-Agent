@@ -26,6 +26,7 @@ pub async fn fixture(repo: TestRepo, provider: &str, url: &str) -> Fixture {
     let workspace = Arc::new(Workspace::open(Home::isolated_in(home.path())).unwrap());
     let id = workspace.add(&repo.path).await.unwrap().id;
     let change = ProviderChange {
+        name: None,
         base_url: url.to_owned(),
         model: "test-model".to_owned(),
         key: Some("test-key".to_owned()),

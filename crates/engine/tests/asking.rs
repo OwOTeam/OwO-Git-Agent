@@ -343,6 +343,7 @@ async fn a_no_changes_nothing_and_a_failure_is_reported() {
     let server = chat_server(&calls).await;
     let agreed = refused;
     let change = ProviderChange {
+        name: None,
         base_url: server.url.clone(),
         model: "test-model".to_owned(),
         key: None,

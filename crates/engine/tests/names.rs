@@ -32,6 +32,7 @@ async fn fixture(provider: &str, url: &str) -> Fixture {
     let home = tempfile::tempdir().unwrap();
     let workspace = Workspace::open(Home::isolated_in(home.path())).unwrap();
     let change = ProviderChange {
+        name: None,
         base_url: url.to_owned(),
         model: "test-model".to_owned(),
         key: (provider != "custom").then(|| "test-key".to_owned()),
@@ -147,7 +148,7 @@ async fn nothing_is_sent_to_a_cloud_before_somebody_agrees() {
     };
     let cost = plan().await.unwrap();
     assert_eq!(
-        (cost.provider, cost.local, cost.cost),
+        (cost.provider.as_str(), cost.local, cost.cost),
         ("DeepSeek", false, None)
     );
     assert!(cost.characters > 0);

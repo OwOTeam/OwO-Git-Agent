@@ -169,7 +169,7 @@ impl Quotas {
 #[derive(Debug, Clone, Serialize)]
 pub struct QuotaView {
     pub provider: &'static str,
-    pub name: &'static str,
+    pub name: String,
     /// Id and name of the key. The name is empty if the user gave it none.
     pub key: String,
     pub alias: String,
@@ -267,7 +267,7 @@ impl Workspace {
         }
         let view = |currency: &str, quota: &Quota, left: Option<i64>, level, at: i64| QuotaView {
             provider: spec.id,
-            name: spec.name,
+            name: self.name_of(spec.id),
             key: id.clone(),
             alias: alias.clone(),
             used,

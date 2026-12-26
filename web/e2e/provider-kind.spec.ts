@@ -77,7 +77,7 @@ test('says the same in the settings', async ({ page, world, model, ui }) => {
     await page.getByRole('tab', { name: 'AI services' }).click();
     const row = (name: string) => page.getByRole('list', { name: 'API keys' }).getByRole('listitem').filter({ hasText: name });
     await endsTheLine(row('DeepSeek').locator('strong'), row('DeepSeek').getByText('Cloud', { exact: true }));
-    await expect(row('OpenAI-compatible').getByText('Local', { exact: true })).toBeVisible();
+    await expect(row('Custom gateway').getByText('Local', { exact: true })).toBeVisible();
     await endsTheLine(row('Ollama').locator('strong'), row('Ollama').getByText('LAN', { exact: true }));
     await row('DeepSeek').scrollIntoViewIfNeeded();
     await check(page, `${ui}-services-kind-${width}`);
@@ -92,6 +92,11 @@ test('says the same in the settings', async ({ page, world, model, ui }) => {
     await provider.selectOption('ollama');
     await endsTheLine(provider, dialog(page).getByText('LAN', { exact: true }));
     await check(page, `${ui}-service-add-${width}`);
+    // Of those without an account of the owner, one's own gateway comes first.
+    await expect(provider.locator('optgroup').last().locator('option').first()).toHaveText('Custom gateway (OpenAI-compatible)');
+    await provider.selectOption('custom');
+    await expect(dialog(page).getByLabel('Name', { exact: true })).toBeVisible();
+    await check(page, `${ui}-service-gateway-${width}`);
     await dialog(page).getByRole('button', { name: 'Close' }).click();
     await page.keyboard.press('Escape');
   }

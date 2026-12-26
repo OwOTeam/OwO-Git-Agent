@@ -4,15 +4,18 @@ import type { Provider } from '../api/types';
 import { useI18n } from '../i18n';
 import { announceUsage } from '../lib/changed';
 import { useResource } from '../lib/useResource';
+import { isGateway, withNames } from './providers';
 import { useAction, useShell } from './shell';
 
 export function useProviders() {
+  const { t } = useI18n();
   const { settings } = useShell();
   const providers = useResource('providers', () => api.get<Provider[]>('/providers'));
   const [chosen, choose] = useState<string | null>(null);
   const id = chosen ?? settings.default_provider ?? 'anthropic';
-  const all = providers.data ?? [];
+  const all = withNames(providers.data ?? [], t);
   return {
+    all,
     providers,
     provider: all.find((item) => item.id === id) ?? all[0],
     choose,
@@ -27,20 +30,26 @@ export function useProviderForm(provider: Provider, onSaved: () => Promise<void>
   const { t } = useI18n();
   const { settings, saveSettings, notify } = useShell();
   const { busy, run } = useAction();
+  const [name, setName] = useState(provider.named ? provider.name : '');
   const [url, setUrl] = useState(provider.current_url);
   const [model, setModel] = useState(provider.current_model);
   const [key, setKey] = useState('');
   const [models, setModels] = useState<string[]>([]);
   const inUse = settings.default_provider === provider.id;
+  /** What it is called as soon as it is saved. */
+  const called = isGateway(provider) ? name.trim() || t('models.gateway') : provider.name;
   useEffect(() => setModel(provider.current_model), [provider.current_model]);
 
   const path = `/providers/${provider.id}`;
   const store = async () => {
-    await api.put(path, { base_url: url, model, key: key || null });
+    await api.put(path, { base_url: url, model, key: key || null, ...(isGateway(provider) && { name }) });
     setKey('');
     await onSaved();
   };
   return {
+    isGateway: isGateway(provider),
+    name,
+    setName,
     url,
     setUrl,
     model,
@@ -54,7 +63,7 @@ export function useProviderForm(provider: Provider, onSaved: () => Promise<void>
       run('save', async () => {
         await store();
         if (!inUse) await saveSettings({ default_provider: provider.id });
-        notify({ tone: 'ok', title: t('models.saved', { provider: provider.name }) });
+        notify({ tone: 'ok', title: t('models.saved', { provider: called }) });
       }),
     loadModels: () =>
       run('models', async () => {
@@ -67,7 +76,7 @@ export function useProviderForm(provider: Provider, onSaved: () => Promise<void>
       run('test', async () => {
         await store();
         const { answer } = await api.post<{ answer: string }>(`${path}/test`).finally(announceUsage);
-        notify({ tone: 'ok', title: t('models.works', { provider: provider.name, answer: answer.slice(0, 80) }) });
+        notify({ tone: 'ok', title: t('models.works', { provider: called, answer: answer.slice(0, 80) }) });
       }),
     /** With a stored key, there is a list instead of one field. */
     hasKeys: provider.keys.some((key) => key.place !== 'environment'),

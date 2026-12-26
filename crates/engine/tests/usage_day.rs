@@ -26,6 +26,7 @@ async fn account(yuan: &str) -> FakeServer {
 
 async fn use_deepseek(workspace: &Workspace, url: &str, key: Option<&str>) {
     let change = ProviderChange {
+        name: None,
         base_url: url.to_owned(),
         model: String::new(),
         key: key.map(str::to_owned),

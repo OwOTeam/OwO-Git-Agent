@@ -359,6 +359,8 @@ export interface ProviderKey {
 export interface Provider {
   id: string;
   name: string;
+  /** The user has given it this name. */
+  named: boolean;
   base_url: string;
   model: string;
   needs_key: boolean;

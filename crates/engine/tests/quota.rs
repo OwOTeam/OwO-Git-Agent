@@ -16,6 +16,7 @@ const ONE: i64 = 1_000_000_000;
 
 async fn use_provider(workspace: &Workspace, id: &str, url: &str) {
     let change = ProviderChange {
+        name: None,
         base_url: url.to_owned(),
         model: String::new(),
         key: Some("test-key".to_owned()),
@@ -104,6 +105,7 @@ async fn a_provider_that_tells_its_balance_is_asked() {
     // A balance that cannot be asked for keeps the last answer and says why.
     let broken = FakeServer::start(503, "application/json", "{}".to_owned()).await;
     let address = ProviderChange {
+        name: None,
         base_url: broken.url.clone(),
         model: String::new(),
         key: None,

@@ -9,9 +9,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::BoardView;
-use crate::ai::{
-    Effort, Message, ProgressSender, Request, Speaker, find_provider, reply::json_part,
-};
+use crate::ai::{Effort, Message, ProgressSender, Request, Speaker, reply::json_part};
 use crate::error::{EngineError, Result};
 use crate::ledger::now;
 use crate::workspace::Workspace;
@@ -21,7 +19,7 @@ use crate::workspace::cards::check_words;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct NamingCost {
     /// Its name, as people know it.
-    pub provider: &'static str,
+    pub provider: String,
     pub model: String,
     /// Runs on this computer or in the own network.
     pub local: bool,
@@ -51,7 +49,7 @@ impl Workspace {
         };
         Ok(NamingCost {
             cost: self.ledger.cost(&model, &model.name, &tokens, now()),
-            provider: find_provider(model.provider).map_or(model.provider, |spec| spec.name),
+            provider: self.name_of(model.provider),
             local: model.local,
             plan: model.plan,
             cards: asked.cards.len(),

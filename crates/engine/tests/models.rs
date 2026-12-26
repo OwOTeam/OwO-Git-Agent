@@ -28,6 +28,7 @@ async fn fixture(repo: TestRepo, provider: &str, url: &str) -> Fixture {
     let workspace = Arc::new(Workspace::open(Home::isolated_in(home.path())).unwrap());
     let id = workspace.add(&repo.path).await.unwrap().id;
     let change = ProviderChange {
+        name: None,
         base_url: url.to_owned(),
         model: "test-model".to_owned(),
         key: Some("test-key".to_owned()),
@@ -263,6 +264,7 @@ async fn keys_stay_private_and_unsafe_addresses_are_refused() {
         ("x", "ai_bad_url"),
     ] {
         let change = ProviderChange {
+            name: None,
             base_url: url.to_owned(),
             model: String::new(),
             key: None,
@@ -333,6 +335,7 @@ async fn a_provider_can_have_several_keys_with_names() {
 
     // The form with one field replaces the key in use, and no other.
     let form = ProviderChange {
+        name: None,
         base_url: server.url.clone(),
         model: String::new(),
         key: Some("newer-key".to_owned()),

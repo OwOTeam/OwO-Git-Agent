@@ -72,11 +72,16 @@ fn secret_name(provider: &str, key: &str) -> String {
 }
 
 fn short_alias(alias: &str) -> Result<String> {
-    let alias = alias.split_whitespace().collect::<Vec<_>>().join(" ");
-    if alias.chars().count() > LONGEST_ALIAS {
-        return Err(EngineError::new("bad_request", "alias"));
+    short(alias, "alias")
+}
+
+/// A name that fits on one line. `field` says which one is too long.
+pub(super) fn short(name: &str, field: &str) -> Result<String> {
+    let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
+    if name.chars().count() > LONGEST_ALIAS {
+        return Err(EngineError::new("bad_request", field));
     }
-    Ok(alias)
+    Ok(name)
 }
 
 impl Workspace {

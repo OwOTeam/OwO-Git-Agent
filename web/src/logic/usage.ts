@@ -5,10 +5,12 @@ import { useI18n } from '../i18n';
 import { daysShown, today, type Measure } from '../lib/calendar';
 import { useResource } from '../lib/useResource';
 import { perMillion, priceOf, type Period } from '../lib/usage';
+import { nameIn } from './providers';
 import { useAction, useShell } from './shell';
 
 /** What the models used and cost: a year at a glance, the last days added up, or one day. */
 export function useUsage() {
+  const { t } = useI18n();
   const [period, setPeriod] = useState<Period>(30);
   const [measure, setMeasure] = useState<Measure | null>(null);
   const [editing, edit] = useState<ModelUsage | null>(null);
@@ -49,7 +51,10 @@ export function useUsage() {
       edit(null);
       void Promise.all([usage.reload(), year.reload(), day && detail.reload()]);
     },
-    nameOf: (id: string) => ({ 'claude-code': 'Claude Code', codex: 'Codex' })[id] ?? providers.data?.find((item) => item.id === id)?.name ?? id,
+    nameOf: (id: string) => {
+      const provider = providers.data?.find((item) => item.id === id);
+      return ({ 'claude-code': 'Claude Code', codex: 'Codex' })[id] ?? (provider ? nameIn(provider, t) : id);
+    },
     projects: projects.data?.projects ?? [],
   };
 }

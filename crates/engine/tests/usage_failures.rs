@@ -30,6 +30,7 @@ impl World {
     /// The code of the error, and what is written down then.
     async fn ask(&self, provider: &str, url: &str) -> (&'static str, UsageView) {
         let change = ProviderChange {
+            name: None,
             base_url: url.to_owned(),
             model: CLOUD.to_owned(),
             key: Some("test-key".to_owned()),

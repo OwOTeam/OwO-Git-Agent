@@ -315,6 +315,7 @@ async fn a_model_proposes_an_order_and_the_user_takes_it_over() {
     let server = FakeServer::streaming(&chat_reply(&reply.to_string())).await;
     let it = fixture().await;
     let change = ProviderChange {
+        name: None,
         base_url: server.url.clone(),
         model: "test-model".to_owned(),
         key: None,

@@ -42,7 +42,7 @@
 | FR-9 | 预演 merge 与 rebase 并推荐 | `git/integrate.rs`、`domain/advice.rs` | `integrate.rs`、`advice.rs` |
 | FR-10 | 说明并解决冲突 | `git/conflict.rs`、`logic/conflicts.ts` | `integrate.rs`、`work.spec` |
 | FR-11 | 操作前备份，可恢复 | `git/backup.rs` | `integrate.rs`、`daily.rs` |
-| FR-12 | Claude、OpenAI、DeepSeek、本地模型 | `engine/ai` | `models.rs`（模拟服务器） |
+| FR-12 | Claude、OpenAI、DeepSeek、本地模型，以及能起名字的自定义网关 | `engine/ai`、`workspace/providers.rs`、`logic/providers.ts` | `models.rs`（模拟服务器）、`gateway.rs`、`provider-kind.spec`、`work.spec` |
 | FR-13 | AI 写提交说明、建议冲突、解释取舍、问答 | `workspace/assistant.rs`、`domain/prompt.rs` | `models.rs`、`work.spec` |
 | FR-14 | 浅色、深色、跟随系统；动效可关 | `lib/appearance.ts`、`public/theme-init.js` | `look.spec` |
 | FR-15 | 中文、英文、德文 | `src/i18n` | `i18n.test`、`look.spec` |
@@ -1986,7 +1986,7 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 | `projects.json` | 项目：id（路径的指纹）、路径、名称、分组、置顶、AI 许可、智能体的许可、logo 的选择、wiki 的文件夹、“问 AI”用的模型、任务后的检查、要不要通用技能包 |
 | `settings.json`、`projects.json`、`plans.json`、`tasks/` 旁边的 `*.more.json` 和 `tasks.more/` | 0.1.0 之后多出来的内容，见 [ADR-0059](adr/0059-keep-new-content-in-second-files.md)：智能体的模型（全局的和每个项目的）、订阅以外的 credits、任务的思考档位和实际用的模型。少了它们，第一个文件照样能读。权限和保留同第一个 |
 | `settings.json` | 界面、主题、动效、语言、提交说明语言、获取间隔、默认提供商、默认智能体、哪些 Git 操作要预演、改动是否先确认、引导是否看过、允许读取谁的对话、关闭窗口的方式、四种系统通知、是否在后台查历史里的密钥、有新版本时怎么做、要不要按项目询问技能包 |
-| `providers.json` | 每个提供商的地址和模型、各个密钥的别名、正在使用哪一个 |
+| `providers.json` | 每个提供商的地址和模型、自定义网关的名字、各个密钥的别名、正在使用哪一个 |
 | `mcp.json` | 用户添加的 MCP 服务器：名称、命令或地址、是否使用、不再询问的工具 |
 | `outside-agents.json` | 外部的智能体是不是暂停了、要不要提示（5.74），哪个智能体在哪个项目不能再申请（5.77）。它们做过什么、正在等的申请只在内存里 |
 | `followed.json` | 在哪些项目里跟随外部智能体（5.104）。它们在做什么只在内存里 |

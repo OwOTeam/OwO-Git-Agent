@@ -21,6 +21,7 @@ async fn a_model_that_runs_elsewhere_is_not_local() {
     let fixture = fixture(TestRepo::new(), "ollama", &format!("{}/v1", server.url)).await;
     let ask = async |model: &str, policy| {
         let change = ProviderChange {
+            name: None,
             base_url: format!("{}/v1", server.url),
             model: model.to_owned(),
             key: None,

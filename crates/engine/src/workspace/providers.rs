@@ -6,11 +6,11 @@ use owo_git_domain::model::{AiPolicy, ModelChoice, RepoEntry};
 use owo_git_domain::usage::{Feature, MAIN_KEY};
 use serde::{Deserialize, Serialize};
 
-use super::keys::{FoundKey, KeyEntry, KeyView};
+use super::keys::{FoundKey, KeyEntry, KeyView, short};
 use super::{Workspace, lock};
 use crate::ai::{
-    Connected, Connection, Effort, Message, PROVIDERS, ProviderSpec, Request, Speaker, connect,
-    find_provider, is_local_url, is_this_computer,
+    CUSTOM, Connected, Connection, Effort, Message, PROVIDERS, ProviderSpec, Request, Speaker,
+    connect, find_provider, is_local_url, is_this_computer,
 };
 use crate::error::{EngineError, Result};
 use crate::store::{KeyPlace, write_json};
@@ -25,6 +25,9 @@ pub struct ProviderSettings {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Choice {
+    /// Only a gateway of the user's own has one.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    name: String,
     #[serde(default)]
     base_url: String,
     #[serde(default)]
@@ -43,6 +46,9 @@ pub(super) struct Choice {
 pub struct ProviderView {
     #[serde(flatten)]
     pub spec: ProviderSpec,
+    pub name: String,
+    /// The user has given it this name.
+    pub named: bool,
     pub current_url: String,
     pub current_model: String,
     /// Of the key in use.
@@ -59,6 +65,9 @@ pub struct ProviderView {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ProviderChange {
+    /// Only for a gateway of the user's own. Empty: its usual name. `None`
+    /// keeps it.
+    pub name: Option<String>,
     pub base_url: String,
     pub model: String,
     /// Replaces the key in use. `None` keeps it.
@@ -79,6 +88,15 @@ impl Workspace {
     /// The user has saved something about this provider.
     fn is_set_up(&self, id: &str) -> bool {
         lock(&self.providers).providers.contains_key(id)
+    }
+
+    /// What to call a provider: the name the user gave it, or the usual one.
+    pub(super) fn name_of(&self, id: &str) -> String {
+        let own = self.choice(id).name;
+        if !own.is_empty() {
+            return own;
+        }
+        find_provider(id).map_or(id, |spec| spec.name).to_owned()
     }
 
     pub(super) fn choice(&self, id: &str) -> Choice {
@@ -128,6 +146,8 @@ impl Workspace {
         let key_place = keys.iter().find(|key| key.used).map(|key| key.place);
         ProviderView {
             spec: *spec,
+            name: self.name_of(spec.id),
+            named: !choice.name.is_empty(),
             local: is_local_url(&current_url),
             this_computer: is_this_computer(&current_url),
             ready: !current_url.is_empty()
@@ -149,8 +169,16 @@ impl Workspace {
         if !base_url.is_empty() {
             crate::ai::check_url(&base_url)?;
         }
+        let name = change.name.as_deref().map(|name| short(name, "name"));
+        let name = name.transpose()?;
+        if spec.id != CUSTOM && name.as_ref().is_some_and(|name| !name.is_empty()) {
+            return Err(EngineError::new("bad_request", "name"));
+        }
         let model = change.model.trim().to_owned();
         self.choose(id, |choice| {
+            if let Some(name) = name {
+                choice.name = name;
+            }
             choice.base_url = base_url;
             choice.model = model;
         })?;
@@ -277,7 +305,7 @@ impl Workspace {
             match repo.ai_policy {
                 AiPolicy::Allow => {}
                 AiPolicy::Ask => {
-                    return Err(EngineError::new("ai_consent_needed", connection.spec.name));
+                    return Err(EngineError::new("ai_consent_needed", self.name_of(&id)));
                 }
                 AiPolicy::LocalOnly => return Err(EngineError::code("ai_local_only")),
             }
