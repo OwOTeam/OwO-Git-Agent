@@ -2,8 +2,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
 
-/** Rules that are about buttons and symbols, or about all labels in one place. */
-const MEANT = ['.outcome .bad', '.menu button.danger', '.context-menu button.danger > svg', '.submodule-marks > :is(.tag, .badge)'];
+/** Rules that are about words, buttons and symbols in one place. */
+const MEANT = ['.outcome .bad', '.menu button.danger', '.context-menu button.danger > svg'];
 
 const source = join(import.meta.dirname, '../src');
 
@@ -34,6 +34,8 @@ test.each([
     const selectors = [...css.matchAll(/([^{}]+)\{/g)]
       .map(([, selector]) => selector!.trim())
       .filter((selector) => !MEANT.includes(selector))
+      // All labels inside of something: glass calls them `tag`, classic calls them `badge`.
+      .map((selector) => selector.replace(/(?<=\S) :is\(\.tag, \.badge\)/g, ''))
       .map((selector) => selector.replace(/(\.[\w-]+):(is|not|has)\([^)]*\)/g, '$1'));
     return tones.filter((tone) => selectors.some((selector) => new RegExp(`(?<![\\w.-])[a-z]*\\.${tone}(?![\\w.-])`).test(selector))).map((tone) => `${file}: .${tone}`);
   });

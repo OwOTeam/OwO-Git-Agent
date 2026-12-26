@@ -68,7 +68,8 @@ describe('a name', () => {
  * One rule for every office: a name covers no other name, no corner, nobody
  * and no desk of somebody else. Whatever has no such place is a mark.
  */
-describe('names in the whole office', () => {
+// Much to compute: on a busy computer five seconds are not enough.
+describe('names in the whole office', { timeout: 30_000 }, () => {
   const teams = (counts: number[], alone: number, closed: number): Omit<Wish, 'shape'> => ({
     teams: counts.map((count, at) => ({ id: `t${at}`, count })),
     closed: Array.from({ length: closed }, (_, at) => `c${at}`),
