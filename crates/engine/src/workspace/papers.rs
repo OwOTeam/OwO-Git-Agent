@@ -59,11 +59,13 @@ pub(super) async fn shelf_of(
     Ok(found.collect())
 }
 
-/// Everything the chosen files say.
-pub(super) async fn read_papers(
-    git: &Git,
-    choices: &BTreeMap<String, bool>,
-) -> Result<(Vec<Listed>, Vec<Finding>)> {
+/// The plans and lists of a project, and everything the chosen ones say.
+pub(super) struct Papers {
+    pub(super) shelf: Vec<Listed>,
+    pub(super) findings: Vec<Finding>,
+}
+
+pub(super) async fn read_papers(git: &Git, choices: &BTreeMap<String, bool>) -> Result<Papers> {
     let found = shelf_of(git, choices).await?;
     let shelf = found.iter().map(|(file, used)| Listed {
         path: file.path.clone(),
@@ -82,7 +84,7 @@ pub(super) async fn read_papers(
         let time = |line: Option<usize>| written(blame.as_ref(), line).unwrap_or(changed.clone());
         findings.extend(paper::read(file, &text, time));
     }
-    Ok((shelf, findings))
+    Ok(Papers { shelf, findings })
 }
 
 /// The time of a line, or of the newest one. `None` for what is not committed.

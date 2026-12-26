@@ -8,8 +8,9 @@
 //! are what the user decides about the cards. [`trash`] keeps conversations
 //! away that came to nothing. [`writing`] puts tasks into a file of the project,
 //! and [`away`] remembers those on other branches. [`claim`] says who works on
-//! what, and [`same`] recognises the card of a line whose marks changed. [`kin`]
-//! puts the files of one conversation together, and [`joined`] its cards.
+//! what, and [`same`] recognises the card of a line whose marks changed, as
+//! [`renamed`] does for a file with another name. [`kin`] puts the files of one
+//! conversation together, and [`joined`] its cards.
 //! [`replaced`] decides whether one is still needed beside a newer one.
 //! [`binned`] is what the user put into the trash, and [`archived`] what is put
 //! away for good. [`beyond`] is what version 1.0.0 does not know.
@@ -43,6 +44,7 @@ pub mod paper;
 mod plain;
 pub mod question;
 mod relabel;
+mod renamed;
 pub mod replaced;
 mod reply;
 pub mod rest;

@@ -3,7 +3,8 @@
 //! The id of a card comes from the words of its line, and the marks are among
 //! them. Boards are saved with these ids, so the way they are worked out has to
 //! stay as it is. So `[WIP] Export` has another id than `Export`, and the card
-//! takes it over here, before the findings of a scan are merged.
+//! takes it over here, before the findings of a scan are merged. The path of the
+//! file is in the id as well, see [`super::renamed`] for a file that was renamed.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -14,8 +15,8 @@ use crate::diff::fingerprint;
 use group::Group;
 
 /// Stands for the words of a line without its marks.
-fn words(file: &Paper, title: &str, note: &str) -> String {
-    fingerprint(format!("{}\n{title}\n{note}", file.path).as_bytes())
+fn words(path: &str, title: &str, note: &str) -> String {
+    fingerprint(format!("{path}\n{title}\n{note}").as_bytes())
 }
 
 impl Card {
@@ -24,13 +25,24 @@ impl Card {
         self.file.as_ref().is_some_and(|file| file.line.is_some())
     }
 
-    /// The words of its line, also if the user gave the card others.
+    /// The title and the description by the rules, also if the user gave the card
+    /// others.
+    pub(super) fn read_words(&self) -> (&str, &str) {
+        match &self.more.given {
+            Some(given) => (&given.title, &given.note),
+            None => (&self.title, &self.note),
+        }
+    }
+
+    /// Stands for the words of its line.
     pub(super) fn line_words(&self) -> Option<String> {
-        let file = self.file.as_ref().filter(|_| self.is_line())?;
-        Some(match &self.more.given {
-            Some(given) => words(file, &given.title, &given.note),
-            None => words(file, &self.title, &self.note),
-        })
+        self.line_words_in(&self.file.as_ref()?.path)
+    }
+
+    /// The same if its file is called `path` now.
+    fn line_words_in(&self, path: &str) -> Option<String> {
+        let (title, note) = self.read_words();
+        self.is_line().then(|| words(path, title, note))
     }
 
     /// Where its line put it at the last scan.
@@ -71,17 +83,18 @@ impl Board {
     /// writes into a file goes by [`super::lines::SeenLine`].
     pub fn recognise(&mut self, findings: &[Finding], branches: &Branches) {
         let is_switch = self.more.branch != branches.current;
+        let names = self.names_now();
         let has_id = |id: &str| findings.iter().any(|one| one.id == id);
         for task in &mut self.more.away {
-            // A whole file has no words, and its id never changes.
+            // A whole file has no words, and its id only changes with its name.
             task.is_back = task.words.is_empty() && has_id(&task.id);
         }
-        let mut moved = BTreeMap::new();
+        let mut moved = self.whole_files(&names);
         let mut unclear = Moved::new();
         let mut back: Vec<(usize, String)> = Vec::new();
         let mut lost: Vec<String> = Vec::new();
         let mut heirs: Vec<(String, String)> = Vec::new();
-        for mut group in self.groups(findings).into_values() {
+        for mut group in self.groups(findings, &names).into_values() {
             let had_cards = !group.cards.is_empty();
             let has_one_tick = group.has_one_tick();
             let mut home = Vec::new();
@@ -161,27 +174,56 @@ impl Board {
         }
     }
 
-    fn groups<'a>(&'a self, findings: &'a [Finding]) -> BTreeMap<String, Group<'a>> {
+    /// The new ids of the cards that stand for a whole file, or for its old
+    /// ticks, if the file has another name now. Two files that became one leave
+    /// only one of each.
+    fn whole_files(&self, names: &BTreeMap<String, String>) -> BTreeMap<String, String> {
+        let mut moved = BTreeMap::new();
+        let mut taken = BTreeSet::new();
+        for card in &self.cards {
+            let name = card.file.as_ref().and_then(|file| names.get(&file.path));
+            let new = name.and_then(|name| card.whole_id(name));
+            if let Some(new) = new.filter(|new| taken.insert(new.clone())) {
+                moved.insert(card.id.clone(), new);
+            }
+        }
+        moved
+    }
+
+    /// `names` leads from the files that were renamed to what they are called now.
+    fn groups<'a>(
+        &'a self,
+        findings: &'a [Finding],
+        names: &BTreeMap<String, String>,
+    ) -> BTreeMap<String, Group<'a>> {
         let mut groups: BTreeMap<String, Group> = BTreeMap::new();
+        // The same lines with the old names of their files. A task on another
+        // branch does not say its words, so nobody can put a new name to them.
+        let mut former: BTreeMap<String, String> = BTreeMap::new();
         for finding in findings {
             let file = finding.file.as_ref();
             if let Some(file) = file.filter(|file| file.line.is_some()) {
-                let words = words(file, &finding.title, &finding.note);
+                let words_in = |path: &str| words(path, &finding.title, &finding.note);
+                let words = words_in(&file.path);
+                let old = names.iter().filter(|(_, new)| **new == file.path);
+                former.extend(old.map(|(old, _)| (words_in(old), words.clone())));
                 groups.entry(words).or_default().lines.push(finding);
             }
         }
         for card in &self.cards {
-            if let Some(words) = card.line_words() {
+            let Some(file) = &card.file else { continue };
+            let path = names.get(&file.path).unwrap_or(&file.path);
+            if let Some(words) = card.line_words_in(path) {
                 groups.entry(words).or_default().cards.push(card);
             }
-            let Some(file) = &card.file else { continue };
             for tick in &card.more.finished {
-                let words = words(file, &tick.title, &tick.note);
+                let words = words(path, &tick.title, &tick.note);
                 groups.entry(words).or_default().ticks += 1;
             }
         }
         for (at, task) in self.more.away.iter().enumerate() {
-            let group = groups.entry(task.words.clone()).or_default();
+            let words = former.get(&task.words).unwrap_or(&task.words);
+            let group = groups.entry(words.clone()).or_default();
             group.away.push((at, task));
         }
         for group in groups.values_mut() {

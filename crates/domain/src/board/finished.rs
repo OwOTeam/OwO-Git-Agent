@@ -57,11 +57,16 @@ impl Finding {
     }
 }
 
+/// Of the card for the old ticks of a file.
+pub(super) fn id_of_ticks(path: &str) -> String {
+    fingerprint(format!("finished {path}").as_bytes())
+}
+
 fn together(path: String, ticks: Vec<Finding>) -> Finding {
     let name = path.rsplit('/').next().unwrap_or(&path).to_owned();
     let newest = ticks.iter().map(|tick| &tick.at).max();
     Finding {
-        id: fingerprint(format!("finished {path}").as_bytes()),
+        id: id_of_ticks(&path),
         // The interface says how many there are, in the language of the user.
         title: name,
         note: String::new(),

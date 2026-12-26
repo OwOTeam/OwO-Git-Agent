@@ -169,6 +169,7 @@
 | FR-140 | 模型和档位分三层：这一次、项目、全局，近的优先，并写明用的是哪一层；用不了时停下来说明，不换成别的 | `domain/agent_model.rs` 的 `decide` 和 `was_replaced`、`agents/claude/turn.rs`、`agents/codex/reading.rs`、`lib/agentModels.ts`、`lib/newest.ts`、`store/more.rs` | `tests/agent_models.rs`、`tests/older_files.rs`、`agentModels.test`、`agent-models.spec` |
 | FR-141 | 写明 Claude Code 的套餐；套餐以外的 credits 写还剩多少或已用多少，用完会怎样；用 credits 付的按 API 价格计费 | `domain/plan.rs`、`agents/codex/limits.rs`、`agents/*/count.rs`、`logic/plans.tsx`、`features/usage/Plans.tsx` | `plan.rs`、`limits.rs`、`count.rs`、`tests/usage_agents.rs`、`agent-models.spec` |
 | FR-148 | 别人只改了文件里那一行的标记，还是原来那张卡片：标签、重要程度、指定的对话、AI 建议和手动排的位置都在；Codex 的对话改了名，下次读取就看得到。只写进用户看到的那一行，说不准就不写。把状态写进标题和文件还没做 | `domain/board/same.rs`、`domain/board/lines.rs`、`domain/board/numbering.rs`、`domain/board/away.rs`、`domain/board/title.rs`、`talks/codex.rs` | `same.rs`、`away.rs`、`finished.rs`、`lines/tests.rs`、`tests/same_cards.rs`、`tests/two_windows.rs`、`tests/board_files.rs` |
+| FR-178 | 待办文件或计划改了名、换了文件夹，卡片还是原来那些：标签、重要程度、指定的对话、改过的标题和手动排的位置都跟过去；原来读它的，改名后照样读。旧文件不见了、新文件里有同样的行才算，两个都在时不猜 | `domain/board/renamed.rs`、`domain/board/same.rs`、`workspace/board/renamed.rs` | `renamed/tests.rs`、`tests/renamed_lists.rs` |
 | FR-162 | 给本程序加星：“关于”页一个按钮，登录后点一下就行；没登录时请用户去 GitHub 加星，并给出捐赠链接；用过一阵后自己问一次 | `github/star.rs`、`workspace/github.rs`、`logic/star.ts`、`lib/deeds.ts`、`features/about/Star.tsx` | `star.rs`（模拟 GitHub）、`deeds.test`、`star.spec` |
 | FR-175 | 第一次加星以后，猫头鹰出来道谢：约两秒半，星星从按钮上跳起来，散开，最后一颗被它抱住，旁边写第几颗；以后立体办公室里留着一颗星和戴星星帽的猫头鹰，能在“关于”里收起来 | `workspace/keepsake.rs`、`lib/thanks.ts`、`lib/starShape.ts`、`lib/say.ts`、`logic/thanks.tsx`、`features/thanks`、`features/desks/solid/keepsake.ts` | `star.rs`（模拟 GitHub）、`thanks.test`、`star-thanks.spec`、`star-office.spec` |
 | FR-165 | 社区版：每次打开时提示只能用于个人学习和研究、不可商用；名称处处带 (Community) | `logic/opening.ts`、`features/guide/Opening.tsx`、`lib/version.ts`、`install/mod.rs`、`desktop/src/name.ts` | `looking.test`、`opening.spec`、`no-consoles.ps1` |
@@ -2132,6 +2133,20 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 - **会丢或跟错，并且不提示的**：在当前分支上读到那一行不见了，就当作删掉了，用户加的东西跟着去掉，所以储藏改动、读取一次、再取回来，东西不会回来；同一组里几行同时改了标记又换了先后，按先后猜，可能跟到另一行。
 - 文字也改了的，算另一件事。
 
+**文件改了名**（FR-178，`renamed.rs`）：编号里有文件的路径，所以 `TODO.md` 移到 `docs/TODO.md` 以后每个编号都变。读取时先认文件，再用上面同一套规则认行：
+
+1. **什么算改名**（`Board::find_renamed`）：有卡片的文件从硬盘上不见了，而一个上次读取时还没有的文件说的是同样的话。
+   - 清单：整个文件一字不差，或者两边较短的那份至少一半的行在另一份里（不看标记和方框）。所以移的时候可以顺手勾掉、加几行或清理一批。
+   - 计划：一张卡片代表整个文件，所以更严：一字不差，或者没做完的步骤至少一半相同，按较长的那份算。只有标题相同不算。
+   - 有几个新文件都像时取最像的，一样像就不算。两份旧清单并成一份，两份的卡片都跟过去。
+   - 旧文件还在硬盘上就不算，被 Git 忽略了也一样。只改大小写时，不分大小写的系统上旧名称也还打得开，所以看两个名称是不是同一个文件（`is_gone`）。
+2. `Board::follow_files` 记下“旧名称 → 新名称”，`recognise` 分组时把旧路径当成新路径，其余不变：没配到的卡片仍然带着旧路径，换了分支的照旧记进 `away`。整份计划和“以前做完的”那张卡片，编号直接由新路径算出。
+3. **照样读**：原来读的文件移到平时不读的地方（`web/TODO.md`、`docs/plans/` 里），新位置记成“用户选了读”。用户关掉过的位置不动。
+4. **两个分支上名称不同**：来回切换就是来回改名，卡片一直是那些；只在一边有的行照旧记进 `away`，写的是那边的文件名。
+5. **别的分支上等着的任务**只记着指纹，不知道原文，所以由现在的行用旧名称算一遍指纹来认。为此旧名称留在 `beyond.json` 的 `renamed` 里，到没有任务用得上为止：主干上改了名，之后合并进来的行也认得出。
+
+认不出、东西会丢的：移动分成两步，中间读取过一次（先复制，看板读到两份，再删旧的），因为那时新文件已经不是新的；移到不叫 `TODO`、`PLAN` 这类名称的文件；被 Git 忽略的文件改了名，因为没有人列出它。
+
 ### 5.116 工位的立体版：一间办公室（FR-161）
 
 和平面版是同一份数据、同样的字和编号，换掉的只是画的那一层。为什么用 three.js，见 [ADR-0064](adr/0064-three-js-for-the-office.md)。
@@ -2639,7 +2654,7 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 | `worktrees/<项目 id>/` | 任务自己的文件夹，采用或撤回后删除 |
 | `boards/<项目 id>.json` | 看板：卡片、来源对话的编号和摘录、模型的归纳，只有本人可读。结构停在 0.1.0，见 ADR-0033。从列表移除项目后保留 |
 | `boards/<项目 id>.more.json` | 看板在 0.1.0 之后多出来的内容，按卡片编号存放：待验收、归档、做完的旧事、手动改的标签和重要程度、规则给的标题和说明、只在别的分支上的卡片、上次读取时的分支、换过几次编号和最近一次的对照、每张卡片读到的那一行、它属于哪一份第一个文件和自己上一次的内容、指定给了哪些对话、上次读到的对话的标题和模型、用户的顺序、AI 建议的顺序、垃圾桶里有什么和哪些放回了看板。少了它看板照样能读。权限和保留同上 |
-| `boards/<项目 id>.beyond.json` | 看板在 1.0.0 之后多出来的内容（5.122）：有几个文件的对话和它们的旧编号、从哪个对话分出去、垃圾桶里哪些已经说过、每个对话有哪些文件和各多大、哪些旧副本的新对话已经删了、什么时候放回的；还有用户移到垃圾桶的对话、从那里永久删除而卡片还记着的编号、在这里归档或取出的（5.123）。少了它看板照样能读，前几样重新读取一次就补上，垃圾桶里已有的都算说过了；用户移到垃圾桶的会回到看板，归档又跟着桌面版走。权限和保留同上 |
+| `boards/<项目 id>.beyond.json` | 看板在 1.0.0 之后多出来的内容（5.122）：有几个文件的对话和它们的旧编号、从哪个对话分出去、垃圾桶里哪些已经说过、每个对话有哪些文件和各多大、哪些旧副本的新对话已经删了、什么时候放回的；还有用户移到垃圾桶的对话、从那里永久删除而卡片还记着的编号、在这里归档或取出的（5.123），改过名的待办文件的旧名称（5.107）。少了它看板照样能读，前几样重新读取一次就补上，垃圾桶里已有的都算说过了；用户移到垃圾桶的会回到看板，归档又跟着桌面版走。权限和保留同上 |
 | `wikis/<归属>/<仓库>/` | GitHub 的 wiki，普通的 Git 仓库。从列表移除项目后保留 |
 | `chats/<项目 id>/<对话 id>.json` | 和模型的对话，只有本人可读。从列表移除项目后保留 |
 | `usage/<年-月>.jsonl` | 每个请求的用量和费用，每行一条，只有本人可读；损坏的行跳过，上一行没写完时先换行，免得下一条也读不出。没有版本号，读取时忽略不认识的字段 |
@@ -2797,7 +2812,7 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 - 不支持 Excalidraw、HTML（Wiki 的页面除外）、OpenDocument 和旧版 Office 格式（`.doc`、`.ppt`、`.xls`）的预览。视频和音频能否播放取决于浏览器的解码器：MKV 里的 H.264 可以，H.265 多半不行；AVI、WMV、MPEG、WMA、AIFF 和 MIDI 完全不行，只能交给系统播放器。
 - SSH 密钥有口令时要先 `ssh-add`；程序不会弹出口令输入框。
 - 路径不是 UTF-8 的文件无法操作。
-- 待办文件改名或换了文件夹（例如 `TODO.md` 移到 `docs/TODO.md`），看板把里面的每一行当成新的：手动加的标签、重要程度和指定的对话不会跟过去。
+- 待办文件分两步改名（先复制，看板读过一次，再删掉旧的），或者被 Git 忽略的待办文件改了名，看板把里面的每一行当成新的：手动加的标签、重要程度和指定的对话不会跟过去（5.107）。
 - 一个对话中间的那个文件不见了、两头又没有相同的回答时，认不出是同一个，会有两张卡片（5.93、5.122）。
 - 看板只读取本机的 Claude Code 和 Codex 对话，读不到网页版和云端的。按固定的词识别没做完的事，换了说法会漏掉。项目改名或移动后，旧文件夹的对话不会跟过来。
 - 只管理 GPG 密钥。SSH 和 X.509 签名能识别和显示，但不能在这里设置。
