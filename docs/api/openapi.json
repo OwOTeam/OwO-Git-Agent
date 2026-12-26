@@ -15838,7 +15838,7 @@
   },
   "/mcp-servers/{server}/test": {
    "post": {
-    "summary": "Connect and list the tools",
+    "summary": "Connect and list the tools. A server from the directory that has never run is then switched on",
     "operationId": "postMcpServersServerTest",
     "parameters": [
      {
@@ -15875,6 +15875,291 @@
             "type": "string"
            }
           }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/mcp-servers/{server}/update": {
+   "get": {
+    "summary": "What a new version from the directory changes",
+    "operationId": "getMcpServersServerUpdate",
+    "parameters": [
+     {
+      "name": "server",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/McpMarketUpdate"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "summary": "Change to the new version. Every tool is asked about again",
+    "operationId": "postMcpServersServerUpdate",
+    "parameters": [
+     {
+      "name": "server",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "hash",
+         "answers"
+        ],
+        "properties": {
+         "hash": {
+          "type": "string"
+         },
+         "answers": {
+          "$ref": "#/components/schemas/McpAnswers"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ToolServer"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/mcp-market": {
+   "get": {
+    "summary": "Search the directory of MCP servers. Without words nobody is asked",
+    "operationId": "getMcpMarket",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/McpMarket"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "summary": "Agree that the directory is asked, or take it back",
+    "operationId": "putMcpMarket",
+    "parameters": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "agreed"
+        ],
+        "properties": {
+         "agreed": {
+          "type": "boolean"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/McpMarket"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/mcp-market/detail": {
+   "get": {
+    "summary": "One server of the directory, as it is right now",
+    "operationId": "getMcpMarketDetail",
+    "parameters": [
+     {
+      "name": "name",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/McpMarketDetail"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/mcp-market/add": {
+   "post": {
+    "summary": "Add a server from the directory, switched off. Nothing is started",
+    "operationId": "postMcpMarketAdd",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "name",
+         "hash",
+         "way",
+         "title",
+         "answers"
+        ],
+        "properties": {
+         "name": {
+          "type": "string",
+          "description": "The name in the directory"
+         },
+         "hash": {
+          "type": "string",
+          "description": "Of what was shown. If the directory says something else now, nothing is added"
+         },
+         "way": {
+          "type": "string",
+          "enum": [
+           "program",
+           "address"
+          ]
+         },
+         "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+         },
+         "answers": {
+          "$ref": "#/components/schemas/McpAnswers"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ToolServer"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/mcp-market/check": {
+   "post": {
+    "summary": "Look for new versions of the servers from the directory",
+    "operationId": "postMcpMarketCheck",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/ToolServer"
          }
         }
        }
@@ -24168,6 +24453,23 @@
        "null"
       ],
       "description": "A token for an address, or lines such as `NAME=value` for a program. Null keeps what is stored, an empty text removes it"
+     },
+     "fields": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "string"
+      },
+      "description": "For a server from the directory: single variables or headers by their names. An empty text removes one"
+     },
+     "projects": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "string"
+      },
+      "description": "The same: projects without cloud models that may use the program. Null keeps them"
      }
     }
    },
@@ -24180,7 +24482,8 @@
      "reach",
      "on",
      "allowed",
-     "has_secret"
+     "has_secret",
+     "origin"
     ],
     "properties": {
      "id": {
@@ -24205,6 +24508,526 @@
      "has_secret": {
       "type": "boolean",
       "description": "A token or variables are stored. They are never shown"
+     },
+     "origin": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/McpOrigin"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Only for a server from the directory"
+     }
+    }
+   },
+   "McpAnswers": {
+    "type": "object",
+    "additionalProperties": {
+     "type": "string"
+    },
+    "description": "By the ids of the settings"
+   },
+   "McpSetting": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "name",
+     "about",
+     "required",
+     "secret",
+     "default",
+     "choices"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "about": {
+      "type": "string"
+     },
+     "required": {
+      "type": "boolean"
+     },
+     "secret": {
+      "type": "boolean"
+     },
+     "default": {
+      "type": "string",
+      "description": "Empty if there is none"
+     },
+     "choices": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Empty if anything can be entered"
+     }
+    }
+   },
+   "McpWay": {
+    "oneOf": [
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "runner",
+       "line",
+       "host",
+       "moving",
+       "settings",
+       "fixed"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "enum": [
+         "program"
+        ]
+       },
+       "runner": {
+        "type": "string",
+        "enum": [
+         "npx",
+         "uvx",
+         "docker"
+        ]
+       },
+       "line": {
+        "type": "string",
+        "description": "The whole command. What is not filled in yet stands in braces"
+       },
+       "host": {
+        "type": "string",
+        "description": "Where the package is downloaded from"
+       },
+       "moving": {
+        "type": "boolean",
+        "description": "The publisher can change what is behind this version"
+       },
+       "settings": {
+        "type": "array",
+        "items": {
+         "$ref": "#/components/schemas/McpSetting"
+        }
+       },
+       "fixed": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        },
+        "description": "Variables with a value that the entry fixes, as `NAME=value`"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "url",
+       "settings",
+       "fixed"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "enum": [
+         "address"
+        ]
+       },
+       "url": {
+        "type": "string"
+       },
+       "settings": {
+        "type": "array",
+        "items": {
+         "$ref": "#/components/schemas/McpSetting"
+        }
+       },
+       "fixed": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        },
+        "description": "Headers with a value that the entry fixes, as `Name: value`"
+       }
+      }
+     }
+    ]
+   },
+   "McpMarketServer": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "name",
+     "title",
+     "about",
+     "cut",
+     "publisher",
+     "version",
+     "published",
+     "updated",
+     "source",
+     "website",
+     "licence",
+     "stars",
+     "ways",
+     "refusal"
+    ],
+    "properties": {
+     "name": {
+      "type": "string",
+      "description": "The name in the directory"
+     },
+     "title": {
+      "type": "string"
+     },
+     "about": {
+      "type": "string"
+     },
+     "cut": {
+      "type": "boolean",
+      "description": "The description goes on in the directory"
+     },
+     "publisher": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "name"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "enum": [
+         "github",
+         "site",
+         "unverified"
+        ]
+       },
+       "name": {
+        "type": "string"
+       }
+      }
+     },
+     "version": {
+      "type": "string"
+     },
+     "published": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "updated": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "source": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "website": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "licence": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "stars": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "minimum": 0
+     },
+     "ways": {
+      "type": "array",
+      "maxItems": 2,
+      "items": {
+       "$ref": "#/components/schemas/McpWay"
+      }
+     },
+     "refusal": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/McpRefusal"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Why it cannot be added. Only if there is no way"
+     }
+    }
+   },
+   "McpRefusal": {
+    "type": "string",
+    "enum": [
+     "withdrawn",
+     "no_version",
+     "elsewhere_from",
+     "arguments",
+     "secret_in_sight",
+     "bad_name",
+     "bad_address",
+     "old_way",
+     "other_kind",
+     "nothing"
+    ]
+   },
+   "McpMarket": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "host",
+     "agreed",
+     "asked",
+     "translated",
+     "servers",
+     "skipped",
+     "missing"
+    ],
+    "properties": {
+     "host": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Who is asked. Null if this version has no market"
+     },
+     "agreed": {
+      "type": "boolean"
+     },
+     "asked": {
+      "type": "string",
+      "description": "The words that were looked for. Empty if nobody was asked"
+     },
+     "translated": {
+      "type": "boolean"
+     },
+     "servers": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/McpMarketServer"
+      }
+     },
+     "skipped": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Entries that could not be read"
+     },
+     "missing": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "npx",
+        "uvx",
+        "docker"
+       ]
+      },
+      "description": "Programs that are not on this computer"
+     }
+    }
+   },
+   "McpMarketDetail": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "server",
+     "hash",
+     "missing"
+    ],
+    "properties": {
+     "server": {
+      "$ref": "#/components/schemas/McpMarketServer"
+     },
+     "hash": {
+      "type": "string"
+     },
+     "missing": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "npx",
+        "uvx",
+        "docker"
+       ]
+      },
+      "description": "Programs that are not on this computer"
+     }
+    }
+   },
+   "McpMarketUpdate": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "server",
+     "hash",
+     "now",
+     "then",
+     "refusal",
+     "settings",
+     "missing"
+    ],
+    "properties": {
+     "server": {
+      "$ref": "#/components/schemas/McpMarketServer"
+     },
+     "hash": {
+      "type": "string"
+     },
+     "now": {
+      "type": "string",
+      "description": "The command or address before"
+     },
+     "then": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "And after. Null if the new version cannot be used here"
+     },
+     "refusal": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/McpRefusal"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "settings": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/McpSetting"
+      },
+      "description": "Only what has no answer yet"
+     },
+     "missing": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "npx",
+        "uvx",
+        "docker"
+       ]
+      },
+      "description": "Programs that are not on this computer"
+     }
+    }
+   },
+   "McpOrigin": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "name",
+     "version",
+     "ran",
+     "news",
+     "projects",
+     "fields"
+    ],
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "version": {
+      "type": "string"
+     },
+     "ran": {
+      "type": "boolean",
+      "description": "It has worked once"
+     },
+     "news": {
+      "oneOf": [
+       {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "kind",
+         "version"
+        ],
+        "properties": {
+         "kind": {
+          "type": "string",
+          "enum": [
+           "newer"
+          ]
+         },
+         "version": {
+          "type": "string"
+         }
+        }
+       },
+       {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "kind"
+        ],
+        "properties": {
+         "kind": {
+          "type": "string",
+          "enum": [
+           "withdrawn",
+           "gone"
+          ]
+         }
+        }
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "What the directory said when it was last asked"
+     },
+     "projects": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Projects without cloud models that may use the program"
+     },
+     "fields": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "name",
+        "filled"
+       ],
+       "properties": {
+        "name": {
+         "type": "string"
+        },
+        "filled": {
+         "type": "boolean"
+        }
+       }
+      },
+      "description": "Variables or headers. Their values are never shown"
      }
     }
    },

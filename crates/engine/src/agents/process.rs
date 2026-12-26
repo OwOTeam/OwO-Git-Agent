@@ -244,3 +244,8 @@ pub fn locate(name: &str, variable: &str) -> PathBuf {
         .find(|program| program.is_file())
         .unwrap_or_else(|| PathBuf::from(name))
 }
+
+/// Whether `locate` finds it anywhere.
+pub fn is_installed(name: &str) -> bool {
+    locate(name, "") != Path::new(name)
+}

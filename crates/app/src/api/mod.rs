@@ -21,6 +21,7 @@ mod lines;
 mod lists;
 mod logo;
 mod mcp;
+mod mcp_market;
 mod names;
 mod numbering;
 mod packages;
@@ -150,6 +151,7 @@ pub fn router(app: App) -> Router {
         .merge(assist::routes())
         .merge(board::routes())
         .merge(cards::routes())
+        .merge(mcp_market::routes())
         .merge(services::routes())
         .merge(settings::routes())
         .merge(signing::routes())

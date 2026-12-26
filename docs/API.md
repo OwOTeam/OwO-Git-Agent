@@ -515,7 +515,15 @@
 | `POST`、`DELETE /chatgpt/sign-in` | 开始登录，返回要在浏览器里打开的 `url`；不等了。登录完成后 `GET /chatgpt` 的 `url` 变回 `null`，失败时有 `error` |
 | `GET`、`POST /mcp-servers` | 用户添加的 MCP 服务器；添加一个 |
 | `PUT`、`DELETE /mcp-servers/{server}` | 修改；移除，连同保存的令牌 |
-| `POST /mcp-servers/{server}/test` | 重新连接，返回它的工具 |
+| `POST /mcp-servers/{server}/test` | 重新连接，返回它的工具。来自目录、还没有运行过的，连上以后打开 |
+| `GET /mcp-market?q` | 搜索 MCP 目录，返回 `{ host, agreed, asked, translated, servers, skipped, missing }`。不带 `q` 时谁也不问，只说有没有市场（`host` 为 `null` 就是没有）、用户同意了没有。`asked` 是实际搜的词：少于三个字符时不搜，为空。中文和德文的常用词换成英文，`translated` 为真 |
+| `PUT /mcp-market` | `{ agreed }`：同意去问目录，或收回。没同意时，其他几个都返回 `mcp_market_off` |
+| `GET /mcp-market/detail?name` | 一个服务器现在的内容和 `hash`。`ways` 里最多两种用法：本机的命令、网上的地址；都没有时 `refusal` 写明原因 |
+| `POST /mcp-market/add` | `{ name, hash, way, title, answers }` → 加进列表，关着，不运行。目录里的内容变了就返回 `mcp_market_changed` |
+| `POST /mcp-market/check` | 查来自目录的服务器有没有新版本，返回列表，结果在 `origin.news` |
+| `GET`、`POST /mcp-servers/{server}/update` | 新版本改了什么：`now`、`then`、还要填的 `settings`；`{ hash, answers }` → 换成新版本，“以后都允许”的工具重新问 |
+
+来自目录的服务器带 `origin`：目录里的名称、版本、有没有运行过、哪些变量或请求头填过。`PUT` 时用 `fields` 单独改其中一项，用 `projects` 放行不许用云端模型的项目；改了命令或地址，就和手动添加的一样了，`origin` 变回 `null`。没运行过的不能打开，返回 `mcp_never_ran`。
 
 `secret` 只写不读：接口只说有没有（`has_secret`）。提供商 `chatgpt` 不能设置地址和密钥。
 

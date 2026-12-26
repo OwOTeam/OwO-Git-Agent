@@ -22,8 +22,19 @@ pub struct Fixture {
 }
 
 pub async fn fixture(repo: TestRepo, provider: &str, url: &str) -> Fixture {
+    fixture_with(repo, provider, url, |workspace| workspace).await
+}
+
+/// The same with other stand-ins in the workspace.
+pub async fn fixture_with(
+    repo: TestRepo,
+    provider: &str,
+    url: &str,
+    adapt: impl FnOnce(Workspace) -> Workspace,
+) -> Fixture {
     let home = tempfile::tempdir().unwrap();
-    let workspace = Arc::new(Workspace::open(Home::isolated_in(home.path())).unwrap());
+    let workspace = Workspace::open(Home::isolated_in(home.path())).unwrap();
+    let workspace = Arc::new(adapt(workspace));
     let id = workspace.add(&repo.path).await.unwrap().id;
     let change = ProviderChange {
         name: None,

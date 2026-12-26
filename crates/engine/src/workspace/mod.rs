@@ -101,7 +101,10 @@ pub use requests::{Decided, REQUEST, RequestAnswer, RequestView, RequestsView};
 pub use rewrite::{Rewriting, Rewritten};
 pub use rule_changes::{RulesDone, RulesForm, RulesPlan, RulesPreview, Standing};
 pub use screening::{Before, Finding, Mark, Screening};
-pub use servers::{Reach, ServerChange, ServerView, ToolServer};
+pub use servers::{
+    Addition, Agreement, FieldView, MarketDetail, MarketPage, MarketUpdate, News, OriginView,
+    Reach, ServerChange, ServerView, ToolServer, WayKind,
+};
 pub use sidebar::RepoSummary;
 pub use signing::{SigningChange, SigningState};
 pub use skill_pack::{PackCheck, PackDone};

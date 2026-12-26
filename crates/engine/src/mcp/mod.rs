@@ -4,7 +4,9 @@
 //! Before that, both sides first introduced themselves. Many servers still only
 //! know the older way, so it is tried when the newer one is not understood.
 
+mod entry;
 mod http;
+pub mod market;
 mod names;
 mod process;
 
@@ -22,7 +24,9 @@ pub use names::free_name;
 const MODERN: &str = "2026-07-28";
 const LEGACY: &str = "2025-11-25";
 /// Starting a program can mean that it is downloaded first.
-const START: Duration = Duration::from_secs(60);
+pub const START: Duration = Duration::from_secs(60);
+/// The very first time everything is downloaded, such as a whole container.
+pub const FIRST_START: Duration = Duration::from_secs(600);
 /// Old servers may stay silent instead of saying no.
 const PROBE: Duration = Duration::from_secs(10);
 const CALL: Duration = Duration::from_secs(300);
@@ -36,10 +40,12 @@ pub enum Way {
     Program {
         words: Vec<String>,
         variables: Vec<(String, String)>,
+        /// A program of a stranger does not get the environment of the user.
+        stranger: bool,
     },
     Address {
         url: String,
-        token: Option<String>,
+        headers: Vec<(String, String)>,
     },
 }
 
@@ -77,18 +83,23 @@ pub struct Client {
 }
 
 impl Client {
-    pub async fn connect(way: &Way) -> Result<Self> {
+    /// `most` is how long it may take until the server is ready.
+    pub async fn connect(way: &Way, most: Duration) -> Result<Self> {
         let connecting = Client::introduce(way);
         let timeout = || EngineError::new("mcp_unreachable", "no answer");
-        tokio::time::timeout(START, connecting)
+        tokio::time::timeout(most, connecting)
             .await
             .map_err(|_| timeout())?
     }
 
     async fn introduce(way: &Way) -> Result<Self> {
         let wire: Box<dyn Wire> = match way {
-            Way::Program { words, variables } => Box::new(process::Pipe::start(words, variables)?),
-            Way::Address { url, token } => Box::new(http::Post::new(url, token.clone())?),
+            Way::Program {
+                words,
+                variables,
+                stranger,
+            } => Box::new(process::Pipe::start(words, variables, *stranger)?),
+            Way::Address { url, headers } => Box::new(http::Post::new(url, headers)?),
         };
         let mut client = Client {
             wire,
@@ -98,27 +109,41 @@ impl Client {
             tools: Vec::new(),
         };
         let probe = tokio::time::timeout(PROBE, client.request("server/discover", json!({})));
-        client.modern = match probe.await {
+        let probe = probe.await;
+        // It may be an old one, or one that is still being downloaded.
+        let silent = probe.is_err();
+        client.modern = match probe {
             Ok(Ok(found)) => {
                 let versions = found["supportedVersions"].as_array();
                 versions.is_none_or(|all| all.iter().any(|version| version == MODERN))
             }
             // Nobody is there, so a second try would only take time.
-            Ok(Err(error)) if error.code == "mcp_unreachable" => return Err(error),
+            Ok(Err(error)) if is_final(&error) => return Err(error),
             _ => false,
         };
         if !client.modern {
-            let hello = json!({
-                "protocolVersion": LEGACY,
-                "capabilities": {},
-                "clientInfo": who(),
-            });
-            client.request("initialize", hello).await?;
-            let ready = json!({ "jsonrpc": "2.0", "method": "notifications/initialized" });
-            client.wire.notify(ready, client.extra()).await?;
+            match client.shake_hands().await {
+                Err(error) if silent && error.code == "mcp_failed" => {
+                    client.modern = true;
+                    client.request("server/discover", json!({})).await?;
+                }
+                done => done?,
+            }
         }
         client.tools = client.list().await?;
         Ok(client)
+    }
+
+    /// The older way to begin.
+    async fn shake_hands(&self) -> Result<()> {
+        let hello = json!({
+            "protocolVersion": LEGACY,
+            "capabilities": {},
+            "clientInfo": who(),
+        });
+        self.request("initialize", hello).await?;
+        let ready = json!({ "jsonrpc": "2.0", "method": "notifications/initialized" });
+        self.wire.notify(ready, self.extra()).await
     }
 
     async fn list(&self) -> Result<Vec<RemoteTool>> {
@@ -238,6 +263,14 @@ impl Client {
         }
         headers
     }
+}
+
+/// Asking in another way would lead to the same.
+fn is_final(error: &EngineError) -> bool {
+    matches!(
+        error.code,
+        "mcp_unreachable" | "mcp_refused" | "mcp_sign_in"
+    )
 }
 
 fn who() -> Value {

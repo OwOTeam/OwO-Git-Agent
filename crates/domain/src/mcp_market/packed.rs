@@ -1,4 +1,9 @@
-//! How the headers of a service are kept: as one text in the keyring.
+//! How what the user filled in is kept: as one text in the keyring.
+
+use serde::{Deserialize, Serialize};
+
+use super::text::is_plain;
+use super::{Answers, Wrong};
 
 const AUTHORIZATION: &str = "Authorization";
 const BEARER: &str = "Bearer ";
@@ -57,4 +62,64 @@ fn credential(name: &str, value: &str) -> String {
         true => value.to_owned(),
         false => format!("{BEARER}{token}"),
     }
+}
+
+/// A variable or a header that can be filled in anew later.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Field {
+    pub name: String,
+    /// What the entry puts around the answer, such as `Bearer `.
+    pub before: String,
+    pub after: String,
+}
+
+/// Lines such as `NAME=value`.
+pub(super) fn lines(variables: &[(String, String)]) -> String {
+    let lines = variables
+        .iter()
+        .map(|(name, value)| format!("{name}={value}"));
+    lines.collect::<Vec<_>>().join("\n")
+}
+
+/// Puts new answers among the pairs that are kept. The keys are the names of
+/// the fields; an empty answer takes the old one away.
+fn change(
+    mut kept: Vec<(String, String)>,
+    fields: &[Field],
+    answers: &Answers,
+) -> Result<Vec<(String, String)>, Wrong> {
+    for (name, answer) in answers {
+        let answer = answer.trim();
+        let field = fields.iter().find(|field| field.name == *name);
+        let Some(field) = field.filter(|_| is_plain(answer)) else {
+            return Err(Wrong::Invalid(name.clone()));
+        };
+        kept.retain(|(known, _)| known != name);
+        if !answer.is_empty() {
+            let value = format!("{}{answer}{}", field.before, field.after);
+            kept.push((name.clone(), value));
+        }
+    }
+    Ok(kept)
+}
+
+/// The same for a program, whose secret is lines of variables.
+pub fn change_variables(
+    secret: &str,
+    fields: &[Field],
+    answers: &Answers,
+) -> Result<String, Wrong> {
+    let kept = crate::words::variables(secret).unwrap_or_default();
+    Ok(lines(&change(kept, fields, answers)?))
+}
+
+/// The same for a service. The answer is as in `pack`.
+pub fn change_headers(
+    secret: &str,
+    names: &[String],
+    fields: &[Field],
+    answers: &Answers,
+) -> Result<(String, Vec<String>), Wrong> {
+    Ok(pack(&change(unpack(secret, names), fields, answers)?))
 }

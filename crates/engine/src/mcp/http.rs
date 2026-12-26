@@ -4,6 +4,7 @@ use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 use async_trait::async_trait;
+use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 use reqwest::{Client, Response, StatusCode};
 use serde_json::Value;
 
@@ -18,13 +19,14 @@ const MOST_BYTES: usize = 8_000_000;
 pub struct Post {
     client: Client,
     url: String,
-    token: Option<String>,
+    /// What the user has filled in, such as a token.
+    own: HeaderMap,
     /// Older servers give the conversation a name.
     session: Mutex<Option<String>>,
 }
 
 impl Post {
-    pub fn new(url: &str, token: Option<String>) -> Result<Self> {
+    pub fn new(url: &str, headers: &[(String, String)]) -> Result<Self> {
         check_url(url).map_err(|error| EngineError::new("mcp_bad_address", error.detail))?;
         let client = directly_if_local(Client::builder(), url)
             .connect_timeout(CONNECT)
@@ -35,7 +37,7 @@ impl Post {
         Ok(Post {
             client,
             url: url.to_owned(),
-            token,
+            own: own(headers)?,
             session: Mutex::default(),
         })
     }
@@ -44,11 +46,9 @@ impl Post {
         let mut request = self
             .client
             .post(&self.url)
+            .headers(self.own.clone())
             .header("Accept", "application/json, text/event-stream")
             .json(message);
-        if let Some(token) = &self.token {
-            request = request.bearer_auth(token);
-        }
         // The first message of the older way does not have a version yet.
         if message["method"] != "initialize"
             && let Some(version) = extra.version
@@ -83,6 +83,9 @@ impl Wire for Post {
         let id = message["id"].clone();
         let mut response = self.post(&message, extra).await?;
         let status = response.status();
+        if status == StatusCode::UNAUTHORIZED && self.own.is_empty() {
+            return Err(EngineError::new("mcp_sign_in", status.to_string()));
+        }
         if matches!(status, StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN) {
             return Err(EngineError::new("mcp_refused", status.to_string()));
         }
@@ -129,6 +132,19 @@ impl Wire for Post {
     async fn notify(&self, message: Value, extra: Extra) -> Result<()> {
         self.post(&message, extra).await.map(drop)
     }
+}
+
+/// Only the name of a wrong one is said, never what is in it.
+fn own(headers: &[(String, String)]) -> Result<HeaderMap> {
+    let mut own = HeaderMap::new();
+    for (name, value) in headers {
+        let wrong = || EngineError::new("mcp_setting_invalid", name.clone());
+        let key = HeaderName::from_bytes(name.as_bytes()).map_err(|_| wrong())?;
+        let mut value = HeaderValue::from_str(value).map_err(|_| wrong())?;
+        value.set_sensitive(true);
+        own.insert(key, value);
+    }
+    Ok(own)
 }
 
 /// Reports about the progress come on the same way.

@@ -4,8 +4,10 @@ use std::collections::{BTreeMap, HashSet};
 
 use serde::Serialize;
 
+use super::packed::{self, Field};
+use super::program::{line, shown_line};
 use super::text::{is_plain, plain};
-use super::{Input, Refusal, Way, address, names, packed, program};
+use super::{Input, Refusal, Way, address, names};
 
 const LONGEST_ANSWER: usize = 8_000;
 const LONGEST_HINT: usize = 300;
@@ -23,6 +25,14 @@ pub struct Setting {
     pub default: String,
     /// Empty if anything can be entered.
     pub choices: Vec<String>,
+}
+
+impl Setting {
+    /// Whether this can be an answer, once it is not empty.
+    pub fn takes(&self, answer: &str) -> bool {
+        let chosen = self.choices.is_empty() || self.choices.iter().any(|it| it == answer);
+        chosen && is_plain(answer) && answer.len() <= LONGEST_ANSWER
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -68,6 +78,8 @@ pub struct Filled {
     pub secret: String,
     /// Names of the headers in `secret`. Empty for a token alone.
     pub headers: Vec<String>,
+    /// What can be filled in anew later.
+    pub fields: Vec<Field>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -212,16 +224,13 @@ pub(super) fn asked(text: &Text) -> Vec<&str> {
 }
 
 /// With names in braces where something is not filled in yet.
-pub(super) fn shown(text: &Text, settings: &[Setting]) -> String {
+pub(super) fn shown(text: &Text, settings: &[Setting], answers: &Answers) -> String {
     let piece = |piece: &Piece| match piece {
         Piece::Fixed(text) => text.clone(),
-        Piece::Asked(id) => {
+        Piece::Asked(id) => answers.get(id).cloned().unwrap_or_else(|| {
             let setting = settings.iter().find(|setting| setting.id == *id);
-            format!(
-                "{{{}}}",
-                setting.map_or(id.as_str(), |setting| &setting.name)
-            )
-        }
+            format!("{{{}}}", setting.map_or(id.as_str(), |it| it.name.as_str()))
+        }),
     };
     text.iter().map(piece).collect()
 }
@@ -240,6 +249,8 @@ impl Way {
     /// the settings; what is empty counts as not answered.
     pub fn fill(&self, answers: &Answers) -> Result<Filled, Wrong> {
         let answers = checked(self.settings(), answers)?;
+        let odd = || Wrong::Invalid(String::new());
+        let fields = self.fields();
         match self {
             Way::Program {
                 parts, variables, ..
@@ -248,35 +259,90 @@ impl Way {
                     .iter()
                     .filter(|part| part.needs.iter().all(|id| answers.contains_key(id)))
                     .flat_map(|part| part.words.iter().filter_map(|word| filled(word, &answers)));
-                let line = program::line(&words.collect::<Vec<_>>());
-                let line = line.ok_or_else(|| Wrong::Invalid(String::new()))?;
-                let lines = variables
-                    .iter()
-                    .filter_map(|(name, text)| Some(format!("{name}={}", filled(text, &answers)?)));
                 Ok(Filled {
-                    place: Place::Line(line),
-                    secret: lines.collect::<Vec<_>>().join("\n"),
+                    place: Place::Line(line(&words.collect::<Vec<_>>()).ok_or_else(odd)?),
+                    secret: packed::lines(&pairs(variables, &answers)),
                     headers: Vec::new(),
+                    fields,
                 })
             }
             Way::Address {
                 address, headers, ..
             } => {
                 let url = filled(address, &answers).filter(|url| address::is_fine(url));
-                let url = url.ok_or_else(|| Wrong::Invalid(String::new()))?;
-                let headers: Vec<(String, String)> = headers
-                    .iter()
-                    .filter_map(|(name, text)| Some((name.clone(), filled(text, &answers)?)))
-                    .collect();
-                let (secret, headers) = packed::pack(&headers);
+                let (secret, headers) = packed::pack(&pairs(headers, &answers));
                 Ok(Filled {
-                    place: Place::Url(url),
+                    place: Place::Url(url.ok_or_else(odd)?),
                     secret,
                     headers,
+                    fields,
                 })
             }
         }
     }
+
+    /// The command or address with these answers. What is missing stands in
+    /// braces, or not at all if it is optional. `None` if it cannot be written
+    /// on one line.
+    pub fn preview(&self, answers: &Answers) -> Option<String> {
+        match self {
+            Way::Program {
+                parts, settings, ..
+            } => shown_line(parts, settings, answers),
+            Way::Address {
+                address, settings, ..
+            } => Some(shown(address, settings, answers)),
+        }
+    }
+
+    /// What the user can still change later: variables or headers.
+    fn fields(&self) -> Vec<Field> {
+        let texts = self.texts().iter();
+        texts.filter_map(|(name, text)| field(name, text)).collect()
+    }
+
+    /// Finds the answers again in what was kept, for a newer version of the
+    /// same entry. What does not fit any more is asked again.
+    pub fn recover(&self, kept: &[(String, String)]) -> Answers {
+        let found = self.texts().iter().filter_map(|(name, text)| {
+            let (_, value) = kept.iter().find(|(known, _)| known == name)?;
+            let Field { before, after, .. } = field(name, text)?;
+            let answer = value.strip_prefix(&before)?.strip_suffix(&after)?;
+            let id = asked(text).first().map(|id| (*id).to_owned())?;
+            let setting = self.settings().iter().find(|setting| setting.id == id)?;
+            setting.takes(answer).then(|| (id, answer.to_owned()))
+        });
+        found.collect()
+    }
+
+    fn texts(&self) -> &[(String, Text)] {
+        match self {
+            Way::Program { variables, .. } => variables,
+            Way::Address { headers, .. } => headers,
+        }
+    }
+}
+
+/// `None` where nothing is asked, or more than one thing.
+fn field(name: &str, text: &Text) -> Option<Field> {
+    let at = text
+        .iter()
+        .position(|piece| matches!(piece, Piece::Asked(_)))?;
+    if asked(text).len() > 1 {
+        return None;
+    }
+    let fixed = |pieces: &[Piece]| shown(&pieces.to_vec(), &[], &Answers::new());
+    Some(Field {
+        name: name.to_owned(),
+        before: fixed(&text[..at]),
+        after: fixed(&text[at + 1..]),
+    })
+}
+
+/// Only the ones with an answer.
+fn pairs(texts: &[(String, Text)], answers: &Answers) -> Vec<(String, String)> {
+    let pair = |(name, text): &(String, Text)| Some((name.clone(), filled(text, answers)?));
+    texts.iter().filter_map(pair).collect()
 }
 
 fn checked(settings: &[Setting], answers: &Answers) -> Result<Answers, Wrong> {
@@ -293,8 +359,7 @@ fn checked(settings: &[Setting], answers: &Answers) -> Result<Answers, Wrong> {
             }
             continue;
         }
-        let chosen = setting.choices.is_empty() || setting.choices.iter().any(|it| it == answer);
-        if !chosen || !is_plain(answer) || answer.len() > LONGEST_ANSWER {
+        if !setting.takes(answer) {
             return Err(Wrong::Invalid(setting.name.clone()));
         }
         fine.insert(setting.id.clone(), answer.to_owned());

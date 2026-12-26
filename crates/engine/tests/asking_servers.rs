@@ -25,6 +25,8 @@ fn server_change(reach: Reach) -> ServerChange {
         on: true,
         allowed: Vec::new(),
         secret: Some("SECRET_WORD=please".to_owned()),
+        fields: Default::default(),
+        projects: None,
     }
 }
 

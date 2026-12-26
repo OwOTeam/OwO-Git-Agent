@@ -201,3 +201,17 @@ fn takes_the_first_way_that_works() {
     let kinds: Vec<bool> = ways.iter().map(Way::is_program).collect();
     assert_eq!(kinds, [true, false]);
 }
+
+#[test]
+fn only_something_later_is_a_new_version() {
+    for (found, own, newer) in [
+        ("1.9.0", "1.8.0", true),
+        ("1.8.0", "1.8.0", false),
+        ("1.7.9", "1.8.0", false),
+        ("2.0.0-beta.1", "2.0.0", false),
+        ("2026-12-26", "2026-12-01", true),
+        ("2026-12-26", "2026-12-26", false),
+    ] {
+        assert_eq!(is_newer(found, own), newer, "{found} after {own}");
+    }
+}

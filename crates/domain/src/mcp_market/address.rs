@@ -2,7 +2,7 @@
 
 use std::net::IpAddr;
 
-use super::filling::{Form, Piece, Text, asked, shown};
+use super::filling::{Answers, Form, Piece, Text, asked, shown};
 use super::text::is_plain;
 use super::{Input, Refusal, Remote, Way, names};
 use crate::address::split;
@@ -38,7 +38,7 @@ pub(super) fn way(remote: &Remote) -> Result<Way, Refusal> {
     let (headers, fixed) = headers(&remote.headers, &mut form)?;
     let settings = form.done()?;
     Ok(Way::Address {
-        url: shown(&address, &settings),
+        url: shown(&address, &settings, &Answers::new()),
         settings,
         fixed,
         address,
@@ -62,7 +62,11 @@ fn headers(inputs: &[Input], form: &mut Form) -> Result<(Headers, Vec<String>), 
         }
         let text = form.text("header", input, &input.name);
         if asked(&text).is_empty() {
-            fixed.push(format!("{}: {}", input.name, shown(&text, &[])));
+            fixed.push(format!(
+                "{}: {}",
+                input.name,
+                shown(&text, &[], &Answers::new())
+            ));
         }
         headers.push((input.name.clone(), text));
     }

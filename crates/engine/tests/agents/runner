@@ -1,0 +1,12 @@
+#!/usr/bin/env python3
+"""Pretends to be npx, uvx or docker, by the name under which it is linked into
+a folder. It downloads nothing. It notes in the file `calls` how it was called
+and which variables it got, without their values, and then is the server `mcp`."""
+import json, os, sys
+
+name = os.path.basename(sys.argv[0])
+folder = os.path.dirname(os.path.abspath(sys.argv[0]))
+with open(os.path.join(folder, "calls"), "a") as calls:
+    print(json.dumps({"words": [name, *sys.argv[1:]], "names": sorted(os.environ)}), file=calls)
+server = os.path.join(os.path.dirname(os.path.realpath(__file__)), "mcp")
+os.execv(server, [server, "new"])

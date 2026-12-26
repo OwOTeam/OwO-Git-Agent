@@ -152,3 +152,72 @@ fn whatever_an_entry_says_only_three_programs_can_be_started() {
     }
     assert!(built > 500, "only {built} commands were built");
 }
+
+#[test]
+fn finds_the_old_answers_again_for_a_newer_version() {
+    let key = |value: Option<&str>| Input {
+        secret: true,
+        required: true,
+        value: value.map(str::to_owned),
+        ..input("KEY")
+    };
+    let zone = Input {
+        choices: vec!["eu".to_owned(), "us".to_owned()],
+        ..input("ZONE")
+    };
+    let mut package = npm();
+    package.variables = vec![key(Some("id-{key}")), zone, input("FRESH")];
+    let way = only_way(&entry(vec![package], Vec::new()));
+    let kept = [("KEY", "id-7"), ("ZONE", "mars"), ("GONE", "x")]
+        .map(|(name, value)| (name.to_owned(), value.to_owned()));
+    // A zone that is no longer offered is asked again.
+    let found = way.recover(&kept);
+    assert_eq!(found, answers(&[("variable.KEY", "7")]));
+    assert_eq!(way.fill(&found).unwrap().secret, "KEY=id-7");
+
+    let mut place = Argument {
+        hint: "folder".to_owned(),
+        ..Argument::default()
+    };
+    place.input.required = true;
+    let package = Package {
+        after: vec![place, flag("--zone", Some("{zone}"))],
+        ..npm()
+    };
+    let way = only_way(&entry(vec![package], Vec::new()));
+    let line = |given: &[(&str, &str)]| way.preview(&answers(given)).unwrap();
+    assert_eq!(line(&[]), "npx -y @example/demo-sql@2.4.1 {folder}");
+    let both = [("argument.folder", "/a b"), ("argument.zone", "eu")];
+    assert_eq!(
+        line(&both),
+        "npx -y @example/demo-sql@2.4.1 \"/a b\" --zone eu"
+    );
+}
+
+#[test]
+fn a_single_answer_can_be_changed_later() {
+    let mut package = npm();
+    package.variables = vec![input("A"), input("B")];
+    let way = only_way(&entry(vec![package], Vec::new()));
+    let kept = way.fill(&answers(&[("variable.A", "1")])).unwrap();
+    let change =
+        |given: &[(&str, &str)]| change_variables("A=1\nB=2", &kept.fields, &answers(given));
+    assert_eq!(change(&[("B", " 3 ")]).unwrap(), "A=1\nB=3");
+    assert_eq!(change(&[("A", "")]).unwrap(), "B=2");
+    assert!(change(&[("PATH", "x")]).is_err());
+    assert!(change(&[("A", "1\nPATH=x")]).is_err());
+
+    let mut service = remote("https://mcp.example.com/mcp");
+    service.headers = ["Authorization", "X-Region"].map(input).to_vec();
+    let way = only_way(&entry(Vec::new(), vec![service]));
+    let kept = way
+        .fill(&answers(&[("header.Authorization", "old")]))
+        .unwrap();
+    assert_eq!((kept.secret.as_str(), kept.headers.len()), ("old", 0));
+    let given = answers(&[("Authorization", "new"), ("X-Region", "eu")]);
+    let (secret, names) = change_headers("old", &[], &kept.fields, &given).unwrap();
+    assert_eq!(secret, "Authorization: Bearer new\nX-Region: eu");
+    let less = answers(&[("X-Region", "")]);
+    let (secret, names) = change_headers(&secret, &names, &kept.fields, &less).unwrap();
+    assert_eq!((secret.as_str(), names.len()), ("new", 0));
+}

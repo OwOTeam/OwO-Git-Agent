@@ -1,7 +1,7 @@
 //! A package to run on this computer. An entry only gives the name, the version
 //! and arguments: which program runs it, and how, is decided here.
 
-use super::filling::{Form, Part, Piece, Text, asked, shown};
+use super::filling::{Answers, Form, Part, Piece, Text, asked, shown};
 use super::text::is_plain;
 use super::{Argument, Input, Package, Refusal, Runner, Setting, Way, names};
 use crate::words;
@@ -44,7 +44,7 @@ pub(super) fn way(package: &Package) -> Result<Way, Refusal> {
         parts.extend(self::argument(argument, at, &mut form)?);
     }
     let settings = form.done()?;
-    let line = shown_line(&parts, &settings).ok_or(Refusal::Arguments)?;
+    let line = shown_line(&parts, &settings, &Answers::new()).ok_or(Refusal::Arguments)?;
     Ok(Way::Program {
         runner,
         line,
@@ -154,7 +154,7 @@ impl Variables {
     fn fixed(&self) -> Vec<String> {
         let fixed = self.all.iter().filter(|(_, text)| asked(text).is_empty());
         fixed
-            .map(|(name, text)| format!("{name}={}", shown(text, &[])))
+            .map(|(name, text)| format!("{name}={}", shown(text, &[], &Answers::new())))
             .collect()
     }
 }
@@ -255,14 +255,18 @@ fn argument(argument: &Argument, at: usize, form: &mut Form) -> Result<Option<Pa
 }
 
 /// The command as far as it is known. Optional parts come when they are filled in.
-fn shown_line(parts: &[Part], settings: &[Setting]) -> Option<String> {
-    let optional = |id: &String| {
-        !settings
-            .iter()
-            .any(|setting| setting.id == *id && setting.required)
+pub(super) fn shown_line(
+    parts: &[Part],
+    settings: &[Setting],
+    answers: &Answers,
+) -> Option<String> {
+    let sure = |id: &String| {
+        let needed = |setting: &Setting| setting.id == *id && setting.required;
+        answers.contains_key(id) || settings.iter().any(needed)
     };
-    let sure = parts.iter().filter(|part| !part.needs.iter().any(optional));
-    let words = sure.flat_map(|part| part.words.iter().map(|word| shown(word, settings)));
+    let known = parts.iter().filter(|part| part.needs.iter().all(sure));
+    let words = known.flat_map(|part| part.words.iter());
+    let words = words.map(|word| shown(word, settings, answers));
     line(&words.collect::<Vec<_>>())
 }
 

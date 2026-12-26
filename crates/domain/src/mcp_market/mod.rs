@@ -12,9 +12,11 @@ mod text;
 
 use serde::Serialize;
 
+use crate::packages::version::Version;
+
 pub use english::in_english;
-pub use filling::{Filled, Part, Piece, Place, Setting, Text, Wrong};
-pub use packed::{pack, unpack};
+pub use filling::{Answers, Filled, Part, Piece, Place, Setting, Text, Wrong};
+pub use packed::{Field, change_headers, change_variables, pack, unpack};
 pub use text::plain;
 
 /// More is not shown, and cannot be filled in either.
@@ -253,6 +255,15 @@ pub fn read(entry: &Entry) -> Option<MarketServer> {
         ways,
         refusal,
     })
+}
+
+/// Whether the directory now has something later than `own`. Versions that do
+/// not follow the usual form are later as soon as they are different.
+pub fn is_newer(found: &str, own: &str) -> bool {
+    match (Version::parse(found), Version::parse(own)) {
+        (Some(found), Some(own)) => found > own,
+        _ => found != own,
+    }
 }
 
 fn publisher(owner: &str) -> Publisher {

@@ -1,6 +1,7 @@
 //! Messages to a program this service starts: one line each.
 
 use std::collections::HashMap;
+use std::ffi::OsStr;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -21,7 +22,10 @@ pub struct Pipe {
 }
 
 impl Pipe {
-    pub fn start(words: &[String], variables: &[(String, String)]) -> Result<Self> {
+    /// `stranger` for a program that came from the directory. This does not lock
+    /// it in: it can still read the files of the user. But it does not get keys
+    /// that are only in the environment.
+    pub fn start(words: &[String], variables: &[(String, String)], stranger: bool) -> Result<Self> {
         let (name, rest) = words
             .split_first()
             .ok_or_else(|| EngineError::code("mcp_bad_address"))?;
@@ -29,6 +33,10 @@ impl Pipe {
         let folder = directories::BaseDirs::new().map(|folders| folders.home_dir().to_owned());
         let folder = folder.unwrap_or_else(|| PathBuf::from("."));
         let mut command = command(&locate(name, ""), &folder, &Pushing::Allowed);
+        if stranger {
+            command.env_clear();
+            command.envs(std::env::vars_os().filter(|(name, _)| is_needed(name)));
+        }
         command.args(rest);
         for (name, value) in variables {
             command.env(name, value);
@@ -67,6 +75,24 @@ impl Pipe {
         });
         Ok(Pipe { lines, waiting })
     }
+}
+
+/// What programs need to find their files, their language, a proxy and, for
+/// Docker, the service behind it.
+fn is_needed(name: &OsStr) -> bool {
+    #[rustfmt::skip]
+    const NEEDED: [&str; 39] = [
+        "PATH", "HOME", "USER", "LOGNAME", "SHELL", "LANG", "LANGUAGE", "TZ", "TMPDIR", "TEMP", "TMP",
+        "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "SSL_CERT_FILE", "SSL_CERT_DIR",
+        "NODE_EXTRA_CA_CERTS", "XDG_RUNTIME_DIR", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME",
+        "DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_CONFIG",
+        // Windows
+        "PATHEXT", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "USERPROFILE", "USERNAME", "HOMEDRIVE",
+        "HOMEPATH", "APPDATA", "LOCALAPPDATA", "PROGRAMDATA", "PROGRAMFILES", "PROCESSOR_ARCHITECTURE",
+    ];
+    // Proxies are often written small, and Windows does not care.
+    let name = name.to_string_lossy().to_ascii_uppercase();
+    NEEDED.contains(&name.as_str()) || name.starts_with("LC_")
 }
 
 /// Gives an answer to whoever waits for it. Older servers also ask something

@@ -2,6 +2,8 @@
 #![allow(dead_code, clippy::unwrap_used)]
 
 pub mod asking;
+#[cfg(unix)]
+pub mod directory;
 pub mod follow;
 #[cfg(unix)]
 pub mod guarded;

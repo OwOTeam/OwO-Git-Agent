@@ -7,6 +7,7 @@
 
 mod kept;
 mod local;
+mod market;
 mod packages;
 mod project;
 mod rules;
@@ -68,6 +69,7 @@ pub fn all() -> impl Iterator<Item = &'static Code> {
         local::CODES,
         project::CODES,
         kept::CODES,
+        market::CODES,
         rules::CODES,
         packages::CODES,
         service::CODES,

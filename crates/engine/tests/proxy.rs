@@ -6,7 +6,7 @@ mod common;
 use common::TestRepo;
 use common::asking::fixture;
 use common::server::FakeServer;
-use owo_git_engine::mcp::{Client, Way};
+use owo_git_engine::mcp::{Client, START, Way};
 
 const INSIDE: &str = "OWO_TEST_BEHIND_A_PROXY";
 
@@ -44,8 +44,8 @@ async fn ask_everybody() {
     let server = FakeServer::start(500, "text/plain", String::new()).await;
     let way = Way::Address {
         url: server.url.clone(),
-        token: None,
+        headers: Vec::new(),
     };
-    let _ = Client::connect(&way).await;
+    let _ = Client::connect(&way, START).await;
     assert!(!server.requests.lock().unwrap().is_empty(), "MCP");
 }
