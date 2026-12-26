@@ -38,6 +38,8 @@ MD5 由 `md-5`（MIT 或 Apache-2.0，RustCrypto）计算，GitHub 返回的 REA
 
 磁盘的大小由 `fs4`（MIT 或 Apache-2.0）查询。
 
+pnpm 和 Yarn 的锁文件、Dart 的清单由 `saphyr-parser`（MIT 或 Apache-2.0）拆开，只用它找值的那一半。
+
 各家平台密钥的格式参考 [gitleaks](https://github.com/gitleaks/gitleaks) 的规则（MIT，Copyright (c) 2019 Zachary Rice，条款同上），写在 `crates/domain/src/secrets/known.rs`。“不是密钥”的标记由 `hmac` 和 `sha2`（MIT 或 Apache-2.0，RustCrypto）计算。
 
 新版本的签名由 `minisign-verify`（MIT，Copyright (c) Frank Denis，条款同上）检查。

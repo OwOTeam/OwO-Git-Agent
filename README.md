@@ -193,6 +193,7 @@ powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
   | Go | `go.mod`，`go.work`；旧写法再看 `go.sum` |
   | Dart 和 Flutter | `pubspec.yaml`，`pubspec.lock` |
 
+- 一个文件夹里有几种锁文件时，用 `package.json` 里 `packageManager` 写的那种；没有写，就说明用了哪一个、哪些没用上。
 - 文件里没有写的就写“未知”。例如只有 npm 的锁文件写了许可。哪份文件读不懂、在第几行也会写明，不影响别的。
 - 只读项目里的文件：不联网，不运行任何包管理器，也不改任何东西。现在还不能查新版本和漏洞。
 
