@@ -84,7 +84,7 @@ impl Fixture {
 
     /// As the page does it, with the file that the user has seen.
     async fn write(&self, wish: &TaskWish) -> Result<WrittenTasks, EngineError> {
-        let seen = Some(self.plan(wish).await.seen);
+        let seen = Some(self.workspace.plan_tasks(&self.id, wish).await?.seen);
         let wish = TaskWish {
             seen,
             ..wish.clone()
