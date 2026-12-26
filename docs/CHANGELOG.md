@@ -80,6 +80,7 @@
 - 在 Linux 上开发和日常使用。Windows 11 上实际试过安装、打开、签名密钥和任务栏，其他功能只有自动测试；macOS 上只有自动测试装过、启动过。两个系统上都没有系统认可的签名。
 - Claude、OpenAI、DeepSeek 等云端模型只用模拟的服务器测试过，ChatGPT 用真实账号登录成功过，还没有核对过提问和额度；“问 AI”用本地模型实际试过。Claude Code 还没有用真实账号跑过完整的任务。
 - 新建、合并和发布等会改动 GitHub 的操作，只用模拟的 GitHub 测试过。
+- 智能体的 Git 命令还有两处管不全：你关掉预演后，个别没法试跑的命令会直接执行；切换到某些旧分支时，子模块里没提交的内容可能被换掉。
 - 完整的限制见[设计文档](https://github.com/OwOTeam/OwO-Git-Agent/blob/main/docs/DESIGN.md)第 9 节。
 
 ### English summary
@@ -95,4 +96,4 @@ First public release. OwO! Git Agent is a Git client that runs on your own compu
 - **AI is optional**: Claude, OpenAI, DeepSeek or local models. Claude Code and Codex can work on tasks, and nothing is pushed without you.
 - Your data stays on your computer. Only if you choose a cloud model does it get what the question needs. No tracking. The source code is public; the Community edition is for personal study and research, not for commercial use.
 
-Used every day on Linux. On Windows 11, a person has tried installing, opening, signing keys and the taskbar; everything else there, and all of macOS, is only covered by automatic tests. The program is not signed for these systems, so they warn you at the first start.
+Used every day on Linux. On Windows 11, a person has tried installing, opening, signing keys and the taskbar; everything else there, and all of macOS, is only covered by automatic tests. The program is not signed for these systems, so they warn you at the first start. If you switch previews off, a few Git commands of agents that cannot be rehearsed run without a question, and switching to some old branches can replace uncommitted work inside of a submodule.
