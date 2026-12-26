@@ -1,13 +1,14 @@
-import { Check, CircleDashed, FolderSearch, Import } from 'lucide-react';
+import { Check, CircleDashed, FolderSearch, Import, MapPin } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { InterfaceId, Language, Project, Theme } from '../../api/types';
-import { LANGUAGES, useI18n } from '../../i18n';
+import type { Project } from '../../api/types';
+import { useI18n } from '../../i18n';
 import { PAGES, useGuide, useReadiness, type CheckState } from '../../logic/guide';
 import { useAddProjects } from '../../logic/projects';
 import { useShell, type SettingsSection } from '../../logic/shell';
 import { useKit } from '../../parts/kit';
 import { FolderField } from '../FolderField';
 import { Found } from '../Found';
+import { Film } from './film/Film';
 import { Tour } from './Tour';
 import './guide.css';
 
@@ -17,20 +18,22 @@ interface Props {
   onAdded: (projects: Project[]) => void;
 }
 
-/** The first start: how it looks, which projects, where things are, what is left. */
+/** The first start: a film about what one can do, which projects, what is left, and where things are if somebody asks. */
 export function Guide({ projects, sublimeMerge, onAdded }: Props) {
-  const { page, go, finish } = useGuide();
+  const { page, leaveTour, finish } = useGuide();
   switch (page) {
     case null:
       return null;
     case 'welcome':
-      return <Welcome />;
+    case 'film':
+    case 'more':
+      return <Film hasProjects={projects.length > 0} />;
     case 'projects':
       return <Projects projects={projects} sublimeMerge={sublimeMerge} onAdded={onAdded} />;
     case 'tour':
-      return <Tour onDone={() => go('ready')} onSkip={() => go('ready')} />;
+      return <Tour onLeave={leaveTour} />;
     case 'ready':
-      return <Ready onFinish={finish} />;
+      return <Ready hasProjects={projects.length > 0} onFinish={finish} />;
   }
 }
 
@@ -75,64 +78,15 @@ function Page({
   );
 }
 
-const INTERFACES: InterfaceId[] = ['glass', 'classic'];
-const THEMES: Theme[] = ['system', 'light', 'dark'];
-
-function Welcome() {
-  const { t, language } = useI18n();
-  const { settings, saveSettings } = useShell();
-  const { go } = useGuide();
-  const { Choice, Views, names } = useKit();
-  return (
-    <Page title={t('guide.welcome')} next={t('common.next')} onNext={() => go('projects')}>
-      <div className="guide-hello">
-        <img src="/icon.svg" alt="" width={72} height={72} />
-        <p>{t('guide.welcome_text')}</p>
-      </div>
-      <Choice label={t('settings.language')}>
-        <select
-          className={names.input}
-          value={settings.language ?? language}
-          aria-label={t('settings.language')}
-          onChange={(event) => void saveSettings({ language: event.target.value as Language })}
-        >
-          {LANGUAGES.map(({ id, name }) => (
-            <option key={id} value={id} lang={id}>
-              {name}
-            </option>
-          ))}
-        </select>
-      </Choice>
-      <Choice label={t('settings.theme')}>
-        <Views
-          label={t('settings.theme')}
-          value={settings.theme}
-          options={THEMES.map((id) => ({ id, label: t(`settings.theme_${id}`) }))}
-          onChange={(id) => void saveSettings({ theme: id as Theme })}
-        />
-      </Choice>
-      <Choice label={t('settings.interface')} hint={t('guide.interface_hint')}>
-        <Views
-          label={t('settings.interface')}
-          value={settings.interface}
-          options={INTERFACES.map((id) => ({ id, label: t(`settings.interface_${id}`) }))}
-          onChange={(id) => void saveSettings({ interface: id as InterfaceId })}
-        />
-      </Choice>
-    </Page>
-  );
-}
-
 function Projects({ projects, sublimeMerge, onAdded }: Props) {
   const { t } = useI18n();
-  const { go } = useGuide();
+  const { go, stopped } = useGuide();
   const { Button, Card, Field, names } = useKit();
   const add = useAddProjects(onAdded);
-  // Without a project there is nothing to show around.
-  const next = () => go(projects.length ? 'tour' : 'ready');
   return (
-    <Page title={t('guide.projects')} next={t('common.next')} quietNext={add.fresh > 0} onNext={next}>
+    <Page title={t('guide.projects')} next={t('common.next')} quietNext={add.fresh > 0} onNext={() => go('ready')}>
       <p>{projects.length ? t('guide.projects_have', { count: projects.length }) : t('guide.projects_text')}</p>
+      {stopped && <p className={names.muted}>{t('film.stopped', { chapter: t(`film.${stopped}`) })}</p>}
       {sublimeMerge && (
         <div className={names.row}>
           <Button icon={Import} busy={add.busy === 'sublime'} onClick={() => void add.importSublime()}>
@@ -182,10 +136,11 @@ function Projects({ projects, sublimeMerge, onAdded }: Props) {
   );
 }
 
-function Ready({ onFinish }: { onFinish: () => void }) {
+function Ready({ hasProjects, onFinish }: { hasProjects: boolean; onFinish: () => void }) {
   const { t } = useI18n();
   const { openSettings, settings, saveSettings } = useShell();
-  const { names } = useKit();
+  const { Button, names } = useKit();
+  const { showAround } = useGuide();
   const state = useReadiness();
   const setUp = (section: SettingsSection) => () => {
     onFinish();
@@ -195,6 +150,18 @@ function Ready({ onFinish }: { onFinish: () => void }) {
     <Page title={t('guide.ready')} next={t('guide.start')} onNext={onFinish}>
       <p>{t('guide.ready_text')}</p>
       <ul className="guide-checks">
+        {/* Without a project there is nothing to show around. */}
+        {hasProjects && (
+          <li>
+            <span className="guide-checks__text">
+              <strong>{t('guide.tour')}</strong>
+              <span className={names.muted}>{t('guide.around_text')}</span>
+            </span>
+            <Button icon={MapPin} onClick={() => showAround()}>
+              {t('guide.around')}
+            </Button>
+          </li>
+        )}
         <Item state={state.name} title={t('guide.name')} text={state.person || t('guide.name_text')} />
         <Item
           state={state.signing}

@@ -38,6 +38,10 @@ const visible = (name: string) =>
     (element) => element.checkVisibility({ visibilityProperty: true }) && element.getBoundingClientRect().width > 0,
   );
 
+/** The view that is open, by its place in the window. */
+const openView = () =>
+  document.querySelector<HTMLElement>('[data-tour*="view-"][aria-selected=true]')?.dataset.tour ?? null;
+
 const GAP = 12;
 const ROOM = 6;
 
@@ -45,12 +49,13 @@ const ROOM = 6;
  * Leads through the real window: a light on the place, and a card beside it.
  * It covers everything, so nothing below can be clicked and nothing changes.
  */
-export function Tour({ onDone, onSkip }: { onDone: () => void; onSkip: () => void }) {
+export function Tour({ onLeave }: { onLeave: () => void }) {
   const { t } = useI18n();
   const { Button, names } = useKit();
   // What is not on the screen, such as the sidebar on a phone, is left out.
   const [stops] = useState(() => STOPS.filter((stop) => visible(stop.target)));
   const [at, setAt] = useState(0);
+  const [before] = useState(() => openView() ?? 'view-changes');
   const [light, setLight] = useState<DOMRect | null>(null);
   const [place, setPlace] = useState({ left: GAP, top: GAP });
   const dialog = useRef<HTMLDialogElement>(null);
@@ -58,6 +63,11 @@ export function Tour({ onDone, onSkip }: { onDone: () => void; onSkip: () => voi
   const next = useRef<HTMLDivElement>(null);
   const stop = stops[at];
   const last = at === stops.length - 1;
+  /** Whoever was shown around finds what was open before, and not the last view that was lit up. */
+  const leave = () => {
+    if (before !== openView()) visible(before)?.click();
+    onLeave();
+  };
 
   useEffect(() => {
     dialog.current!.showModal();
@@ -65,7 +75,7 @@ export function Tour({ onDone, onSkip }: { onDone: () => void; onSkip: () => voi
   }, []);
   useEffect(() => {
     if (!stop) {
-      onDone();
+      leave();
       return;
     }
     if (stop.view) {
@@ -108,7 +118,7 @@ export function Tour({ onDone, onSkip }: { onDone: () => void; onSkip: () => voi
       aria-label={t('guide.tour')}
       onCancel={(event) => {
         event.preventDefault();
-        onSkip();
+        leave();
       }}
       onKeyDown={(event) => {
         if (event.key === 'ArrowRight' && !last) setAt(at + 1);
@@ -131,11 +141,11 @@ export function Tour({ onDone, onSkip }: { onDone: () => void; onSkip: () => voi
         <p>{t(`tour.${stop.id}_text`)}</p>
         <div ref={next} className="tour__foot">
           <span className={names.muted}>{t('guide.place', { at: at + 1, of: stops.length })}</span>
-          <Button kind="quiet" onClick={onSkip}>
+          <Button kind="quiet" onClick={leave}>
             {t('guide.skip_tour')}
           </Button>
           {at > 0 && <Button onClick={() => setAt(at - 1)}>{t('common.back')}</Button>}
-          <Button kind="primary" onClick={() => (last ? onDone() : setAt(at + 1))}>
+          <Button kind="primary" onClick={() => (last ? leave() : setAt(at + 1))}>
             {t(last ? 'guide.finish_tour' : 'common.next')}
           </Button>
         </div>

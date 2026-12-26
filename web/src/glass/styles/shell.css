@@ -83,3 +83,6 @@
 
 /* 桌面窗口顶部的一条：和页面同色，标题居中、安静。没有图标，它在任务栏里 */
 .winbar{justify-content:center;padding-inline:max(calc(env(titlebar-area-x,0px) + 12px),calc(100vw - env(titlebar-area-x,0px) - env(titlebar-area-width,100vw) + 12px));background:var(--bg);color:var(--muted);font-weight:500} .winbar>img{display:none}
+
+/* 引导的短片占满窗口，用整页最底下那一层环境光；画面是一块安静的灰底 */
+.film{background:linear-gradient(color-mix(in srgb,var(--bg) var(--sheer),transparent) 0 0),var(--ambient)} .film-scene{background:var(--group)}

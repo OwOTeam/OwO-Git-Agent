@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import type { InterfaceId, Language, Motion, Theme } from '../../api/types';
 import { LANGUAGES, useI18n } from '../../i18n';
-import { useGuide } from '../../logic/guide';
 import { useQuit } from '../../logic/models';
 import { SECTIONS, useShell } from '../../logic/shell';
 import { onTabKeys } from '../../lib/tabKeys';
@@ -12,6 +11,7 @@ import { TalkSourceSettings } from '../../features/board/TalkSources';
 import { DesktopSettings } from '../../features/DesktopSettings';
 import { LeakSettings } from '../../features/leaks/LeakSettings';
 import { Folders } from '../../features/Folders';
+import { GuideSettings } from '../../features/guide/GuideSettings';
 import { QueueSettings } from '../../features/queue/QueueSettings';
 import { TakeoverSetting } from '../../features/takeover/Entries';
 import { SkillsSettings } from '../../features/SkillsSettings';
@@ -74,8 +74,7 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
 
 function General() {
   const { t, language } = useI18n();
-  const { settings, saveSettings, openSettings } = useShell();
-  const guide = useGuide();
+  const { settings, saveSettings } = useShell();
   const quit = useQuit();
   const languages = LANGUAGES.map((item) => (
     <option key={item.id} value={item.id} lang={item.id}>
@@ -181,17 +180,8 @@ function General() {
       <LeakSettings />
       <QueueSettings />
       <UpdateSettings />
+      <GuideSettings />
       <div className="card">
-        <Row label={t('settings.guide')} hint={t('settings.guide_hint')}>
-          <Btn
-            onClick={() => {
-              openSettings(null);
-              guide.go('welcome');
-            }}
-          >
-            {t('settings.guide_open')}
-          </Btn>
-        </Row>
         <TakeoverSetting />
         <Folders />
         <Row label={t('settings.service')} hint={t('settings.quit_hint')}>

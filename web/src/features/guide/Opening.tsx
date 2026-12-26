@@ -1,9 +1,11 @@
-import { PartyPopper } from 'lucide-react';
-import type { ComponentProps, ReactNode } from 'react';
+import { PartyPopper, Play } from 'lucide-react';
+import { useEffect, type ComponentProps, type ReactNode } from 'react';
 import { useI18n } from '../../i18n';
 import { SHOWN_NAME } from '../../lib/version';
 import { DEVELOPER, REPOSITORY } from '../../logic/about';
+import { useNewGuide } from '../../logic/guide';
 import { useEdition, useFreePage, useWhatIsNew } from '../../logic/opening';
+import { useShell } from '../../logic/shell';
 import { useUpdate } from '../../logic/update';
 import { useKit } from '../../parts/kit';
 import { OutLink } from '../../parts/OutLink';
@@ -25,9 +27,23 @@ export function Opening({ children, ...guide }: Props) {
   return (
     <>
       <Guide {...guide} />
+      <NewGuide />
       {children}
     </>
   );
+}
+
+/** One quiet message for whoever knows the program already. New users see the guide itself. */
+function NewGuide() {
+  const { t } = useI18n();
+  const { notify } = useShell();
+  const { isNew, tell, look } = useNewGuide();
+  useEffect(() => {
+    if (!isNew) return;
+    tell();
+    notify({ tone: 'info', title: t('guide.new'), action: { label: t('guide.new_look'), run: look } });
+  }, []);
+  return null;
 }
 
 /** Read aloud together with the title. */
@@ -68,16 +84,35 @@ function Updated({ version, onClose }: { version: string; onClose: () => void })
   const { t } = useI18n();
   const { Button, Loading, Window, names } = useKit();
   const { notes, loading } = useWhatIsNew(version);
+  const { isNew, tell, look } = useNewGuide();
+  // It is said here, so no message about it follows.
+  const close = () => {
+    tell();
+    onClose();
+  };
   return (
     <Window
       title={t('update.done_title')}
       wide={notes !== ''}
       stays
-      onClose={onClose}
+      onClose={close}
       footer={
-        <Button kind="primary" onClick={onClose} first>
-          {t('update.done_close')}
-        </Button>
+        <>
+          {isNew && (
+            <Button
+              icon={Play}
+              onClick={() => {
+                onClose();
+                look();
+              }}
+            >
+              {t('guide.new_button')}
+            </Button>
+          )}
+          <Button kind="primary" onClick={close} first>
+            {t('update.done_close')}
+          </Button>
+        </>
       }
     >
       <div className={names.stack}>

@@ -112,3 +112,7 @@ button.group:hover { color: var(--color-text-primary); }
 
 /* The strip along the top of the desktop window */
 .winbar { border-bottom: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text-primary); }
+
+/* The film of the guide fills the window like the page behind it. */
+.film { background: var(--color-background); }
+.film-scene { background: var(--color-surface); }

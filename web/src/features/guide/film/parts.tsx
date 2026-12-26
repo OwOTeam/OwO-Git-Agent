@@ -1,0 +1,162 @@
+import { FolderGit2, GitBranch, MousePointer2, type LucideIcon } from 'lucide-react';
+import { Component, createRef, useLayoutEffect, useRef, type ReactNode } from 'react';
+import type { HistoryPicture, TouchedFile } from '../../../api/taskTypes';
+import { useI18n } from '../../../i18n';
+import type { Step } from '../../../lib/film';
+import { places, play, type Places } from '../../../lib/flip';
+import type { Tab } from '../../../logic/project';
+import { useKit } from '../../../parts/kit';
+import '../../rehearsal/rehearsal.css';
+import { PROJECT } from './sample';
+
+export interface SceneProps {
+  /** Both count from 0. */
+  step: number;
+  beat: number;
+  /** Nothing moves: show what was and what is. */
+  still: boolean;
+}
+
+type Dot = HistoryPicture['dots'][number];
+export const dot = (id: string, subject: string, ...parents: string[]): Dot => ({ id, subject, parents, from: null });
+
+/** `{ main: 'a2', 'origin/main': 'a1' }` as Git would write it. */
+export function picture(branch: string, dots: Dot[], names: Record<string, string>, staged: TouchedFile[] = []): HistoryPicture {
+  return {
+    dots,
+    branch,
+    head: names[branch] ?? null,
+    pointers: Object.entries(names).map(([name, commit]) => ({
+      name: `refs/${name.startsWith('origin/') ? 'remotes' : 'heads'}/${name}`,
+      commit,
+    })),
+    staged,
+    unstaged: [],
+    staged_total: staged.length,
+    unstaged_total: 0,
+  };
+}
+
+interface MovingProps {
+  moment: string;
+  className?: string;
+  children: ReactNode;
+}
+
+/**
+ * Everything with a `data-key` moves from where it was to where it is, whenever
+ * `moment` changes. It is the movement of the rehearsals, `lib/flip.ts`. A
+ * class, because only those see the page just before it changes.
+ */
+export class Moving extends Component<MovingProps> {
+  box = createRef<HTMLDivElement>();
+  stop = () => {};
+
+  override getSnapshotBeforeUpdate(last: MovingProps): Places | null {
+    if (last.moment === this.props.moment) return null;
+    this.stop();
+    return places(this.box.current!);
+  }
+
+  override componentDidUpdate(_: MovingProps, __: unknown, before: Places | null) {
+    if (before) this.stop = play(this.box.current!, before);
+  }
+
+  override componentWillUnmount() {
+    this.stop();
+  }
+
+  override render() {
+    return (
+      <div ref={this.box} className={`film-moving ${this.props.className ?? ''}`}>
+        {this.props.children}
+      </div>
+    );
+  }
+}
+
+const VIEWS: readonly Tab[] = ['changes', 'history', 'branches'];
+
+/** A small window of the program with an invented project. */
+export function Frame({ view, branch = 'main', tools, children }: { view: Tab; branch?: string; tools?: ReactNode; children: ReactNode }) {
+  const { t } = useI18n();
+  const { Views, names } = useKit();
+  // Conflicts come first, as in the program. The rest would only take room.
+  const views = VIEWS.includes(view) ? VIEWS : view === 'conflicts' ? [view, ...VIEWS] : [...VIEWS, view];
+  return (
+    <div className="film-window">
+      <header>
+        <FolderGit2 size={20} aria-hidden />
+        <div className="film-window__name">
+          <strong>{PROJECT}</strong>
+          <span className={names.muted}>
+            <GitBranch size={13} aria-hidden /> {branch}
+          </span>
+        </div>
+        <div className="film-window__views">
+          <Views label="" value={view} options={views.map((id) => ({ id, label: t(`tab.${id}`) }))} onChange={() => {}} />
+        </div>
+        <div className="film-window__tools">{tools}</div>
+      </header>
+      <div className="film-window__body">{children}</div>
+    </div>
+  );
+}
+
+/** A message at the edge, as after every action. */
+export function Told({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) {
+  return (
+    <p className="film-told">
+      <Icon size={16} aria-hidden /> <span>{children}</span>
+    </p>
+  );
+}
+
+/** Shows where to click. It is a picture: what it presses is `inert`. */
+export function Pointer({ beats, beat, round }: { beats: Step; beat: number; round: string }) {
+  const arrow = useRef<HTMLSpanElement>(null);
+  const at = useRef<{ x: number; y: number } | null>(null);
+  const point = beats[beat]?.point;
+  const isWanted = beats.some(({ point }) => point);
+  useLayoutEffect(() => {
+    at.current = null;
+  }, [round]);
+  useLayoutEffect(() => {
+    const element = arrow.current;
+    const box = element?.parentElement;
+    if (!element || !box) return;
+    const target = point && box.querySelector<HTMLElement>(`[data-at="${point}"], [data-key="${point}"]`);
+    if (!target) return;
+    const frame = box.getBoundingClientRect();
+    const { left, top, width, height } = target.getBoundingClientRect();
+    const to = { x: left - frame.left + Math.min(width * 0.6, 90), y: top - frame.top + height * 0.6 };
+    const from = at.current ?? { x: to.x + 90, y: to.y + 70 };
+    const put = ({ x, y }: { x: number; y: number }) => `translate(${x}px, ${y}px)`;
+    const time = beats[beat]!.ms;
+    element.animate(
+      [
+        { transform: put(from), opacity: at.current ? 1 : 0, easing: 'cubic-bezier(.3, 0, .1, 1)' },
+        { transform: put(to), opacity: 1, offset: 0.65 },
+        { transform: `${put(to)} scale(.82)`, opacity: 1, offset: 0.82 },
+        { transform: put(to), opacity: 1 },
+      ],
+      { duration: time, fill: 'forwards' },
+    );
+    const pressed = { filter: 'brightness(.86)', offset: 0.86 };
+    target.animate([{ filter: 'none' }, { filter: 'none', offset: 0.78 }, pressed, { filter: 'none' }], { duration: time });
+    at.current = to;
+  }, [point, beat, round]);
+  useLayoutEffect(() => {
+    // It leaves when there is nothing more to click in this step.
+    const element = arrow.current;
+    if (!element || !at.current || beats.slice(beat).some(({ point }) => point)) return;
+    const transform = `translate(${at.current.x}px, ${at.current.y}px)`;
+    element.animate([{ opacity: 1, transform }, { opacity: 0, transform }], { duration: 400, delay: 500, fill: 'both' });
+  }, [beat]);
+  if (!isWanted) return null;
+  return (
+    <span ref={arrow} className="film-pointer" aria-hidden>
+      <MousePointer2 size={26} />
+    </span>
+  );
+}

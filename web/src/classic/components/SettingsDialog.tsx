@@ -1,8 +1,7 @@
-import { Compass, Power } from 'lucide-react';
+import { Power } from 'lucide-react';
 import type { InterfaceId, Language, Theme } from '../../api/types';
 import { LANGUAGES, useI18n } from '../../i18n';
 import { onTabKeys } from '../../lib/tabKeys';
-import { useGuide } from '../../logic/guide';
 import { useQuit } from '../../logic/models';
 import { SECTIONS, useShell, type SettingsSection } from '../../logic/shell';
 import { About } from '../../features/about/About';
@@ -12,6 +11,7 @@ import { TalkSourceSettings } from '../../features/board/TalkSources';
 import { DesktopSettings } from '../../features/DesktopSettings';
 import { LeakSettings } from '../../features/leaks/LeakSettings';
 import { Folders } from '../../features/Folders';
+import { GuideSettings } from '../../features/guide/GuideSettings';
 import { QueueSettings } from '../../features/queue/QueueSettings';
 import { TakeoverSetting } from '../../features/takeover/Entries';
 import { SkillsSettings } from '../../features/SkillsSettings';
@@ -60,8 +60,7 @@ export function SettingsDialog({ section, onSection, onClose }: Props) {
 
 function General() {
   const { t, language } = useI18n();
-  const { settings, saveSettings, openSettings } = useShell();
-  const guide = useGuide();
+  const { settings, saveSettings } = useShell();
   const quit = useQuit();
   const languages = LANGUAGES.map((item) => (
     <option key={item.id} value={item.id} lang={item.id}>
@@ -157,18 +156,7 @@ function General() {
       <UpdateSettings />
       <TakeoverSetting />
       <Folders />
-      <div className="callout">
-        <p>{t('settings.guide_hint')}</p>
-        <Button
-          icon={Compass}
-          onClick={() => {
-            openSettings(null);
-            guide.go('welcome');
-          }}
-        >
-          {t('settings.guide_open')}
-        </Button>
-      </div>
+      <GuideSettings />
       <div className="callout">
         <p>{t('settings.quit_hint')}</p>
         <Button icon={Power} onClick={quit}>

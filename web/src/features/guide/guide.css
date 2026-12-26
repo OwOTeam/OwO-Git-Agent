@@ -1,8 +1,5 @@
 /* The guide. Both interfaces bring the window, the buttons and the colours. */
 .guide-place { margin-inline-end: auto; align-self: center; }
-.guide-hello { display: flex; gap: 16px; align-items: center; }
-.guide-hello > img { flex: none; }
-.guide-hello > p { margin: 0; }
 .opening-done { display: flex; gap: 12px; align-items: center; margin: 0; font-size: var(--p-title); }
 .opening-done > svg { flex: none; width: 32px; height: 32px; color: var(--p-accent); }
 .guide-scan { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--p-gap); align-items: start; }
@@ -25,3 +22,7 @@ html[data-desktop] .tour { height: auto; clip-path: inset(0); }
 @media (max-width: 480px) { .guide-scan { grid-template-columns: minmax(0, 1fr); } .guide-scan > button { margin-top: 0; justify-self: start; } }
 @media (forced-colors: active) { .tour__light { outline: 3px solid Highlight; } .tour__card { border: 1px solid; } }
 [data-motion='off'] .tour__light { transition: none; }
+.guide-again { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.guide-again p { margin: 0; }
+.guide-again > [role='group'] { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.guide-again__name { font-size: var(--p-small); font-weight: 600; }

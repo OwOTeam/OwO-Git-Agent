@@ -59,7 +59,7 @@ function Rows({ files, selected, onSelect, actions, menu, label }: FilesProps) {
       {files.map((file) => {
         const cut = file.path.lastIndexOf('/') + 1;
         return (
-          <li key={file.path} onContextMenu={menu && ((event) => open(event, file.path, menu(file)))}>
+          <li key={file.path} data-key={`row ${file.path}`} onContextMenu={menu && ((event) => open(event, file.path, menu(file)))}>
             <button
               type="button"
               className="pickrow"

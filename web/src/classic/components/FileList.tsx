@@ -48,6 +48,7 @@ function Rows({ files, selected, onSelect, actions, menu, label }: Props) {
         return (
           <li
             key={file.path}
+            data-key={`row ${file.path}`}
             className={file.path === selected ? 'files__current' : ''}
             onContextMenu={menu && ((event) => open(event, file.path, menu(file)))}
           >

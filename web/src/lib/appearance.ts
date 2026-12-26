@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react';
 import type { Motion, Theme } from '../api/types';
 
 // `public/theme-init.js` uses the same keys before the first paint.
@@ -12,6 +13,7 @@ const solid = matchMedia('(prefers-reduced-transparency: reduce)');
 let theme: Theme = 'system';
 let motion: Motion = 'system';
 let slow = false;
+const listeners = new Set<() => void>();
 
 /**
  * Writes the result to `data-theme`, `data-motion` and `data-glass`. Styles
@@ -22,6 +24,7 @@ function show() {
   root.dataset.motion = motion === 'off' || (motion === 'system' && still.matches) ? 'off' : 'on';
   const flat = motion === 'off' || solid.matches || (slow && motion !== 'on');
   root.dataset.glass = flat ? 'off' : 'on';
+  for (const listener of listeners) listener();
 }
 
 // The desktop can switch between day and night while the window is open.
@@ -49,3 +52,11 @@ export function giveUpGlass() {
 }
 
 export const isMoving = () => root.dataset.motion === 'on';
+
+const listen = (listener: () => void) => {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+};
+
+/** The same for what is drawn anew when motion is switched on or off meanwhile. */
+export const useMotionIsOn = () => useSyncExternalStore(listen, isMoving);
