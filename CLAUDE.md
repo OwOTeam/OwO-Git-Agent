@@ -39,7 +39,7 @@ crates/domain   纯规则：解析 Git 输出、冲突块、建议、提示词�
 crates/engine   运行 git、读写文件、连接模型；agents/ 启动 Claude Code 和 Codex；queue/ 让重的命令排队；workspace/ 是用例层
 crates/app      HTTP、命令行、日志、安装、内嵌界面。处理函数只做翻译，不写规则
 web/src/logic   两套界面共用的全部行为
-web/src/features 两套界面共用的面板：签名、标签、skills、图标、文件预览、就地编辑、文件树、忽略规则、代码编辑器、wiki、GitHub、右键菜单、提交详情、工具窗口、排队、工位、终端、贡献者、占用空间、依赖包、外部的智能体、接管文件夹、工作目录、子模块、AI 对话、AI 用量、额度预测、AI 服务、MCP 服务器和市场、任务、引导；通过 parts/kit.tsx 的 Kit 使用各界面的控件
+web/src/features 两套界面共用的面板：签名、标签、skills、图标、文件预览、就地编辑、文件树、忽略规则、代码编辑器、wiki、GitHub、右键菜单、提交详情、工具窗口、排队、工位、终端、贡献者、占用空间、依赖包、外部的智能体、接管文件夹、工作目录、子模块、AI 对话、AI 用量、额度预测、AI 服务、MCP 服务器和市场、任务、引导、加星的道谢；通过 parts/kit.tsx 的 Kit 使用各界面的控件
 web/src/parts   共用的小部件，不依赖 logic
 web/src/glass   玻璃界面：只有外观和排列
 web/src/classic 经典界面：只有外观和排列
@@ -200,6 +200,7 @@ Git 和服务：
 - 经典界面里盖住页面的部分用 `classic/cover.ts` 的 `useCover`，它负责焦点和 Esc；弹窗用各界面的 `Window` 或 `Dialog`，按钮放在 `footer`，不要放进会滚动的内容里。
 - 引导用 `data-tour` 找到各个位置。改名或移走这些元素时，两套界面都要留着它。
 - 引导短片的场景只用编好的数据（`features/guide/film/sample.ts`），不发请求，不读项目。它的时间都走 `logic/film.ts`，不要在场景里另设计时器，否则暂停不了。
+- 加星的道谢（`features/thanks`）怎么动，只写在 `lib/thanks.ts` 的时间表里：每一行的最后一格要和 `thanks.css` 里不动的画一样，否则关掉动效的人看到的就不同。`thanks.test` 会检查。
 - `Packed` 用 `gridRowEnd` 排列子项，子项不要自己设行。
 - 一直在动的标记跟着 `lib/beat.ts` 的节拍走，不要另写不停循环的动画：每个都要一直重画，节拍也对不齐。只管这个窗口样子的开关放在 `lib/appearance.ts`，不加进 `Settings`（ADR-0059）。
 - 点按钮打开的菜单用 `parts/Lifted.tsx`，不要自己写 `<div className="menu">`：提示在浏览器的顶层，会把普通元素盖住。

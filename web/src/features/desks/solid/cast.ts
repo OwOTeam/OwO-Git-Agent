@@ -31,6 +31,8 @@ export interface Cast {
   arrivals: DeskEvent[];
   /** A moment of the past, and how many of its seconds go by within one. `null` for now. */
   replay: { at: number; from: number; pace: number; isPlaying: boolean } | null;
+  /** The user has given this program a star, and it hangs at the wall. Now, whatever moment is shown. */
+  hasStar: boolean;
 }
 
 export interface Wishes {

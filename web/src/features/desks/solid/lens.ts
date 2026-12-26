@@ -37,17 +37,18 @@ export function makeLens() {
     get sight(): Sight {
       return { view: view ?? aim, far, size };
     },
-    /** Finds the places from which the whole office, or one area, can be seen. */
-    fit: (office: Office, room: Size, above: number) => {
+    /** Finds the places from which the whole office, or one area, can be seen. `onDoor` is the height of what stands on the door. */
+    fit: (office: Office, room: Size, above: number, onDoor = 0) => {
       const isSame = isFitted && Math.abs(office.above - home.above) < 0.01;
       isFitted = true;
       size = room;
       const all = [...office.areas, ...(office.open ? [office.open] : [])];
-      const { half, back, front } = office;
+      const { half, back, front, door } = office;
       const edges: Corner[] = [-0.9, 0.9].flatMap((side) => [
         { point: { x: side * half, y: WALL_HIGH + 0.15, z: back }, above: 6 },
         { point: { x: side * half * 0.92, y: -0.3, z: front } },
       ]);
+      if (onDoor) edges.push({ point: { x: door.x, y: WALL_HIGH + onDoor, z: back } });
       const whole = fitted([...all.flatMap(placesOf).flatMap((desk) => cornersOf(desk, above)), ...edges], size, office.above);
       far = whole.far;
       const before = home;

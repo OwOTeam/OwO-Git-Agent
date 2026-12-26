@@ -70,6 +70,9 @@
   /* 工位的立体版：地板、底座、桌面、侧面、身子、面罩、眼睛、箱子和盖子、地上的线、灯光、窗、影子、墙、地毯、叶子 */
   --m-floor:color-mix(in srgb,var(--group) 55%,var(--fill)); --m-mat:var(--card); --m-desk:var(--card); --m-side:var(--fill); --m-body:var(--card); --m-visor:color-mix(in srgb,var(--ink) 86%,var(--act)); --m-eye:var(--card); --m-pupil:var(--m-visor);
   --m-lid:color-mix(in srgb,var(--strong) 34%,var(--card)); --m-line:var(--strong); --m-lamp:var(--act-soft); --m-pane:var(--act-soft); --m-shade:#0c1220; --m-wall:color-mix(in srgb,var(--group) 40%,var(--card)); --m-carpet:color-mix(in srgb,var(--group) 45%,var(--card)); --m-leaf:color-mix(in srgb,var(--good) 26%,var(--strong));
+  /* 加星以后的猫头鹰和星星：颜色取自程序标志，深浅一样。羽毛三档、翅膀、肚子、眼睛、帽子；星星的面、边和高光。只用在画里 */
+  --p-owl:#f4623a; --p-owl-light:#ff9a7a; --p-owl-deep:#c93c1c; --p-owl-wing:#9c2a12; --p-owl-belly:#ffe9e0; --p-owl-white:#fff; --p-owl-dark:#2a0c0a; --p-owl-cap:#27457c;
+  --p-star:#ffc83d; --p-star-edge:#b87900; --p-star-shine:#fff3cf;
   color-scheme:light;
 }
 :root[data-theme=dark] {
@@ -95,6 +98,7 @@
   --solid:#3a3d48; --solid-thick:#2d3039;
   --rim:inset 0 1px 0 rgb(255 255 255/.2),inset 0 -1px 0 rgb(255 255 255/.06),0 0 0 .5px rgb(255 255 255/.14); --edge:inset 0 1px 0 rgb(255 255 255/.06);
   --shadow:0 16px 48px rgb(0 0 0/.45); --lift:0 2px 12px rgb(0 0 0/.24); --low:0 1px 3px rgb(0 0 0/.3);
+  --p-owl-wing:#b23418; --p-owl-cap:#5b84c9; --p-star:#ffd257; --p-star-edge:#e09a1a;
   color-scheme:dark;
 }
 /* 深色的下拉面板浮得最高，里面的卡片、控件和次要文字再亮一级 */

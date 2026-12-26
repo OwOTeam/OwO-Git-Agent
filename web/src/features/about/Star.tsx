@@ -1,22 +1,42 @@
 import { Coffee, LogIn, Star as StarIcon } from 'lucide-react';
+import { useRef } from 'react';
 import { useI18n } from '../../i18n';
 import { NAME } from '../../lib/version';
 import { DONATE, REPOSITORY } from '../../logic/about';
 import { useStar, useStarWindow, type StarProblem } from '../../logic/star';
+import { useKeepsake } from '../../logic/thanks';
 import { useKit } from '../../parts/kit';
 import { LinkButton, OutLink } from '../../parts/OutLink';
+import { starIn } from '../thanks/play';
 
 /** Gives this program a star, and takes it back. */
 export function Star() {
   const { t } = useI18n();
   const { Button, names } = useKit();
   const { starred, busy, change } = useStar();
+  const row = useRef<HTMLDivElement>(null);
   return (
-    <div className={`about-star ${names.row}`} data-starred={starred || undefined}>
-      <Button icon={StarIcon} busy={busy} label={starred ? t('star.given_long') : undefined} onClick={change}>
-        {t(starred ? 'star.given' : 'star.give')}
-      </Button>
-    </div>
+    <>
+      <div ref={row} className={`about-star ${names.row}`} data-starred={starred || undefined}>
+        <Button icon={StarIcon} busy={busy} label={starred ? t('star.given_long') : undefined} onClick={() => change(starIn(row.current!))}>
+          {t(starred ? 'star.given' : 'star.give')}
+        </Button>
+      </div>
+      <KeepsakeSwitch />
+    </>
+  );
+}
+
+/** Puts away what stays of a star in the office. Without a star there is nothing. */
+function KeepsakeSwitch() {
+  const { t } = useI18n();
+  const { Choice } = useKit();
+  const { hasStar, isShown, show } = useKeepsake();
+  if (!hasStar) return null;
+  return (
+    <Choice label={t('star.keepsake')} hint={t('star.keepsake_hint')}>
+      <input type="checkbox" role="switch" className="switch" aria-label={t('star.keepsake')} checked={isShown} onChange={(event) => void show(event.target.checked)} />
+    </Choice>
   );
 }
 
@@ -30,14 +50,18 @@ interface Props {
 export function StarWindow({ problem, byItself }: Props) {
   const { t } = useI18n();
   const { Button, Note, Window, names } = useKit();
-  const { busy, give, leaves, answer, signIn, close } = useStarWindow(byItself);
-  const footer = byItself && (
+  const { busy, give, leaves, answer, have, signIn, close } = useStarWindow(byItself);
+  const row = useRef<HTMLDivElement>(null);
+  const footer = (byItself || problem) && (
     <>
-      <Button kind="quiet" onClick={answer}>
-        {t('star.never')}
-      </Button>
-      {problem && (
+      {byItself && (
         <Button kind="quiet" onClick={answer}>
+          {t('star.never')}
+        </Button>
+      )}
+      {/* Also for whoever comes back from the page of GitHub. */}
+      {problem && (
+        <Button kind="quiet" onClick={() => have(starIn(row.current!))}>
           {t('star.have')}
         </Button>
       )}
@@ -48,13 +72,13 @@ export function StarWindow({ problem, byItself }: Props) {
       <div className={names.stack}>
         {problem && problem !== 'github_signed_out' && <Note>{t(`error.${problem}`)}</Note>}
         <p>{t('star.text')}</p>
-        <div className={names.row}>
+        <div ref={row} className={names.row}>
           {problem ? (
             <LinkButton href={REPOSITORY} icon={StarIcon} onOpen={leaves}>
               {t('star.open')}
             </LinkButton>
           ) : (
-            <Button kind="primary" icon={StarIcon} busy={busy} onClick={give}>
+            <Button kind="primary" icon={StarIcon} busy={busy} onClick={() => give(starIn(row.current!))}>
               {t('star.give')}
             </Button>
           )}

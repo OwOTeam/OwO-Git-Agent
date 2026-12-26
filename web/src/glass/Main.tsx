@@ -11,6 +11,7 @@ import { ContextMenu } from '../features/ContextMenu';
 import { DropArea } from '../features/DropArea';
 import { Opening } from '../features/guide/Opening';
 import { Takeover } from '../features/takeover/Takeover';
+import { Thanks } from '../features/thanks/Thanks';
 import { Tools } from '../features/tools/Tools';
 import { LargeView } from '../features/preview/LargeView';
 import { Restart } from '../features/Restart';
@@ -213,6 +214,7 @@ export function Main({ workspace }: { workspace: Workspace }) {
         </Opening>
       )}
       <Alerts />
+      <Thanks />
       <ContextMenu />
       <DropArea workspace={workspace} />
       <LargeView />

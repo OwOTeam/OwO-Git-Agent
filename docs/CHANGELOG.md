@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+### 新增
+
+- **给本程序加星以后有一个小惊喜。** 星星从按钮上跳起来，被标志里的猫头鹰接住，它会告诉你是第几颗（查不到就不写）。随时能接着点别的，按 Esc 跳过；关掉动效时直接显示最后的画面。只放一次。
+- 之后立体办公室的墙上挂着你的星星，门上坐着戴星星帽的猫头鹰。不想看到它们，在“设置 → 关于”里收起来。
+- 没登录 GitHub、在网页上加了星的，回来点“已经加过了”也一样。
+
+### English summary
+
+- After your first star for this program there is a small surprise: the owl of the logo catches it and tells you which star it is, if GitHub knows. It is never in your way, and Escape skips it.
+- From then on your star hangs in the 3D office, and an owl with a star on its cap sits above the door. Settings → About puts them away.
+
 ### 改进
 
 - **一个对话处处都算一个。** Claude Code 有时换个文件接着说，以前看板上会多出一张卡片，看起来像没用的副本。现在：

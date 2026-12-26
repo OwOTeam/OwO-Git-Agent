@@ -8,6 +8,7 @@ import { AGENT_NAMES } from '../../../logic/agents';
 import type { DesksState } from '../../../logic/desks';
 import type { DeskWords } from '../../../logic/deskWords';
 import { useCrews } from '../../../logic/crews';
+import { useKeepsake } from '../../../logic/thanks';
 import { useKit } from '../../../parts/kit';
 import { DESK_ITEMS, DESKS } from '../../../parts/results';
 import { useColourChange } from '../../preview/figures';
@@ -46,6 +47,7 @@ export default function Solid({ state, words, isMoving, onGiveUp, onFocusLost }:
   const office = useCrews(state);
   const { open: crews, closed, single, others, wake } = office;
   const [area, setArea] = useState<string | null>(null);
+  const { isShown: hasStar } = useKeepsake();
 
   const section = useRef<HTMLElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -78,6 +80,7 @@ export default function Solid({ state, words, isMoving, onGiveUp, onFocusLost }:
     line: inLine(view?.desks ?? [], state.look).map(({ desk, item, its }) => ({ key: `${desk.id} ${item.id}`, state: its, tint: tints.get(desk.id) ?? NOBODY })),
     ...{ chiefs, events, arrivals: state.arrivals.map(known) },
     replay: replay.at === null ? null : { at, from: range.from, pace: replay.pace, isPlaying: replay.isPlaying },
+    hasStar,
   };
 
   const openRoom = (id: string) => {

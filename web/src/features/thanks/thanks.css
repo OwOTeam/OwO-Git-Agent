@@ -1,0 +1,32 @@
+/* The owl that says thank you for a star. What stands here is the last picture; `lib/thanks.ts` has the movements. */
+.thanks.thanks { position: fixed; inset: var(--titlebar, 0px) 0 0; display: flex; gap: 12px; align-items: flex-end; justify-content: center; box-sizing: border-box; width: auto; height: auto; max-width: none; max-height: none; margin: 0; padding: 0 16px; overflow: clip; border: 0; background: none; color: var(--p-ink); pointer-events: none; }
+.thanks > .owl { flex: none; width: clamp(112px, 26vw, 176px); height: auto; overflow: visible; }
+
+/* What it says, with a corner that points to it */
+.thanks-words { position: relative; display: grid; gap: 2px; max-width: 18rem; margin-bottom: 44px; padding: 12px 20px; border: 1px solid var(--p-line); border-radius: var(--p-radius); background: var(--p-ground); box-shadow: var(--p-shadow); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; transform-origin: 0 100%; }
+.thanks-words::before { position: absolute; inset: auto auto 16px -7px; width: 12px; height: 12px; border: solid var(--p-line); border-width: 0 0 1px 1px; background: var(--p-ground); content: ''; transform: rotate(45deg); }
+.thanks-words > strong { font-size: var(--p-title); font-weight: 600; }
+
+/* The drawing. Its places are those of the logo, 128 by 128. */
+.owl [data-part] { transform-box: view-box; transform-origin: 64px 107px; }
+.owl [data-part=turn], .owl [data-spark] { transform-origin: 64px 91px; }
+.owl [data-part=wing] { transform-origin: 33px 64px; }
+/* Open. They close from above. */
+.owl [data-part=lid] { transform: scaleY(0); transform-origin: 64px 41px; }
+.owl [data-spark] { opacity: 0; }
+.owl-light { stop-color: var(--p-owl-light); }
+.owl-middle { stop-color: var(--p-owl); }
+.owl-deep { stop-color: var(--p-owl-deep); }
+.owl-ears { fill: var(--p-owl); stroke: var(--p-owl); stroke-width: 7; stroke-linejoin: round; }
+.owl-wing { fill: var(--p-owl-wing); }
+.owl-belly { fill: var(--p-owl-belly); }
+.owl-branch { fill: var(--p-owl-deep); }
+.owl-branch > path { fill: none; stroke: var(--p-owl-deep); stroke-width: 3.4; stroke-linecap: round; }
+.owl-blush { fill: var(--p-owl-light); }
+.owl-white { fill: var(--p-owl-white); }
+.owl-dark { fill: var(--p-owl-dark); }
+.owl-lid { fill: var(--p-owl); }
+.owl-smile { fill: none; stroke: var(--p-owl-dark); stroke-width: 3.4; stroke-linecap: round; }
+.owl-beak { fill: var(--p-star); stroke: var(--p-owl-dark); stroke-width: 2; stroke-linejoin: round; }
+.owl-star { fill: var(--p-star); stroke: var(--p-star-edge); stroke-width: 3; stroke-linejoin: round; }
+.owl-shine { fill: none; stroke: var(--p-star-shine); stroke-width: 3; stroke-linecap: round; }

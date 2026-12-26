@@ -81,6 +81,10 @@
   --m-lid: color-mix(in srgb, var(--color-border-strong) 34%, var(--color-surface)); --m-line: var(--color-border-strong); --m-lamp: var(--color-info-soft); --m-pane: var(--color-info-soft); --m-shade: #0c1220;
   --m-wall: color-mix(in srgb, var(--color-background) 45%, var(--color-surface)); --m-carpet: color-mix(in srgb, var(--color-background) 55%, var(--color-surface)); --m-leaf: color-mix(in srgb, var(--good) 26%, var(--color-border-strong));
 
+  /* The owl that says thank you for a star, in the colours of the logo: three for the feathers, wings, belly, eyes and cap; the star with its edge and its shine. Only for drawings. */
+  --p-owl: #f4623a; --p-owl-light: #ff9a7a; --p-owl-deep: #c93c1c; --p-owl-wing: #9c2a12; --p-owl-belly: #ffe9e0; --p-owl-white: #ffffff; --p-owl-dark: #2a0c0a; --p-owl-cap: #1f5bd6;
+  --p-star: #ffc83d; --p-star-edge: #b87900; --p-star-shine: #fff3cf;
+
   --shadow-sm: 0 1px 2px rgb(15 30 55 / 0.16);
   --shadow-lg: 0 12px 32px rgb(15 30 55 / 0.16);
   --color-shade: rgb(12 20 34 / 0.4);
@@ -175,6 +179,7 @@
   --m-body: color-mix(in srgb, var(--color-text-primary) 76%, var(--color-surface)); --m-visor: var(--color-background); --m-eye: var(--color-primary-ink); --m-pupil: var(--color-background);
   --m-lid: color-mix(in srgb, var(--color-knob) 70%, var(--color-border-strong)); --m-lamp: var(--color-primary-ink); --m-pane: color-mix(in srgb, var(--color-primary-ink) 30%, var(--color-surface));
   --m-wall: color-mix(in srgb, var(--color-surface) 45%, var(--color-surface-container-highest)); --m-carpet: color-mix(in srgb, var(--color-surface) 30%, var(--color-surface-container-highest)); --m-leaf: color-mix(in srgb, var(--good) 22%, var(--color-knob));
+  --p-owl-wing: #b23418; --p-owl-cap: #7aa7ff; --p-star: #ffd257; --p-star-edge: #e09a1a;
 
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
   --shadow-lg: 0 12px 32px rgb(0 0 0 / 0.5);

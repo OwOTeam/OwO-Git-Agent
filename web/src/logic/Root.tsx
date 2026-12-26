@@ -29,6 +29,7 @@ import { RequestOffer, RequestsProvider } from './requests';
 import { PackOffer } from './skillPack';
 import { StarPrompt } from './star';
 import { TakeoverProvider } from './takeover';
+import { ThanksProvider } from './thanks';
 import { ToolsProvider, useTools } from './tools';
 import { FamilyProvider } from './trees';
 import { UpdateProvider } from './update';
@@ -203,7 +204,9 @@ function Loaded({ parts, settings, onSettings, startProject }: LoadedProps) {
                             <OpenFileProvider value={workspace.openFile}>
                               <LargeViewProvider>
                                 <TakeoverProvider>
-                                  <Main workspace={workspace} />
+                                  <ThanksProvider>
+                                    <Main workspace={workspace} />
+                                  </ThanksProvider>
                                 </TakeoverProvider>
                               </LargeViewProvider>
                             </OpenFileProvider>

@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, ExtrudeGeometry, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, Shape, SphereGeometry } from 'three';
 import type { Area, Office } from '../../../lib/floor/office';
 import { along, type Curve, type Point } from '../../../lib/floor/ways';
+import { hangKeepsake, STAR_ASIDE } from './keepsake';
 import { lay, put, type Stock } from './stock';
 import { LEAD_STEP } from './worker';
 
@@ -102,7 +103,7 @@ export function makeHall(stock: Stock, scene: Object3D) {
     slabs.push(mesh);
   }
 
-  function walls({ half, back, front, door, areas: all, empty, rooms }: Office) {
+  function walls({ half, back, front, door, areas: all, empty, rooms }: Office, hasStar: boolean) {
     const wall = (from: number, to: number) => put(built, stock.bar(to - from, WALL_HIGH, 0.22, WALL, 'matte', true), (from + to) / 2, WALL_HIGH / 2, back - 0.1);
     wall(-half, door.x - DOOR / 2);
     wall(door.x + DOOR / 2, half);
@@ -117,6 +118,10 @@ export function makeHall(stock: Stock, scene: Object3D) {
 
     /** What is at the wall already: from the left to the right. */
     const taken: [number, number][] = [[door.x - 1.6 * DOOR, door.x + 0.6 * DOOR]];
+    if (hasStar) {
+      hangKeepsake(stock, built, door, { high: WALL_HIGH, front: back + 0.01 });
+      taken.push([door.x, door.x + STAR_ASIDE + 0.5]);
+    }
     const stands = (thing: Object3D, x: number, z: number, wide: number) => {
       put(built, thing, x, 0, back + z);
       taken.push([x - wide / 2, x + wide / 2]);
@@ -158,7 +163,7 @@ export function makeHall(stock: Stock, scene: Object3D) {
 
   return {
     /** Builds everything anew. That only happens when the areas or the size of the window change. */
-    arrange: (office: Office) => {
+    arrange: (office: Office, hasStar: boolean) => {
       built.removeFromParent();
       for (const { geometry } of slabs) geometry.dispose();
       slabs = [];
@@ -171,7 +176,7 @@ export function makeHall(stock: Stock, scene: Object3D) {
       for (const one of office.areas) area(one, office.areas.length === 1);
       if (open && office.areas.length === 3) area(open, false);
       rooms.forEach(room);
-      walls(office);
+      walls(office, hasStar);
     },
     /** How much of an area is there, from 0 to 1. It appears before whoever leads it comes in. */
     grow: (id: string, grown: number) => {

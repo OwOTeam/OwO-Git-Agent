@@ -19,6 +19,10 @@ test('one click gives this program a star, and another one takes it back', async
   const given = area.getByRole('button', { name: 'Starred. Click again to take the star back' });
   await expect(given).toBeFocused();
   expect(outside.hub.starred).toBe(true);
+  // The owl says thank you (`star-thanks.spec`). Escape sends only it away.
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.thanks')).toHaveCount(0);
+  await expect(given).toBeFocused();
   await check(page, `${ui}-star-given`);
 
   // It is still known the next time.

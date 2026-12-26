@@ -170,6 +170,7 @@
 | FR-141 | 写明 Claude Code 的套餐；套餐以外的 credits 写还剩多少或已用多少，用完会怎样；用 credits 付的按 API 价格计费 | `domain/plan.rs`、`agents/codex/limits.rs`、`agents/*/count.rs`、`logic/plans.tsx`、`features/usage/Plans.tsx` | `plan.rs`、`limits.rs`、`count.rs`、`tests/usage_agents.rs`、`agent-models.spec` |
 | FR-148 | 别人只改了文件里那一行的标记，还是原来那张卡片：标签、重要程度、指定的对话、AI 建议和手动排的位置都在；Codex 的对话改了名，下次读取就看得到。只写进用户看到的那一行，说不准就不写。把状态写进标题和文件还没做 | `domain/board/same.rs`、`domain/board/lines.rs`、`domain/board/numbering.rs`、`domain/board/away.rs`、`domain/board/title.rs`、`talks/codex.rs` | `same.rs`、`away.rs`、`finished.rs`、`lines/tests.rs`、`tests/same_cards.rs`、`tests/two_windows.rs`、`tests/board_files.rs` |
 | FR-162 | 给本程序加星：“关于”页一个按钮，登录后点一下就行；没登录时请用户去 GitHub 加星，并给出捐赠链接；用过一阵后自己问一次 | `github/star.rs`、`workspace/github.rs`、`logic/star.ts`、`lib/deeds.ts`、`features/about/Star.tsx` | `star.rs`（模拟 GitHub）、`deeds.test`、`star.spec` |
+| FR-175 | 第一次加星以后，猫头鹰出来道谢：约两秒半，星星从按钮上跳起来，散开，最后一颗被它抱住，旁边写第几颗；以后立体办公室里留着一颗星和戴星星帽的猫头鹰，能在“关于”里收起来 | `workspace/keepsake.rs`、`lib/thanks.ts`、`lib/starShape.ts`、`lib/say.ts`、`logic/thanks.tsx`、`features/thanks`、`features/desks/solid/keepsake.ts` | `star.rs`（模拟 GitHub）、`thanks.test`、`star-thanks.spec`、`star-office.spec` |
 | FR-165 | 社区版：每次打开时提示只能用于个人学习和研究、不可商用；名称处处带 (Community) | `logic/opening.ts`、`features/guide/Opening.tsx`、`lib/version.ts`、`install/mod.rs`、`desktop/src/name.ts` | `looking.test`、`opening.spec`、`no-consoles.ps1` |
 | FR-168 | 自动播放的引导：基础 7 章不超过 90 秒，进阶的自己挑；能暂停、手动、跳过、接着看，设置里能单看一章 | `lib/film.ts`、`lib/watched.ts`、`logic/film.ts`、`logic/chapters.ts`、`features/guide/film` | `film.test`、`film.spec` |
 | FR-166 | MCP 服务器单独一页，“AI 服务”里留一行 | `features/mcp`、`logic/servers.ts` | `helpers.spec` |
@@ -907,6 +908,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
   - 登录后点一下就加，再点一次取消。没有登录、登录失效，或者令牌没有权限时（GitHub 对没有权限的令牌回答 404），打开一个窗口：去 GitHub 加星的链接、捐赠链接，以及登录后能一键加星。
   - **自己问一次**（`StarPrompt`）：做过 50 件事以后问一次（点了又取消的也算，自己加载的不算）。已经加过星的不问，没有登录的无法知道，所以有“已经加过了”。选了它、“不再提示”、去了 GitHub 或加了星，以后都不再问；只是关掉的，再做 500 件事后问第二次。不盖在别的弹窗上，用户正在打字时也等着；首次引导开着时不问。
   - 次数和回答记在窗口自己的存储里（`lib/deeds.ts`），不发送，也不写进设置文件：旧版本遇到不认识的设置会读不了整个文件。代价是窗口和浏览器各问一次。
+  - 第一次加上以后的道谢，和留下来的星星，见 5.128。
 
 ### 5.49 给使用者的通用技能包（FR-82）
 
@@ -2399,6 +2401,26 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 - 工位、灯和对话列表每隔几秒就问一次，15 秒以内用上次的答案，不再走一遍文件夹；用户自己点的（读取看板、打开归档、移动、删除）总是重新看。
 - 从不写进去。
 
+### 5.128 加星以后的道谢（FR-175）
+
+```
+ 点“加星” ─► PUT /github/star ─► GitHub 确认 ─► { first, number }
+ 点“已经加过了” ─► POST /keepsake ───────────► { first, number: null }
+                                                    │ first
+                     features/thanks（画） ◄── lib/thanks.ts 的时间表（只有位置和时间）
+```
+
+- **什么时候放**：GitHub 确认以后才放，没加成功不放。只放第一次，取消再加时照旧只有一行提示。“第一次”由服务记住，所以浏览器和自己的窗口不会各放一遍。没登录的人在网页上加过，回来点“已经加过了”也放；这个按钮现在从“关于”页打开的窗口里也有。
+- **第几颗**：加之前先问 GitHub 有多少颗，再加一。加完马上问，GitHub 可能还没算上。最多等 3 秒；查不到，或者这颗星早就在了，就不写数字，也不猜。
+- **约两秒半的动作**：星星在按钮上蹲一下，跳起来，飞到窗口上方散成七颗小星；猫头鹰从下边探出头，看着它，张开翅膀跳起来接住，被压得一沉，闭眼笑一下。话在这时出现，画面再停 2.7 秒让人读完，然后猫头鹰落回去。
+- **时间表**（`scoreOf`）：每个部件一条，从 0 到 2500 毫秒，最后一格必须和不动时画的一样，由 `thanks.test` 检查。所以关掉动效的人直接看到最后一幅，内容相同；测试把时间停在任何一刻，截图都一样。改动作只改这张表，不要在样式里另写动画。
+- **样子**：猫头鹰照着 `public/icon.svg` 的尺寸画，只有翅膀换成能抱东西的。颜色是 `--p-owl-*` 和 `--p-star*`，两套界面、深浅各一份，只用在画里，不表示状态。
+- **不挡操作**：它在最上层，但接不到鼠标，也不拿焦点，不出声。Esc 只送走它，不关掉后面的窗口；正在打字或在终端里时，这个 Esc 照样给用户正在用的地方。
+- **读屏软件**只听到一句（`lib/say.ts`）：“已加星，谢谢支持！你是第 128 颗星”。画面本身不念。窗口开着时，浏览器不念窗口外面的内容，所以这句话放进最上面的窗口。
+- **留下来的**：立体办公室的门边墙上一颗星，门框上一只戴星星帽的猫头鹰。有星时窗户让开，镜头退一点，不让猫头鹰被切掉；没有星时办公室和以前一样。只多三种形状，也就是三次绘制（影子另算）。平面版里没有。取消加星就摘下来；登录后查到早就加过的，直接挂上，不补放动画。
+- **收起来**：“设置 → 关于”，有星时才显示这个开关。
+- 三件事（有没有星、谢过没有、收起来没有）存在 `star.json`，不进设置：已经发布的版本遇到不认识的设置会打不开（ADR-0059），而它们不会读这个文件。文件坏了只会少一次道谢，加星照样成功。
+
 ## 6. 数据
 
 JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临时文件再改名。文件损坏、版本更新或含有不认识的字段时报错并保持原样，不会用默认值覆盖。以后改结构时提高版本号，读取时把旧版本转换成新版本。
@@ -2415,6 +2437,7 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 | `followed.json` | 在哪些项目里跟随外部智能体（5.104）。它们在做什么只在内存里 |
 | `ear.json` | 在数据文件夹里：服务的端口，和钩子用的钥匙（5.104）。每次启动都换，退出时删掉 |
 | `chatgpt.json` | 这台电脑在 OpenAI 那边的编号，上次登录的账号。没有令牌 |
+| `star.json` | 有没有给本程序加星、谢过没有、办公室里的星星收起来没有（5.128） |
 | `prices.json` | 自己填的模型价格 |
 | `quotas.json` | 每个密钥、每个币种的起始额度、临界值和上次查到的余额 |
 | `not-secret.json` | 用户标为“不是密钥”的内容：摘要、文件、种类、时间，不含内容本身 |

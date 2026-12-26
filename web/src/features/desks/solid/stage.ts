@@ -12,6 +12,7 @@ import { makeClockwork, type Situation } from './clockwork';
 import { listenTo } from './controls';
 import { onlyShows, unfold } from './fold';
 import { makeHall } from './hall';
+import { OWL_HIGH } from './keepsake';
 import { makeLens } from './lens';
 import { finenessFor, makeLight, makeRenderer } from './light';
 import { makeNames, type Pace } from './names';
@@ -22,9 +23,9 @@ import { makeTraffic } from './traffic';
 import type { Beat, Company } from './worker';
 
 /** What only matters for the picture: with the same, nothing has to be drawn. */
-const pictureOf = ({ areas, closed, single, line, events, replay }: Cast) => {
+const pictureOf = ({ areas, closed, single, line, events, replay, hasStar }: Cast) => {
   const person = ({ id, tint, agent, look: { state, need, items, spell } }: Person) => [id, tint, agent, state, need, spell?.steps, items.map(({ item, state: its }) => [item.id, its])];
-  return JSON.stringify([areas.map(({ id, lead, seats, merged }) => [id, person(lead), seats.map(person), merged]), closed, single.map(person), line, replay ? [replay.at, replay.isPlaying] : events.length]);
+  return JSON.stringify([areas.map(({ id, lead, seats, merged }) => [id, person(lead), seats.map(person), merged]), closed, single.map(person), line, replay ? [replay.at, replay.isPlaying] : events.length, hasStar]);
 };
 
 const areasOf = ({ areas, open }: Office) => [...areas, ...(open ? [open] : [])];
@@ -77,17 +78,18 @@ export function makeStage(view: HTMLElement, layer: HTMLElement, findMark: FindM
     if (!cast || !width || !height) return;
     const wish = { teams: cast.areas.map(({ id, seats }) => ({ id, count: seats.length })), closed: cast.closed, alone: cast.single.length, shape: width / height };
     const plateHeight = names.highest();
-    const key = JSON.stringify([wish, width, height, plateHeight]);
+    const { hasStar } = cast;
+    const key = JSON.stringify([wish, width, height, plateHeight, hasStar]);
     if (key !== planned) {
       planned = key;
       office = officeOf(wish);
       roads = roadsOf(office);
-      hall.arrange(office);
+      hall.arrange(office, hasStar);
       traffic.stand(office.bench);
       light.fit(office);
       renderer.setPixelRatio(finenessFor(width, height));
       renderer.setSize(width, height, false);
-      lens.fit(office, { width, height }, plateHeight + 8);
+      lens.fit(office, { width, height }, plateHeight + 8, hasStar ? OWL_HIGH : 0);
       renderer.shadowMap.needsUpdate = true;
     }
     roster.seat(cast, office!);
