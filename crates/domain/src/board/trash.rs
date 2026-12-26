@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use super::archived::Archived;
 use super::binned::Binned;
 use super::find::{QUOTE_CHARS, TITLE_CHARS};
-use super::kin::{Mark, once, whole};
+use super::kin::{Fork, Mark, once, whole};
 use super::replaced::{NewerCopy, has_all, newer_copies};
 use super::{Agent, Board, Origin, Talk, shorten, title};
 
@@ -204,6 +204,13 @@ fn split_copies(talks: Vec<Talk>, spared: &Spared) -> Split {
         if spared.is_apart(&talk, &copy) || spared.is_binned(&talk, copy.on.as_deref()) {
             // The user decided about this one, although the newer one says the same.
             talk.kin.forked_at = Some(talk.updated_at.clone());
+            // It has a last question that is only here, so the other one parted.
+            let parted = copy.on.filter(|_| copy.cause == Cause::Resent);
+            talk.kin.fork = parted.map(|at| Fork {
+                talk: copy.talk.clone(),
+                at,
+                instead: None,
+            });
             talk.kin.part_of = Some(copy.talk);
             apart.push(talk);
         } else if spared.holds(&talk) || is_changed {

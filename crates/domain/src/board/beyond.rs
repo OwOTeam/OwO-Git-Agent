@@ -260,17 +260,20 @@ impl Board {
         let several = talks.iter().filter(|talk| !talk.kin.before.is_empty());
         let several = several.map(|talk| (talk.id.clone(), talk.kin.before.clone()));
         self.beyond.before = several.collect();
-        let title = |id: &str| {
-            let own = talks.iter().find(|talk| talk.id == id).map(Talk::name);
+        // Now it can have a newer file.
+        let named = |id: &str| {
+            let own = talks.iter().find(|talk| talk.is(id));
+            let own = own.map(|talk| (talk.id.clone(), talk.name()));
             let trash = || self.more.trash.iter().find(|item| item.talk == id);
-            own.or_else(|| trash().map(|item| item.title.clone()))
+            own.or_else(|| trash().map(|item| (item.talk.clone(), item.title.clone())))
         };
         let fork = |talk: &Talk| {
             let fork = talk.kin.fork.as_ref()?;
+            let (newer, title) = named(&fork.talk)?;
             let source = Link {
                 agent: talk.agent,
-                title: title(&fork.talk)?,
-                talk: fork.talk.clone(),
+                title,
+                talk: newer,
                 at: fork.at.clone(),
             };
             Some((talk.id.clone(), source))

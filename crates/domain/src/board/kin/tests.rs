@@ -309,6 +309,36 @@ fn a_copy_that_was_put_back_is_there_for_itself() {
 }
 
 #[test]
+fn what_was_put_back_has_a_card_of_its_own_under_the_same_name_too() {
+    let b = talk("b", "Export", "u0 m1 u10 m11");
+    let b2 = talk("b2", "Export", "m11 u20 m21");
+    let at = |minute: &str| Some(format!("2026-12-25T10:{minute}:00Z"));
+    // One lacks nothing, and the other one has a question that nobody answered.
+    for (old, fork) in [("u0 m1", None), ("u0 m1 u4", at("10"))] {
+        let a = talk("a", "Export", old);
+        let spared = Spared {
+            put_back: BTreeMap::from([("a".to_owned(), at("30"))]),
+            ..Spared::default()
+        };
+        let (kept, trash) = sorted(&[a, b.clone(), b2.clone()], &spared);
+        assert_eq!((kept.len(), trash.len()), (2, 0), "{old}");
+        let found = cards(&kept);
+        let sources = found.iter().map(|card| (card.id.clone(), &card.sources));
+        let sources: BTreeMap<String, _> = sources.collect();
+        assert_eq!((sources.len(), found.len()), (2, 2), "{old}");
+        assert!(sources.values().all(|sources| sources.len() == 1));
+        // Only the second one says that the other one parted, by its last file.
+        let mut board = crate::board::Board::default();
+        board.join_talks(&found, &kept);
+        let forks = board.beyond.forks.iter();
+        let forks = forks.map(|(id, link)| (&id[..], (&link.talk[..], Some(link.at.clone()))));
+        let forks: Vec<_> = forks.collect();
+        let expected = fork.map(|at| ("a", ("b2", Some(at))));
+        assert_eq!(forks, expected.into_iter().collect::<Vec<_>>());
+    }
+}
+
+#[test]
 fn an_error_in_place_of_an_answer_joins_nothing_by_itself() {
     // The limit was used up before the first answer, twice at the same time.
     let mut limits = [talk("a", "", "u0 e1"), talk("b", "", "u2 e1 u4 m5")];

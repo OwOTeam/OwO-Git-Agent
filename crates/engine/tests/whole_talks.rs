@@ -233,7 +233,11 @@ async fn a_question_that_nobody_answered_makes_way_for_its_new_words() {
     let talks = ["before".to_owned()];
     let back = it.workspace.put_talks_back(&it.id, &talks, true);
     let board = back.await.unwrap();
-    assert_eq!(cards(&board), [("Import", "after"), ("Import", "before")]);
+    let both = [("Import", "after"), ("Import", "before")];
+    assert_eq!(cards(&board), both);
+    let fork = card(&board, "before").fork.as_ref();
+    assert_eq!(fork.map(|fork| &fork.talk[..]), Some("after"));
+    assert_eq!(cards(&it.scan().await), both);
 }
 
 #[tokio::test]

@@ -3,6 +3,7 @@
 
 use std::collections::BTreeMap;
 
+use super::kin::Fork;
 use super::open::leftovers;
 use super::wording::{former_title, headline, says_something, story, wish};
 use super::{Ask, Finding, Findings, Origin, Reason, Source, Stage, Talk, shorten, title};
@@ -34,7 +35,8 @@ pub fn find(talks: &[Talk], context: &Context) -> Findings {
 
 /// Conversations about the same thing carry the same title. Without a title, the
 /// first request decides. Two that parted have the same one, too, and stay two:
-/// the newer one keeps the others with this title.
+/// the newer one keeps the others with this title. So does one that the user put
+/// back beside a newer one with all of it.
 fn topics(talks: &[Talk]) -> Vec<Vec<&Talk>> {
     let mut topics: BTreeMap<String, Vec<&Talk>> = BTreeMap::new();
     for talk in talks {
@@ -53,7 +55,8 @@ fn topics(talks: &[Talk]) -> Vec<Vec<&Talk>> {
     for topic in topics.into_values() {
         let is_left = |talk: &&Talk| {
             let fork = talk.kin.fork.as_ref();
-            fork.is_some_and(|fork| topic.iter().any(|other| other.id == fork.talk))
+            let is_there = |fork: &Fork| topic.iter().any(|other| other.id == fork.talk);
+            talk.kin.part_of.is_some() || fork.is_some_and(is_there)
         };
         let (left, others): (Vec<&Talk>, Vec<&Talk>) = topic.iter().copied().partition(is_left);
         all.extend(left.into_iter().map(|talk| vec![talk]));
