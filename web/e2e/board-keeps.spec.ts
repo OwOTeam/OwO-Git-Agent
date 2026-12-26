@@ -131,6 +131,8 @@ test('an own order that a move replaces can be brought back', async ({ page, wor
   const own = await titles(planned).allTextContents();
 
   await order.selectOption('weight');
+  // “Paging” is the first in both orders, so it does not say whether the board has followed.
+  await expect(order).toHaveValue('weight');
   await expect(titles(planned).first()).toHaveText('Paging');
   await titles(planned).first().focus();
   await page.keyboard.press('Alt+ArrowDown');
