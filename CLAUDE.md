@@ -104,7 +104,7 @@ Git 和服务：
 - 日志里不要写提交说明、代码、提示词和完整的命令参数。GitHub 令牌、GPG 密钥和口令也不行。
 - 测试不能碰到使用者的真实配置：浏览器测试用临时的 `GIT_CONFIG_GLOBAL` 和 `GNUPGHOME`，`gh`、GitHub 和 skills.sh 用替身（`e2e/outside.ts`、`e2e/hub.ts`）。推送到 github.com 的测试用 `hosted()`，它让一个本地脚本代替 SSH；不要让测试连真的 GitHub。用到替身的测试必须取 `outside`，否则它不启动。
 - 只跑某个浏览器测试时写完整文件名，例如 `e2e/hub.spec.ts`：`hub` 会匹配到文件夹名里的 `github`。
-- Claude Code 和 Codex 的对话记录没有公开格式，只读，只取需要的字段，读不懂就跳过（`talks/`）。唯一会删除它们的是 `talks/removal.rs`：只删看板垃圾桶里、用户看过清单并确认的（ADR-0034），不要加别的入口。判断一句话是不是用户说的，只用 `talks/words.rs`。用量从同样的记录里数（`talks/used.rs`），只留数字、时间、模型和文件夹，不进账本；算法变了就把 `workspace/talk_usage/shelf.rs` 的 `RULE` 加一（ADR-0065）。日志里不写对话内容。测试的对话放在 `<数据文件夹>/agents/`，不会读到真实的。
+- Claude Code 和 Codex 的对话记录没有公开格式，只读，只取需要的字段，读不懂就跳过（`talks/`）。唯一会删除它们的是 `talks/removal.rs`：只删看板垃圾桶里、用户看过清单并确认的（ADR-0034），一个对话的几个文件一起删或都不删，不要加别的入口。判断一句话是不是用户说的，只用 `talks/words.rs`。用量从同样的记录里数（`talks/used.rs`），只留数字、时间、模型和文件夹，不进账本；算法变了就把 `workspace/talk_usage/shelf.rs` 的 `RULE` 加一（ADR-0065）。日志里不写对话内容。测试的对话放在 `<数据文件夹>/agents/`，不会读到真实的。
 - 改写其他程序的设置文件时只动一个条目，读不懂就不写（`skills/switch/write.rs`）。JSON 和 TOML 都不要解析后整份写回，用 `skills/patch.rs` 的 `patched` 和 `patched_toml`，它们只改原文里的那一处；`toml_edit` 自己写出来的会丢掉 CRLF。
 - 终端的输入输出、和模型的对话都不写日志。
 - “问 AI”的模型能用工具：自带的只读，Git 只能提议（`domain/proposal.rs` 的白名单），MCP 工具第一次用时询问。模型读到的内容不可信，不要给它加能直接改东西的工具。
@@ -188,7 +188,8 @@ Git 和服务：
 - 项目里的文件只能经过 `Git::media_file` 交给系统的程序打开，并且只限声音和影片，因为打开文件也可能是运行它。见 `docs/DESIGN.md` 5.13。
 - 看板的标记只用英文状态词（`domain/board/title.rs`），界面翻译成几种语言都不变。
 - 看板卡片的标题和说明只通过 `Card::change`（用户改的）和 `Board::name`（用户同意的 AI 标题）来换。直接写 `card.title`，下次读取对话时会被规则换回去（设计文档 5.57、5.58）。
-- 看板的新内容只加在 `CardMore` 和 `BoardMore`，它们存在第二个文件里。给 `Card`、`Board` 或 `Stage` 直接加字段或取值，0.1.0 就打不开看板（ADR-0033）；`tests/board_files.rs` 用抄下来的旧类型检查。
+- 看板的新内容只加在 `board/beyond.rs` 的 `Beyond`，它存在第三个文件里。给 `Card`、`Board`、`Stage` 加字段或取值，0.1.0 就打不开看板；给 `CardMore`、`BoardMore`、`Trashed` 或 `Cause` 加，1.0.0 就打不开（ADR-0033、ADR-0068）。`tests/board_files.rs` 和 `tests/whole_talks.rs` 用抄下来的旧类型检查。
+- 一个对话可以有几个文件。是不是同一个只用 `domain/work/goes_on.rs` 判断；比较对话的编号用 `Talk::is`，不要直接比 `id`；读一个对话用 `Library::transcript`，它把几个文件连起来（设计文档 5.122）。
 - 文件里一行的卡片，编号的算法不能改，标记一变编号就变。`Board::recognise` 先认出原来的卡片，要在 `leave` 和 `merge` 之前调用；它配对靠推测，所以**写文件的请求不带卡片编号，带用户看到的那一行**：只用 `SeenLine::find_in`（`lines.rs`）决定是哪一行，界面用 `logic/cardLines.ts`，说不准就不写；只改看板的请求经过 `cards.rs` 的 `find_card` 或 `id_now`，界面用 `logic/cardRequests.ts` 发送并带上看板的 `numbering`；新的内容如果按卡片编号来记，就加进 `Board::renumber`，否则换了标记会丢（设计文档 5.107）。
 - 打开模态弹窗用 `lib/windows.ts` 的 `showWindow`，不要直接调用 `showModal`，否则提示会被挡在后面。
 - 显示浮在最上面的东西用 `lib/windows.ts` 的 `showOnTop`，不要直接调用 `showPopover`：它所在的弹窗可能正好关掉，浏览器会报错，整个窗口跟着出错。弹窗开着时，弹窗以外的都点不到，在最上面也一样：提示和右键菜单用 `useTopWindow` 放进那个弹窗里。

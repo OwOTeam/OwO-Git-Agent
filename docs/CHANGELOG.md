@@ -4,6 +4,20 @@
 
 ### 改进
 
+- **一个对话处处都算一个。** Claude Code 有时换个文件接着说，以前看板上会多出一张卡片，看起来像没用的副本。现在：
+  - 只有一张卡片，标题跟着最新的走。你在旧卡片上加的标签、说明、位置和指定的对话都合到这一张上。
+  - 打开对话能从第一句读到最后一句，换文件的地方有一行小字。查找能找到每个文件里的话。
+  - 永久删除时，清单里写明有几个文件、各多大。要么一起删，要么都不删。
+- **改写后重发的旧对话会收进垃圾桶**，能从那里打开新的那份。旧的后来还在用、改过文件或提交过的，留在看板，写着“从这里分出去”。
+- 垃圾桶里有新的作废对话时，看板上面有一行字说明有几个、占多大，点“看看”或“先留着”就不再提。程序不会自己删除。
+
+### English summary
+
+- A conversation that Claude Code went on with in another file is one card now, reads from the first word to the last, and is deleted as a whole or not at all. What you did to its older cards is kept.
+- Old conversations that you reworded and sent again go to the trash. Those you still used, or that changed a file, stay and lead to the one that branched off. A line above the board tells you once when something new is in the trash.
+
+### 改进
+
 - 从菜单打开却打不开时，说明原因的消息跟随系统语言：中文、英文或德文，其他语言显示英文。命令行里照旧用英文。
 
 ### 修复
