@@ -150,7 +150,7 @@ jobs:
           curl -fsSLo gitleaks.tar.gz "https://github.com/gitleaks/gitleaks/releases/download/v$VERSION/gitleaks_${VERSION}_linux_x64.tar.gz"
           echo "$SUM  gitleaks.tar.gz" | sha256sum --check
           tar xzf gitleaks.tar.gz gitleaks
-          ./gitleaks git --redact --no-banner "$GITHUB_WORKSPACE"
+          ./gitleaks git --redact --verbose --no-banner "$GITHUB_WORKSPACE"
       - uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
         if: ${{ !cancelled() }}
         with: { tool: cargo-audit }

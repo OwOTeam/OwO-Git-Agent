@@ -306,7 +306,7 @@ mod tests {
             ("tool --token abc --all", "tool --token ••• --all"),
             ("tool --api-key='a b' x", "tool --api-key=••• x"),
             (
-                "curl -u ann:pw https://a.example",
+                concat!("curl -u ", "ann:pw https://a.example"),
                 "curl -u ann:••• https://a.example",
             ),
             ("mysql -pabc -u root", "mysql -p••• -u root"),

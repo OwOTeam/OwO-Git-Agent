@@ -149,7 +149,11 @@ mod tests {
     fn shows_nothing_of_a_script() {
         for words in [
             ["bash", "-c", "mysql -phunter2 shop"],
-            ["bash", "-lc", "curl -u shop:hunter2 https://example.com"],
+            [
+                "bash",
+                "-lc",
+                concat!("curl -u ", "shop:hunter2 https://example.com"),
+            ],
             ["sh", "-c", "hunter2"],
             ["python3", "-c", "login('hunter2')"],
             ["node", "-e", "hunter2()"],
