@@ -3,6 +3,7 @@
 //! The files are in `logs/` in the data folder, one per day, seven at most.
 //! They never contain keys, commit messages or source code.
 
+use std::any::Any;
 use std::path::{Path, PathBuf};
 
 use owo_git_engine::store::Home;
@@ -44,10 +45,34 @@ pub fn to_console_and_file(folder: &Path) -> Result<WorkerGuard> {
         .with(file.with_filter(filter("info")))
         .try_init();
     // A crash in a background task would otherwise only reach the console.
-    std::panic::set_hook(Box::new(|info| tracing::error!(%info, "crash")));
+    std::panic::set_hook(Box::new(|info| {
+        let place = info.location().map(ToString::to_string);
+        tracing::error!(place, reason = reason(info.payload()), "crash");
+    }));
     Ok(guard)
+}
+
+/// Only words from the source code. Others can contain what was being read at
+/// that moment, such as a conversation, and the place says enough without them.
+fn reason(payload: &(dyn Any + Send)) -> &'static str {
+    payload
+        .downcast_ref::<&'static str>()
+        .copied()
+        .unwrap_or("left out")
 }
 
 fn filter(default: &str) -> EnvFilter {
     EnvFilter::try_from_env("OWO_GIT_AGENT_LOG").unwrap_or_else(|_| EnvFilter::new(default))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::reason;
+
+    #[test]
+    fn a_crash_does_not_bring_what_was_read_into_the_log() {
+        let words = String::from("cut in the middle of what somebody wrote");
+        assert_eq!(reason(&words), "left out");
+        assert_eq!(reason(&"no such place"), "no such place");
+    }
 }
