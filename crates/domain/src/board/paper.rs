@@ -181,7 +181,7 @@ fn listed(
         let words = title::read(&item.text);
         let (name, more) = headline(words.name);
         let (stage, reason) = match words.state {
-            _ if item.ticked => (Stage::Done, Reason::Ticked),
+            _ if item.ticked => (words.ticked(), Reason::Ticked),
             Some(state) => state,
             None => (Stage::Planned, Reason::Listed),
         };

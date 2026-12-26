@@ -36,16 +36,20 @@ impl Board {
     }
 
     fn is_old_tick(&self, finding: &Finding) -> bool {
-        let is_box = finding
-            .file
-            .as_ref()
-            .is_some_and(|file| file.line.is_some());
         let known = self.card(&finding.id);
-        is_box
-            && finding.reason == Some(Reason::Ticked)
+        finding.is_done_box()
             && known.is_none_or(|card| {
                 !card.is_kept() && !card.more.watched && card.reason == Some(Reason::Ticked)
             })
+    }
+}
+
+impl Finding {
+    /// A ticked box. Not one that a mark puts away or gives up as well, because
+    /// that says more than the tick.
+    pub(super) fn is_done_box(&self) -> bool {
+        let is_box = self.file.as_ref().is_some_and(|file| file.line.is_some());
+        is_box && self.reason == Some(Reason::Ticked) && self.stage == Stage::Done
     }
 }
 
@@ -125,6 +129,52 @@ mod tests {
         // Somebody clears a box: it is a card again. Alone, the other has a name.
         scan(&mut board, "- [ ] a\n- [x] b\n- [x] **c**: why\n");
         assert_eq!(cards(&board), [("a", 0), ("b", 0), ("c", 0)]);
+    }
+
+    #[test]
+    fn a_ticked_line_can_be_put_away_or_given_up() {
+        let mut board = Board::default();
+        let text = "- [x] [archived] a\n- [x] [deprecated-api] b\n- [x] [WIP] c\n- [x] [done] d\n";
+        scan(&mut board, text);
+        let stages = |board: &Board| {
+            let cards = board.cards.iter();
+            let mut cards: Vec<_> = cards
+                .map(|card| (card.title.clone(), card.stage, card.reason))
+                .collect();
+            cards.sort_by(|a, b| a.0.cmp(&b.0));
+            cards
+        };
+        let ticked = |title: &str, stage| (title.to_owned(), stage, Some(Reason::Ticked));
+        // A tick ends work in progress, so the last two are old ones.
+        let expected = [
+            ticked("TODO.md", Stage::Done),
+            ticked("a", Stage::Archived),
+            ticked("b", Stage::Dropped),
+        ];
+        assert_eq!(stages(&board), expected);
+        scan(&mut board, text);
+        assert_eq!(stages(&board), expected);
+    }
+
+    #[test]
+    fn a_ticked_line_that_was_put_away_leaves_what_the_user_moved() {
+        // Before, both of them were just done.
+        let text = "- [x] [archived] a\n- [x] [deprecated] b\n- [x] [archived] c\n";
+        let mut board = Board::default();
+        let file = shelf::candidates(&["docs/TODO.md".to_owned()]).remove(0);
+        for mut finding in paper::read(&file, text, |_| "2026-12-01".to_owned()) {
+            finding.stage = Stage::Done;
+            board.cards.push(super::super::Card::found(finding));
+        }
+        board.more.rules = 1;
+        for card in &mut board.cards[..2] {
+            card.change("Mine", "", Stage::Planned, "2026-12-02");
+        }
+        for _ in 0..2 {
+            scan(&mut board, text);
+            let stages: Vec<Stage> = board.cards.iter().map(|card| card.stage).collect();
+            assert_eq!(stages, [Stage::Planned, Stage::Planned, Stage::Archived]);
+        }
     }
 
     #[test]

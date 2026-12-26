@@ -5,7 +5,7 @@ use super::{Board, Card, CardMore, Finding, Findings, Origin, Reason, Stage, tit
 
 /// Grows when the rules put the same words into another column. A card that the
 /// user moved does not follow that, because nothing happened to it.
-pub const RULES: u32 = 1;
+pub const RULES: u32 = 2;
 
 /// The card of a model, and where the work it stands for has gone.
 type News = (String, Stage, Option<Reason>);
@@ -107,7 +107,9 @@ impl Card {
     /// Takes over what a scan found out about a card that is already there.
     fn learn(&mut self, finding: Finding, new_rules: bool, now: &str) -> Option<News> {
         let before = self.found_stage.unwrap_or(self.stage);
-        let is_new_column = nearest(finding.stage) != finding.stage;
+        // Until rules 2, a tick counted more than `[archived]` in the same line.
+        let is_over = self.reason == Some(Reason::Ticked) && !finding.stage.is_open();
+        let is_new_column = is_over || nearest(finding.stage) != finding.stage;
         let moved = before != finding.stage && !(new_rules && is_new_column);
         let target = self.merged_into.clone().filter(|_| moved);
         let news = target.map(|target| (target, finding.stage, finding.reason));

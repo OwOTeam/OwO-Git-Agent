@@ -166,6 +166,15 @@ pub(super) fn parts(mark: &str) -> Vec<Part<'_>> {
 }
 
 impl Title<'_> {
+    /// The column once the box of the line is ticked, too. That is as good as
+    /// `[done]`: it ends `[WIP]`, and `[archived]` still says more.
+    pub(super) fn ticked(&self) -> Stage {
+        match self.state {
+            Some((stage @ (Stage::Archived | Stage::Dropped), _)) => stage,
+            _ => Stage::Done,
+        }
+    }
+
     fn add(&mut self, mark: &str) {
         for part in parts(mark) {
             match part {
