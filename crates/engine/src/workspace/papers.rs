@@ -36,6 +36,9 @@ pub struct LabelChange {
     /// Every card that gets another id, from the old one to the new one.
     #[serde(skip)]
     pub moved: BTreeMap<String, String>,
+    /// What the file says before the change, and the id that the card has there.
+    #[serde(skip)]
+    pub before: (Vec<Finding>, String),
 }
 
 /// The plans and lists of a project, and whether the board reads them.
@@ -136,8 +139,11 @@ impl Workspace {
             let file = candidates(std::slice::from_ref(&path)).pop();
             let (text, _) = read_text(&git.path().join(&path)).await?;
             let findings = paper::read(&file.ok_or_else(gone)?, &text, |_| String::new());
-            let place = findings.into_iter().find(|finding| finding.id == card);
-            let line = place.and_then(|finding| finding.file?.line);
+            // The user sees the board as it was. If the line above got a mark
+            // since then, this one has its id now.
+            let board = self.load_board(id)?;
+            let place = board.finding_of(card, &findings);
+            let line = place.and_then(|finding| finding.file.as_ref()?.line);
             let line = line.ok_or_else(gone)?;
             let old = text.lines().nth(line - 1).ok_or_else(gone)?.to_owned();
             let new = paper::tick(&old, ticked).ok_or_else(gone)?;
@@ -182,6 +188,8 @@ impl Workspace {
             // The words of the line are the name of the card. With other words
             // it would be a new one, and what the user did to it would be gone.
             self.change_board(id, |board| {
+                let (findings, card) = &change.before;
+                board.recognise(findings);
                 board.rename(&change.moved, card, labels);
                 Ok(())
             })?;
@@ -210,7 +218,10 @@ impl Workspace {
         let (text, _) = read_text(&git.path().join(path)).await?;
         let mut wanted = card.clone();
         wanted.set_labels(labels);
-        let found = paper::labelled(&file, &text, &card.id, &wanted.labels);
+        let findings = paper::read(&file, &text, |_| String::new());
+        let now = board.finding_of(&card.id, &findings).ok_or_else(gone)?;
+        let now = now.id.clone();
+        let found = paper::labelled(&file, &text, &now, &wanted.labels);
         let found = found.ok_or_else(gone)?;
         Ok(LabelChange {
             path: path.clone(),
@@ -219,6 +230,7 @@ impl Workspace {
             new: found.new,
             card: found.card,
             moved: found.moved,
+            before: (findings, now),
         })
     }
 

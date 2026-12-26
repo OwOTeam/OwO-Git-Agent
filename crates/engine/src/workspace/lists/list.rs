@@ -1,11 +1,12 @@
 //! One to-do list of a project: what is in it, and adding lines in a way that
 //! can be taken back.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use owo_git_domain::board::insertion::{Insertion, insertion};
 use owo_git_domain::board::shelf::{Candidate, candidates};
-use owo_git_domain::board::writing::{HEADING, Task, known, written};
+use owo_git_domain::board::writing::{HEADING, Task, known, moved, written};
 use owo_git_domain::board::{Finding, paper};
 
 use super::super::papers::read_text;
@@ -18,7 +19,15 @@ pub(super) struct List {
     file: Candidate,
     pub(super) place: TaskPlace,
     text: String,
-    findings: Vec<Finding>,
+    pub(super) findings: Vec<Finding>,
+}
+
+/// What the board has to know about lines that were just written.
+#[derive(Default)]
+pub(super) struct Written {
+    pub(super) found: Vec<Finding>,
+    /// Lines with the same words as a new one can get another id.
+    pub(super) moved: BTreeMap<String, String>,
 }
 
 /// The lines that were just written, to take them out again.
@@ -64,12 +73,13 @@ impl List {
         let new = insertion(&self.text, tasks);
         let mut lines: Vec<&str> = self.text.lines().collect();
         lines.splice(new.after..new.after, new.lines.iter().map(String::as_str));
-        let found = written(&self.file, &lines.join("\n"), &new.tasks);
+        let findings = paper::read(&self.file, &lines.join("\n"), |_| String::new());
+        let found = written(&findings, &new.tasks);
         let found = found.ok_or_else(|| EngineError::new("list_full", &self.place.path))?;
         Ok((new, found))
     }
 
-    pub(super) async fn write(&self, git: &Git, tasks: &[Task]) -> Result<(Undo, Vec<Finding>)> {
+    pub(super) async fn write(&self, git: &Git, tasks: &[Task]) -> Result<(Undo, Written)> {
         let (new, expected) = self.with(tasks)?;
         let path = self.place.path.clone();
         // The line above shows that this is still the right place.
@@ -91,8 +101,8 @@ impl List {
             git.create_file(&undo.path, &text).await?;
             undo.created = Some(text);
         }
-        match self.read_again(git.path(), &new.tasks).await {
-            Some(found) if same_ids(&found, &expected) => Ok((undo, found)),
+        match self.read_again(git.path(), &new).await {
+            Some(now) if same_ids(&now.found, &expected) => Ok((undo, now)),
             _ => {
                 let path = undo.path.clone();
                 undo.carry_out(git).await;
@@ -101,9 +111,13 @@ impl List {
         }
     }
 
-    async fn read_again(&self, project: &Path, lines: &[usize]) -> Option<Vec<Finding>> {
+    async fn read_again(&self, project: &Path, new: &Insertion) -> Option<Written> {
         let text = read_text(&project.join(&self.place.path)).await.ok()?.0;
-        written(&self.file, &text, lines)
+        let findings = paper::read(&self.file, &text, |_| String::new());
+        Some(Written {
+            found: written(&findings, &new.tasks)?,
+            moved: moved(&self.findings, &findings, new),
+        })
     }
 }
 

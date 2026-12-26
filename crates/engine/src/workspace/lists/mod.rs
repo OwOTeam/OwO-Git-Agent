@@ -18,7 +18,7 @@ use super::papers::shelf_of;
 use super::{Before, Workspace};
 use crate::error::{EngineError, Result};
 use crate::git::Git;
-use list::List;
+use list::{List, Written};
 
 /// Where a project without a list can get one.
 const NEW_LISTS: [&str; 2] = ["TODO.md", "docs/TODO.md"];
@@ -172,14 +172,18 @@ impl Workspace {
             return Err(EngineError::code("bad_request"));
         }
         let branch = git.status().await?.branch;
-        let (undo, found) = match fresh.is_empty() {
-            true => (None, Vec::new()),
+        let (undo, written) = match fresh.is_empty() {
+            true => (None, Written::default()),
             false => {
-                let (undo, found) = list.write(&git, &fresh).await?;
-                (Some(undo), found)
+                let (undo, written) = list.write(&git, &fresh).await?;
+                (Some(undo), written)
             }
         };
-        let merged = same.into_iter().map(|(task, one)| (task, one.clone()));
+        let Written { found, moved } = written;
+        let merged = same.into_iter().map(|(task, one)| {
+            let id = moved.get(&one.id).unwrap_or(&one.id).clone();
+            (task, Finding { id, ..one.clone() })
+        });
         let settled: Vec<(Task, Finding)> = fresh.into_iter().zip(found).chain(merged).collect();
         let cards = settled.iter().map(|(_, one)| one.id.clone()).collect();
         let used = list.place.used;
@@ -187,6 +191,9 @@ impl Workspace {
             if !used {
                 board.files.insert(path.clone(), true);
             }
+            // Its cards get the ids of their lines, before the new ones come.
+            board.recognise(&list.findings);
+            board.renumber(&moved);
             for (task, finding) in settled {
                 board.settle(&task, finding, branch.as_deref(), &now());
             }

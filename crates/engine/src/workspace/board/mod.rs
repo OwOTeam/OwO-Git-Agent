@@ -97,7 +97,7 @@ pub struct BoardView {
     pub kept_in: String,
 }
 
-/// How many tasks this program wrote there. They are not on the board now.
+/// How many cards have their lines there. They are not on the board now.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct AwayView {
     pub branch: String,
@@ -239,7 +239,7 @@ impl Workspace {
             board.recognise(&findings.open);
             board.leave(&findings.open, &branches);
             board.merge(findings, decided.then_some(talks.len()), &rfc3339(seconds));
-            board.come_back(&rfc3339(seconds));
+            board.come_back(&branches, &rfc3339(seconds));
             Ok(())
         })
     }

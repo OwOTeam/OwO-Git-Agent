@@ -37,7 +37,10 @@ impl Board {
 
     fn is_old_tick(&self, finding: &Finding) -> bool {
         let known = self.card(&finding.id);
+        // It comes back with what the user did to it.
+        let is_away = self.more.away.iter().any(|task| task.id == finding.id);
         finding.is_done_box()
+            && !is_away
             && known.is_none_or(|card| {
                 !card.is_kept() && !card.more.watched && card.reason == Some(Reason::Ticked)
             })

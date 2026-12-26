@@ -8,7 +8,7 @@ use common::talks::{Fixture, fixture};
 use owo_git_domain::board::lookup::Shown;
 use owo_git_domain::board::order::{Beside, Rule};
 use owo_git_domain::board::{Agent, Stage};
-use owo_git_engine::workspace::{BoardView, ClaimWish};
+use owo_git_engine::workspace::{BoardView, ClaimWish, TaskWish};
 use serde_json::{Value, json};
 
 const LIST: &str = "# To do\r\n\r\n- [ ] Export\r\n- [ ] Sort\r\n- [ ] Themes\r\n";
@@ -147,4 +147,121 @@ async fn another_title_in_codex_is_seen_at_the_next_scan() {
     );
     assert_eq!(card(&board, "Labels").card.stage, Stage::Done);
     assert_eq!(board.cards.len(), 2);
+}
+
+/// The place and the importance of each card with this title.
+fn lines(board: &BoardView, title: &str) -> Vec<(usize, Option<u8>)> {
+    let cards = board.cards.iter().filter(|one| one.card.title == title);
+    let mut lines: Vec<_> = cards
+        .map(|one| {
+            (
+                one.card.file.as_ref().unwrap().line.unwrap(),
+                one.own_weight,
+            )
+        })
+        .collect();
+    lines.sort_unstable();
+    lines
+}
+
+#[tokio::test]
+async fn the_line_that_the_user_sees_is_changed_and_not_the_one_with_its_id() {
+    let it = fixture().await;
+    it.repo.write("TODO.md", "- [ ] Tests\n- [ ] Tests\n");
+    it.repo.commit("docs: list");
+    let board = scan(&it).await;
+    let id_at = |board: &BoardView, line: usize| {
+        let mut cards = board.cards.iter();
+        let card = cards.find(|one| one.card.file.as_ref().unwrap().line == Some(line));
+        card.unwrap().card.id.clone()
+    };
+    let (workspace, id) = (&it.workspace, &it.id);
+    let first = id_at(&board, 1);
+    workspace.weigh_card(id, &first, Some(1)).unwrap();
+    // The board is still open as it was. The second line has the id now.
+    it.repo.write("TODO.md", "- [ ] [WIP] Tests\n- [ ] Tests\n");
+    let ticked = workspace.tick_card(id, &first, true).await.unwrap();
+    assert_eq!(it.repo.read("TODO.md"), "- [x] [WIP] Tests\n- [ ] Tests\n");
+    assert_eq!(lines(&ticked, "Tests"), [(1, Some(1)), (2, None)]);
+    // Taking it back means the same line, too.
+    let first = id_at(&ticked, 1);
+    it.repo.write("TODO.md", "- [x] Tests\n- [ ] Tests\n");
+    workspace.tick_card(id, &first, false).await.unwrap();
+    assert_eq!(it.repo.read("TODO.md"), "- [ ] Tests\n- [ ] Tests\n");
+
+    // Labels are written into the same line, and stay with the same card.
+    let first = id_at(&scan(&it).await, 1);
+    it.repo.write("TODO.md", "- [ ] [WIP] Tests\n- [ ] Tests\n");
+    let labels = ["api".to_owned()];
+    let change = workspace.labels_in_file(id, &first, &labels).await.unwrap();
+    assert_eq!((change.line, &change.new[..]), (1, "- [ ] [WIP-api] Tests"));
+    let written = workspace
+        .write_labels(id, &first, &labels, &change.old)
+        .await;
+    let board = written.unwrap();
+    assert_eq!(
+        it.repo.read("TODO.md"),
+        "- [ ] [WIP-api] Tests\n- [ ] Tests\n"
+    );
+    assert_eq!(lines(&board, "Tests"), [(1, Some(1)), (2, None)]);
+
+    // One of them is gone, and nobody knows which one.
+    let first = id_at(&board, 1);
+    it.repo.write("TODO.md", "- [ ] Tests\n");
+    let refused = workspace.tick_card(id, &first, true).await;
+    assert_eq!(refused.unwrap_err().code, "file_changed");
+    let refused = workspace.labels_in_file(id, &first, &labels).await;
+    assert_eq!(refused.unwrap_err().code, "file_changed");
+    assert_eq!(it.repo.read("TODO.md"), "- [ ] Tests\n");
+}
+
+#[tokio::test]
+async fn a_line_by_hand_keeps_its_card_on_a_branch_without_it() {
+    let it = fixture().await;
+    it.repo.git(&["branch", "old"]);
+    it.repo.write("TODO.md", LIST);
+    it.repo.commit("docs: list");
+    let export = card(&scan(&it).await, "Export").card.id.clone();
+    let labels = ["mine".to_owned()];
+    it.workspace.label_card(&it.id, &export, &labels).unwrap();
+    let weighed = it.workspace.weigh_card(&it.id, &export, Some(3));
+    let before = card(&weighed.unwrap(), "Export").clone();
+
+    it.repo.git(&["checkout", "-q", "old"]);
+    let board = scan(&it).await;
+    assert!(board.cards.is_empty());
+    let away = &board.away[0];
+    assert_eq!((&away.branch[..], away.count), ("main", 1));
+    it.repo.git(&["checkout", "-q", "main"]);
+    let board = scan(&it).await;
+    assert_eq!(card(&board, "Export").card.labels, ["mine"]);
+    assert_eq!(card(&board, "Export").own_weight, before.own_weight);
+    assert_eq!((board.cards.len(), board.away.len()), (3, 0));
+}
+
+#[tokio::test]
+async fn a_task_that_was_done_before_can_be_written_down_again() {
+    let it = fixture().await;
+    it.repo.write("TODO.md", "- [ ] Sort\n- [x] Export\n");
+    it.repo.commit("docs: list");
+    let (workspace, id) = (&it.workspace, &it.id);
+    let done = card(&scan(&it).await, "Export").card.id.clone();
+    workspace.weigh_card(id, &done, Some(1)).unwrap();
+    let noted = workspace.add_card(id, "Export", "", Stage::Doing).unwrap();
+    let mut noted = noted.cards.iter().filter(|one| one.card.file.is_none());
+    let noted = noted.next().unwrap().card.id.clone();
+    workspace.weigh_card(id, &noted, Some(3)).unwrap();
+    let wish = TaskWish {
+        path: Some("TODO.md".to_owned()),
+        title: None,
+        stage: Stage::Idea,
+        cards: vec![noted],
+        merge: Vec::new(),
+    };
+    let board = workspace.write_tasks(id, &wish).await.unwrap().board;
+    assert_eq!(
+        it.repo.read("TODO.md"),
+        "- [ ] Sort\n- [ ] Export\n- [x] Export\n"
+    );
+    assert_eq!(lines(&board, "Export"), [(2, Some(3)), (3, Some(1))]);
 }

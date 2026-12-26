@@ -1,6 +1,9 @@
 //! Puts tasks of the board into a to-do list of the project, if the user asks
 //! for it. From then on, the file is the only place that has them (ADR-0035).
 
+use std::collections::BTreeMap;
+
+use super::insertion::Insertion;
 use super::paper::{TITLE_CHARS, read};
 use super::relabel::relabel;
 use super::shelf::Candidate;
@@ -80,8 +83,7 @@ fn one_line(text: &str) -> String {
 
 /// What the board reads in these lines. `None` if one of them does not become a
 /// card, for example because the list has too many boxes.
-pub fn written(file: &Candidate, text: &str, lines: &[usize]) -> Option<Vec<Finding>> {
-    let findings = read(file, text, |_| String::new());
+pub fn written(findings: &[Finding], lines: &[usize]) -> Option<Vec<Finding>> {
     let at = |line: usize| {
         let stands = |finding: &&Finding| {
             let paper = finding.file.as_ref();
@@ -90,6 +92,23 @@ pub fn written(file: &Candidate, text: &str, lines: &[usize]) -> Option<Vec<Find
         findings.iter().find(stands).cloned()
     };
     lines.iter().map(|line| at(*line)).collect()
+}
+
+/// The ids that the lines of a list have after new ones came in, from the old
+/// ones. A new line takes over the id of one with the same words below it.
+pub fn moved(before: &[Finding], after: &[Finding], new: &Insertion) -> BTreeMap<String, String> {
+    let line = |finding: &Finding| finding.file.as_ref().and_then(|file| file.line);
+    let pairs = before.iter().filter_map(|old| {
+        let at = line(old)?;
+        let at = if at > new.after {
+            at + new.lines.len()
+        } else {
+            at
+        };
+        let now = after.iter().find(|finding| line(finding) == Some(at))?;
+        (now.id != old.id).then(|| (old.id.clone(), now.id.clone()))
+    });
+    pairs.collect()
 }
 
 /// The open task in the list that says the same.
@@ -149,20 +168,14 @@ impl Board {
             card.claim(claim);
         }
         card.merged_into = card.merged_into.take().or(old.merged_into);
-        if self.more.mine.contains(&old.id) {
-            self.more.mine.retain(|other| *other != id);
-        }
-        for place in &mut self.more.mine {
-            if *place == old.id {
-                id.clone_into(place);
-            }
-        }
+        self.renumber(&BTreeMap::from([(old.id, id)]));
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::super::insertion::{Insertion, insertion};
+    use super::super::insertion::insertion;
+    use super::super::order::{Suggested, Suggestion};
     use super::super::shelf::candidates;
     use super::super::{Findings, Origin};
     use super::*;
@@ -173,8 +186,23 @@ mod tests {
         candidates(&["TODO.md".to_owned()]).remove(0)
     }
 
+    fn reads(text: &str) -> Vec<Finding> {
+        read(&list(), text, |_| String::new())
+    }
+
     fn card(id: &str, title: &str, note: &str, stage: Stage) -> Card {
         Card::manual(id.to_owned(), title, note, stage, NOW)
+    }
+
+    fn advised(ids: &[&str]) -> Option<Suggestion> {
+        let one = |id: &&str| Suggested {
+            id: (*id).to_owned(),
+            reason: String::new(),
+        };
+        Some(Suggestion {
+            at: NOW.to_owned(),
+            cards: ids.iter().map(one).collect(),
+        })
     }
 
     /// The text with the tasks in it, as the engine writes it.
@@ -208,7 +236,7 @@ mod tests {
         );
         assert_eq!(new.lines[1], "- [x] **整理列表**：先看旧的");
         assert_eq!(new.lines[3], "- [x] Alone");
-        let found = written(&list(), &text, &new.tasks).unwrap();
+        let found = written(&reads(&text), &new.tasks).unwrap();
         let words: Vec<(&str, &str)> = found
             .iter()
             .map(|one| (one.title.as_str(), one.note.as_str()))
@@ -228,9 +256,9 @@ mod tests {
         let full = "- [ ] same\n".repeat(150);
         let task = [Task::typed("One more", Stage::Planned)];
         let (text, new) = put(&full, &task);
-        assert_eq!(written(&list(), &text, &new.tasks), None);
+        assert_eq!(written(&reads(&text), &new.tasks), None);
         let (text, new) = put(&full[11..], &task);
-        assert!(written(&list(), &text, &new.tasks).is_some());
+        assert!(written(&reads(&text), &new.tasks).is_some());
     }
 
     #[test]
@@ -260,8 +288,9 @@ mod tests {
             ..Board::default()
         };
         board.more.mine = vec!["other".to_owned(), "old".to_owned()];
+        board.more.suggested = advised(&["old", "other"]);
         let (text, new) = put("", std::slice::from_ref(&task));
-        let finding = written(&list(), &text, &new.tasks).unwrap().remove(0);
+        let finding = written(&reads(&text), &new.tasks).unwrap().remove(0);
         let id = finding.id.clone();
         board.settle(&task, finding, Some("main"), NOW);
         // Reading the file again changes nothing about it.
@@ -277,6 +306,7 @@ mod tests {
             );
             assert_eq!(board.cards.len(), 2);
             assert_eq!(board.more.mine, ["other", &id]);
+            assert_eq!(board.more.suggested, advised(&[&id, "other"]));
         }
     }
 
@@ -291,6 +321,7 @@ mod tests {
         let task = Task::of(&old);
         board.cards.push(old);
         board.more.mine = vec![id.clone(), "x".to_owned(), "old".to_owned()];
+        board.more.suggested = advised(&["old", &id]);
         let finding = known(&list(), &open(), &task).unwrap().clone();
         board.settle(&task, finding, Some("main"), NOW);
         board.merge(Findings::of(open(), Vec::new()), None, NOW);
@@ -299,6 +330,42 @@ mod tests {
         };
         assert_eq!((&card.id, card.stage), (&id, Stage::Review));
         assert_eq!(card.labels, ["docs", "api"]);
+        assert_eq!(board.more.suggested, advised(&[&id]));
         assert_eq!(board.more.mine, [id]);
+    }
+
+    #[test]
+    fn a_new_line_does_not_become_the_task_that_was_done() {
+        let text = "- [ ] Sort\n- [x] Export\n";
+        let mut board = Board::default();
+        let scan = |board: &mut Board, text: &str| {
+            board.merge(Findings::of(reads(text), Vec::new()), None, NOW);
+        };
+        scan(&mut board, text);
+        let done = board.cards.iter_mut().find(|card| card.title == "Export");
+        done.unwrap().more.weight = Some(1);
+        let mut old = card("old", "Export", "", Stage::Doing);
+        old.more.weight = Some(3);
+        let task = Task::of(&old);
+        board.cards.push(old);
+
+        // It stands above the other one, and has the id of that one from now on.
+        let (after, new) = put(text, std::slice::from_ref(&task));
+        assert_eq!(after, "- [ ] Sort\n- [ ] Export\n- [x] Export");
+        let moved = moved(&reads(text), &reads(&after), &new);
+        assert_eq!(moved.len(), 1);
+        board.renumber(&moved);
+        let finding = written(&reads(&after), &new.tasks).unwrap().remove(0);
+        board.settle(&task, finding, Some("main"), NOW);
+        scan(&mut board, &after);
+        let both = board.cards.iter().filter(|card| card.title == "Export");
+        let mut both: Vec<_> = both
+            .map(|card| (card.file.clone().unwrap().line, card.stage, card.weight()))
+            .collect();
+        both.sort_by_key(|(line, _, _)| *line);
+        assert_eq!(
+            both,
+            [(Some(2), Stage::Doing, 3), (Some(3), Stage::Done, 1)]
+        );
     }
 }

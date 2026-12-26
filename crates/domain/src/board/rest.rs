@@ -16,6 +16,11 @@ pub struct Rest {
     pub board: BoardMore,
     /// By the id of the card.
     pub cards: BTreeMap<String, RestOfCard>,
+    /// From the ids before the last change to those after it, if there are any.
+    /// This file is written first. If the first file still has the old ones, the
+    /// program was stopped in between.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub moved: BTreeMap<String, String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -46,7 +51,9 @@ impl Board {
         let mut rest = Rest {
             board: std::mem::take(&mut first.more),
             cards: BTreeMap::new(),
+            moved: BTreeMap::new(),
         };
+        rest.moved = std::mem::take(&mut rest.board.moved);
         for card in &mut first.cards {
             let real = |stage: Stage| (nearest(stage) != stage).then_some(stage);
             let own = RestOfCard {
@@ -67,6 +74,16 @@ impl Board {
     /// not fit: version 0.1.0 may have moved a card meanwhile.
     pub fn join(mut self, mut rest: Rest) -> Board {
         self.more = rest.board;
+        let has = |id: &String| self.cards.iter().any(|card| card.id == *id);
+        let is_behind =
+            |(old, new): (&String, &String)| !rest.moved.contains_key(new) && has(old) && !has(new);
+        if rest.moved.iter().any(is_behind) {
+            for card in &mut self.cards {
+                if let Some(new) = rest.moved.get(&card.id) {
+                    card.id.clone_from(new);
+                }
+            }
+        }
         for card in &mut self.cards {
             if let Some(own) = rest.cards.remove(&card.id) {
                 card.take_back(own);
