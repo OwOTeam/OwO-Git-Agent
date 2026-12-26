@@ -9,13 +9,17 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 use std::time::Duration;
 
-use owo_git_domain::git_command::{Effect, Operation, effect, parts};
+use owo_git_domain::git_command::{Effect, Operation, effect, parts, places};
 use owo_git_engine::Result;
-use owo_git_engine::git::CHECKED;
+use owo_git_engine::git::{CHECKED, is_apart};
 use serde_json::{Value, json};
 
 pub const URL: &str = "OWO_GIT_AGENT_TASK_URL";
 pub const TOKEN: &str = "OWO_GIT_AGENT_TASK_TOKEN";
+/// Where the agent works for the user.
+const FOLDER: &str = "OWO_GIT_AGENT_TASK_FOLDER";
+/// Git also takes a place from here. The service has to know it.
+const PLACES: [(&str, &str); 2] = [("GIT_DIR", "--git-dir"), ("GIT_WORK_TREE", "--work-tree")];
 /// Set for what Git itself starts, such as hooks. The user has agreed to the
 /// command they belong to.
 const INSIDE: &str = "OWO_GIT_AGENT_INSIDE";
@@ -80,6 +84,7 @@ pub async fn run() -> ExitCode {
     if std::env::var_os(INSIDE).is_some() || (own_index && operation == Operation::Stage) {
         return start(&git, &args, None, &[]);
     }
+    let words = with_places(words, |name| std::env::var(name).ok());
     let input = reads_input(&words).then(|| {
         let mut input = Vec::new();
         let _ = std::io::stdin().read_to_end(&mut input);
@@ -89,9 +94,12 @@ pub async fn run() -> ExitCode {
         // The hook would only ask about the same secrets once more.
         Answer::Go { checked: true } => start(&git, &args, input, &[INSIDE, CHECKED]),
         Answer::Go { .. } => start(&git, &args, input, &[INSIDE]),
-        // Nothing in `.git` can be changed from in there, and the agent has to
-        // ask to get out. Then this program is called again.
-        Answer::Sandbox if operation != Operation::Clean => start(&git, &args, input, &[INSIDE]),
+        // Nobody can be asked from in there. What is about the project has to get
+        // out, and then this program is called again. Some commands would do
+        // half of their work, although `.git` cannot be changed.
+        Answer::Sandbox if is_elsewhere(&git, &words, std::env::var_os(FOLDER)) => {
+            start(&git, &args, input, &[INSIDE])
+        }
         Answer::Sandbox => {
             eprintln!("fatal: Operation not permitted. This has to run outside of the sandbox.");
             ExitCode::from(REFUSED)
@@ -196,6 +204,33 @@ fn starts_something(editor: String) -> bool {
     !matches!(editor.trim(), "" | "true" | ":" | "cat")
 }
 
+/// Writes the places that the environment names in front of the command. What
+/// the command says itself comes later, so it still counts.
+fn with_places(words: Vec<String>, set: impl Fn(&str) -> Option<String>) -> Vec<String> {
+    let named = PLACES.iter().filter_map(|(name, option)| {
+        let place = set(name).filter(|place| !place.is_empty())?;
+        Some(format!("{option}={place}"))
+    });
+    named.chain(words).collect()
+}
+
+/// Whether a command is about a repository that is not the project, such as one
+/// for a test. Where there is none yet, nothing can be lost.
+fn is_elsewhere(git: &Path, words: &[String], project: Option<OsString>) -> bool {
+    let options = parts(words).map_or(&[][..], |parts| parts.options);
+    let mut command = Command::new(git);
+    command.args(places(options));
+    let output = command.args(["rev-parse", "--absolute-git-dir"]).output();
+    let (Some(project), Ok(output)) = (project, output) else {
+        return false;
+    };
+    let storage = String::from_utf8_lossy(&output.stdout).trim().to_owned();
+    match storage.is_empty() {
+        true => true,
+        false => is_apart(Path::new(&project), Path::new(&storage)),
+    }
+}
+
 /// Replaces a name somebody has defined by what it stands for. That can be a
 /// line for the shell, which begins with `!`. Git puts its own folder first
 /// for it, so the commands in it never come here, and the line is asked about.
@@ -295,6 +330,37 @@ mod tests {
         assert!(reads_input(&words("commit -F -")) && reads_input(&words("update-ref --stdin")));
         assert!(!reads_input(&words("commit -m x")));
         assert!(starts_something("sed -i s/pick/drop/".into()) && !starts_something("true".into()));
+    }
+
+    #[test]
+    fn tells_the_service_what_the_environment_says() {
+        let words = || vec!["reset".to_owned()];
+        let set = |name: &str| (name == "GIT_DIR").then(|| "../.git".to_owned());
+        assert_eq!(with_places(words(), set), ["--git-dir=../.git", "reset"]);
+        assert_eq!(with_places(words(), |_| Some(String::new())), words());
+    }
+
+    #[test]
+    fn only_other_repositories_are_changed_inside_of_a_sandbox() {
+        let folder = tempfile::tempdir().unwrap();
+        let [project, other, empty] = ["project", "other", "empty"].map(|name| {
+            let place = folder.path().join(name);
+            std::fs::create_dir(&place).unwrap();
+            place
+        });
+        for place in [&project, &other] {
+            let made = Command::new("git").args(["init", "-q"]).arg(place).status();
+            assert!(made.unwrap().success());
+        }
+        let elsewhere = |place: &Path, project: Option<&Path>| {
+            let words = ["-C", place.to_str().unwrap(), "clean", "-fd"].map(str::to_owned);
+            is_elsewhere(Path::new("git"), &words, project.map(OsString::from))
+        };
+        assert!(elsewhere(&other, Some(&project)) && elsewhere(&empty, Some(&project)));
+        assert!(!elsewhere(&project, Some(&project)));
+        assert!(!elsewhere(&project.join(".git"), Some(&project)));
+        // In doubt, somebody is asked.
+        assert!(!elsewhere(&other, None) && !elsewhere(&other, Some(&empty)));
     }
 
     #[test]

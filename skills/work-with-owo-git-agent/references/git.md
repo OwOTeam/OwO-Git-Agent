@@ -27,6 +27,8 @@
 | `This would replace files that Git ignores, …` | A file such as `.env` is only here, and the command would overwrite it | Ask the user to rename or move it. Do not do that yourself |
 | `This would delete files that Git ignores, …` | The same for `git clean -x` and `git worktree remove` | Name only what you made yourself, or ask the user |
 | `This would delete work that is in no commit and no backup: …` | Changes in the work tree or submodule you want to remove, or another repository in the folder | Commit your own work there first. If it is not yours, ask the user |
+| `This names the storage of the project instead of one of its folders, …` | Nobody could see beforehand what the command does | Run it in the folder it is about, without `--git-dir` and `--work-tree` |
+| `This has to run outside of the sandbox.` | Nobody can be asked from inside of it | Ask for permission to run the same command outside |
 | A push is refused with `GH006`, or with `GH013` | A rule of the branch on GitHub. If `GH013` mentions push protection, it is a secret in a commit instead | For a rule: put the commits on a new branch and suggest a pull request. For a secret: stop and say which file. Never look for a way around either |
 | A push fails with `push-is-off` in the address | Pushing is off for this task | Leave the commits local and say so |
 

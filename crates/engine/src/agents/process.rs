@@ -209,7 +209,8 @@ fn add_settings(command: &mut Command, settings: &[(String, &str)]) {
 }
 
 /// Puts the stand-in for `git` in front of the real one, and tells it whom to
-/// ask. The token opens nothing but the tools and this question.
+/// ask, and about which project. The token opens nothing but the tools and this
+/// question.
 pub fn guard(command: &mut Command, start: &Start) {
     let Some(folder) = &start.guard else {
         return;
@@ -220,6 +221,7 @@ pub fn guard(command: &mut Command, start: &Start) {
         command.env("PATH", paths);
         command.env("OWO_GIT_AGENT_TASK_URL", &start.tools.url);
         command.env("OWO_GIT_AGENT_TASK_TOKEN", &start.tools.token);
+        command.env("OWO_GIT_AGENT_TASK_FOLDER", &start.folder);
     }
 }
 
