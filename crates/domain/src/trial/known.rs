@@ -182,13 +182,12 @@ pub(super) const KNOWN: &[Known] = &[
         optional: "",
     },
     Known {
-        names: "notes reflog remote replace symbolic-ref update-ref",
+        names: "notes remote replace symbolic-ref update-ref",
         letters: "dfnqvz",
         with_value: "mF",
         plain: "--force --quiet --delete --no-deref --stdin --create-reflog --all \
-            --updateref --rewrite --stale-fix --add --push --allow-empty \
-            --ignore-missing",
-        valued: "--message --file --ref --expire --expire-unreachable",
+            --add --push --allow-empty --ignore-missing",
+        valued: "--message --file --ref",
         optional: "",
     },
     Known {

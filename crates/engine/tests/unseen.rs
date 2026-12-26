@@ -5,9 +5,12 @@
 
 mod common;
 
+use common::TestRepo;
 use common::guarded::{Fixture, questions, wish};
-use common::ignored::MINE;
+use common::ignored::{MINE, start};
+use common::lost::add_library;
 use owo_git_domain::task::State;
+use owo_git_engine::git::Wish;
 use owo_git_engine::workspace::Verdict;
 
 fn says_no(verdict: Verdict) -> String {
@@ -18,7 +21,7 @@ fn says_no(verdict: Verdict) -> String {
 }
 
 #[tokio::test]
-async fn what_cannot_be_rehearsed_is_always_asked_about() {
+async fn what_cannot_be_rehearsed_is_asked_about() {
     let all = Fixture::at_work().await;
     let repo = all.repo();
     repo.write(".gitignore", ".env\n");
@@ -36,8 +39,10 @@ async fn what_cannot_be_rehearsed_is_always_asked_about() {
         (&["--icase-pathspecs", "clean", "-fdx"], "unfamiliar"),
         (&["switch", "--no-such-option", "other"], "unfamiliar"),
         (&["read-tree", "--reset", "-u", "other"], "unfamiliar"),
-        (&["sparse-checkout", "set", "src"], "unfamiliar"),
-        (&["worktree", "prune"], "starts_programs"),
+        (&["sparse-checkout", "set", "src"], "out_of_sight"),
+        (&["worktree", "prune"], "out_of_sight"),
+        // Only the old records of Git lead to some commits.
+        (&["reflog", "expire", "--all"], "out_of_sight"),
         (&["commit", "-S", "-m", "x"], "unfamiliar"),
         (&["no-such-command"], "unfamiliar"),
     ] {
@@ -56,6 +61,7 @@ async fn what_cannot_be_rehearsed_is_always_asked_about() {
     let before = all.git_questions();
     for args in [
         &["add", "file.txt"][..],
+        &["worktree", "add", "-q", "-b", "more", "../more"],
         &["switch", "-c", "new"],
         &["reset", "--hard"],
     ] {
@@ -128,9 +134,96 @@ async fn new_work_in_a_folder_is_kept_also_after_a_yes() {
     repo.git(&["worktree", "add", "-q", "-b", "x", place]);
     let waiting = all.wishes(wish(&repo.path, &["worktree", "remove", "--force", place]));
     let (id, _, shown) = all.git_question().await;
-    assert_eq!(shown.unknown.as_deref(), Some("starts_programs"));
+    assert_eq!(shown.unknown.as_deref(), Some("out_of_sight"));
     std::fs::write(further.join("new.txt"), "new\n").unwrap();
     all.decides(&id, true).await;
     let why = says_no(waiting.await.unwrap());
     assert!(why.contains(": new.txt."), "{why}");
+}
+
+/// The same in a submodule, which another command would delete.
+#[tokio::test]
+async fn new_work_in_a_submodule_is_kept_also_after_a_yes() {
+    let all = Fixture::at_work().await;
+    let repo = all.repo();
+    add_library(repo, &start(), "lib");
+    let waiting = all.wishes(wish(&repo.path, &["rm", "lib"]));
+    let (id, _, shown) = all.git_question().await;
+    assert_eq!(shown.unknown, None);
+    repo.write("lib/.env", MINE);
+    all.decides(&id, true).await;
+    let why = says_no(waiting.await.unwrap());
+    assert!(why.contains(": lib/.env."), "{why}");
+}
+
+/// Then it is about the project, but nobody can say which of its folders. A
+/// command that names a folder together with its own storage is an ordinary one.
+#[tokio::test]
+async fn only_a_folder_of_the_project_can_be_rehearsed() {
+    let all = Fixture::at_work().await;
+    let repo = all.repo();
+    repo.write("src/a.txt", "a\n");
+    repo.commit("a folder");
+    repo.git(&["branch", "topic"]);
+    let further = repo.path.with_file_name("further");
+    let place = further.to_str().unwrap();
+    repo.git(&["worktree", "add", "-q", "-b", "x", place]);
+    std::fs::write(further.join("new.txt"), "new\n").unwrap();
+    let storage = repo.path.join(".git");
+    let named = format!("--git-dir={}", storage.display());
+    let before = (repo.git(&["for-each-ref"]), all.git_questions());
+    for on in [true, false] {
+        all.shows_previews(on);
+        for (folder, args) in [
+            (&storage, &["branch", "-D", "topic"][..]),
+            (&repo.path, &["-C", ".git", "worktree", "prune"]),
+            (&repo.path.join("src"), &[named.as_str(), "reset", "--hard"]),
+            (&further, &[named.as_str(), "reset", "--hard", "HEAD~1"]),
+        ] {
+            let why = says_no(all.wishes(wish(folder, args)).await.unwrap());
+            assert!(
+                why.contains("Run the command in the folder"),
+                "{args:?}: {why}"
+            );
+        }
+    }
+    assert_eq!((repo.git(&["for-each-ref"]), all.git_questions()), before);
+
+    let own = wish(&repo.path, &["--git-dir=.git", "branch", "new"]);
+    assert_eq!(
+        all.wishes(own).await.unwrap(),
+        Verdict::Go { checked: true }
+    );
+    let other = TestRepo::new();
+    let own = wish(&other.path, &["-C", ".git", "branch", "new"]);
+    assert_eq!(
+        all.wishes(own).await.unwrap(),
+        Verdict::Go { checked: false }
+    );
+}
+
+/// Many people have set one for themselves. Most commands never open it.
+#[tokio::test]
+async fn an_editor_counts_only_where_it_opens() {
+    let all = Fixture::at_work().await;
+    let repo = all.repo();
+    all.shows_previews(false);
+    let with_editor = |args: &[&str]| Wish {
+        editor: true,
+        ..wish(&repo.path, args)
+    };
+    for args in [
+        &["add", "file.txt"][..],
+        &["commit", "--allow-empty", "-m", "x"],
+        &["switch", "-c", "new"],
+    ] {
+        let verdict = all.wishes(with_editor(args)).await.unwrap();
+        assert_eq!(verdict, Verdict::Go { checked: true }, "{args:?}");
+    }
+    assert_eq!(all.git_questions(), 0);
+    let waiting = all.wishes(with_editor(&["commit", "--amend"]));
+    let (id, _, shown) = all.git_question().await;
+    assert_eq!(shown.unknown.as_deref(), Some("starts_programs"));
+    all.decides(&id, false).await;
+    says_no(waiting.await.unwrap());
 }

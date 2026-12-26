@@ -14,7 +14,7 @@ use super::spare::Writes;
 use crate::error::{EngineError, Result};
 
 const PREFIX: &str = "refs/owo-backup/";
-const KEEP: usize = 100;
+pub(super) const KEEP: usize = 100;
 /// The branch for commits that had none. The interface names it too.
 const LOOSE: &str = "recovered";
 

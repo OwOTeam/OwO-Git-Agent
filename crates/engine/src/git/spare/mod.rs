@@ -17,6 +17,9 @@ use super::run::{Network, success};
 use super::{Git, Ignored};
 use crate::error::{EngineError, Result};
 
+pub(super) const REPLACES: &str = "git_would_replace_ignored";
+pub(super) const DELETES: &str = "git_would_delete_ignored";
+pub(super) const LOSES: &str = "git_would_lose_work";
 /// Names in the message. More would not be read.
 const SHOWN: usize = 5;
 
@@ -87,14 +90,14 @@ impl Git {
     pub(super) async fn spare(&self, writes: &[Writes<'_>]) -> Result<()> {
         // Most projects have none, and then nothing more has to be read.
         let mine = self.only_here().await?;
-        if mine.is_empty() {
+        if mine.is_empty() && !self.has_work_apart().await? {
             return Ok(());
         }
         let mut all = HashSet::new();
         for one in writes {
             all.extend(self.written(one).await?);
         }
-        self.refuse_replacing(&mine, all).await
+        self.refuse_writing(&mine, all).await
     }
 
     pub(super) async fn written(&self, writes: &Writes<'_>) -> Result<Vec<Written>> {
@@ -102,7 +105,8 @@ impl Git {
         let output = match writes {
             Writes::All(commit) => {
                 let mut args = vec!["diff-index", "--cached", "--raw", "-z", "--no-renames"];
-                args.extend(["--diff-filter=D", commit]);
+                // Also a file that takes the place of a submodule.
+                args.extend(["--diff-filter=DT", commit]);
                 return Ok(read_raw(&self.run(&args).await?, false));
             }
             Writes::Between(from, to) => {
@@ -142,12 +146,59 @@ impl Git {
             .collect())
     }
 
-    /// `mine` comes from `only_here`. The same content again is no loss.
-    pub(super) async fn refuse_replacing(
+    /// Whether there is anything in the folder that a backup would not have,
+    /// although Git does not ignore it: see `work_at`.
+    pub(super) async fn has_work_apart(&self) -> Result<bool> {
+        let home = Git::new(self.home());
+        let apart = home.repositories_apart().await?;
+        Ok(!apart.is_empty() || !home.noted_submodules().await?.is_empty())
+    }
+
+    /// Repositories that have their history with them, and what is not committed
+    /// in the submodules at the places where something is written. Of both, a
+    /// backup only has the name of a commit.
+    async fn work_at(&self, writes: &HashSet<Written>) -> Result<Vec<String>> {
+        let home = Git::new(self.home());
+        let mut work = home.repositories_apart().await?;
+        let noted = home.noted_submodules().await?;
+        let in_the_way = noted.iter().filter(|one| {
+            // In doubt, large and small letters are the same.
+            let (own, below) = (one.path.to_lowercase(), format!("{}/", one.path));
+            let below = below.to_lowercase();
+            writes.iter().any(|it| {
+                let path = it.path.to_lowercase();
+                (path == own && !it.submodule) || path.starts_with(&below)
+            })
+        });
+        let lost = home.lost_in(in_the_way).await?;
+        work.extend(lost.work);
+        work.extend(lost.ignored);
+        Ok(work)
+    }
+
+    /// Refuses to write over anything that is only here. `mine` comes from
+    /// `only_here`.
+    pub(super) async fn refuse_writing(
         &self,
         mine: &[String],
         writes: HashSet<Written>,
     ) -> Result<()> {
+        let work = self.work_at(&writes).await?;
+        self.refuse_replacing(mine, writes.clone(), REPLACES)
+            .await?;
+        self.refuse_replacing(&work, writes, LOSES).await
+    }
+
+    /// The same content again is no loss.
+    async fn refuse_replacing(
+        &self,
+        mine: &[String],
+        writes: HashSet<Written>,
+        code: &'static str,
+    ) -> Result<()> {
+        if mine.is_empty() {
+            return Ok(());
+        }
         // Then `.ENV` is the same file as `.env`.
         let fold = self.config_flag("core.ignorecase").await?;
         let home = self.home().to_owned();
@@ -177,7 +228,7 @@ impl Git {
             .filter(|(one, now)| one.id != *now);
         lost.extend(other.map(|(one, _)| one.path));
         match named(lost) {
-            Some(names) => Err(EngineError::new("git_would_replace_ignored", names)),
+            Some(names) => Err(EngineError::new(code, names)),
             None => Ok(()),
         }
     }

@@ -164,8 +164,13 @@ impl Git {
             ]);
         }
         if reaches_files(operation) {
-            // A new one can be in the way by now.
+            // A new one can be in the way by now, and so can new work in a
+            // submodule. No backup has any of it.
             note(self.only_here().await?.join("\0").as_bytes());
+            note(self.repositories_apart().await?.join("\0").as_bytes());
+            let submodules = self.noted_submodules().await?;
+            let inside = self.lost_in(submodules.iter()).await?;
+            note([inside.work, inside.ignored].concat().join("\0").as_bytes());
         }
         if operation == Operation::Pull {
             // What is there by now comes along, too.

@@ -10,14 +10,14 @@ use owo_git_domain::git_command::{Effect, Operation, effect, only_git, written};
 use owo_git_domain::proposal::IN_GIT_FOLDER;
 use owo_git_domain::rehearsal::{Rehearsal, Traces};
 use owo_git_domain::task::{Permission, State, Step};
-use owo_git_domain::trial::can_be_tried;
+use owo_git_domain::trial::{can_be_tried, only_adds};
 use tokio::sync::oneshot;
 use tokio::time::Instant;
 
 use super::super::{Workspace, lock};
 use super::live::{Basis, Live};
 use crate::error::{EngineError, Result};
-use crate::git::{Git, Reach, Wish};
+use crate::git::{About, Git, ONLY_IN_A_FOLDER, Reach, Wish};
 
 /// Programs that run a command for an agent give up after two minutes. Then
 /// the agent repeats the command, and waits for the same question.
@@ -60,18 +60,19 @@ impl Workspace {
             None => self.repo(&live.project())?.path.into(),
         };
         let mut git = Git::new(folder);
-        let mut inside = git.folder_of(&wish).await;
         let mut shown = wish.args.clone();
         // The project can be open in more than one folder, and what is not
         // committed in the others is not in a backup either.
-        if inside.is_none()
-            && let Some(other) = git.beside(&wish).await
-        {
-            inside = other.folder_of(&wish).await;
-            git = other;
-            let place = wish.folder.to_string_lossy().into_owned();
-            shown.splice(0..0, ["-C".to_owned(), place]);
+        match git.about(&wish).await {
+            About::Beside(other) => {
+                git = other;
+                let place = wish.folder.to_string_lossy().into_owned();
+                shown.splice(0..0, ["-C".to_owned(), place]);
+            }
+            About::Storage => return Ok(no(ONLY_IN_A_FOLDER)),
+            About::Here(_) | About::Elsewhere => {}
         }
+        let inside = git.folder_of(&wish).await;
         // What an agent does elsewhere, such as in the folder of a test, is not
         // rehearsed. But nothing that was promised to be asked about is left out.
         let here = inside.is_some();
@@ -101,7 +102,8 @@ impl Workspace {
             }
         }
         if here {
-            // Somebody may have gone on working in there since the question.
+            // Somebody may have gone on working since the question, also in a
+            // folder that `basis` does not know.
             if let Err(error) = git.spares_apart(&wish).await {
                 return refused(error);
             }
@@ -196,7 +198,8 @@ impl Workspace {
         let Effect::Does(operation) = effect(&args) else {
             return false;
         };
-        let later = self.settings().rehearse.wants(operation) || !can_be_tried(&args);
+        let later =
+            self.settings().rehearse.wants(operation) || !(can_be_tried(&args) || only_adds(&args));
         if later {
             live.owe(args);
         }

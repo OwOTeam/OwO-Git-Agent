@@ -67,7 +67,7 @@ pub use log::{LogPage, LogQuery};
 pub use past::Comparison;
 pub use place::WorkPlace;
 pub(crate) use rehearse::stamp;
-pub use rehearse::{Reach, Wish};
+pub use rehearse::{About, ONLY_IN_A_FOLDER, Reach, Wish, is_apart};
 pub use rewrite::{ResetMode, Unpublished};
 pub use rules::{Affected, NewRule, RuleChoice, RuleTrial};
 pub use run::git_version;

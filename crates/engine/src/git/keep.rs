@@ -9,6 +9,7 @@ use owo_git_domain::git_command::{
 use owo_git_domain::trial;
 
 use super::Git;
+use super::backup::KEEP;
 use crate::error::Result;
 
 /// Options of a push that take nothing away.
@@ -25,7 +26,10 @@ const ADDING: [&str; 6] = [
 /// into the folder.
 const KEEPS_STASHES: [&str; 5] = ["apply", "branch", "pop", "push", "save"];
 /// What `git worktree` does without taking a folder or its record away.
-const KEEPS_FOLDERS: [&str; 5] = ["add", "lock", "move", "repair", "unlock"];
+const KEEPS_FOLDERS: [&str; 4] = ["lock", "move", "repair", "unlock"];
+/// More stashes than this do not go at once. They would push each other and all
+/// older backups out of the list.
+const MOST_STASHES: usize = KEEP / 2;
 
 impl Git {
     /// Before an agent does something the user has agreed to, or did not want
@@ -59,7 +63,8 @@ impl Git {
         self.keep_stashes(name, rest).await?;
         let what = rest.first().map_or("", String::as_str);
         if name == "worktree" && !KEEPS_FOLDERS.contains(&what) {
-            self.keep_loose_commits().await?;
+            // A new folder only takes the place of one that is gone.
+            self.keep_loose_commits(what == "add").await?;
         }
         self.backup("task").await?;
         self.backup_unmoved().await?;
@@ -69,15 +74,16 @@ impl Git {
         Ok(())
     }
 
-    /// Stashes that a command takes off their list. Nothing else leads to them.
-    async fn keep_stashes(&self, name: &str, rest: &[String]) -> Result<()> {
+    /// Stashes that a command takes off their list, the newest first. Nothing else
+    /// leads to them.
+    async fn dropped_stashes(&self, name: &str, rest: &[String]) -> Result<Vec<String>> {
         let mut one = None;
         match name {
             "stash" => {
                 let words = trial::read(name, rest).map(|read| read.words);
                 match words.as_deref() {
-                    Some([]) => return Ok(()),
-                    Some([what, ..]) if KEEPS_STASHES.contains(what) => return Ok(()),
+                    Some([]) => return Ok(Vec::new()),
+                    Some([what, ..]) if KEEPS_STASHES.contains(what) => return Ok(Vec::new()),
                     Some(["drop"]) => one = Some("0"),
                     Some(["drop", which]) => one = Some(which),
                     _ => {}
@@ -86,22 +92,41 @@ impl Git {
             // The list is the reflog of `refs/stash`.
             "reflog" => {}
             "update-ref" if rest.iter().any(|word| word.contains("stash")) => {}
-            _ => return Ok(()),
+            _ => return Ok(Vec::new()),
         }
         let all = self.line(&["stash", "list", "--format=%H"]).await?;
-        let mut wanted: Vec<&str> = all.lines().collect();
+        let mut dropped: Vec<String> = all.lines().map(str::to_owned).collect();
         if let Some(which) = one {
             let number = which.trim_start_matches("refs/");
             let number = number.trim_start_matches("stash@{").trim_end_matches('}');
             // Another way to name one, such as a time, can mean any of them.
             if let Ok(at) = number.parse::<usize>() {
-                wanted = wanted.get(at).copied().into_iter().collect();
+                dropped = dropped.into_iter().skip(at).take(1).collect();
             }
         }
+        Ok(dropped)
+    }
+
+    /// Their names, if there are too many of them for the list of backups.
+    pub(super) async fn too_many_stashes(
+        &self,
+        name: &str,
+        rest: &[String],
+    ) -> Result<Vec<String>> {
+        let count = self.dropped_stashes(name, rest).await?.len();
+        let names = (0..count).map(|at| format!("stash@{{{at}}}"));
+        Ok(match count > MOST_STASHES {
+            true => names.collect(),
+            false => Vec::new(),
+        })
+    }
+
+    async fn keep_stashes(&self, name: &str, rest: &[String]) -> Result<()> {
+        let mut wanted = self.dropped_stashes(name, rest).await?;
         let known = self.backups().await?;
         wanted.retain(|commit| known.iter().all(|backup| backup.commit != *commit));
         // The newest one last, so that it is on top of the list again.
-        for commit in wanted.into_iter().rev() {
+        for commit in wanted.iter().rev() {
             self.store_backup("stash", "", commit).await?;
         }
         Ok(())
@@ -109,11 +134,14 @@ impl Git {
 
     /// Commits in further folders that have no branch. The only note about them
     /// goes with the folder, or with the record of one that is gone.
-    async fn keep_loose_commits(&self) -> Result<()> {
+    async fn keep_loose_commits(&self, only_gone: bool) -> Result<()> {
         for one in self.checkouts().await?.into_iter().skip(1) {
             let (None, Some(head)) = (&one.branch, &one.head) else {
                 continue;
             };
+            if only_gone && !one.lost {
+                continue;
+            }
             if self.only_at(head, 1).await?.is_empty() {
                 continue;
             }

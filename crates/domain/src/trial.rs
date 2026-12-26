@@ -7,26 +7,16 @@
 //! tried out, also what a later version of Git adds.
 
 mod known;
+mod quiet;
 
-use crate::git_command::{Parts, parts};
+use crate::git_command::{Parts, brings_nothing, parts};
 use crate::git_folder::{leads_there, names_repositories};
 use known::KNOWN;
+pub use quiet::{only_adds, opens_editor};
 
 /// Any other name after `-s` is a program called `git-merge-<name>`.
 const STRATEGIES: [&str; 6] = ["octopus", "ort", "ours", "recursive", "resolve", "subtree"];
 const MOST_WORDS: usize = 2_000;
-/// Options in front of the command that say where it runs, and take a value.
-const PLACES: [&str; 3] = ["-C", "--git-dir", "--work-tree"];
-/// Options there that change neither the result nor what is started.
-const QUIET: [&str; 7] = [
-    "-P",
-    "-p",
-    "--no-advice",
-    "--no-lazy-fetch",
-    "--no-optional-locks",
-    "--no-pager",
-    "--paginate",
-];
 /// What follows is a text. Of the letters, only `-m` has one.
 const WRITTEN: [&str; 4] = ["--author", "--date", "--message", "--trailer"];
 
@@ -58,8 +48,8 @@ pub fn is_dry(name: &str, rest: &[String]) -> bool {
 }
 
 /// Whether the words of a command allow a trial run. If not, nobody can say what
-/// it does, so somebody has to look at it, whatever the settings are. The project
-/// can be a reason against it, too, for example if it has too many files.
+/// it does, so it is asked about even without previews. The project can be a
+/// reason against it, too, for example if it has too many files.
 pub fn can_be_tried(args: &[String]) -> bool {
     parts(args).is_some_and(
         |Parts {
@@ -68,26 +58,6 @@ pub fn can_be_tried(args: &[String]) -> bool {
              rest,
          }| { brings_nothing(options) && read(name, rest).is_some() },
     )
-}
-
-/// Whether the options in front of the command only say where it runs. Others
-/// bring settings along, or make names mean something else. A trial run does not
-/// have them, so it would show another result.
-pub fn brings_nothing(options: &[String]) -> bool {
-    let mut words = options.iter().map(String::as_str);
-    while let Some(word) = words.next() {
-        if PLACES.contains(&word) {
-            words.next();
-            continue;
-        }
-        let place = word
-            .split_once('=')
-            .is_some_and(|(option, _)| PLACES.contains(&option));
-        if !place && !QUIET.contains(&word) {
-            return false;
-        }
-    }
-    true
 }
 
 /// `None` if there is anything in the command that is not on the list, or that

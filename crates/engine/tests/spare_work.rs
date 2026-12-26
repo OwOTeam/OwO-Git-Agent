@@ -1,65 +1,17 @@
-//! Work that Git does not ignore, and that no backup has: in a further folder, in
-//! a submodule, and in another repository inside of the project. Git itself is
-//! the judge: each command runs for real in the end.
+//! Work that Git does not ignore, and that no backup has: in a further folder,
+//! and in another repository inside of the project. Git itself is the judge:
+//! each command runs for real in the end.
 #![allow(clippy::unwrap_used)]
 
 mod common;
 
 use std::io::Write;
-use std::path::Path;
 use std::process::{Command, Stdio};
 
 use common::TestRepo;
 use common::ignored::*;
-use owo_git_domain::git_command::{Effect, effect};
+use common::lost::*;
 use owo_git_engine::git::Wish;
-
-const LOSES: &str = "git_would_lose_work";
-
-fn wish(folder: &Path, line: &str) -> Wish {
-    Wish {
-        args: line.split(' ').map(str::to_owned).collect(),
-        folder: folder.to_owned(),
-        input: Vec::new(),
-        editor: false,
-    }
-}
-
-/// Why a command is refused, and which names are given. It has to be the same
-/// with and without a preview.
-async fn refused(repo: &TestRepo, line: &str) -> Option<(&'static str, String)> {
-    let (git, wish) = (repo.engine(), wish(&repo.path, line));
-    let shown = git.rehearse_wish(&wish).await.err();
-    let plain = git.passes_unseen(&wish).await.err();
-    assert_eq!(shown, plain, "{line}");
-    shown.map(|error| (error.code, error.detail))
-}
-
-fn really(repo: &TestRepo, line: &str) {
-    let words: Vec<&str> = line.split(' ').collect();
-    let _ = repo.try_git(&words);
-}
-
-/// Saves what is promised, as before a command that the user has agreed to.
-async fn keep(repo: &TestRepo, wish: &Wish) {
-    let operation = match effect(&wish.args) {
-        Effect::Does(operation) => operation,
-        other => panic!("{:?}: {other:?}", wish.args),
-    };
-    let kept = repo.engine().keep_before(operation, &wish.words()).await;
-    kept.unwrap();
-}
-
-fn nest(place: &Path) {
-    std::fs::create_dir_all(place).unwrap();
-    let inner = TestRepo::at(place);
-    inner.git(&["init", "-q", "-b", "main"]);
-    inner.git(&["config", "user.name", "Test"]);
-    inner.git(&["config", "user.email", "test@example.com"]);
-    inner.git(&["config", "commit.gpgsign", "false"]);
-    inner.write("y.txt", "mine\n");
-    inner.commit("inner");
-}
 
 #[tokio::test]
 async fn a_further_folder_with_work_in_it() {
@@ -132,10 +84,60 @@ async fn folders_with_the_same_name() {
     }
 }
 
+/// What can be built or downloaded again is no reason to keep a folder.
+#[tokio::test]
+async fn repositories_that_git_ignores_in_a_further_folder() {
+    for (inner, expected) in [
+        ("node_modules/x", None),
+        ("out/x", Some((DELETES, "out/".to_owned()))),
+    ] {
+        let repo = start();
+        let folder = repo.path.with_file_name("further");
+        let place = folder.to_str().unwrap();
+        repo.git(&["worktree", "add", "-q", "--detach", place]);
+        nest(&folder.join(inner));
+        let line = "worktree remove --force further";
+        assert_eq!(refused(&repo, line).await, expected, "{inner}");
+        really(&repo, line);
+        assert!(!folder.exists());
+    }
+}
+
+/// Git then names what it would delete with `..` in front.
+#[tokio::test]
+async fn cleaning_more_than_the_folder_in_which_it_runs() {
+    for (file, expected) in [
+        (".env", (DELETES, ".env".to_owned())),
+        ("nested/y.txt", (LOSES, "nested/".to_owned())),
+        ("src/deep/.env", (DELETES, "src/deep/.env".to_owned())),
+    ] {
+        for line in ["clean -ffdx ../..", "clean -ffdx -- ../", "clean -ffdx :/"] {
+            let repo = start();
+            repo.write("src/deep/a.txt", "a\n");
+            repo.commit("a folder");
+            match file {
+                "nested/y.txt" => nest(&repo.path.join("nested")),
+                _ => repo.write(file, MINE),
+            }
+            let place = repo.path.join("src/deep");
+            let found = refused_in(&repo, &place, line).await;
+            let words: Vec<&str> = line.split(' ').collect();
+            let _ = repo.try_git(&[&["-C", "src/deep"][..], &words].concat());
+            let is_lost = !repo.path.join(file).exists();
+            assert_eq!(found, is_lost.then(|| expected.clone()), "{file}: {line}");
+        }
+    }
+}
+
 /// Without a branch, only the folder knows about its commits.
 #[tokio::test]
 async fn commits_without_a_branch_in_a_further_folder() {
-    for gone in [false, true] {
+    for (line, gone, left) in [
+        ("worktree remove further", false, 1),
+        ("worktree prune --expire=now", true, 1),
+        // The new one takes its place.
+        ("worktree add --force --detach ../further", true, 2),
+    ] {
         let repo = start();
         let folder = repo.path.with_file_name("further");
         let place = folder.to_str().unwrap();
@@ -144,17 +146,13 @@ async fn commits_without_a_branch_in_a_further_folder() {
         there.write("file.txt", "lonely\n");
         there.commit("lonely");
         let commit = there.head();
-        let line = match gone {
-            true => "worktree prune --expire=now",
-            false => "worktree remove further",
-        };
         if gone {
             std::fs::remove_dir_all(&folder).unwrap();
         }
         keep(&repo, &wish(&repo.path, line)).await;
         really(&repo, line);
         let git = repo.engine();
-        assert_eq!(git.worktrees().await.unwrap().len(), 1, "{line}");
+        assert_eq!(git.worktrees().await.unwrap().len(), left, "{line}");
         let backups = git.backups().await.unwrap();
         let kept = backups.iter().find(|backup| backup.commit == commit);
         git.restore_backup(&kept.unwrap().id).await.unwrap();
@@ -205,45 +203,6 @@ async fn another_repository_in_the_folder() {
     }
 }
 
-/// A project with a submodule that has a rule for `.env`.
-fn with_library() -> TestRepo {
-    let library = start();
-    let repo = TestRepo::new();
-    let from = library.path.to_str().unwrap();
-    let allow = ["-c", "protocol.file.allow=always", "submodule", "--quiet"];
-    repo.git(&[&allow[..], &["add", from, "lib"]].concat());
-    repo.commit("add a library");
-    repo
-}
-
-#[tokio::test]
-async fn submodules_with_work_in_them() {
-    let ignored = "lib/.env";
-    let new = "lib/new.txt";
-    for (file, line, code) in [
-        // Git does not mind, even without `--force`.
-        (ignored, "submodule deinit lib", Some(DELETES)),
-        (ignored, "rm lib", Some(DELETES)),
-        (new, "submodule deinit --force lib", Some(LOSES)),
-        (new, "submodule --quiet deinit -f -- ./lib/", Some(LOSES)),
-        (new, "submodule deinit -f --all", Some(LOSES)),
-        (new, "submodule deinit -f l*", Some(LOSES)),
-        (new, "rm -f lib", Some(LOSES)),
-        (new, "rm -f --cached lib", None),
-        (new, "rm -f file.txt", None),
-        (new, "submodule sync lib", None),
-    ] {
-        let repo = with_library();
-        assert_eq!(refused(&repo, line).await, None, "{line}: nothing is in it");
-        repo.write(file, MINE);
-        let found = refused(&repo, line).await;
-        really(&repo, line);
-        let kept = repo.path.join(file).is_file();
-        assert_eq!(kept, code.is_none(), "{line}: this is what Git does");
-        assert_eq!(found, code.map(|code| (code, file.to_owned())), "{line}");
-    }
-}
-
 #[tokio::test]
 async fn stashes_that_leave_the_list() {
     for (line, leave) in [
@@ -284,6 +243,24 @@ async fn stashes_that_leave_the_list() {
         assert_eq!(left.len(), leave, "{line}: this is what Git does");
         assert!(left.iter().all(|commit| has(commit)), "{line}: {backups:?}");
     }
+}
+
+/// The list of backups has an end, and older ones would fall out of it.
+#[tokio::test]
+async fn more_stashes_than_the_backups_can_hold() {
+    let repo = TestRepo::new();
+    let stashes = ["one\n", "two\n"].map(|text| {
+        repo.write("file.txt", text);
+        repo.git(&["stash", "create"])
+    });
+    for at in 0..51 {
+        repo.git(&["stash", "store", "-m", "x", &stashes[at % 2]]);
+    }
+    repo.git(&["checkout", "-q", "--", "file.txt"]);
+    let (code, names) = refused(&repo, "stash clear").await.unwrap();
+    assert_eq!(code, LOSES);
+    assert!(names.starts_with("stash@{0}, "), "{names}");
+    assert_eq!(refused(&repo, "stash drop").await, None);
 }
 
 /// `git update-ref --stdin` reads what it does from a list.

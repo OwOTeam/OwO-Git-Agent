@@ -283,10 +283,14 @@ pub(super) fn straight(path: &Path) -> PathBuf {
 /// Where the repository of a folder keeps what all of its folders share. Reads
 /// only the small files that Git leaves for this.
 pub fn shared_storage(folder: &Path) -> Option<PathBuf> {
-    let own = own_storage(folder)?;
+    shared_by(&own_storage(folder)?)
+}
+
+/// The same from what belongs to one of the folders alone.
+pub fn shared_by(own: &Path) -> Option<PathBuf> {
     let shared = match std::fs::read_to_string(own.join("commondir")) {
         Ok(text) => own.join(text.trim()),
-        Err(_) => own,
+        Err(_) => own.to_owned(),
     };
     shared.canonicalize().ok()
 }

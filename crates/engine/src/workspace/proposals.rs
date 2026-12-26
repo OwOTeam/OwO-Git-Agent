@@ -111,12 +111,18 @@ impl Workspace {
         // If nobody can say what it does, the user hears that in any case.
         let is_shown = self.settings().rehearse.wants(*operation)
             || secrets.is_some()
+            || git.folder_of(wish).await.is_none()
             || !git.passes_unseen(wish).await?;
         let rehearsal = if is_shown {
             let rehearsal = git.rehearse_wish(wish).await?;
+            // In a submodule, for example.
+            let elsewhere = || Rehearsal {
+                unknown: Some("elsewhere".to_owned()),
+                ..Rehearsal::default()
+            };
             let rehearsal = Rehearsal {
                 secrets: secrets.clone(),
-                ..rehearsal.unwrap_or_default()
+                ..rehearsal.unwrap_or_else(elsewhere)
             };
             Some(Box::new(rehearsal.revealed()))
         } else {
@@ -165,6 +171,7 @@ impl Workspace {
         if basis != seen.basis || self.traces(project, git, wish).await != seen.secrets {
             return Ok(Carried::Changed);
         }
+        git.spares_apart(wish).await?;
         git.keep_before(*operation, &wish.words()).await?;
         let (fine, said) = git.carry_out(&wish.folder, &wish.args).await?;
         let after = git.status().await?;

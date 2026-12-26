@@ -5,18 +5,17 @@
 use std::collections::HashSet;
 use std::path::Path;
 
-use owo_git_domain::git_command::{Effect, Operation, Parts, effect, parts};
+use owo_git_domain::git_command::{Effect, Operation, effect};
 use owo_git_domain::rehearsal::{Rehearsal, Touched};
-use owo_git_domain::trial;
+use owo_git_domain::trial::{self, only_adds};
 
-use super::apart::{DELETES, LOSES, Lost};
+use super::about::About;
+use super::apart::{Lost, from_top};
 use super::stage::Stage;
 use crate::error::{EngineError, Result};
 use crate::git::run::{Network, success};
-use crate::git::spare::{Writes, Written};
+use crate::git::spare::{DELETES, LOSES, REPLACES, Writes, Written};
 use crate::git::{Git, Wish};
-
-const REPLACES: &str = "git_would_replace_ignored";
 
 /// Whether an operation can write or delete files that nobody named.
 pub(super) fn reaches_files(operation: Operation) -> bool {
@@ -34,19 +33,16 @@ impl Git {
             Effect::Unknown => Operation::Other,
             Effect::Looks => return Ok(true),
         };
-        let Some(Parts {
-            options,
-            name,
-            rest,
-        }) = parts(&wish.args)
-        else {
-            return Ok(true);
+        let inside = match self.about(wish).await {
+            About::Here(inside) => inside,
+            About::Elsewhere => return Ok(true),
+            About::Beside(_) | About::Storage => return Ok(false),
         };
-        let Some(inside) = self.place_in(options, &wish.folder).await else {
+        self.spare_apart(&inside, wish).await?;
+        if only_adds(&wish.args) {
             return Ok(true);
-        };
+        }
         if self.why_not_tried(wish, &inside).await?.is_some() {
-            self.spare_apart(&inside, name, rest).await?;
             return Ok(false);
         }
         if !reaches_files(operation) {
@@ -54,11 +50,7 @@ impl Git {
         }
         // Without a first commit, there is nothing to hang a backup on.
         let is_kept = self.head().await.is_some() && !self.is_too_large().await?;
-        let removes_submodules = name == "rm" && self.declares_submodules();
-        let nothing_hidden = !removes_submodules
-            && self.only_here().await?.is_empty()
-            && self.repositories_apart().await?.is_empty();
-        if nothing_hidden {
+        if self.only_here().await?.is_empty() && !self.has_work_apart().await? {
             return Ok(is_kept);
         }
         let shown = self.rehearse_wish(wish).await?;
@@ -69,8 +61,7 @@ impl Git {
     /// also what it took away again on its way.
     pub(super) async fn spare_from(&self, stage: &Stage, name: &str, since: usize) -> Result<()> {
         let mine = self.only_here().await?;
-        let others = self.repositories_apart().await?;
-        if mine.is_empty() && others.is_empty() {
+        if mine.is_empty() && !self.has_work_apart().await? {
             return Ok(());
         }
         let copy = &stage.git;
@@ -94,12 +85,7 @@ impl Git {
         let hidden = String::from_utf8_lossy(&hidden).into_owned();
         let names = hidden.split('\0').filter(|name| !name.is_empty());
         all.extend(copy.as_written(names.map(str::to_owned).collect()).await?);
-        self.refuse_replacing(&mine, all.clone()).await?;
-        let replaced = self.refuse_replacing(&others, all).await;
-        replaced.map_err(|error| match error.code {
-            REPLACES => EngineError::new(LOSES, error.detail),
-            _ => error,
-        })
+        self.refuse_writing(&mine, all).await
     }
 
     /// Ignored files that `git clean -x` deletes, as Git says itself. Refuses if
@@ -127,21 +113,21 @@ impl Git {
         let output = self.below(inside);
         let output = output.execute(&args, None, &env, Network::None).await?;
         let said = String::from_utf8_lossy(&success(output)?).into_owned();
-        let place = inside.to_string_lossy().replace('\\', "/");
-        let place = place.trim_end_matches('/');
+        // Git names them from where it runs, also with `..` in front.
         let removed: Vec<String> = said
             .lines()
             .filter_map(|line| line.strip_prefix("Would remove "))
-            .map(|name| match place {
-                "" => name.to_owned(),
-                place => format!("{place}/{name}"),
-            })
+            .map(|name| from_top(inside, name))
             .collect();
         let goes = |path: &String| {
             let within = |a: &str, b: &str| b.ends_with('/') && a.starts_with(b);
             // Git writes names with special letters in quotation marks.
             let hit = |name: &String| {
-                name == path || within(path, name) || within(name, path) || name.contains('"')
+                name.is_empty()
+                    || name == path
+                    || within(path, name)
+                    || within(name, path)
+                    || name.contains('"')
             };
             removed.iter().any(hit)
         };

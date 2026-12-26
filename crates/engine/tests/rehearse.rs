@@ -242,9 +242,11 @@ async fn starts_no_program_that_an_agent_brings_along() {
     let mut wish = wish(&repo, &["commit", "--allow-empty", "-m", "x"]);
     let shown = repo.engine().rehearse_wish(&wish).await.unwrap().unwrap();
     assert_eq!(subjects(&shown.after)[0], "x");
+    // Without a message, an editor would open.
+    wish.args.truncate(2);
     wish.editor = true;
     let shown = repo.engine().rehearse_wish(&wish).await.unwrap().unwrap();
-    assert!(shown.unknown.is_some());
+    assert_eq!(shown.unknown.as_deref(), Some("starts_programs"));
 }
 
 #[tokio::test]

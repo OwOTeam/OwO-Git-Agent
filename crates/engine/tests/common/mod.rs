@@ -8,6 +8,7 @@ pub mod guarded;
 pub mod hosted;
 pub mod hub;
 pub mod ignored;
+pub mod lost;
 pub mod pack;
 pub mod rulesets;
 pub mod server;

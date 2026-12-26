@@ -1,6 +1,7 @@
 //! What a `git` command of an agent does: look, change something, or push.
 //! Only the words of the command are read.
 
+mod front;
 mod lists;
 mod moves;
 mod options;
@@ -11,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use crate::hidden::revealed;
 use crate::trial;
 
+pub use front::{brings_nothing, places};
 use lists::{ALONE, BRANCH_LISTS, CHANGES, LOOKING, LOOKS, TAG_LISTS, WITH_VALUE};
 pub use moves::{moves, pushes_all, pushes_to, replaces};
 use options::{
