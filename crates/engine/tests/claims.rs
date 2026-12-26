@@ -233,6 +233,15 @@ async fn a_task_takes_the_card_it_began_from() {
     let board = all.workspace.board(&all.id).unwrap();
     assert!(card(&board, "Sort").workers.is_empty());
 
+    // Nobody can say which card a much older window means, so nothing begins.
+    let older = NewTask {
+        seen_board: Some(7),
+        ..task(&card(&all.scan().await, "Sort").card.id)
+    };
+    let refused = all.workspace.begin_task(&all.id, older).await;
+    assert_eq!(refused.unwrap_err().code, "file_changed");
+    assert!(all.workspace.tasks(&all.id).unwrap().is_empty());
+
     // A card that is gone does not stop the work.
     let begun = all.workspace.begin_task(&all.id, task("none")).await;
     all.workspace

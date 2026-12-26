@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, toApiError } from '../api/client';
 import type { Loss } from '../api/submodules';
-import type { AgentModel, Card, IgnoredFiles, NewTask, Project, Task, TaskCheck, TaskChanges, TaskState, TaskSummary, FileDiff } from '../api/types';
+import type { AgentModel, Board, Card, IgnoredFiles, NewTask, Project, Task, TaskCheck, TaskChanges, TaskState, TaskSummary, FileDiff } from '../api/types';
 import { useI18n } from '../i18n';
 import { inherited, lacksName } from '../lib/agentModels';
 import { announce, announceUsage } from '../lib/changed';
 import { useKept } from '../lib/kept';
-import { seenBoard } from '../lib/numbering';
+import { heldCard, seenBoard } from '../lib/numbering';
 import { sameContent, useResource } from '../lib/useResource';
 import { cardRequests } from './cardRequests';
 import { takeHandover, useHandover } from './handover';
@@ -34,7 +34,8 @@ const remembered = (project: Project, agent: Choice['agent']): Choice => {
 
 /** The tasks of a project, and the one that is shown. */
 export function useTasks(project: Project) {
-  const { changeProject, permit, settings, reloadSettings, reloadProjects } = useShell();
+  const { t } = useI18n();
+  const { changeProject, notify, permit, settings, reloadSettings, reloadProjects } = useShell();
   const { busy, run } = useAction();
   const base = `/projects/${project.id}/tasks`;
   const list = useResource(base, () => api.get<TaskSummary[]>(base), 3000, sameContent);
@@ -88,6 +89,12 @@ export function useTasks(project: Project) {
       const task = await permit(project, () => api.post<Task>(base, wish, draft.card ? seenBoard(draft.card) : {})).catch(async (error) => {
         // Another window has decided something else. It is shown before anybody starts again.
         if (toApiError(error).code === 'agent_model_changed') await Promise.all([reloadSettings(), reloadProjects()]);
+        // The next try begins from the card as it is now, or says that it has none.
+        if (toApiError(error).code === 'file_changed' && draft.card) {
+          const { card } = heldCard(await api.get<Board>(`/projects/${project.id}/board`), draft.card);
+          setDraft({ ...draft, card });
+          if (!card) notify({ tone: 'attention', title: t('task.card_lost') });
+        }
         throw error;
       });
       if (!task) return;

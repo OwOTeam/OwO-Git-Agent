@@ -28,6 +28,7 @@ pub use result::{Agreed, IgnoredFiles, TaskChanges};
 pub use wishes::Verdict;
 
 use super::board::{fingerprint_now, now, now_exactly};
+use super::cards::id_now;
 use super::{Workspace, lock};
 use crate::agents::{self, Order};
 use crate::error::{EngineError, Result};
@@ -181,6 +182,11 @@ impl Workspace {
         }
         if !new.tree {
             self.is_free(&repo.id, new.permission)?;
+        }
+        if let Some(card) = &new.card {
+            // It must be clear which card the user means, before anything begins.
+            let board = self.load_board(id)?;
+            id_now(&board, &CardRef::new(card, new.seen_board))?;
         }
         let model = self.model_for_task(&repo, new.agent, new.model, new.seen_model)?;
         let task_id = fingerprint_now(text);

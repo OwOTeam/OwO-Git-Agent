@@ -3000,6 +3000,7 @@
   "desktop.run_failed": "CI of {{name}} failed",
   "tab.tasks": "Tasks",
   "task.new": "New task",
+  "task.card_lost": "This task belongs to no card any more: its line is gone, or several lines say the same. Start it like this, or go back to the board and begin from the card again.",
   "task.none": "No tasks yet",
   "task.now": "running",
   "task.what": "What should be done?",

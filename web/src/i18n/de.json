@@ -3000,6 +3000,7 @@
   "desktop.run_failed": "CI von {{name}} ist fehlgeschlagen",
   "tab.tasks": "Aufgaben",
   "task.new": "Neue Aufgabe",
+  "task.card_lost": "Diese Aufgabe gehört zu keiner Karte mehr: Ihre Zeile ist weg, oder mehrere Zeilen sagen dasselbe. Starte sie so, oder geh zurück zum Board und fang noch einmal bei der Karte an.",
   "task.none": "Noch keine Aufgaben",
   "task.now": "läuft",
   "task.what": "Was soll erledigt werden?",
