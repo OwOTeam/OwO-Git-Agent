@@ -65,6 +65,7 @@ export default function Desks({ project, state: board }: { project: Project; sta
         desk={desk}
         look={look}
         words={words}
+        name={words.name(desk)}
         doing={words.now(look.spell, at)}
         sender={desk.chief && desk.chief !== lead?.id ? words.nameOf(desk.chief) : ''}
         age={view?.followed && state.replay.at === null && isGoingOn(look.state) ? t(desk.live ? 'desks.live' : 'desks.late') : ''}

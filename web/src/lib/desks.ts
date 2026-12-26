@@ -28,6 +28,9 @@ export interface DeskLook {
 
 const holds = ({ from, to }: { from: number; to: number | null }, at: number) => from <= at && (to === null || at < to);
 
+/** The desk with an id, also if its conversation goes on in a new record since. */
+export const deskOf = (desks: Desk[], id: string | null) => desks.find((desk) => desk.id === id || desk.before.some((one) => one === id));
+
 /** The stretch around a moment. They follow each other without gaps. */
 export function spellAt(spells: DeskSpell[], at: number): DeskSpell | null {
   return spells.findLast(({ from }) => from <= at) ?? null;
@@ -67,6 +70,15 @@ export const needsAt = (needs: DeskNeed[], at: number) => needs.filter((need) =>
 export const isGoingOn = (state: SeatState) => state === 'working' || state === 'in_line' || state === 'your_turn';
 
 export const eventsUntil = (events: DeskEvent[], at: number) => events.filter((event) => event.at <= at);
+
+/** Tells desks with the same name apart: when it was at work last, or since when it is. */
+export function lastSeen({ spells }: Desk): { how: 'since' | 'until'; at: number } | null {
+  const last = spells.at(-1);
+  if (!last) return null;
+  if (isGoingOn(last.state)) return { how: 'since', at: spells[0]!.from };
+  const active = spells.findLast(({ state }) => isGoingOn(state));
+  return { how: 'until', at: active?.to ?? last.from };
+}
 
 /** A desk that several things are wanted from has the number of the first one. */
 export function lookAt(desk: Desk, needs: DeskNeed[], at: number): DeskLook {

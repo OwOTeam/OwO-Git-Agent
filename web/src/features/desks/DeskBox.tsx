@@ -11,6 +11,8 @@ interface Props {
   desk: Desk;
   look: DeskLook;
   words: DeskWords;
+  /** It can change with the names of the others. */
+  name: string;
   /** What it does, in words that may change with the minutes. */
   doing: string;
   /** Whoever sent it, if that is not the one all lines come from. */
@@ -29,7 +31,7 @@ export const isAsleep = ({ state }: DeskLook) => state === 'unclear' || state ==
 
 /** One desk. While times are played, most of them stay as they are. */
 export const DeskBox = memo(
-  function DeskBox({ desk, look, words, doing, sender, age, tint, isLead = false, isAlone = false, isOpen, onOpen }: Props) {
+  function DeskBox({ desk, look, words, name, doing, sender, age, tint, isLead = false, isAlone = false, isOpen, onOpen }: Props) {
     const { t } = useI18n();
     const id = useId();
     const { items, need, spell, state } = look;
@@ -40,9 +42,9 @@ export const DeskBox = memo(
           {need !== null && <b className="desk-number">{need}</b>}
         </span>
         <div className="desk__top">
-          <h3>
+          <h3 data-shared={words.isShared(desk) || undefined}>
             <button type="button" aria-haspopup="dialog" aria-expanded={isOpen} aria-describedby={`${id}state ${id}doing`} onClick={() => onOpen(desk.id)}>
-              {words.name(desk)}
+              {name}
             </button>
           </h3>
           <span id={`${id}state`}>

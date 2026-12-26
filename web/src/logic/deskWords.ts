@@ -1,7 +1,7 @@
 import type { Desk, DeskDoing, DeskEvent, DeskNeed, DeskSpell, DeskWhy } from '../api/desks';
 import type { JobCategory } from '../api/work';
 import { useI18n } from '../i18n';
-import type { ItemLook } from '../lib/desks';
+import { deskOf, lastSeen, type ItemLook } from '../lib/desks';
 import { modelName } from '../lib/modelName';
 import { momentText } from '../lib/moment';
 import { AGENT_NAMES } from './agents';
@@ -17,9 +17,16 @@ export function useDeskWords(desks: Desk[]) {
   const minutes = (seconds: number) => span(Math.max(60, Math.floor(seconds / 60) * 60)).replace(/(\d)(?=\p{Script=Han})/gu, '$1 ');
 
   /** A helper without a name is a helper. */
-  const name = (desk: Desk) => (desk.is_helper && !desk.title ? t('desks.helper') : talkName(desk, t));
+  const plain = (desk: Desk) => (desk.is_helper && !desk.title ? t('desks.helper') : talkName(desk, t));
+  const time = (seconds: number) => momentText(seconds, Date.now() / 1000, language);
+  const isShared = (desk: Desk) => desks.some((other) => other.id !== desk.id && plain(other) === plain(desk));
+  /** With a time if another one is called the same. */
+  const name = (desk: Desk) => {
+    const seen = isShared(desk) ? lastSeen(desk) : null;
+    return seen ? t(`desks.name_${seen.how}`, { name: plain(desk), time: time(seen.at) }) : plain(desk);
+  };
   const nameOf = (id: string | null) => {
-    const desk = desks.find((one) => one.id === id);
+    const desk = deskOf(desks, id);
     return desk ? name(desk) : '';
   };
   const job = (category: JobCategory | null) => t(`desks.job_${category ?? 'helper'}`);
@@ -69,12 +76,13 @@ export function useDeskWords(desks: Desk[]) {
     language,
     name,
     nameOf,
+    isShared,
     /** Its part, its program and its model, as far as they are known. */
     kind: ({ role, agent, model, is_helper }: Desk) =>
       [role, is_helper ? t('desks.helper_of', { agent: AGENT_NAMES[agent] }) : AGENT_NAMES[agent], model && modelName(model)].filter(Boolean).join(' · '),
     minutes,
     /** `09:05`, of a time in seconds, with the day if it was not today. */
-    time: (seconds: number) => momentText(seconds, Date.now() / 1000, language),
+    time,
     doing,
     /** The step it is at, or else what it does. */
     now: (spell: DeskSpell | null, at: number) => {

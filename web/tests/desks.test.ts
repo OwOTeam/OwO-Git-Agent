@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { Desk, DeskEvent, DeskItem, DeskNeed, DeskSpell, DeskState } from '../src/api/desks';
-import { dayBefore, eventsUntil, isGoingOn, itemsAt, lookAt, needsAt, rangeOf, spellAt, stateSince, underWay, type DeskLook } from '../src/lib/desks';
+import { dayBefore, deskOf, eventsUntil, isGoingOn, itemsAt, lastSeen, lookAt, needsAt, rangeOf, spellAt, stateSince, underWay, type DeskLook } from '../src/lib/desks';
 import { endOf, partsOf, ticksIn, tracksOf } from '../src/lib/deskTimes';
 import { around, leadsOf, seated, SEATS } from '../src/lib/seats';
 import { wire } from '../src/lib/wires';
@@ -10,6 +10,7 @@ const spell = (from: number, to: number | null, state: DeskState): DeskSpell => 
 const desk = (id: string, more: Partial<Desk> = {}): Desk => ({
   agent: 'claude',
   id,
+  before: [],
   title: id,
   role: null,
   is_helper: false,
@@ -53,6 +54,20 @@ test('a moment looks the same from both directions', () => {
 test('how old the news are is only said about somebody who is at it', () => {
   const states = ['working', 'in_line', 'your_turn', 'done', 'halted', 'failed', 'unclear', 'absent'] as const;
   expect(states.filter(isGoingOn)).toEqual(['working', 'in_line', 'your_turn']);
+});
+
+test('an old id leads to the desk of the new record', () => {
+  const all = [desk('c', { before: ['a', 'b'] }), desk('d')];
+  expect(['a', 'b', 'c', 'd', 'e', null].map((id) => deskOf(all, id)?.id)).toEqual(['c', 'c', 'c', 'd', undefined, undefined]);
+});
+
+test('desks with the same name are told apart by when they were at work', () => {
+  const seen = (...spells: DeskSpell[]) => lastSeen(desk('a', { spells }));
+  expect(seen(spell(100, 200, 'working'), spell(200, 300, 'done'), spell(300, null, 'halted'))).toEqual({ how: 'until', at: 200 });
+  expect(seen(spell(100, 200, 'halted'), spell(200, null, 'in_line'))).toEqual({ how: 'since', at: 100 });
+  // All that is known of the day is that it rests.
+  expect(seen(spell(100, null, 'done'))).toEqual({ how: 'until', at: 100 });
+  expect(seen()).toBeNull();
 });
 
 test('every item has a result of its own, and it does not know the future', () => {

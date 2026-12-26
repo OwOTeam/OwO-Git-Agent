@@ -1919,6 +1919,8 @@
   "talks.usage_note": "按公开的 API 价格估算。用订阅的话，不会另外收这笔钱。",
   "desks.text": "今天谁在做什么。点一个工位看细节，拖动下面的时间看之前的样子。",
   "desks.team": "看哪一队",
+  "desks.name_since": "{{name}}（{{time}} 开始）",
+  "desks.name_until": "{{name}}（到 {{time}} 为止）",
   "desks.none": "今天还没有人干活",
   "desks.none_text": "用 Claude Code 或 Codex 在这个项目的文件夹里工作，就会出现在这里。",
   "desks.unread": "看不到谁在干活",

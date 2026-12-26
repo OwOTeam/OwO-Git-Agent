@@ -5,7 +5,7 @@ import { ago, agentsOf, begins, notice, placeOf, result, user, uses, write } fro
 import { call, expect, open, openView, speak, type World } from './world';
 
 /** Words that end a turn. */
-const says = (at: number, id: string, text: string) => {
+export const says = (at: number, id: string, text: string) => {
   const answer = uses(at, id, '', {});
   return { ...answer, message: { ...answer.message, content: [{ type: 'text', text }], stop_reason: 'end_turn' } };
 };

@@ -1919,6 +1919,8 @@
   "talks.usage_note": "Estimated with the public API prices. With a subscription, you are not charged this amount.",
   "desks.text": "Who does what today. Open a desk for the details, or drag the time below to see how it was before.",
   "desks.team": "Which team to show",
+  "desks.name_since": "{{name}}, since {{time}}",
+  "desks.name_until": "{{name}}, until {{time}}",
   "desks.none": "Nobody has worked today",
   "desks.none_text": "Whoever works in the folder of this project with Claude Code or Codex appears here.",
   "desks.unread": "Nobody can be seen here yet",

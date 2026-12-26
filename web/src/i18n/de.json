@@ -1919,6 +1919,8 @@
   "talks.usage_note": "Geschätzt nach den öffentlichen API-Preisen. Mit einem Abo wird dieser Betrag nicht zusätzlich berechnet.",
   "desks.text": "Wer heute was macht. Öffne einen Arbeitsplatz für Einzelheiten oder zieh unten an der Zeit, um zu sehen, wie es vorher war.",
   "desks.team": "Welches Team angezeigt wird",
+  "desks.name_since": "{{name}}, seit {{time}}",
+  "desks.name_until": "{{name}}, bis {{time}}",
   "desks.none": "Heute hat noch niemand gearbeitet",
   "desks.none_text": "Wer mit Claude Code oder Codex im Ordner dieses Projekts arbeitet, erscheint hier.",
   "desks.unread": "Hier ist noch niemand zu sehen",

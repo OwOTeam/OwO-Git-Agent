@@ -39,6 +39,8 @@
 .desk__top { display: flex; flex-wrap: wrap; gap: 2px var(--p-gap); align-items: start; justify-content: space-between; min-width: 0; }
 .desk h3 { flex: 1 1 8rem; min-width: 0; font-size: .9375rem; line-height: 1.4; }
 .desk h3 button { display: -webkit-box; max-width: 100%; min-height: 24px; padding: 0; border: 0; overflow: hidden; background: none; color: inherit; font: inherit; font-weight: 600; text-align: start; overflow-wrap: anywhere; cursor: pointer; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+/* The time at the end is what tells it from the other one of this name */
+.desk h3[data-shared] button { -webkit-line-clamp: none; }
 .desk h3 button::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
 .desk h3 button:focus-visible { outline: 0; }
 .desk__kind { color: var(--p-muted); font-size: var(--p-tiny); line-height: 1.45; }

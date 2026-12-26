@@ -3,7 +3,7 @@ import { api } from '../api/client';
 import type { Desk, DeskEvent, DeskPage, DesksView } from '../api/desks';
 import type { Agent, Project } from '../api/types';
 import { isMoving } from '../lib/appearance';
-import { dayBefore, eventsUntil, lookAt, needsAt, rangeOf } from '../lib/desks';
+import { dayBefore, deskOf, eventsUntil, lookAt, needsAt, rangeOf } from '../lib/desks';
 import { around, leadsOf, seated } from '../lib/seats';
 import { sameContent, useResource } from '../lib/useResource';
 import { useAnswered, useFollowNews } from './follow';
@@ -75,19 +75,22 @@ export function useDesks(project: Project, read: Agent[]) {
   const [chosen, choose] = useState<string | null>(null);
   const shown = useRef<string | null>(null);
   const leads = leadsOf(desks);
-  const lead = leads.find(({ id }) => id === (chosen ?? shown.current)) ?? leads[0] ?? null;
+  const lead = deskOf(leads, chosen ?? shown.current) ?? leads[0] ?? null;
   shown.current = lead?.id ?? null;
 
   // The seats belong to the present. Looking back does not move anybody.
   const members = around(desks, lead, leads);
   const places = useRef<Record<string, string[]>>({});
   const key = lead?.id ?? '';
-  const seats = seated(places.current[key] ?? [], members, (desk) => lookAt(desk, waiting, now));
+  // Whoever goes on in a new record keeps the seat, and so does the team.
+  const known = [key, ...(lead?.before ?? [])].flatMap((id) => places.current[id] ?? []);
+  const kept = [...new Set(known.map((id) => deskOf(members, id)?.id ?? id))];
+  const seats = seated(kept, members, (desk) => lookAt(desk, waiting, now));
   places.current[key] = seats;
 
   const [opened, open] = useState<string | null>(null);
   const needs = view ? needsAt(view.needs, at) : [];
-  const find = (id: string | null) => desks.find((desk) => desk.id === id);
+  const find = (id: string | null) => deskOf(desks, id);
   const arrivals = useArrivals(view?.events, now);
   return {
     project,
