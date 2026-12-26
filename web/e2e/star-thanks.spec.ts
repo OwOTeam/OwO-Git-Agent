@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { check, checkPlaces, settled } from './checks';
-import { test } from './outside';
+import { test, type Outside } from './outside';
 import { call, expect, open, type World } from './world';
 
 // Nothing in here reaches GitHub: `hub.ts` answers for it, and has 127 stars from others.
@@ -18,8 +18,9 @@ async function openAbout(page: Page) {
   await page.getByRole('tab', { name: 'About' }).click();
 }
 
-/** Signed in, with the button for the star in view. */
-async function begin(page: Page, world: World, settings: object = {}) {
+/** Signed in, with the button for the star in view. Without `outside` the sign-in would go to the real GitHub. */
+async function begin(page: Page, world: World, outside: Outside, settings: object = {}) {
+  expect(outside.hub.starred).toBe(false);
   await open(page, world, [world.repo('shop')]);
   await call(page, 'PUT', '/github/token', { token: 'good' });
   await call(page, 'PUT', '/settings', { ...(await call(page, 'GET', '/settings')), ...settings });
@@ -40,8 +41,8 @@ const holdAt = (page: Page, time: number) =>
 const boxOf = async (page: Page, part: string) => (await owl(page).locator(part).first().boundingBox())!;
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`the star flies from the button into the arms of the owl, ${theme}`, async ({ page, world, ui }) => {
-    await begin(page, world, { theme });
+  test(`the star flies from the button into the arms of the owl, ${theme}`, async ({ page, world, outside, ui }) => {
+    await begin(page, world, outside, { theme });
     const button = (await give(page).locator('svg').boundingBox())!;
     await give(page).click();
     await expect(owl(page)).toBeVisible();
@@ -60,16 +61,17 @@ for (const theme of ['light', 'dark'] as const) {
     await holdAt(page, 2500);
     await expect(words(page)).toHaveText('Thank you!You are star number 128');
     await check(page, `${ui}-thanks-3-end-${theme}`);
-    // The owl holds it, at the lower edge of the window.
+    // The owl stands on the lower edge of the window and holds it. Nothing of it is cut off.
     const [end, drawing] = [await boxOf(page, star), (await owl(page).locator('svg').boundingBox())!];
     expect(end.x).toBeGreaterThan(drawing.x);
     expect(end.x + end.width).toBeLessThan(drawing.x + drawing.width);
+    expect(end.y + end.height).toBeLessThan(page.viewportSize()!.height);
     expect(Math.abs(drawing.y + drawing.height - page.viewportSize()!.height)).toBeLessThan(2);
   });
 }
 
 test('it goes away by itself, and stays small in the settings', async ({ page, world, outside }) => {
-  await begin(page, world);
+  await begin(page, world, outside);
   await expect(page.getByRole('switch', { name: 'Show your star in the office' })).toHaveCount(0);
   await give(page).click();
   await expect(owl(page)).toBeVisible();
@@ -87,8 +89,8 @@ test('it goes away by itself, and stays small in the settings', async ({ page, w
   await expect(keepsake).not.toBeChecked();
 });
 
-test('nothing waits for it: everything can be clicked, and Escape skips only the owl', async ({ page, world }) => {
-  await begin(page, world);
+test('nothing waits for it: everything can be clicked, and Escape skips only the owl', async ({ page, world, outside }) => {
+  await begin(page, world, outside);
   await give(page).click();
   await expect(owl(page)).toBeVisible();
   await expect(given(page)).toBeFocused();
@@ -105,8 +107,8 @@ test('nothing waits for it: everything can be clicked, and Escape skips only the
   await expect(page.getByRole('tab', { name: 'Signing' })).toBeVisible();
 });
 
-test('only the first star is celebrated', async ({ page, world }) => {
-  await begin(page, world);
+test('only the first star is celebrated', async ({ page, world, outside }) => {
+  await begin(page, world, outside);
   await give(page).click();
   await expect(owl(page)).toBeVisible();
   await page.keyboard.press('Escape');
@@ -121,7 +123,7 @@ test('only the first star is celebrated', async ({ page, world }) => {
 
 test('without the star there is no owl, and whoever says to have given one sees it without a number', async ({ page, world, outside, ui }) => {
   outside.hub.mayStar = false;
-  await begin(page, world);
+  await begin(page, world, outside);
   await give(page).click();
   const asks = page.getByRole('dialog', { name: 'Give OwO! Git Agent a star?' });
   await expect(asks).toBeVisible();
@@ -143,15 +145,15 @@ test('without the star there is no owl, and whoever says to have given one sees 
 
 test('a number that GitHub does not say is left out', async ({ page, world, outside }) => {
   outside.hub.stars = null;
-  await begin(page, world);
+  await begin(page, world, outside);
   await give(page).click();
   await expect(words(page)).toContainText('So glad to have your star');
   expect(outside.hub.starred).toBe(true);
 });
 
-test('without motion the last picture is there at once', async ({ page, world, ui }) => {
+test('without motion the last picture is there at once', async ({ page, world, outside, ui }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await begin(page, world);
+  await begin(page, world, outside);
   await give(page).click();
   await expect(owl(page)).toBeVisible();
   const looks = () => owl(page).evaluate((element) => [...element.querySelectorAll('[data-part]')].map((part) => [part.getAttribute('data-part'), getComputedStyle(part).transform, getComputedStyle(part).opacity]));
@@ -174,8 +176,8 @@ test('without motion the last picture is there at once', async ({ page, world, u
   expect(await looks()).toEqual(still);
 });
 
-test('screen readers hear one sentence, once', async ({ page, world }) => {
-  await begin(page, world);
+test('screen readers hear one sentence, once', async ({ page, world, outside }) => {
+  await begin(page, world, outside);
   await page.evaluate(() => {
     const heard: string[] = ((window as unknown as { heard: string[] }).heard = []);
     new MutationObserver((changes) => {
@@ -195,10 +197,9 @@ test('screen readers hear one sentence, once', async ({ page, world }) => {
   expect(heard.filter((one) => /star/i.test(one))).toEqual([sentence]);
 });
 
-test('it fits in every language and in a narrow window', async ({ page, world, ui }) => {
+test('it fits in every language and in a narrow window', async ({ page, world, outside, ui }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await open(page, world, [world.repo('shop')]);
-  await call(page, 'PUT', '/github/token', { token: 'good' });
+  await begin(page, world, outside);
   const settings = await call(page, 'GET', '/settings');
   const names = { 'zh-CN': ['设置', '关于', '在 GitHub 上加星', '谢谢你！你是第 128 颗星'], de: ['Einstellungen', 'Über', 'Stern auf GitHub geben', 'Danke dir!Du bist Stern Nummer 128'] } as const;
   await page.setViewportSize({ width: 860, height: 700 });

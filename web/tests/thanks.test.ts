@@ -7,7 +7,7 @@ import { makeLens } from '../src/features/desks/solid/lens';
 import { onScreen } from '../src/lib/floor/camera';
 import { officeOf } from '../src/lib/floor/office';
 import { starCorners, starPath } from '../src/lib/starShape';
-import { HUG, PLAY, scoreOf, SPARK_COUNT, STAR, type Places, type Track } from '../src/lib/thanks';
+import { EDGE, HUG, PLAY, scoreOf, SPARK_COUNT, STAR, type Places, type Track } from '../src/lib/thanks';
 
 const source = (name: string) => readFileSync(join(import.meta.dirname, '../src/features/thanks', name), 'utf8');
 /** The button is on the left and further up than the owl. */
@@ -52,6 +52,17 @@ describe('the thanks for a star', () => {
     const styles = source('thanks.css');
     expect(styles).toMatch(/\[data-spark\] \{ opacity: 0; \}/);
     expect(styles).toMatch(/\[data-part=lid\] \{ transform: scaleY\(0\);/);
+  });
+
+  it('stands on the edge of the window with its feet, and holds the whole star', () => {
+    const [, y, high] = /<ellipse cx="53" cy="([\d.]+)" rx="7" ry="([\d.]+)"/.exec(source('Owl.tsx'))!;
+    expect(Number(y) + Number(high)).toBeLessThanOrEqual(EDGE);
+    // With half of its line.
+    expect(HUG.y + Math.max(...starCorners(STAR).map(([, down]) => down)) + 1.5).toBeLessThan(EDGE);
+    // It turns and is pressed down around the same places.
+    const styles = source('thanks.css');
+    expect(styles).toContain(`transform-origin: ${HUG.x}px ${EDGE}px;`);
+    expect(styles).toContain(`transform-origin: ${HUG.x}px ${HUG.y}px;`);
   });
 
   it('begins exactly where the star on the button is', () => {

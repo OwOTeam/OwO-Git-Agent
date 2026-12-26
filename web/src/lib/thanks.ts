@@ -18,11 +18,11 @@ export interface Spot {
 }
 
 /** The drawing has the measures of the logo: 128 by 128. Here the owl holds the star. */
-export const HUG = { x: 64, y: 91 };
+export const HUG = { x: 64, y: 94 };
 /** From the middle of the star to its points. */
 export const STAR = 19;
-/** What is below this line of the drawing is below the edge of the window. */
-export const EDGE = 107;
+/** The owl stands on this line of the drawing. It is the lower edge of the window. */
+export const EDGE = 114;
 
 export interface Places {
   /** The star on the button. */
@@ -124,21 +124,21 @@ export function scoreOf({ from, hug, top, unit }: Places): Track[] {
     }),
     // The owl looks over the edge, ducks, and jumps up to the star with its wings wide open.
     track('rise', [
-      [0, go(0, 90)],
-      [560, go(0, 90), 'cubic-bezier(.2, .9, .3, 1.2)'],
-      [800, go(0, 36)],
-      [1240, go(0, 36), 'ease-in'],
-      [1340, go(0, 43), RISE],
+      [0, go(0, 95)],
+      [560, go(0, 95), 'cubic-bezier(.2, .9, .3, 1.2)'],
+      [800, go(0, 43)],
+      [1240, go(0, 43), 'ease-in'],
+      [1340, go(0, 50), RISE],
       [CATCH, go(0, -9), SOFT],
       [1600, go(0, 0)],
       [PLAY, go(0, 0)],
     ]),
     track('wing', [[0, swing(0)], [1300, swing(0), 'ease-out'], [1430, swing(150)], [1465, swing(150), 'cubic-bezier(.4, 0, .3, 1)'], [1620, swing(-9), SOFT], [1740, swing(0)], [PLAY, swing(0)]]),
-    // The star has weight: both go down with it, come up again, and rock once from side to side.
+    // The star has weight: it presses the owl down on its feet. Both come up again, and rock once from side to side.
     track('all', [
       [0, STILL],
       [CATCH, STILL, 'ease-out'],
-      [1590, sway(8, 0, 1.07, 0.9), SOFT],
+      [1590, sway(0, 0, 1.09, 0.85), SOFT],
       [1730, sway(-5, 0, 0.97, 1.05), SOFT],
       [1860, STILL],
       [1980, STILL, SOFT],

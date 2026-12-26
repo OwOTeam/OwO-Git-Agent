@@ -2,6 +2,7 @@ import { starPath } from '../../lib/starShape';
 import { EDGE, HUG, SPARK_COUNT, STAR } from '../../lib/thanks';
 
 const star = starPath(HUG.x, HUG.y, STAR);
+const shine = `M${HUG.x - 6.5} ${HUG.y - 5.5} ${HUG.x - 3} ${HUG.y - 13}`;
 
 /** In front of the star, so that the owl really holds it. */
 const Wing = () => <path className="owl-wing" data-part="wing" d="M31 62C24 71 22.500 88 34 96C42.500 101.500 54 101.500 55.500 96.500C56.500 92 49 92 44.500 86.500C40 80 38 70 31 62Z" />;
@@ -73,7 +74,7 @@ export function Owl() {
           <g data-part="up">
             <g data-part="turn">
               <path className="owl-star" d={star} />
-              <path className="owl-shine" d="M57.500 85.500 61 78" />
+              <path className="owl-shine" d={shine} />
             </g>
           </g>
         </g>
