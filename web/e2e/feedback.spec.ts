@@ -99,6 +99,8 @@ test('the first start leads through everything and is over afterwards', async ({
   await expect(dialog(page)).toContainText('Found 1 project');
   await dialog(page).getByRole('button', { name: 'Add 1 project' }).click();
   await expect(dialog(page)).toContainText('1 project is in the list already');
+  // It is not offered a second time.
+  await expect(dialog(page).getByRole('button', { name: /^Add \d/ })).toHaveCount(0);
   await check(page, `${ui}-guide-2`);
   await dialog(page).getByRole('button', { name: 'Next' }).click();
 

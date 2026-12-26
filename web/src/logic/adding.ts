@@ -20,14 +20,16 @@ export async function addToOpen(path: string): Promise<Project> {
 /**
  * Adds folders and says what came of it, the same for every way to do so. What
  * was on the list already is no success, so it is told apart. `open` shows
- * such a project if the user asks for it. Returns the new ones.
+ * such a project if the user asks for it. Returns the new ones. `onList` hears
+ * which of the folders are on the list now, also those that were before.
  */
 export function useAdding(open: (project: Project) => void) {
   const { t, explain } = useI18n();
   const { notify } = useShell();
   const { page } = useGuide();
-  return async (paths: string[]): Promise<Project[]> => {
+  return async (paths: string[], onList?: (paths: string[]) => void): Promise<Project[]> => {
     const results = await post(paths);
+    onList?.(results.flatMap(({ path, repo }) => (repo ? path : [])));
     const added = once(results.flatMap(({ repo, known }) => (repo && !known ? repo : [])));
     const all = once(results.flatMap(({ repo }) => repo ?? []));
     // Two of the folders can be the same project.

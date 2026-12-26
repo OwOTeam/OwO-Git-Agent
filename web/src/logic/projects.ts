@@ -70,7 +70,11 @@ export function useAddProjects(onAdded: (projects: Project[]) => void) {
     importSublime: () => run('sublime', () => search(() => api.get<SublimeProjects>('/discover/sublime-merge'))),
     add: () =>
       run('add', async () => {
-        const added = await add([...chosen]);
+        const added = await add([...chosen], (paths) => {
+          // The guide stays open, and must not offer them a second time.
+          setFound((old) => old?.map((item) => (paths.includes(item.path) ? { ...item, added: true } : item)) ?? null);
+          setChosen((old) => new Set([...old].filter((path) => !paths.includes(path))));
+        });
         if (added.length) onAdded(added);
       }),
     busy,
