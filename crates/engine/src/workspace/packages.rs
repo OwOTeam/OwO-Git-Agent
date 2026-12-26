@@ -3,10 +3,12 @@
 //! anywhere, and nothing is noted in the log.
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use owo_git_domain::packages::files::{
-    CARGO_LOCK, GO_SUM, GO_WORK, PACKAGE_JSON_LOCKS, PUBSPEC_LOCK, Paper as Known, Writer, around,
-    folder_of, join, paper,
+    CARGO_LOCK, DEEPEST, GO_SUM, GO_WORK, PACKAGE_JSON_LOCKS, PUBSPEC_LOCK, Paper as Known, Writer,
+    YARN_SETTINGS, around, folder_of, join, paper,
 };
 use owo_git_domain::packages::{Kind, Other, Overview};
 use tokio::sync::OwnedMutexGuard;
@@ -22,6 +24,8 @@ const MOST_FILES: usize = 20_000;
 const MOST_MANIFESTS: usize = 500;
 const MOST_NAMED: usize = 20;
 const MOST_PACKAGES: usize = 20_000;
+/// Of all texts in the answer. 20,000 usual packages have about 1 MB.
+const MOST_LETTERS: usize = 10_000_000;
 
 const LARGEST_MANIFEST: u64 = 1_000_000;
 /// Of all manifests together. A usual one has 2 KB, and every wish in it is
@@ -47,12 +51,14 @@ impl Workspace {
         // A project made to be large must not be read several times at once, and
         // it must not hold up the others either.
         let turn = self.packages.wait(id).await;
+        let ends = EndsWithRequest::default();
         let is_known: fn(&str) -> bool = |path| paper(path).is_some();
         let (paths, more) = git.files_where("", MOST_FILES, is_known).await?;
         let (mut manifests, others) = sort_out(&paths);
         let cut = more || manifests.len() > MOST_MANIFESTS;
         manifests.truncate(MOST_MANIFESTS);
-        let (reading, turn) = read_all(&git, &manifests, turn).await?;
+        let (mut reading, turn) =
+            read_all(&git, &manifests, Reading::new(&ends.stop), turn).await?;
         let work = tokio::task::spawn_blocking(move || {
             let _turn = turn;
             reading.groups()
@@ -64,8 +70,21 @@ impl Workspace {
             bare,
             cut,
         };
-        view.shorten(MOST_PACKAGES);
+        view.shorten(MOST_PACKAGES, MOST_LETTERS);
         Ok(view)
+    }
+}
+
+/// Work in a thread of its own goes on when nobody waits for it any more. This
+/// is dropped together with the request, and then the work ends as well.
+#[derive(Default)]
+struct EndsWithRequest {
+    stop: Arc<AtomicBool>,
+}
+
+impl Drop for EndsWithRequest {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
     }
 }
 
@@ -109,8 +128,8 @@ fn is_inside(path: &str, folders: &HashSet<&str>) -> bool {
     around(path).any(|folder| !folder.is_empty() && folders.contains(folder))
 }
 
-/// What was read so far. The turn goes along: work in a thread of its own goes
-/// on even if nobody waits for it any more, and until then it is not over.
+/// What was read so far. The turn goes along, as the work is only over when its
+/// thread has ended.
 type State = (Reading, OwnedMutexGuard<()>);
 
 /// Reads the manifests and what is beside them, also what Git ignores. One
@@ -118,6 +137,7 @@ type State = (Reading, OwnedMutexGuard<()>);
 async fn read_all(
     git: &Git,
     manifests: &[(Kind, &str)],
+    reading: Reading,
     turn: OwnedMutexGuard<()>,
 ) -> Result<State> {
     let mut reader = Reader {
@@ -125,36 +145,22 @@ async fn read_all(
         left: MOST_BYTES,
         left_for_manifests: MOST_MANIFEST_BYTES,
     };
-    let mut state = (Reading::default(), turn);
+    let mut state = (reading, turn);
     for (kind, path) in manifests {
         // It may just have been deleted.
         let Some(manifest) = reader.manifest(path).await else {
             continue;
         };
-        let folder = folder_of(path);
-        let locks = match kind {
-            Kind::Npm | Kind::Pnpm | Kind::Yarn => {
-                reader.package_json_locks(folder, &manifest).await
-            }
-            Kind::Cargo | Kind::Go | Kind::Dart => reader.only_lock(folder, *kind).await,
-        };
-        let found = Found {
-            kind: *kind,
-            folder: folder.to_owned(),
-            manifest,
-            locks,
-        };
+        let mut found = Found::new(*kind, folder_of(path), manifest);
+        match kind {
+            Kind::Npm | Kind::Pnpm | Kind::Yarn => reader.beside_package_json(&mut found).await,
+            Kind::Cargo | Kind::Go | Kind::Dart => reader.only_lock(&mut found).await,
+        }
         state = take_apart(state, found).await?;
     }
     for folder in folders_of_modules(manifests) {
         if let Some(manifest) = reader.manifest(&join(&folder, GO_WORK)).await {
-            let found = Found {
-                kind: Kind::Go,
-                folder,
-                manifest,
-                locks: Vec::new(),
-            };
-            state = take_apart(state, found).await?;
+            state = take_apart(state, Found::new(Kind::Go, &folder, manifest)).await?;
         }
     }
     Ok(state)
@@ -175,6 +181,10 @@ fn folders_of_modules(manifests: &[(Kind, &str)]) -> BTreeSet<String> {
     let mut folders = BTreeSet::new();
     for (_, path) in manifests.iter().filter(|(kind, _)| *kind == Kind::Go) {
         for folder in around(path) {
+            // Every line in it would be followed from there.
+            if folder.matches('/').count() >= DEEPEST {
+                continue;
+            }
             if !folders.insert(folder.to_owned()) {
                 break;
             }
@@ -211,61 +221,60 @@ impl Reader<'_> {
     }
 
     /// Of the package managers with one kind of lock file.
-    async fn only_lock(&mut self, folder: &str, kind: Kind) -> Vec<Lock> {
-        let (name, most) = match kind {
+    async fn only_lock(&mut self, found: &mut Found) {
+        let (name, most) = match found.kind {
             Kind::Cargo => (CARGO_LOCK, LARGEST_CARGO_LOCK),
             Kind::Go => (GO_SUM, LARGEST_GO_SUM),
             _ => (PUBSPEC_LOCK, LARGEST_PUBSPEC_LOCK),
         };
-        let paper = self.read(join(folder, name), most).await;
-        paper
-            .map(|paper| Lock::Paper(kind, paper))
-            .into_iter()
-            .collect()
+        let paper = self.read(join(&found.folder, name), most).await;
+        let lock = paper.map(|paper| Lock::Paper(found.kind, paper));
+        found.locks.extend(lock);
     }
 
-    /// The one of the package manager that the manifest asks for. If it asks
-    /// for none, or has no such file, all that are there: often an old one was
-    /// left behind, and nobody can tell which.
-    async fn package_json_locks(&mut self, folder: &str, manifest: &Paper) -> Vec<Lock> {
-        if let Some(manager) = manager_of(manifest)
-            && let Some(lock) = self.lock_of(folder, manager).await
-        {
-            return vec![lock];
-        }
-        let mut writers: Vec<Writer> = Vec::new();
-        let mut locks = Vec::new();
-        for (_, writer) in PACKAGE_JSON_LOCKS {
-            if !writers.contains(&writer) {
-                writers.push(writer);
-                locks.extend(self.lock_of(folder, writer).await);
+    /// The lock file of the package manager that the manifest asks for. If it
+    /// asks for none, or has no such file, one of each that is there: often an
+    /// old one was left behind, and nobody can tell which.
+    async fn beside_package_json(&mut self, found: &mut Found) {
+        let wanted = manager_of(&found.manifest);
+        let mut names = PACKAGE_JSON_LOCKS;
+        // The order stays the same otherwise.
+        names.sort_by_key(|(_, writer)| Some(*writer) != wanted);
+        let mut read: Vec<Writer> = Vec::new();
+        for (name, writer) in names {
+            let path = join(&found.folder, name);
+            // npm has two of them, and only the first one counts.
+            let is_decided = wanted.is_some_and(|wanted| read.contains(&wanted));
+            if is_decided || read.contains(&writer) {
+                if self.git.has_file(&path).await {
+                    found.unused.push(path);
+                }
+            } else if let Some(lock) = self.lock(path, writer).await {
+                read.push(writer);
+                found.locks.push(lock);
             }
         }
-        locks
+        found.missing = wanted.filter(|wanted| !read.contains(wanted));
+        if read.contains(&Writer::Known(Kind::Yarn)) {
+            found.settings = self.manifest(&join(&found.folder, YARN_SETTINGS)).await;
+        }
     }
 
-    /// The first lock file of one package manager.
-    async fn lock_of(&mut self, folder: &str, writer: Writer) -> Option<Lock> {
-        for (name, _) in PACKAGE_JSON_LOCKS.iter().filter(|(_, by)| *by == writer) {
-            let path = join(folder, name);
-            match writer {
-                Writer::Known(kind) => {
-                    let most = match kind {
-                        Kind::Npm => LARGEST_NPM_LOCK,
-                        _ => LARGEST_OTHER_LOCK,
-                    };
-                    if let Some(paper) = self.read(path, most).await {
-                        return Some(Lock::Paper(kind, paper));
-                    }
-                }
-                Writer::Other(manager) => {
-                    if self.git.has_file(&path).await {
-                        return Some(Lock::Other { path, manager });
-                    }
-                }
+    async fn lock(&mut self, path: String, writer: Writer) -> Option<Lock> {
+        match writer {
+            Writer::Known(kind) => {
+                let most = match kind {
+                    Kind::Npm => LARGEST_NPM_LOCK,
+                    _ => LARGEST_OTHER_LOCK,
+                };
+                let paper = self.read(path, most).await?;
+                Some(Lock::Paper(kind, paper))
+            }
+            Writer::Other(manager) => {
+                let is_there = self.git.has_file(&path).await;
+                is_there.then_some(Lock::Other { path, manager })
             }
         }
-        None
     }
 }
 

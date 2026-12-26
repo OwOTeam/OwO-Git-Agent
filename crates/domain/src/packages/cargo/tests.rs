@@ -1,15 +1,24 @@
-use super::super::tests::quickly;
+#![allow(clippy::unwrap_used)]
+
 use super::*;
+
+fn list(locked: &[Locked], manifests: &[Manifest], complete: bool) -> List {
+    super::list(locked, manifests, complete, &Budget::default())
+}
 
 const REGISTRY: &str = "registry+https://github.com/rust-lang/crates.io-index";
 
 fn other(name: &str, version: &str, needs: &[&str]) -> Locked {
     Locked {
-        name: name.to_owned(),
-        version: version.to_owned(),
-        source: Some(REGISTRY.to_owned()),
-        needs: needs.iter().map(|need| Need::parse(need)).collect(),
+        name: name.into(),
+        version: version.into(),
+        source: Some(REGISTRY.into()),
+        needs: needs.iter().map(|need| need_of(need)).collect(),
     }
+}
+
+fn need_of(text: &str) -> Need {
+    Need::parse(text, &Budget::default())
 }
 
 fn part(name: &str, needs: &[&str]) -> Locked {
@@ -44,11 +53,16 @@ fn manifest(package: &str, asks: Vec<Ask>) -> Manifest {
 /// Name, version, whether it is asked for, and whether it is only for
 /// development.
 fn told(list: List) -> Vec<(String, String, bool, Option<bool>)> {
-    let packages = list.sorted().into_iter();
+    let packages = list.sorted(&Budget::default()).into_iter();
     packages
         .map(|one| {
             let version = one.version.unwrap_or_default();
-            (one.name, version, one.direct, one.only_dev)
+            (
+                one.name.to_string(),
+                version.to_string(),
+                one.direct,
+                one.only_dev,
+            )
         })
         .collect()
 }
@@ -64,11 +78,11 @@ fn line(
 
 #[test]
 fn takes_apart_what_an_entry_needs() {
-    let need = Need::parse(&format!("syn 2.0.1 ({REGISTRY})"));
+    let need = need_of(&format!("syn 2.0.1 ({REGISTRY})"));
     assert_eq!(need.name, "syn");
     assert_eq!(need.version.as_deref(), Some("2.0.1"));
     assert_eq!(need.source.as_deref(), Some(REGISTRY));
-    assert_eq!(Need::parse("syn").version, None);
+    assert_eq!(need_of("syn").version, None);
 }
 
 #[test]
@@ -168,7 +182,7 @@ fn tells_several_versions_of_one_package_apart() {
         &[manifest("shop", vec![ask("rand", "0.9"), old])],
         true,
     )
-    .sorted();
+    .sorted(&Budget::default());
     let names = packages.iter().map(|one| {
         let version = one.version.as_deref().unwrap_or_default();
         (one.name.as_str(), version, one.only_dev, one.aliases.len())
@@ -204,7 +218,8 @@ fn takes_from_the_workspace_what_a_part_leaves_open() {
         },
         ask("itoa", "7"),
     ];
-    inherit(&mut asks, &by_key(&shared));
+    let budget = Budget::default();
+    inherit(&mut asks, &by_key(&shared, &budget), &budget);
     assert_eq!(
         (asks[0].name(), asks[0].wanted.as_deref()),
         ("serde_json", Some("1.0.157"))
@@ -243,7 +258,7 @@ fn packages_that_need_each_other_come_to_an_end() {
         other("b", "1.0.0", &["a", "b", "missing"]),
     ];
     let list = list(&locked, &[manifest("shop", vec![ask("a", "1")])], true);
-    assert_eq!(list.sorted().len(), 2);
+    assert_eq!(list.sorted(&Budget::default()).len(), 2);
 }
 
 #[test]
@@ -256,11 +271,11 @@ fn a_file_made_to_be_slow_is_not() {
     locked.push(part("shop", &vec!["a"; 2_000]));
     let asks = (0..2_000).map(|_| ask("a", "1")).collect();
     let list = list(&locked, &[manifest("shop", asks)], true);
-    assert_eq!(list.sorted().len(), 20_000);
+    assert_eq!(list.sorted(&Budget::default()).len(), 20_000);
 }
 
 #[test]
-fn many_manifests_with_one_name_are_not_slow() {
+fn many_manifests_with_one_name_take_few_steps() {
     // Going through all needs for every manifest would be 50 million steps.
     let names: Vec<String> = (0..100_000).map(|at| format!("p{at}")).collect();
     let needs: Vec<&str> = names.iter().map(String::as_str).collect();
@@ -268,11 +283,30 @@ fn many_manifests_with_one_name_are_not_slow() {
     let manifests: Vec<Manifest> = (0..500)
         .map(|_| manifest("shop", vec![ask("p7", "1")]))
         .collect();
-    let packages = quickly(|| list(&locked, &manifests, true)).sorted();
+    let budget = Budget::default();
+    let packages = super::list(&locked, &manifests, true, &budget).sorted(&budget);
     assert_eq!((packages.len(), packages[0].direct), (1, true));
+    assert!(budget.spent() < 1_000_000, "{}", budget.spent());
     // A requirement with thousands of conditions says nothing.
+    let version = Version::parse("1.0.0").unwrap();
     let long = vec![">=0"; 5000].join(",");
-    assert!(fits(">=0, <2", "1.0.0") && !fits(&long, "1.0.0"));
+    assert!(fits(">=0, <2", &version) && !fits(&long, &version));
+}
+
+#[test]
+fn a_reading_that_takes_too_long_ends_and_says_so() {
+    // Every wish is compared with twenty versions of the same package.
+    let locked: Vec<Locked> = (0..20)
+        .map(|at| other("a", &format!("1.0.{at}"), &[]))
+        .chain([part("shop", &["a"; 20])])
+        .collect();
+    let asks = (0..20_000).map(|_| ask("a", ">=1.0.0, <1.0.20"));
+    let manifests = [manifest("shop", asks.collect())];
+    let budget = Budget::new(1_000_000, || false);
+    let list = super::list(&locked, &manifests, true, &budget);
+    assert!(budget.is_over());
+    // Nothing is said that could be wrong because the rest is missing.
+    assert!(list.is_empty());
 }
 
 #[test]

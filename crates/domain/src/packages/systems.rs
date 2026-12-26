@@ -1,8 +1,11 @@
 //! On which operating systems a package is used at all.
 
 use std::collections::BTreeSet;
+use std::sync::{Arc, LazyLock};
 
 use serde::Serialize;
+
+use super::Text;
 
 /// Conditions inside of conditions. No real one goes that deep.
 const DEEPEST: usize = 20;
@@ -16,8 +19,8 @@ const LONGEST: usize = 40;
 /// one of them has something in it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct Systems {
-    pub only: BTreeSet<String>,
-    pub except: BTreeSet<String>,
+    pub only: BTreeSet<Text>,
+    pub except: BTreeSet<Text>,
 }
 
 impl Systems {
@@ -48,8 +51,12 @@ impl Systems {
     }
 
     /// The field `os` in npm: `["darwin", "linux"]` or `["!win32"]`.
-    pub fn of_npm(names: &[String]) -> Self {
+    pub fn of_npm<'a>(names: impl IntoIterator<Item = &'a str>) -> Self {
         let mut systems = Systems::default();
+        let names: Vec<&str> = names.into_iter().take(MOST + 1).collect();
+        if names.len() > MOST {
+            return systems;
+        }
         for name in names {
             match name.strip_prefix('!') {
                 Some(name) => systems.except.insert(plain_name(name)),
@@ -79,6 +86,39 @@ impl Systems {
         ];
         let found = known.iter().find(|(part, _)| condition.contains(part));
         found.map_or(Systems::default(), |(_, name)| Systems::only(name))
+    }
+
+    /// Most packages are for all systems, so these share a single one.
+    pub fn shared(self) -> Arc<Systems> {
+        static EVERYWHERE: LazyLock<Arc<Systems>> = LazyLock::new(Arc::default);
+        if self.everywhere() {
+            Arc::clone(&EVERYWHERE)
+        } else {
+            Arc::new(self)
+        }
+    }
+
+    /// Used on the systems of either. If one of them already says it, it is
+    /// shared: thousands of packages can have the same ones.
+    pub fn either(a: &Arc<Systems>, b: &Arc<Systems>) -> Arc<Systems> {
+        if a == b || a.everywhere() {
+            Arc::clone(a)
+        } else if b.everywhere() {
+            Arc::clone(b)
+        } else {
+            Arc::new(a.or(b))
+        }
+    }
+
+    /// Used only on the systems of both, and shared in the same way.
+    pub fn both(a: &Arc<Systems>, b: &Arc<Systems>) -> Arc<Systems> {
+        if a == b || b.everywhere() {
+            Arc::clone(a)
+        } else if a.everywhere() {
+            Arc::clone(b)
+        } else {
+            Arc::new(a.and(b))
+        }
     }
 
     /// Used on the systems of either.
@@ -137,17 +177,18 @@ impl Systems {
 }
 
 /// Every package manager has names of its own for the same systems.
-fn plain_name(name: &str) -> String {
+fn plain_name(name: &str) -> Text {
     match name {
         "win32" => "windows",
         "darwin" => "macos",
         name => return cut(name),
     }
-    .to_owned()
+    .into()
 }
 
-fn cut(name: &str) -> String {
-    name.chars().take(LONGEST).collect()
+fn cut(name: &str) -> Text {
+    let end = name.char_indices().nth(LONGEST);
+    end.map_or(name, |(end, _)| &name[..end]).into()
 }
 
 /// What a condition says about systems.
@@ -254,7 +295,7 @@ mod tests {
     use super::*;
 
     fn words(systems: &Systems) -> String {
-        let only = systems.only.iter().cloned();
+        let only = systems.only.iter().map(Text::to_string);
         let except = systems.except.iter().map(|name| format!("!{name}"));
         only.chain(except).collect::<Vec<_>>().join(" ")
     }
@@ -301,16 +342,13 @@ mod tests {
 
     #[test]
     fn understands_the_names_of_npm() {
-        let of = |names: &[&str]| {
-            let names: Vec<String> = names.iter().map(|name| (*name).to_owned()).collect();
-            words(&Systems::of_npm(&names))
-        };
+        let of = |names: &[&str]| words(&Systems::of_npm(names.iter().copied()));
         assert_eq!(of(&["darwin", "linux"]), "linux macos");
         assert_eq!(of(&["!win32"]), "!windows");
         assert_eq!(of(&["freebsd", "!win32"]), "freebsd");
         assert_eq!(of(&[]), "");
         let many: Vec<String> = (0..50_000).map(|at| format!("system{at}")).collect();
-        assert_eq!(words(&Systems::of_npm(&many)), "");
+        assert_eq!(words(&Systems::of_npm(many.iter().map(String::as_str))), "");
         // One after the other, this would take minutes without a limit.
         let any = many.iter().map(|name| format!("target_os = \"{name}\""));
         let any = any.collect::<Vec<_>>().join(", ");

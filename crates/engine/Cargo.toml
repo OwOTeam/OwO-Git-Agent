@@ -11,7 +11,7 @@ license.workspace = true
 owo-git-domain.workspace = true
 serde.workspace = true
 # Keeps the order in settings files of other programs.
-serde_json = { workspace = true, features = ["preserve_order"] }
+serde_json = { workspace = true, features = ["preserve_order", "raw_value"] }
 tokio.workspace = true
 tracing.workspace = true
 async-trait = "0.1.92"

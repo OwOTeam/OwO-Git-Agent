@@ -7,18 +7,17 @@ use super::*;
 
 mod limits;
 mod more;
+mod nasty;
 
-/// Without the limits that these tests are about, it would be minutes or hours,
-/// so this also holds on a busy computer.
-pub(super) fn quickly<T>(work: impl FnOnce() -> T) -> T {
-    let start = std::time::Instant::now();
-    let result = work();
-    assert!(start.elapsed().as_secs() < 20, "{:?}", start.elapsed());
-    result
+/// Counts steps instead of looking at the clock, so that the tests say the same
+/// on every computer.
+fn reading() -> Reading {
+    let all = || Allowance::new(None, &Arc::default());
+    Reading::with(all(), all())
 }
 
 fn groups(found: Vec<Found>) -> (Vec<Group>, usize) {
-    let mut reading = Reading::default();
+    let mut reading = reading();
     for one in found {
         reading.add(one);
     }
@@ -51,12 +50,9 @@ fn found(kind: Kind, folder: &str, manifest: &str, lock: Option<&str>) -> Found 
         Kind::Dart => ("pubspec.yaml", "pubspec.lock"),
     };
     let lock = lock.map(|text| Lock::Paper(kind, paper(&join(folder, beside), text)));
-    Found {
-        kind,
-        folder: folder.to_owned(),
-        manifest: paper(&join(folder, name), manifest),
-        locks: lock.into_iter().collect(),
-    }
+    let mut found = Found::new(kind, folder, paper(&join(folder, name), manifest));
+    found.locks.extend(lock);
+    found
 }
 
 fn names(packages: &[Package]) -> Vec<String> {

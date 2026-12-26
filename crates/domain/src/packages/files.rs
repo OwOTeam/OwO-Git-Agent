@@ -12,6 +12,21 @@ pub enum Writer {
     Other(&'static str),
 }
 
+impl Writer {
+    /// As it calls itself.
+    pub fn name(self) -> &'static str {
+        match self {
+            Writer::Known(Kind::Npm) => "npm",
+            Writer::Known(Kind::Pnpm) => "pnpm",
+            Writer::Known(Kind::Yarn) => "Yarn",
+            Writer::Known(Kind::Cargo) => "Cargo",
+            Writer::Known(Kind::Go) => "Go",
+            Writer::Known(Kind::Dart) => "Dart",
+            Writer::Other(name) => name,
+        }
+    }
+}
+
 /// Files that lock the versions for a `package.json`, the preferred one first.
 pub const PACKAGE_JSON_LOCKS: [(&str, Writer); 6] = [
     ("npm-shrinkwrap.json", Writer::Known(Kind::Npm)),
@@ -26,6 +41,8 @@ pub const CARGO_LOCK: &str = "Cargo.lock";
 pub const PUBSPEC_LOCK: &str = "pubspec.lock";
 /// No lock file, but it names the modules whose code was checked.
 pub const GO_SUM: &str = "go.sum";
+/// Has the catalogs of Yarn, but also things that are secret.
+pub const YARN_SETTINGS: &str = ".yarnrc.yml";
 /// Says which modules on this computer belong together.
 pub const GO_WORK: &str = "go.work";
 
@@ -103,7 +120,7 @@ pub fn folder_of(path: &str) -> &str {
 
 /// Folders around another one that are looked at. No real project goes that
 /// deep, but a path can have two thousand names.
-const DEEPEST: usize = 60;
+pub const DEEPEST: usize = 60;
 
 /// The folders around a folder or a file, the nearest one first and the
 /// project itself, which is empty, last.

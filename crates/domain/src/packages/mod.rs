@@ -3,6 +3,7 @@
 //! Every kind of package manager is one module here, which knows its rules, and
 //! one in the engine, which reads its files. All of them give the same list.
 
+pub mod budget;
 pub mod cargo;
 pub mod dart;
 pub mod files;
@@ -12,37 +13,22 @@ pub mod npm;
 pub mod package_json;
 pub mod pnpm;
 pub mod systems;
+mod text;
 pub mod version;
 pub mod yarn;
 
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use serde::Serialize;
+use serde::{Serialize, Serializer};
 
+pub use budget::Budget;
 pub use systems::Systems;
+pub use text::Text;
 use version::Version;
 
-/// Longer names, versions and licences are cut. No real one is that long.
-const LONGEST: usize = 300;
 /// Parts of one project that ask for a package in different ways.
 const MOST_ASKED: usize = 10;
-
-/// Text from a file that many entries can share. A copy is only a pointer to
-/// it, as with a string in Go. Every copy of a `String` takes memory of its own.
-pub type Text = Arc<str>;
-
-/// As much of a text as can matter. Whatever is read goes through here before
-/// it is kept, as one long text can belong to thousands of entries. It has one
-/// letter more than is shown, so that `List` still sees that something is gone.
-pub fn cut(text: &str) -> &str {
-    let end = text.char_indices().nth(LONGEST + 1);
-    end.map_or(text, |(end, _)| &text[..end])
-}
-
-pub fn text(from: &str) -> Text {
-    cut(from).into()
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -72,12 +58,15 @@ pub enum Origin {
 /// `None` always means that the files do not say it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Package {
-    pub name: String,
+    pub name: Text,
     /// The one in use.
-    pub version: Option<String>,
-    pub licence: Option<String>,
+    pub version: Option<Text>,
+    pub licence: Option<Text>,
     /// The project asks for it itself. The others came along with one of these.
     pub direct: bool,
+    /// The lock file does not name what the project asks for in the same words,
+    /// so this is only the most likely entry.
+    pub probable: bool,
     /// The project says which version is taken, whoever needs the package.
     pub pinned: bool,
     /// Needed to work on the project, but no part of what comes out.
@@ -85,11 +74,17 @@ pub struct Package {
     /// Runs a program of its own while it is installed.
     pub script: Option<bool>,
     /// What the project asks for, such as `^1.2`.
-    pub asked: Vec<String>,
+    pub asked: Vec<Text>,
     /// What the project calls it, if that is another name.
-    pub aliases: Vec<String>,
+    pub aliases: Vec<Text>,
     pub origin: Option<Origin>,
-    pub systems: Systems,
+    #[serde(serialize_with = "plainly")]
+    pub systems: Arc<Systems>,
+}
+
+/// Shared or not makes no difference for whoever reads it.
+fn plainly<S: Serializer>(systems: &Arc<Systems>, to: S) -> Result<S::Ok, S::Error> {
+    Systems::serialize(systems, to)
 }
 
 /// One line of a manifest: the project wants a package.
@@ -111,6 +106,9 @@ pub struct Ask {
     pub inherits: bool,
     /// Dart: a part of Flutter or of Dart itself.
     pub sdk: bool,
+    /// pnpm and Yarn: the version is in a list for the whole project. This is
+    /// the name of the list.
+    pub catalog: Option<Text>,
     /// Made of the exact words, to find them again in a `yarn.lock`. The words
     /// themselves could hold a password, so they are not kept.
     pub sign: u64,
@@ -175,14 +173,23 @@ pub struct Overview {
 }
 
 impl Overview {
-    /// Keeps the first `most` packages of the whole project. The counts stay.
-    pub fn shorten(&mut self, most: usize) {
-        let mut room = most;
+    /// Keeps the first `most` packages of the whole project, as long as all of
+    /// their texts together are not longer than `letters`. Here a text counts
+    /// for every package that has it, because the answer repeats it. The counts
+    /// of the groups stay.
+    pub fn shorten(&mut self, most: usize, letters: usize) {
+        let (mut room, mut letters) = (most, letters);
         for group in &mut self.groups {
-            let all = group.packages.len();
-            group.packages.truncate(room);
-            group.left_out = all - group.packages.len();
-            room -= group.packages.len();
+            let first = group.packages.iter().take(room);
+            let first = first.take_while(|one| {
+                let rest = letters.checked_sub(one.letters());
+                letters = rest.unwrap_or(0);
+                rest.is_some()
+            });
+            let fitting = first.count();
+            group.left_out = group.packages.len() - fitting;
+            group.packages.truncate(fitting);
+            room -= fitting;
         }
     }
 }
@@ -191,17 +198,12 @@ impl Overview {
 #[derive(Debug, Default)]
 pub struct List {
     packages: Vec<Package>,
-    places: HashMap<(String, Option<String>, Option<Origin>), usize>,
+    places: HashMap<(Text, Option<Text>, Option<Origin>), usize>,
     pub own: usize,
 }
 
 impl List {
-    pub fn add(&mut self, mut package: Package) {
-        shorten(&mut package.name);
-        package.version.iter_mut().for_each(shorten);
-        package.licence.iter_mut().for_each(shorten);
-        package.asked.iter_mut().for_each(shorten);
-        package.aliases.iter_mut().for_each(shorten);
+    pub fn add(&mut self, package: Package) {
         let key = (
             package.name.clone(),
             package.version.clone(),
@@ -221,9 +223,9 @@ impl List {
         if ask.own {
             return;
         }
-        let mut package = Package::named(ask.name(), None);
+        let mut package = Package::named(ask.package.as_ref().unwrap_or(&ask.key), None);
         package.origin = ask.sdk.then_some(Origin::Sdk);
-        package.asked_by(&[ask]);
+        package.asked_by([ask]);
         package.only_dev = (!ask.peer).then_some(ask.dev);
         self.add(package);
     }
@@ -232,67 +234,89 @@ impl List {
         self.packages.is_empty()
     }
 
-    /// The ones the project asks for first, then by name and version.
-    pub fn sorted(self) -> Vec<Package> {
+    /// The ones the project asks for first, then by name and version. As they
+    /// came if there are no steps left for it.
+    pub fn sorted(self, budget: &Budget) -> Vec<Package> {
         let mut packages = self.packages;
-        packages.sort_by_cached_key(|package| {
-            let version = package.version.clone();
-            let known = version.as_deref().and_then(Version::parse);
-            let name = package.name.to_lowercase();
-            (!package.direct, name, known, version)
-        });
+        // Every one is compared with about twenty others.
+        if budget.spend(packages.len() * 20) {
+            packages.sort_by_cached_key(|package| {
+                let version = package.version.clone();
+                let known = version.as_deref().and_then(Version::parse);
+                let name = package.name.to_lowercase();
+                (!package.direct, name, known, version)
+            });
+        }
         packages
     }
 }
 
 impl Package {
     /// One of which nothing else is known.
-    fn named(name: &str, version: Option<&str>) -> Package {
+    fn named(name: &Text, version: Option<&Text>) -> Package {
         Package {
-            name: name.to_owned(),
-            version: version.map(str::to_owned),
+            name: name.clone(),
+            version: version.cloned(),
             licence: None,
             direct: false,
+            probable: false,
             pinned: false,
             only_dev: None,
             script: None,
             asked: Vec::new(),
             aliases: Vec::new(),
             origin: None,
-            systems: Systems::default(),
+            systems: Systems::default().shared(),
         }
     }
 
+    fn letters(&self) -> usize {
+        let named = [
+            Some(&self.name),
+            self.version.as_ref(),
+            self.licence.as_ref(),
+        ];
+        let systems = self.systems.only.iter().chain(&self.systems.except);
+        let lists = self.asked.iter().chain(&self.aliases).chain(systems);
+        let texts = named.into_iter().flatten().chain(lists);
+        texts.map(|text| text.len()).sum()
+    }
+
     /// Notes who asks for it. Without anybody, it only came along.
-    fn asked_by(&mut self, asks: &[&Ask]) {
-        self.direct = !asks.is_empty();
-        let mut asks_for: Option<Systems> = None;
+    fn asked_by<'a>(&mut self, asks: impl IntoIterator<Item = &'a Ask>) {
+        let mut asks_for: Option<Arc<Systems>> = None;
         for ask in asks {
+            self.direct = true;
             if let Some(wanted) = &ask.wanted {
                 put(&mut self.asked, wanted);
             }
-            if *ask.key != *self.name {
+            if ask.key != self.name {
                 put(&mut self.aliases, &ask.key);
             }
             asks_for = Some(match asks_for {
-                Some(systems) => systems.or(&ask.systems),
-                None => Systems::clone(&ask.systems),
+                Some(systems) => Systems::either(&systems, &ask.systems),
+                None => Arc::clone(&ask.systems),
             });
         }
         if let Some(systems) = asks_for {
-            self.systems = self.systems.and(&systems);
+            self.systems = Systems::both(&self.systems, &systems);
         }
     }
 }
 
 /// The same package in another place.
 fn join(package: &mut Package, other: Package) {
+    // Whoever is certain of it decides.
+    package.probable = match (package.direct, other.direct) {
+        (true, true) => package.probable && other.probable,
+        _ => package.probable || other.probable,
+    };
     package.direct |= other.direct;
     package.pinned |= other.pinned;
     package.only_dev = both(package.only_dev, other.only_dev);
     package.script = either(package.script, other.script);
     package.licence = package.licence.take().or(other.licence);
-    package.systems = package.systems.or(&other.systems);
+    package.systems = Systems::either(&package.systems, &other.systems);
     for wanted in &other.asked {
         put(&mut package.asked, wanted);
     }
@@ -314,16 +338,9 @@ fn either(a: Option<bool>, b: Option<bool>) -> Option<bool> {
     both(a.map(|yes| !yes), b.map(|yes| !yes)).map(|no| !no)
 }
 
-fn put(list: &mut Vec<String>, text: &str) {
-    if !text.is_empty() && list.len() < MOST_ASKED && !list.iter().any(|known| known == text) {
-        list.push(text.to_owned());
-    }
-}
-
-fn shorten(text: &mut String) {
-    if let Some((end, _)) = text.char_indices().nth(LONGEST) {
-        text.truncate(end);
-        text.push('…');
+fn put(list: &mut Vec<Text>, text: &Text) {
+    if !text.is_empty() && list.len() < MOST_ASKED && !list.contains(text) {
+        list.push(text.clone());
     }
 }
 

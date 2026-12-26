@@ -7,7 +7,7 @@ const MANY: usize = 1000;
 
 /// All documents, or the line that is wrong.
 fn read(text: &str) -> Result<Vec<Yaml>, usize> {
-    parse(text, MANY).map_err(|wrong| match wrong {
+    parse(text, MANY, &Budget::default()).map_err(|wrong| match wrong {
         Wrong::Line(line) => line,
         Wrong::TooMany => panic!("too many values"),
     })
@@ -20,7 +20,7 @@ fn one(text: &str) -> Yaml {
 }
 
 fn text(text: &str) -> Yaml {
-    Yaml::Text(text.to_owned())
+    Yaml::Text(Text::whole(text))
 }
 
 fn list(items: &[&str]) -> Yaml {
@@ -156,7 +156,11 @@ fn understands_signs_in_quotes() {
 #[test]
 fn names_the_line_that_it_refuses() {
     for (text, line) in [
-        ("a: &x 2\nb: *x\n", 2),
+        ("a: 1\nb: &x 2\nc: *x\n", 2),
+        ("a: 1\nb: &x [1]\n", 2),
+        ("a: 1\nb: &x\n  c: 1\n", 2),
+        ("%TAG !x! tag:a.b,2000:\n---\na: 1\n", 1),
+        ("a: 1\n---\nb: 1\r%YAML 1.2\n", 3),
         ("a: 1\nb:\n  - *x\n", 3),
         ("a: 1\n[b, c]: 2\n", 2),
     ] {
@@ -178,8 +182,8 @@ fn names_the_line_that_it_refuses() {
 #[test]
 fn only_values_can_be_nothing() {
     let file = one("null: ~\n'null': 'null'\n");
-    assert_eq!(file.entries()[0], ("null".to_owned(), Yaml::Nothing));
-    assert_eq!(file.entries()[1], ("null".to_owned(), text("null")));
+    assert_eq!(file.entries()[0], ("null".into(), Yaml::Nothing));
+    assert_eq!(file.entries()[1], ("null".into(), text("null")));
 }
 
 #[test]
@@ -194,12 +198,32 @@ fn stops_where_values_are_too_deep() {
 
 #[test]
 fn counts_values_and_not_only_the_signs_between_them() {
+    let budget = Budget::default();
     // For YAML, a single `\r` ends a line as well.
     for text in ["a: 1\r".repeat(1000), "a: 1\n".repeat(1000)] {
-        assert_eq!(parse(&text, 1999), Err(Wrong::TooMany));
+        assert_eq!(parse(&text, 1999, &budget), Err(Wrong::TooMany));
         assert_eq!(crate::packages::count(text.as_bytes(), MARKS), 1000);
     }
     let deep = format!("{}1{}", "[".repeat(30), "]".repeat(30));
-    assert_eq!(parse(&deep, 30), Err(Wrong::TooMany));
-    assert!(parse(&deep, 31).is_ok());
+    assert_eq!(parse(&deep, 30, &budget), Err(Wrong::TooMany));
+    assert!(parse(&deep, 31, &budget).is_ok());
+}
+
+#[test]
+fn the_library_gets_no_more_than_the_budget_allows() {
+    // Inside of brackets it keeps all signs until the end, as each of them
+    // could still turn out to be a name: 15 megabytes became 1.5 gigabytes.
+    let ahead = format!("a: [{}", "[]".repeat(1_000_000));
+    // And here it goes through more and more of the same letters again.
+    let remark = "# a\n".repeat(1_000_000);
+    for text in [&ahead, &remark] {
+        let budget = Budget::default();
+        let _ = parse(text, usize::MAX, &budget);
+        assert!(budget.is_over() && budget.kept() < 1000);
+    }
+    // A real remark is no trouble.
+    let budget = Budget::default();
+    let long = format!("{}a: 1\n", "# a remark\n".repeat(1000));
+    assert_eq!(parse(&long, 10, &budget).unwrap()[0].get("a"), &text("1"));
+    assert!(budget.spent() < 1_000_000);
 }

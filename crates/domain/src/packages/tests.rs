@@ -2,17 +2,8 @@
 
 use super::*;
 
-/// Real files take a moment. Without the limits that these tests are about, it
-/// would be minutes or hours, so this also holds on a busy computer.
-pub(super) fn quickly<T>(work: impl FnOnce() -> T) -> T {
-    let start = std::time::Instant::now();
-    let result = work();
-    assert!(start.elapsed().as_secs() < 20, "{:?}", start.elapsed());
-    result
-}
-
 fn package(name: &str, version: &str) -> Package {
-    Package::named(name, Some(version))
+    Package::named(&name.into(), Some(&version.into()))
 }
 
 fn group(packages: usize) -> Group {
@@ -37,14 +28,22 @@ fn a_very_long_list_ends_somewhere_and_says_so() {
         groups: vec![group(5), group(4), group(3)],
         ..Overview::default()
     };
-    view.shorten(7);
-    let left: Vec<_> = view
-        .groups
-        .iter()
-        .map(|one| (one.packages.len(), one.left_out))
-        .collect();
-    assert_eq!(left, [(5, 0), (2, 2), (0, 3)]);
+    let left = |view: &Overview| -> Vec<(usize, usize)> {
+        let groups = view.groups.iter();
+        groups
+            .map(|one| (one.packages.len(), one.left_out))
+            .collect()
+    };
+    let mut other = view.clone();
+    view.shorten(7, 1000);
+    assert_eq!(left(&view), [(5, 0), (2, 2), (0, 3)]);
     assert_eq!((view.groups[2].direct, view.groups[2].brought), (1, 2));
+    // A text that all of them share is still written down for each one.
+    let long = Text::cut(&"x".repeat(100));
+    let packages = other.groups.iter_mut().flat_map(|one| &mut one.packages);
+    packages.for_each(|one| one.asked = vec![long.clone(); 2]);
+    other.shorten(7, 1000);
+    assert_eq!(left(&other), [(4, 1), (0, 4), (0, 3)]);
 }
 
 #[test]
@@ -59,31 +58,37 @@ fn unknown_stays_unknown_when_places_are_joined() {
 }
 
 #[test]
-fn very_long_names_are_cut() {
+fn thousands_of_packages_share_what_is_the_same() {
+    // With a copy for each of them, one megabyte became four hundred.
+    let names = (0..10).map(|at| format!("target_os = \"{at}{}\"", "x".repeat(30)));
+    let condition = format!("cfg(any({}))", names.collect::<Vec<_>>().join(", "));
+    let systems = Arc::new(Systems::of_cargo(&condition));
     let mut list = List::default();
-    list.add(package(&"名".repeat(5000), &"9".repeat(5000)));
-    let packages = list.sorted();
-    assert_eq!(packages[0].name.chars().count(), LONGEST + 1);
-    assert!(
-        packages[0]
-            .version
-            .as_deref()
-            .is_some_and(|text| text.ends_with('…'))
-    );
+    for at in 0..1000 {
+        let ask = Ask {
+            key: format!("p{at}").as_str().into(),
+            systems: Arc::clone(&systems),
+            ..Ask::default()
+        };
+        list.add_unlocked(&ask);
+    }
+    let packages = list.sorted(&Budget::default());
+    assert_eq!((packages.len(), systems.only.len()), (1000, 10));
+    let mut all = packages.iter();
+    assert!(all.all(|one| Arc::ptr_eq(&one.systems, &systems)));
 }
 
 #[test]
-fn a_long_text_is_cut_before_it_is_copied() {
-    let long = "名".repeat(5000);
-    assert_eq!(cut(&long).chars().count(), LONGEST + 1);
-    let short = "名".repeat(LONGEST);
-    assert_eq!(cut(&short), short);
-    // `List` still says that something is missing.
+fn whoever_is_certain_of_an_entry_decides() {
+    let probable = |direct, probable| Package {
+        direct,
+        probable,
+        ..package("a", "1")
+    };
     let mut list = List::default();
-    list.add(package(cut(&long), "1"));
-    assert_eq!(list.sorted()[0].name, format!("{short}…"));
-    // A copy takes no more memory than a pointer.
-    let one = package_json::ask("a", &long, false);
-    let copy = one.wanted.clone();
-    assert!(Arc::ptr_eq(&one.wanted.unwrap(), &copy.unwrap()));
+    list.add(probable(true, true));
+    list.add(probable(true, false));
+    list.add(probable(false, false));
+    let packages = list.sorted(&Budget::default());
+    assert_eq!((packages.len(), packages[0].probable), (1, false));
 }

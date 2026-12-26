@@ -3,6 +3,9 @@
 
 use std::cmp::Ordering;
 
+/// Parts of what follows the `-` that are looked at. Real versions have five.
+const MOST_PARTS: usize = 10;
+
 /// A part of what follows the `-`, as in `1.0.0-beta.2`. Numbers come first,
 /// so their order here matters.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -23,7 +26,7 @@ impl Version {
     pub fn parse(text: &str) -> Option<Version> {
         let (text, _) = text.split_once('+').unwrap_or((text, ""));
         let (numbers, before) = match text.split_once('-') {
-            Some((numbers, before)) => (numbers, before.split('.').map(part).collect()),
+            Some((numbers, before)) => (numbers, parts(before)),
             None => (text, Vec::new()),
         };
         let mut parts = numbers.split('.').map(|number| number.parse().ok());
@@ -41,6 +44,10 @@ impl Version {
             before: Vec::new(),
         }
     }
+}
+
+fn parts(text: &str) -> Vec<Part> {
+    text.split('.').take(MOST_PARTS).map(part).collect()
 }
 
 fn part(text: &str) -> Part {
@@ -72,16 +79,13 @@ const MOST_CONDITIONS: usize = 10;
 
 /// Whether Cargo could take this version for a requirement such as `1.2`,
 /// `~0.4` or `>=1, <3`. `false` also for what cannot be understood.
-pub fn fits(wanted: &str, version: &str) -> bool {
-    let Some(version) = Version::parse(version) else {
-        return false;
-    };
+pub fn fits(wanted: &str, version: &Version) -> bool {
     if wanted.split(',').nth(MOST_CONDITIONS).is_some() {
         return false;
     }
     wanted
         .split(',')
-        .all(|one| fits_one(one.trim(), &version).unwrap_or(false))
+        .all(|one| fits_one(one.trim(), version).unwrap_or(false))
 }
 
 fn fits_one(wanted: &str, version: &Version) -> Option<bool> {
@@ -106,7 +110,7 @@ fn fits_one(wanted: &str, version: &Version) -> Option<bool> {
     let at = |place: usize| given.get(place).copied().unwrap_or(0);
     let mut lowest = Version::of([at(0), at(1), at(2)]);
     if !before.is_empty() {
-        lowest.before = before.split('.').map(part).collect();
+        lowest.before = parts(before);
     }
     // The first version after all that begin with the given numbers.
     let after = Version::of(raise(&given, given.len() - 1));
@@ -226,8 +230,12 @@ mod tests {
             ("18446744073709551615", "1.0.0", false),
         ];
         for (wanted, version, answer) in cases {
-            assert_eq!(fits(wanted, version), answer, "{wanted} {version}");
+            let parsed = Version::parse(version).unwrap();
+            assert_eq!(fits(wanted, &parsed), answer, "{wanted} {version}");
         }
-        assert!(!fits("1", "no version"));
+        assert_eq!(Version::parse("no version"), None);
+        // What comes after the tenth part makes no difference.
+        let long = |end: &str| Version::parse(&format!("1.0.0-{}{end}", "a.".repeat(5000)));
+        assert_eq!(long("b"), long("c"));
     }
 }

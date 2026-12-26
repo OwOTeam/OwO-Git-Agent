@@ -43,7 +43,10 @@ fn one<'a>(group: &'a Group, name: &str, version: &str) -> &'a Package {
 fn all(group: &Group) -> BTreeSet<(String, String)> {
     let packages = group.packages.iter();
     packages
-        .map(|one| (one.name.clone(), one.version.clone().unwrap_or_default()))
+        .map(|one| {
+            let version = one.version.as_deref().unwrap_or_default();
+            (one.name.to_string(), version.to_owned())
+        })
         .collect()
 }
 
@@ -83,7 +86,7 @@ async fn reads_a_workspace_of_npm() {
     let old = one(group, "lodash", "3.10.1");
     assert_eq!(
         (old.direct, &old.aliases[..]),
-        (true, &["old-lodash".to_owned()][..])
+        (true, &["old-lodash".into()][..])
     );
     assert!(one(group, "lodash", "4.17.21").aliases.is_empty());
     // The part of the project has a version of its own.
@@ -158,7 +161,7 @@ async fn reads_a_workspace_of_cargo() {
     let old = one(group, "rand", "0.8.5");
     assert_eq!(
         (old.only_dev, &old.aliases[..]),
-        (Some(true), &["old_rand".to_owned()][..])
+        (Some(true), &["old_rand".into()][..])
     );
     assert_eq!(one(group, "rand", "0.9.2").only_dev, Some(false));
     assert_eq!(one(group, "rand_core", "0.6.4").only_dev, Some(true));

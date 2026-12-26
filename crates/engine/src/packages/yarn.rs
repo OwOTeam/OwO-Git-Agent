@@ -6,12 +6,12 @@ use std::collections::HashSet;
 
 use owo_git_domain::packages::files::follow;
 use owo_git_domain::packages::package_json::{Manifest, origin, split};
-use owo_git_domain::packages::yarn::{Locked, list, real_name};
-use owo_git_domain::packages::{List, Origin, Systems, Trouble};
+use owo_git_domain::packages::yarn::{Locked, Resolution, Rules, list, real_name};
+use owo_git_domain::packages::{Budget, List, Origin, Systems, Text, Trouble};
 
 use super::package_json::{Locks, ReadLock};
 use super::yaml::{self, MARKS, Yaml};
-use super::{Paper, Room, unreadable, unsupported};
+use super::{MOST_IN_MANIFEST, Paper, Room, not_over, text_of, unreadable, unsupported};
 
 /// A project with 10,000 packages has about 110,000.
 const MOST_MARKS: usize = 600_000;
@@ -23,41 +23,92 @@ const NEWEST_FORMAT: u32 = 10;
 struct Yarn {
     locked: Vec<Locked>,
     /// The parts of the project, as far as the file names them.
-    parts: Option<HashSet<String>>,
+    parts: Option<HashSet<Text>>,
+    rules: Rules,
 }
 
 impl Locks for Yarn {
-    fn parts(&self) -> Option<HashSet<String>> {
+    fn parts(&self) -> Option<HashSet<Text>> {
         self.parts.clone()
     }
 
-    fn list(self: Box<Self>, manifests: &[Manifest]) -> List {
-        list(&self.locked, manifests)
+    fn list(&self, manifests: &[Manifest], budget: &Budget) -> List {
+        list(&self.locked, manifests, &self.rules, budget)
     }
 }
 
-pub(super) fn read_lock(paper: &Paper, room: &mut Room) -> ReadLock {
-    let text = room.text_of(paper, MARKS, MOST_MARKS)?;
+/// What a project sets for all its parts: `resolutions` in the `package.json`
+/// beside the lock file, and the catalogs in `.yarnrc.yml`, if they can be read.
+pub(super) fn rules(
+    resolutions: &[(Text, Text)],
+    settings: Option<&Paper>,
+    budget: &Budget,
+) -> (Rules, Option<Trouble>) {
+    let resolutions = budget.each(resolutions).filter_map(|(pattern, instead)| {
+        budget.keeps(pattern.len());
+        Resolution::parse(pattern, instead)
+    });
+    let resolutions = resolutions.collect();
+    let (documents, trouble) = match settings.map(|settings| read_settings(settings, budget)) {
+        Some(Ok(documents)) => (documents, None),
+        Some(Err(trouble)) => (Vec::new(), Some(trouble)),
+        None => (Vec::new(), None),
+    };
+    let mut catalogs = Vec::new();
+    for file in &documents {
+        catalogs.push(("", file.get("catalog")));
+        let named = file.get("catalogs").entries().iter();
+        catalogs.extend(named.map(|(name, catalog)| (name.as_str(), catalog)));
+    }
+    let wishes = catalogs.into_iter().flat_map(|(catalog, wishes)| {
+        let wishes = wishes.entries().iter();
+        wishes.filter_map(move |(name, wanted)| Some((catalog, name, wanted.text()?)))
+    });
+    let wishes = budget.each(wishes).map(|(catalog, name, wanted)| {
+        budget.keeps(catalog.len() + name.len() + wanted.len());
+        (catalog, name.as_str(), wanted.as_str())
+    });
+    (Rules::new(resolutions, wishes), trouble)
+}
+
+/// This file can also have passwords, so whoever calls it keeps nothing but the
+/// catalogs, and without any of them it is not taken apart at all.
+fn read_settings(paper: &Paper, budget: &Budget) -> Result<Vec<Yaml>, Trouble> {
+    let text = text_of(paper, MARKS, MOST_IN_MANIFEST, budget)?;
+    if text.contains("catalog") {
+        yaml::read(paper, text, MOST_IN_MANIFEST, budget)
+    } else {
+        Ok(Vec::new())
+    }
+}
+
+pub(super) fn read_lock(paper: &Paper, room: &mut Room, rules: Rules, budget: &Budget) -> ReadLock {
+    let text = room.text_of(paper, MARKS, MOST_MARKS, budget)?;
     if text.trim_start().starts_with('{') {
         return Err(unsupported(&paper.path, "Yarn 6"));
     }
     // Both formats begin with a remark, and only the old one has a number there.
     let mut remarks = text.lines().take_while(|line| line.starts_with('#'));
     let is_old = remarks.any(|line| line.contains("yarn lockfile v1"));
-    let yarn = if is_old || !text.contains("__metadata") {
-        let locked = classic(text).map_err(|line| unreadable(&paper.path, line))?;
-        Yarn {
-            locked,
-            parts: None,
-        }
+    let (locked, parts) = if is_old || !text.contains("__metadata") {
+        let locked = classic(text, budget).map_err(|line| unreadable(&paper.path, line))?;
+        (locked, None)
     } else {
-        berry(paper, text)?
+        let locked = berry(paper, text, budget)?;
+        let parts = locked.iter().filter_map(|one| one.folder.clone());
+        let parts = parts.collect();
+        (locked, Some(parts))
     };
-    Ok(Box::new(yarn))
+    not_over(&paper.path, budget)?;
+    Ok(Box::new(Yarn {
+        locked,
+        parts,
+        rules,
+    }))
 }
 
-fn berry(paper: &Paper, text: &str) -> Result<Yarn, Trouble> {
-    let documents = yaml::read(paper, text, MOST_MARKS)?;
+fn berry(paper: &Paper, text: &str, budget: &Budget) -> Result<Vec<Locked>, Trouble> {
+    let documents = yaml::read(paper, text, MOST_MARKS, budget)?;
     let [file] = &documents[..] else {
         return Err(unreadable(&paper.path, 1));
     };
@@ -69,21 +120,16 @@ fn berry(paper: &Paper, text: &str) -> Result<Yarn, Trouble> {
         return Err(unsupported(&paper.path, &written_by));
     }
     let entries = file.entries().iter();
-    let entries = entries.filter(|(key, _)| key != "__metadata");
-    let locked: Vec<Locked> = entries
-        .map(|(key, entry)| berry_entry(key, entry))
-        .collect();
-    let parts = locked.iter().filter_map(|one| one.folder.clone());
-    Ok(Yarn {
-        parts: Some(parts.collect()),
-        locked,
-    })
+    let entries = budget.each(entries.filter(|(key, _)| *key != "__metadata"));
+    Ok(entries
+        .map(|(key, entry)| berry_entry(key, entry, budget))
+        .collect())
 }
 
 /// The wishes are in the name of the entry, and `resolution` says what it is,
 /// such as `react@npm:19.2.0` or `@shop/till@workspace:packages/till`.
-fn berry_entry(key: &str, entry: &Yaml) -> Locked {
-    let wishes = key.split(',').map(|wish| wish.trim().to_owned());
+fn berry_entry(key: &Text, entry: &Yaml, budget: &Budget) -> Locked {
+    let wishes = budget.each(key.split(','));
     let resolution = entry.get("resolution").text().unwrap_or(key);
     let (name, place) = split(resolution);
     let folder = place.strip_prefix("workspace:");
@@ -97,15 +143,23 @@ fn berry_entry(key: &str, entry: &Yaml) -> Locked {
         || place.starts_with("portal:")
         || (place.starts_with("file:") && !is_archive(place));
     let needs = entry.get("dependencies").entries().iter();
-    let needs = needs.filter_map(|(name, wanted)| Some((name.clone(), wanted.text()?.to_owned())));
+    let needs = needs.filter_map(|(name, wanted)| Some((name.clone(), wanted.text()?.clone())));
+    let conditions = entry.get("conditions").text();
+    budget.keeps(size_of::<Locked>());
+    let version = entry.get("version").text();
     Locked {
-        wishes: wishes.collect(),
-        name: name.to_owned(),
-        version: entry.get("version").text().map(str::to_owned),
+        wishes: wishes.map(|wish| budget.whole(wish.trim())).collect(),
+        name: budget.text(name),
+        version: version.map(|version| budget.text(version)),
         origin: origin_of(place),
-        systems: systems_of(entry.get("conditions").text().unwrap_or_default()),
+        systems: conditions
+            .map_or_else(Systems::default, |text| systems_of(text))
+            .shared(),
         own,
-        folder: folder.map(|path| follow("", path).unwrap_or_else(|| path.to_owned())),
+        folder: folder.map(|path| match follow("", path) {
+            Some(inside) => budget.whole(&inside),
+            None => budget.whole(path),
+        }),
         needs: needs.collect(),
     }
 }
@@ -134,7 +188,8 @@ fn systems_of(conditions: &str) -> Systems {
         Some(name) => Some(format!("!{name}")),
         None => word.strip_prefix("os=").map(str::to_owned),
     });
-    Systems::of_npm(&names.collect::<Vec<_>>())
+    let names: Vec<String> = names.collect();
+    Systems::of_npm(names.iter().map(String::as_str))
 }
 
 /// The format of Yarn 1, or the line that cannot be read:
@@ -145,10 +200,10 @@ fn systems_of(conditions: &str) -> Systems {
 ///   dependencies:
 ///     ansi-styles "^4.1.0"
 /// ```
-fn classic(text: &str) -> Result<Vec<Locked>, usize> {
+fn classic(text: &str, budget: &Budget) -> Result<Vec<Locked>, usize> {
     let mut locked: Vec<Locked> = Vec::new();
     let mut in_needs = false;
-    for (at, line) in text.lines().enumerate() {
+    for (at, line) in budget.each(text.lines().enumerate()) {
         let number = at + 1;
         let rest = line.trim_start_matches(' ');
         if rest.trim_end().is_empty() || rest.starts_with('#') {
@@ -158,21 +213,23 @@ fn classic(text: &str) -> Result<Vec<Locked>, usize> {
         match (line.len() - rest.len(), locked.last_mut()) {
             (0, _) if rest.trim_end().ends_with(':') => {
                 let first = words.first().ok_or(number)?;
+                budget.keeps(size_of::<Locked>());
                 locked.push(Locked {
-                    name: real_name(first).to_owned(),
+                    name: budget.text(real_name(first)),
                     // For a folder or an archive there is no address below.
                     own: is_folder(first),
-                    wishes: words,
+                    wishes: budget.each(words).map(|word| budget.whole(word)).collect(),
+                    systems: Systems::default().shared(),
                     ..Locked::default()
                 });
                 in_needs = false;
             }
             (2, Some(one)) => match &words[..] {
-                [field] => in_needs = field == "dependencies" || field == "optionalDependencies",
+                [field] => in_needs = matches!(*field, "dependencies" | "optionalDependencies"),
                 [field, value] => {
                     in_needs = false;
-                    match field.as_str() {
-                        "version" => one.version = Some(value.clone()),
+                    match *field {
+                        "version" => one.version = Some(budget.text(value)),
                         "resolved" => {
                             one.origin = origin(value);
                             one.own = false;
@@ -183,7 +240,9 @@ fn classic(text: &str) -> Result<Vec<Locked>, usize> {
                 _ => return Err(number),
             },
             (4, Some(one)) => match &words[..] {
-                [name, wanted] if in_needs => one.needs.push((name.clone(), wanted.clone())),
+                [name, wanted] if in_needs => {
+                    one.needs.push((budget.whole(name), budget.whole(wanted)));
+                }
                 [_, _] => {}
                 _ => return Err(number),
             },
@@ -203,7 +262,7 @@ fn is_folder(wish: &str) -> bool {
 /// The words of a line, with and without quotes. A colon at the end belongs to
 /// none of them. `None` if a quote never ends, or if there are more words than
 /// commas could part: a name and its value need no comma.
-fn words(line: &str) -> Option<Vec<String>> {
+fn words(line: &str) -> Option<Vec<&str>> {
     let most = line.matches(',').count() + 2;
     let mut words = Vec::new();
     let mut rest = line;
@@ -217,7 +276,7 @@ fn words(line: &str) -> Option<Vec<String>> {
         }
         if let Some(quoted) = rest.strip_prefix('"') {
             let (word, after) = quoted.split_once('"')?;
-            words.push(word.to_owned());
+            words.push(word);
             rest = after;
         } else {
             let end = rest.find([' ', ',']).unwrap_or(rest.len());
@@ -228,7 +287,7 @@ fn words(line: &str) -> Option<Vec<String>> {
             } else {
                 word
             };
-            words.push(word.to_owned());
+            words.push(word);
         }
     }
 }
@@ -265,6 +324,7 @@ mod tests {
 
     #[test]
     fn names_the_line_of_yarn_1_that_it_cannot_read() {
+        let read = |text: &str| classic(text, &Budget::default());
         let start = "a@^1:\n  version \"1.0.0\"\n";
         for (rest, line) in [
             ("<<<<<<< HEAD\n", 3),
@@ -272,15 +332,15 @@ mod tests {
             ("   odd \"1\"\n", 3),
             ("  dependencies:\n    b\n", 4),
         ] {
-            assert_eq!(classic(&format!("{start}{rest}")), Err(line), "{rest}");
+            assert_eq!(read(&format!("{start}{rest}")), Err(line), "{rest}");
         }
-        assert_eq!(classic("  version \"1.0.0\"\n"), Err(1));
-        assert_eq!(classic("# yarn lockfile v1\n\n\n"), Ok(Vec::new()));
+        assert_eq!(read("  version \"1.0.0\"\n"), Err(1));
+        assert_eq!(read("# yarn lockfile v1\n\n\n"), Ok(Vec::new()));
     }
 
     #[test]
     fn reads_the_systems_of_a_package() {
-        let only = |text: &str| -> Vec<String> { systems_of(text).only.into_iter().collect() };
+        let only = |text: &str| -> Vec<Text> { systems_of(text).only.into_iter().collect() };
         assert_eq!(only("os=darwin & cpu=arm64"), ["macos"]);
         assert_eq!(
             only("(os=linux | os=win32) & cpu=x64"),

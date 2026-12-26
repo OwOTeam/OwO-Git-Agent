@@ -11,7 +11,7 @@ const DART: &str = include_str!("../../../tests/packages/dart-shop.yaml");
 const DART_LOCK: &str = include_str!("../../../tests/packages/dart-shop.lock");
 
 /// All kinds with a manifest that asks for something, and their lock files.
-fn samples() -> [(Kind, &'static str, &'static str); 6] {
+pub(super) fn samples() -> [(Kind, &'static str, &'static str); 6] {
     [
         (Kind::Pnpm, REACT, PNPM),
         (Kind::Pnpm, REACT, PNPM_6),
@@ -65,26 +65,52 @@ fn says_which_formats_are_too_new_or_too_old() {
 
 #[test]
 fn a_damaged_file_names_its_line() {
-    // One value that stands for another one is refused, so the line is certain.
+    // Neither of the package managers writes values that stand for others, or
+    // short forms for names. They are refused, so the line is certain.
     let pnpm = "lockfileVersion: '9.0'\na: &b c\nd: *b\n";
+    let odd = "{ \"lockfileVersion\": 3, \"packages\": {\n\"a\": {},\n\"b\": 7 } }";
+    let tag = "%TAG !x! tag:a.b,2000:\n---\nlockfileVersion: '9.0'\n";
     let yarn = "__metadata:\n  version: &a 8\nb: *a\n";
     let dart = "packages:\n  http: &a b\n  path: *a\n";
     let wishes = "dependencies:\n  a: &x 1\n  b: *x\n";
     let old_yarn = "react@^19:\n  version\n    odd\n";
     let module = "module a.b/c\nrequire (\n\ta.b/d\n)\n";
     for (kind, manifest, lock, path, line) in [
-        (Kind::Pnpm, REACT, pnpm, "pnpm-lock.yaml", "3"),
+        (Kind::Npm, REACT, odd, "package-lock.json", "3"),
+        (Kind::Pnpm, REACT, pnpm, "pnpm-lock.yaml", "2"),
+        (Kind::Pnpm, REACT, tag, "pnpm-lock.yaml", "1"),
         (Kind::Pnpm, REACT, "a: 1\n", "pnpm-lock.yaml", "1"),
         (Kind::Yarn, REACT, old_yarn, "yarn.lock", "3"),
-        (Kind::Yarn, REACT, yarn, "yarn.lock", "3"),
-        (Kind::Dart, HTTP, dart, "pubspec.lock", "3"),
-        (Kind::Dart, wishes, "", "pubspec.yaml", "3"),
+        (Kind::Yarn, REACT, yarn, "yarn.lock", "2"),
+        (Kind::Dart, HTTP, dart, "pubspec.lock", "2"),
+        (Kind::Dart, wishes, "", "pubspec.yaml", "2"),
         (Kind::Dart, "- a\n", "", "pubspec.yaml", "1"),
         (Kind::Go, module, "", "go.mod", "3"),
     ] {
         let group = group(kind, manifest, Some(lock));
         let expected = (path, "packages_unreadable", line);
         assert_eq!(trouble(&group), expected, "{manifest}{lock}");
+    }
+}
+
+#[test]
+fn settings_of_yarn_are_only_read_for_their_catalogs() {
+    let manifest =
+        r#"{ "dependencies": { "react": "^18" }, "resolutions": { "react": "^19.0.0" } }"#;
+    let lock = "__metadata:\n  version: 8\n\"react@npm:^19.0.0\":\n  version: 19.2.0\n";
+    let read = |settings: Option<&str>| {
+        let mut yarn = found(Kind::Yarn, "", manifest, Some(lock));
+        yarn.settings = settings.map(|text| paper(".yarnrc.yml", text));
+        let (mut groups, _) = groups(vec![yarn]);
+        groups.remove(0)
+    };
+    // The other rules count in any case.
+    for settings in [None, Some("a: [\n"), Some("catalog: [\n")] {
+        let group = read(settings);
+        assert_eq!(names(&group.packages), ["react 19.2.0"]);
+        assert!(group.packages[0].direct && !group.packages[0].probable);
+        let is_wanted = settings.is_some_and(|text| text.contains("catalog"));
+        assert_eq!(group.troubles.len(), usize::from(is_wanted));
     }
 }
 
@@ -197,7 +223,7 @@ fn every_kind_survives_files_that_end_anywhere() {
     }
 }
 
-/// None of them may crash the program or take for ever.
+/// None of them may crash the program.
 #[test]
 fn every_kind_survives_files_that_are_made_to_harm() {
     let start = "lockfileVersion: '9.0'\n";

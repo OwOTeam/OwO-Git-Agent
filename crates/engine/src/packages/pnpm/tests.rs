@@ -2,7 +2,6 @@
 //! to is measured by what is kept, and not by how long it took.
 #![allow(clippy::unwrap_used)]
 
-use super::super::tests::quickly;
 use super::*;
 
 const START: &str = "lockfileVersion: '9.0'\n";
@@ -12,35 +11,31 @@ fn read(text: String) -> Result<Pnpm, Trouble> {
         path: "pnpm-lock.yaml".into(),
         bytes: Ok(text.into_bytes()),
     };
-    quickly(|| parse(&paper, &mut Room::default()))
+    parse(&paper, &mut Room::default(), &Budget::default())
 }
 
 #[test]
 fn a_long_text_is_cut_and_kept_once() {
-    let long = "x".repeat(1_000_000);
+    let long = "x".repeat(100_000);
     let entries: String = (0..2000).map(|at| format!("  a@1({at}): {{}}\n")).collect();
     let found = read(format!(
         "{START}packages:\n  a@1:\n    name: {long}\n    version: {long}\n    os: [{long}]\n    \
          resolution: {{directory: {long}}}\nsnapshots:\n{entries}"
     ))
     .unwrap();
-    // With a copy for each of them, this would be 8 GB.
+    // With a copy for each of them, this would be 800 MB.
     assert_eq!(found.locked.len(), 2000);
     let about = &found.locked[0].about;
     let same = |one: &Locked| Arc::ptr_eq(&one.about, about);
     assert!(found.locked.iter().all(same));
-    let texts = [
-        Some(&about.name),
-        about.version.as_ref(),
-        about.folder.as_ref(),
-    ];
-    let texts = texts.into_iter().flatten().chain(&about.systems.only);
-    assert_eq!(texts.filter(|text| text.len() < 400).count(), 4);
+    let texts = [Some(&about.name), about.version.as_ref()].into_iter();
+    let texts = texts.flatten().chain(&about.systems.only);
+    assert_eq!(texts.filter(|text| text.len() < 400).count(), 3);
 }
 
 #[test]
 fn a_wish_that_many_parts_share_is_kept_once() {
-    let long = "x".repeat(1_000_000);
+    let long = "x".repeat(100_000);
     let parts: String = (0..2000)
         .map(|at| {
             format!("  p{at}: {{dependencies: {{a: {{specifier: 'catalog:', version: '1'}}}}}}\n")
@@ -55,20 +50,25 @@ fn a_wish_that_many_parts_share_is_kept_once() {
         .map(|wish| wish.ask.wanted.as_ref().unwrap())
         .collect();
     assert_eq!((wanted.len(), wanted[0].len() < 400), (2000, true));
-    assert!(wanted.iter().all(|one| Arc::ptr_eq(one, wanted[0])));
+    assert!(wanted.iter().all(|one| one.is_shared_with(wanted[0])));
 }
 
 #[test]
 fn a_shared_wish_is_found_in_one_step() {
     // Searching from the start would compare two billion names. The library
     // that reads a file is left out here, as it would take most of the time.
-    let map = |entries: Vec<(String, Yaml)>| Yaml::Map(entries);
+    let map = |entries: Vec<(Text, Yaml)>| Yaml::Map(entries);
     let all = |about: &dyn Fn(usize) -> Yaml| {
         map((0..60_000)
-            .map(|at| (format!("p{at}"), about(at)))
+            .map(|at| (format!("p{at}").as_str().into(), about(at)))
             .collect())
     };
-    let shared = all(&|at| map(vec![("specifier".into(), Yaml::Text(format!("^{at}")))]));
+    let shared = all(&|at| {
+        map(vec![(
+            "specifier".into(),
+            Yaml::Text(format!("^{at}").as_str().into()),
+        )])
+    });
     let wishes = all(&|_| {
         map(vec![
             ("specifier".into(), Yaml::Text("catalog:".into())),
@@ -80,10 +80,16 @@ fn a_shared_wish_is_found_in_one_step() {
         ("catalogs".into(), map(vec![("default".into(), shared)])),
         ("importers".into(), map(vec![(".".into(), part)])),
     ]);
-    let mut reader = Reader::default();
-    quickly(|| reader.project(&document));
+    let budget = Budget::default();
+    let mut reader = Reader {
+        with_slash: false,
+        budget: &budget,
+        found: Pnpm::default(),
+    };
+    reader.project(&document);
     let last = reader.found.importers[0].wishes.last().unwrap();
     assert_eq!(last.ask.wanted.as_deref(), Some("^59999"));
+    assert!(budget.spent() < 2_000_000, "{}", budget.spent());
 }
 
 #[test]

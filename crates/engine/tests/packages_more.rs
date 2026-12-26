@@ -7,7 +7,7 @@
 mod common;
 
 use common::TestRepo;
-use owo_git_domain::packages::{Group, Kind, Origin, Overview, Package};
+use owo_git_domain::packages::{Group, Kind, Origin, Overview, Package, Text};
 use owo_git_engine::store::Home;
 use owo_git_engine::workspace::Workspace;
 
@@ -72,7 +72,7 @@ fn is_the_shop(group: &Group, lock: &str) {
     let old = one(group, "lodash", "3.10.1");
     assert_eq!(
         (old.direct, &old.aliases[..]),
-        (true, &["old-lodash".to_owned()][..])
+        (true, &["old-lodash".into()][..])
     );
     assert!(one(group, "lodash", "4.17.21").aliases.is_empty());
     assert_eq!(one(group, "ms", "2.0.0").only_dev, Some(false));
@@ -95,7 +95,7 @@ fn is_the_shop(group: &Group, lock: &str) {
 }
 
 fn systems(package: &Package) -> Vec<&str> {
-    package.systems.only.iter().map(String::as_str).collect()
+    package.systems.only.iter().map(Text::as_str).collect()
 }
 
 #[tokio::test]
@@ -221,7 +221,7 @@ async fn reads_a_workspace_of_flutter() {
     );
     assert_eq!(
         (http.origin, &http.asked[..]),
-        (Some(Origin::Registry), &["^1.6.0".to_owned()][..])
+        (Some(Origin::Registry), &["^1.6.0".into()][..])
     );
     // Only the inner part asks for it. The lock file calls that brought along,
     // as pub looks at the manifest beside it.
@@ -255,27 +255,104 @@ async fn takes_the_lock_file_that_the_manifest_asks_for() {
         panic!("{view:?}");
     };
     assert_eq!(found.kind, Kind::Pnpm);
-    let [trouble] = &found.troubles[..] else {
-        panic!("{:?}", found.troubles);
-    };
     assert_eq!(
-        (&*trouble.path, trouble.code, &*trouble.detail),
-        (
-            "package-lock.json",
-            "packages_lock_unused",
-            "pnpm-lock.yaml"
-        )
+        said(found),
+        ["package-lock.json packages_lock_unused pnpm-lock.yaml"]
     );
-    // Then nobody has to be told anything.
+    // Then it is certain, but the old one is still named.
     let asks = NPM_ROOT.replace(
         "\"private\": true,",
         "\"private\": true, \"packageManager\": \"pnpm@11.1.0\",",
     );
     repo.write("package.json", &asks);
-    is_the_shop(&group(&repo).await, "pnpm-lock.yaml");
+    let view = look(&repo).await;
+    is_the_shop(&view.groups[0], "pnpm-lock.yaml");
+    let beside = "package-lock.json packages_lock_beside pnpm-lock.yaml";
+    assert_eq!(said(&view.groups[0]), [beside]);
     // It asks for one that has no lock file here.
     repo.write("package.json", &asks.replace("pnpm@11.1.0", "yarn@4.12.0"));
-    assert_eq!(look(&repo).await.groups[0].troubles.len(), 1);
+    assert_eq!(
+        said(&look(&repo).await.groups[0]),
+        ["package.json packages_lock_missing Yarn", beside]
+    );
+    // npm only looks at the first of its own two.
+    let repo = TestRepo::new();
+    let lock = r#"{ "lockfileVersion": 3, "packages": {} }"#;
+    repo.write("package.json", r#"{ "dependencies": { "a": "1" } }"#);
+    repo.write("npm-shrinkwrap.json", lock);
+    repo.write("package-lock.json", lock);
+    assert_eq!(
+        said(&look(&repo).await.groups[0]),
+        ["package-lock.json packages_lock_beside npm-shrinkwrap.json"]
+    );
+}
+
+fn said(group: &Group) -> Vec<String> {
+    let said = group.troubles.iter();
+    said.map(|one| format!("{} {} {}", one.path, one.code, one.detail))
+        .collect()
+}
+
+/// `resolutions` and catalogs lead to other words than the ones in a manifest.
+/// Without them, `react` was there twice, once without a version.
+#[tokio::test]
+async fn follows_the_rules_of_a_project_with_yarn() {
+    let repo = TestRepo::new();
+    repo.write(
+        "package.json",
+        r#"{
+  "workspaces": ["till"],
+  "dependencies": { "react": "^19.0.0", "debug": "catalog:", "other": "^2" },
+  "devDependencies": { "ms": "catalog:tools" },
+  "resolutions": { "react": "19.2.0", "debug/ms": "npm:2.0.0" }
+}"#,
+    );
+    repo.write(
+        "till/package.json",
+        r#"{ "dependencies": { "react": "^18" } }"#,
+    );
+    // Everything else in there stays unread, as it could be a password.
+    repo.write(
+        ".yarnrc.yml",
+        "nodeLinker: node-modules\ncatalog:\n  debug: ^4.3.4\ncatalogs:\n  tools:\n    ms: ^2.1.3\n",
+    );
+    let entry = |wish: &str, version: &str, needs: &str| {
+        let (name, _) = wish.split_once('@').unwrap();
+        format!(
+            "\"{wish}\":\n  version: {version}\n  resolution: \"{name}@npm:{version}\"\n{needs}\n"
+        )
+    };
+    repo.write(
+        "yarn.lock",
+        &[
+            "__metadata:\n  version: 8\n\n".to_owned(),
+            entry(
+                "debug@npm:^4.3.4",
+                "4.3.4",
+                "  dependencies:\n    ms: \"npm:2.1.2\"\n",
+            ),
+            entry("ms@npm:2.0.0", "2.0.0", ""),
+            entry("ms@npm:^2.1.3", "2.1.3", ""),
+            entry("other@npm:^1", "1.9.0", ""),
+            entry("react@npm:19.2.0", "19.2.0", ""),
+            "\"till@workspace:till\":\n  version: 0.0.0-use.local\n  \
+             resolution: \"till@workspace:till\"\n"
+                .to_owned(),
+        ]
+        .concat(),
+    );
+    let group = group(&repo).await;
+    assert_eq!((group.packages.len(), group.direct), (5, 4));
+    let react = one(&group, "react", "19.2.0");
+    assert_eq!(react.asked, ["^19.0.0", "^18"]);
+    assert!(react.direct && !react.probable);
+    assert!(!one(&group, "debug", "4.3.4").probable);
+    assert!(!one(&group, "ms", "2.0.0").direct);
+    assert!(one(&group, "ms", "2.1.3").direct);
+    // Nobody can be certain of the one that is not in the words of the file.
+    let other = one(&group, "other", "1.9.0");
+    assert!(other.direct && other.probable);
+    assert_eq!((&other.asked[0], other.only_dev), (&"^2".into(), None));
 }
 
 #[tokio::test]

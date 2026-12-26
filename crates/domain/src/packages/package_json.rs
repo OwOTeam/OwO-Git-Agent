@@ -4,7 +4,7 @@
 use std::collections::HashSet;
 use std::hash::{DefaultHasher, Hash, Hasher};
 
-use super::{Ask, List, Origin, text};
+use super::{Ask, Budget, List, Origin, Text};
 
 /// Patterns in the field `workspaces` that are looked at. Real ones have a few.
 const MOST_PATTERNS: usize = 200;
@@ -19,7 +19,7 @@ pub struct Manifest {
     /// Relative to the lock file, and empty right beside it.
     pub folder: String,
     /// What the other parts of the project call it.
-    pub name: Option<String>,
+    pub name: Option<Text>,
     pub asks: Vec<Ask>,
 }
 
@@ -27,7 +27,7 @@ pub struct Manifest {
 pub fn ask(name: &str, wanted: &str, dev: bool) -> Ask {
     let mut wanted = wanted.trim();
     let mut ask = Ask {
-        key: text(name),
+        key: name.into(),
         dev,
         sign: sign(name, wanted),
         ..Ask::default()
@@ -36,17 +36,18 @@ pub fn ask(name: &str, wanted: &str, dev: bool) -> Ask {
     if let Some(real) = wanted.strip_prefix("npm:") {
         if is_name(real) {
             let (package, version) = split(real);
-            ask.package = Some(text(package));
+            ask.package = Some(package.into());
             wanted = version;
         } else {
             wanted = real;
         }
     }
+    ask.catalog = wanted.strip_prefix("catalog:").map(Text::from);
     let here = ["workspace:", "file:", "link:", "portal:", ".", "/", "~/"];
     ask.own = here.iter().any(|start| wanted.starts_with(start));
     // Everything with such a sign is an address or a folder.
     if !wanted.is_empty() && !wanted.contains([':', '/']) {
-        ask.wanted = Some(text(wanted));
+        ask.wanted = Some(wanted.into());
     }
     ask
 }
@@ -87,12 +88,14 @@ pub fn origin(address: &str) -> Option<Origin> {
 }
 
 /// What the manifests say, for a lock file that cannot tell more.
-pub fn unlocked(manifests: &[Manifest]) -> List {
+pub fn unlocked(manifests: &[Manifest], budget: &Budget) -> List {
     let mut list = List::default();
     let parts = names(manifests);
     let asks = manifests.iter().flat_map(|manifest| &manifest.asks);
-    for ask in asks.filter(|ask| !parts.contains(ask.name())) {
-        list.add_unlocked(ask);
+    for ask in budget.each(asks) {
+        if !parts.contains(ask.name()) {
+            list.add_unlocked(ask);
+        }
     }
     list
 }
@@ -106,15 +109,15 @@ pub(super) fn names(manifests: &[Manifest]) -> HashSet<&str> {
 
 /// Whether the field `workspaces` means a folder: `packages/*` means
 /// `packages/till`. The last pattern that fits decides, and `!` takes away.
-pub fn is_part(patterns: &[String], folder: &str) -> bool {
+pub fn is_part(patterns: &[Text], folder: &str, budget: &Budget) -> bool {
     let mut is_part = false;
-    for pattern in patterns.iter().take(MOST_PATTERNS) {
+    for pattern in budget.each(patterns).take(MOST_PATTERNS) {
         let (pattern, wanted) = match pattern.strip_prefix('!') {
             Some(pattern) => (pattern, false),
             None => (pattern.as_str(), true),
         };
         let pattern = pattern.strip_prefix("./").unwrap_or(pattern);
-        if fits(pattern.trim_end_matches('/'), folder) {
+        if fits(pattern.trim_end_matches('/'), folder, budget) {
             is_part = wanted;
         }
     }
@@ -123,7 +126,7 @@ pub fn is_part(patterns: &[String], folder: &str) -> bool {
 
 /// Goes through the pattern once and notes all places in the path where it can
 /// be, so that many `**` cannot make it slow.
-fn fits(pattern: &str, path: &str) -> bool {
+fn fits(pattern: &str, path: &str, budget: &Budget) -> bool {
     let names: Vec<&str> = path.split('/').take(DEEPEST + 1).collect();
     if pattern.len() > LONGEST_PATTERN || names.len() > DEEPEST {
         return false;
@@ -131,6 +134,10 @@ fn fits(pattern: &str, path: &str) -> bool {
     let mut at = vec![false; names.len() + 1];
     at[0] = true;
     for word in pattern.split('/') {
+        // Every place, with a name that is up to 255 letters long.
+        if !budget.spend(path.len() + at.len()) {
+            return false;
+        }
         let mut next = vec![false; at.len()];
         for place in 0..at.len() {
             if word == "**" {
@@ -225,8 +232,8 @@ mod tests {
     #[test]
     fn knows_which_folders_a_pattern_means() {
         let is = |patterns: &[&str], folder: &str| {
-            let patterns: Vec<String> = patterns.iter().map(|one| (*one).to_owned()).collect();
-            is_part(&patterns, folder)
+            let patterns: Vec<Text> = patterns.iter().map(|one| Text::from(*one)).collect();
+            is_part(&patterns, folder, &Budget::default())
         };
         assert!(is(&["packages/*"], "packages/till"));
         assert!(is(&["./packages/till/"], "packages/till"));
@@ -258,7 +265,8 @@ mod tests {
             name: Some("@shop/till".into()),
             asks: vec![ask("ms", "2", true)],
         };
-        let packages = unlocked(&[shop, till]).sorted();
+        let budget = Budget::default();
+        let packages = unlocked(&[shop, till], &budget).sorted(&budget);
         let names: Vec<_> = packages.iter().map(|one| one.name.as_str()).collect();
         assert_eq!(names, ["ms", "react"]);
     }

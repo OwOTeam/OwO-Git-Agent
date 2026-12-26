@@ -5,21 +5,27 @@ use std::collections::{HashMap, HashSet};
 
 use owo_git_domain::packages::files::{GO_WORK, follow, name_of};
 use owo_git_domain::packages::go::{Module, Replace, Require, With, is_partial, list, release};
-use owo_git_domain::packages::{Kind, List, Trouble, cut};
+use owo_git_domain::packages::{Budget, Kind, Text, Trouble};
 
-use super::{Draft, Found, Lock, Paper, Room, text_of, trouble, unreadable};
+use super::allowance::Allowance;
+use super::{
+    Draft, Found, Lock, MOST_IN_MANIFEST, Paper, Room, not_over, text_of, trouble, unreadable,
+};
 use crate::error::EngineError;
 
 /// Ends of lines. The largest real files have a few thousand.
 const MARKS: &[u8] = b"\n";
 const MOST_MARKS: usize = 200_000;
 
+/// Modules of a `go.work` that are looked for. More are never read.
+const MOST_USED: usize = 500;
+
 /// What a `go.mod` or a `go.work` says.
 #[derive(Debug, Default, PartialEq, Eq)]
 struct File {
     module: Module,
     /// The folders of the modules that work together.
-    uses: Vec<String>,
+    uses: Vec<Text>,
 }
 
 /// One `go.mod`, or a `go.work`.
@@ -28,12 +34,12 @@ pub(super) struct Part {
     path: String,
     file: Result<File, Trouble>,
     /// The `go.sum` beside it, but only if something may be missing without it.
-    sum: Option<(String, Result<HashSet<String>, Trouble>)>,
+    sum: Option<(String, Result<HashSet<Text>, Trouble>)>,
 }
 
 /// The modules of a `go.work` are one group, as they are built together and
 /// share the versions. Every other module stands alone.
-pub(super) fn drafts(parts: Vec<Part>) -> Vec<Draft> {
+pub(super) fn drafts(parts: Vec<Part>, work: &mut Allowance) -> Vec<Draft> {
     let (mut works, modules): (Vec<Part>, Vec<Part>) = parts
         .into_iter()
         .partition(|one| name_of(&one.path) == GO_WORK);
@@ -43,48 +49,65 @@ pub(super) fn drafts(parts: Vec<Part>) -> Vec<Draft> {
         modules.map(|part| (part.folder.clone(), part)).collect();
     let mut drafts = Vec::new();
     // Go takes the nearest one, so the ones further down choose first.
-    works.sort_by_key(|work| std::cmp::Reverse(work.folder.len()));
-    for work in works {
-        let files = vec![work.path.clone()];
-        match work.file {
-            Ok(file) => {
-                let mut parts = Vec::new();
-                let mut missing = None;
-                for used in &file.uses {
-                    match follow(&work.folder, used).filter(|folder| all.contains(folder)) {
-                        // Another `go.work` can already have it.
-                        Some(folder) => parts.extend(modules.remove(&folder)),
-                        None => missing = missing.or(Some(used)),
-                    }
-                }
-                let mut draft = draft(work.folder, files, parts, &file.module.replaces);
-                if let Some(missing) = missing {
-                    let error = EngineError::new("packages_part_missing", cut(missing));
-                    draft.troubles.push(trouble(&work.path, error));
-                }
-                drafts.push(draft);
-            }
+    works.sort_by_key(|one| std::cmp::Reverse(one.folder.len()));
+    for one in works {
+        let mut found = Draft::new(Kind::Go, one.folder, vec![one.path]);
+        let file = match one.file {
+            Ok(file) => file,
             Err(trouble) => {
-                let mut draft = draft(work.folder, files, Vec::new(), &[]);
-                draft.troubles.push(trouble);
-                drafts.push(draft);
+                found.troubles.push(trouble);
+                drafts.push(found);
+                continue;
+            }
+        };
+        let (folders, checked) = work.spend(|budget| {
+            let folders = folders(&found.folder, &file.uses, budget);
+            (folders, not_over(&found.files[0], budget))
+        });
+        found.troubles.extend(checked.err());
+        let mut parts = Vec::new();
+        let mut missing = file.uses.get(MOST_USED);
+        for (used, folder) in file.uses.iter().zip(folders) {
+            match folder.filter(|folder| all.contains(folder)) {
+                // Another `go.work` can already have it.
+                Some(folder) => parts.extend(modules.remove(&folder)),
+                None => missing = missing.or(Some(used)),
             }
         }
+        if let Some(missing) = missing {
+            let error = EngineError::new("packages_part_missing", Text::cut(missing).as_str());
+            found.troubles.push(trouble(&found.files[0], error));
+        }
+        drafts.push(draft(found, parts, &file.module.replaces, work));
     }
-    let alone = modules.into_values();
-    drafts.extend(alone.map(|part| draft(part.folder.clone(), Vec::new(), vec![part], &[])));
+    for part in modules.into_values() {
+        let alone = Draft::new(Kind::Go, part.folder.clone(), Vec::new());
+        drafts.push(draft(alone, vec![part], &[], work));
+    }
     drafts
 }
 
-pub(super) fn read(found: Found, room: &mut Room) -> Part {
-    let file = read_file(&found.manifest);
+/// Where the lines of a `go.work` lead. `None` for a folder outside of the
+/// project.
+fn folders(from: &str, uses: &[Text], budget: &Budget) -> Vec<Option<String>> {
+    let uses = budget.each(uses).take(MOST_USED);
+    let folders = uses.map(|used| {
+        // Both paths are taken apart, name by name.
+        budget.spend(from.len() + used.len());
+        follow(from, used)
+    });
+    folders.collect()
+}
+
+pub(super) fn read(found: Found, room: &mut Room, budget: &Budget) -> Part {
+    let file = read_file(&found.manifest, budget);
     // Only older files leave something out, and only then `go.sum` matters.
     let is_partial = file
         .as_ref()
         .is_ok_and(|file| is_partial(&file.module, None));
     let sum = match found.locks.into_iter().next() {
         Some(Lock::Paper(_, paper)) if is_partial => {
-            let summed = read_sum(&paper, room);
+            let summed = read_sum(&paper, room, budget);
             Some((paper.path, summed))
         }
         _ => None,
@@ -97,90 +120,91 @@ pub(super) fn read(found: Found, room: &mut Room) -> Part {
     }
 }
 
-fn draft(folder: String, files: Vec<String>, parts: Vec<Part>, replaces: &[Replace]) -> Draft {
-    let mut files = files;
-    let mut troubles = Vec::new();
+fn draft(mut draft: Draft, parts: Vec<Part>, replaces: &[Replace], work: &mut Allowance) -> Draft {
     let mut modules = Vec::new();
     for part in parts {
         let module = match part.file {
             Ok(file) => file.module,
             Err(trouble) => {
-                files.push(part.path);
-                troubles.push(trouble);
+                draft.files.push(part.path);
+                draft.troubles.push(trouble);
                 continue;
             }
         };
         let mut sum = None;
         if let Some((path, read)) = part.sum {
-            files.push(path);
+            draft.files.push(path);
             match read {
                 Ok(read) => sum = Some(read),
-                Err(trouble) => troubles.push(trouble),
+                Err(trouble) => draft.troubles.push(trouble),
             }
         }
         if is_partial(&module, sum.as_ref()) {
             let error = EngineError::code("packages_incomplete");
-            troubles.push(trouble(&part.path, error));
+            draft.troubles.push(trouble(&part.path, error));
         }
-        files.push(part.path);
+        draft.files.push(part.path);
         modules.push(module);
     }
     // The manifest comes first, and there is always one.
-    files.sort_by_key(|path| (name_of(path) != GO_WORK, name_of(path) != "go.mod"));
-    let list: List = list(&modules, replaces);
-    Draft {
-        kind: Kind::Go,
-        folder,
-        files,
-        has_lock: !list.is_empty(),
-        list,
-        troubles,
-    }
+    let order = |path: &String| (name_of(path) != GO_WORK, name_of(path) != "go.mod");
+    draft.files.sort_by_key(order);
+    draft.fill(work, |budget| list(&modules, replaces, budget));
+    draft.has_lock = !draft.packages.is_empty();
+    draft
 }
 
-fn read_file(paper: &Paper) -> Result<File, Trouble> {
-    let text = text_of(paper, MARKS, MOST_MARKS)?;
-    parse(text).map_err(|line| unreadable(&paper.path, line))
+fn read_file(paper: &Paper, budget: &Budget) -> Result<File, Trouble> {
+    let text = text_of(paper, MARKS, MOST_IN_MANIFEST, budget)?;
+    let file = parse(text, budget);
+    not_over(&paper.path, budget)?;
+    file.map_err(|line| unreadable(&paper.path, line))
 }
 
 /// Lines such as `golang.org/x/text v0.31.0/go.mod h1:…`. The ones without
 /// `/go.mod` stand for code that is used, or was once.
-fn read_sum(paper: &Paper, room: &mut Room) -> Result<HashSet<String>, Trouble> {
-    let text = room.text_of(paper, MARKS, MOST_MARKS)?;
+fn read_sum(paper: &Paper, room: &mut Room, budget: &Budget) -> Result<HashSet<Text>, Trouble> {
+    let text = room.text_of(paper, MARKS, MOST_MARKS, budget)?;
     let mut summed = HashSet::new();
-    for (at, line) in text.lines().enumerate() {
+    for (at, line) in budget.each(text.lines().enumerate()) {
         let mut words = line.split_whitespace();
         match (words.next(), words.next(), words.next()) {
             (None, _, _) => {}
             (Some(path), Some(version), Some(_)) => {
                 if !version.ends_with("/go.mod") {
-                    summed.insert(path.to_owned());
+                    summed.insert(budget.text(path));
                 }
             }
             _ => return Err(unreadable(&paper.path, at + 1)),
         }
     }
+    not_over(&paper.path, budget)?;
     Ok(summed)
 }
 
 /// The error is the line that cannot be read.
-fn parse(text: &str) -> Result<File, usize> {
+fn parse(text: &str, budget: &Budget) -> Result<File, usize> {
     let mut file = File::default();
     // The word before an open bracket, which counts for all lines in there.
-    let mut open: Option<String> = None;
+    let mut open: Option<&str> = None;
     let mut last = 1;
-    for (at, line) in text.lines().enumerate() {
+    for (at, line) in budget.each(text.lines().enumerate()) {
         last = at + 1;
         let (words, remark) = words(line).ok_or(last)?;
-        let words: Vec<&str> = words.iter().map(String::as_str).collect();
-        match (&open, &words[..]) {
-            (_, []) => {}
-            (Some(_), [")"]) => open = None,
-            (Some(word), rest) => file.add(word, rest, remark).ok_or(last)?,
-            (None, [word, "("]) => open = Some((*word).to_owned()),
-            (None, [_, "(", ")"]) => {}
-            (None, [word, rest @ ..]) => file.add(word, rest, remark).ok_or(last)?,
-        }
+        let read = match (open, &words[..]) {
+            (_, []) | (None, [_, "(", ")"]) => Some(()),
+            (Some(_), [")"]) => {
+                open = None;
+                Some(())
+            }
+            (None, [word, "("]) => {
+                open = Some(word);
+                Some(())
+            }
+            (Some(word), rest) => file.add(word, rest, remark, budget),
+            (None, [word, rest @ ..]) => file.add(word, rest, remark, budget),
+        };
+        read.ok_or(last)?;
     }
     match open {
         Some(_) => Err(last),
@@ -191,24 +215,26 @@ fn parse(text: &str) -> Result<File, usize> {
 impl File {
     /// `None` if the line is not what the word asks for. Other words say nothing
     /// about modules in use, but the mark of a conflict is no word.
-    fn add(&mut self, word: &str, rest: &[&str], remark: &str) -> Option<()> {
+    fn add(&mut self, word: &str, rest: &[&str], remark: &str, budget: &Budget) -> Option<()> {
         let module = &mut self.module;
         match (word, rest) {
-            ("module", [path]) => module.path = Some((*path).to_owned()),
+            ("module", [path]) => module.path = Some(budget.text(path)),
             ("go", [version]) => module.go = release(version),
             ("require", [path, version]) => module.requires.push(Require {
-                path: (*path).to_owned(),
-                version: (*version).to_owned(),
+                path: budget.text(path),
+                version: budget.text(version),
                 indirect: is_indirect(remark),
             }),
             ("replace", [path, "=>", with @ ..]) => {
-                module.replaces.push(replace(path, None, with)?);
+                module.replaces.push(replace(path, None, with, budget)?);
             }
             ("replace", [path, version, "=>", with @ ..]) => {
-                module.replaces.push(replace(path, Some(*version), with)?);
+                module
+                    .replaces
+                    .push(replace(path, Some(*version), with, budget)?);
             }
-            ("tool", [path]) => module.tools.push((*path).to_owned()),
-            ("use", [folder]) => self.uses.push((*folder).to_owned()),
+            ("tool", [path]) => module.tools.push(budget.text(path)),
+            ("use", [folder]) => self.uses.push(budget.whole(folder)),
             ("module" | "go" | "require" | "replace" | "tool" | "use", _) => return None,
             _ => return word.chars().all(char::is_alphabetic).then_some(()),
         }
@@ -216,18 +242,18 @@ impl File {
     }
 }
 
-fn replace(path: &str, version: Option<&str>, with: &[&str]) -> Option<Replace> {
+fn replace(path: &str, version: Option<&str>, with: &[&str], budget: &Budget) -> Option<Replace> {
     let with = match with {
         [path, version] => With::Module {
-            path: (*path).to_owned(),
-            version: (*version).to_owned(),
+            path: budget.text(path),
+            version: budget.text(version),
         },
         [_] => With::Folder,
         _ => return None,
     };
     Some(Replace {
-        path: path.to_owned(),
-        version: version.map(str::to_owned),
+        path: budget.text(path),
+        version: version.map(|version| budget.text(version)),
         with,
     })
 }
@@ -239,7 +265,7 @@ fn is_indirect(remark: &str) -> bool {
 }
 
 /// The words of a line and its remark. `None` if a quote never ends.
-fn words(line: &str) -> Option<(Vec<String>, &str)> {
+fn words(line: &str) -> Option<(Vec<&str>, &str)> {
     let mut words = Vec::new();
     let mut rest = line.trim();
     while let Some(first) = rest.chars().next() {
@@ -250,13 +276,13 @@ fn words(line: &str) -> Option<(Vec<String>, &str)> {
             '(' | ')' | ',' => 1,
             '"' | '`' => {
                 let end = rest[1..].find(first)? + 2;
-                words.push(rest[1..end - 1].to_owned());
+                words.push(&rest[1..end - 1]);
                 rest = rest[end..].trim_start();
                 continue;
             }
             _ => end_of_word(rest),
         };
-        words.push(rest[..end].to_owned());
+        words.push(&rest[..end]);
         rest = rest[end..].trim_start();
     }
     Some((words, ""))
@@ -273,6 +299,10 @@ fn end_of_word(text: &str) -> usize {
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
+
+    fn parse(text: &str) -> Result<File, usize> {
+        super::parse(text, &Budget::default())
+    }
 
     #[test]
     fn reads_every_form_of_a_line() {

@@ -7,7 +7,7 @@ use std::iter::successors;
 
 use super::files::folder_of;
 use super::version::Version;
-use super::{Ask, List, MOST_ASKED, Package, text};
+use super::{Ask, Budget, List, MOST_ASKED, Package, Text};
 
 /// Folders of a tool that are looked at. Real paths have fewer than ten.
 const DEEPEST_TOOL: usize = 30;
@@ -19,19 +19,19 @@ const UNSAID: (u32, u32) = (1, 16);
 /// One `go.mod`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Module {
-    pub path: Option<String>,
+    pub path: Option<Text>,
     /// From the line `go 1.26.0`, without the last number.
     pub go: Option<(u32, u32)>,
     pub requires: Vec<Require>,
     pub replaces: Vec<Replace>,
     /// Programs that the project wants for its own work.
-    pub tools: Vec<String>,
+    pub tools: Vec<Text>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Require {
-    pub path: String,
-    pub version: String,
+    pub path: Text,
+    pub version: Text,
     /// Has the remark `// indirect`: no code of the project uses it itself.
     pub indirect: bool,
 }
@@ -39,9 +39,9 @@ pub struct Require {
 /// `path version => with`: other code than usual.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Replace {
-    pub path: String,
+    pub path: Text,
     /// `None` for all versions.
-    pub version: Option<String>,
+    pub version: Option<Text>,
     pub with: With,
 }
 
@@ -50,8 +50,8 @@ pub enum With {
     /// On this computer.
     Folder,
     Module {
-        path: String,
-        version: String,
+        path: Text,
+        version: Text,
     },
 }
 
@@ -66,7 +66,7 @@ pub fn release(text: &str) -> Option<(u32, u32)> {
 
 /// Whether modules may be missing in an old `go.mod`. `summed` are the ones
 /// whose code was checked according to `go.sum`, or `None` without this file.
-pub fn is_partial(module: &Module, summed: Option<&HashSet<String>>) -> bool {
+pub fn is_partial(module: &Module, summed: Option<&HashSet<Text>>) -> bool {
     if module.go.unwrap_or(UNSAID) >= COMPLETE_SINCE || module.requires.is_empty() {
         return false;
     }
@@ -85,13 +85,13 @@ pub fn is_partial(module: &Module, summed: Option<&HashSet<String>>) -> bool {
 
 /// All modules that are used together: one alone, or the ones of a workspace
 /// with what its `go.work` replaces.
-pub fn list(modules: &[Module], replaces: &[Replace]) -> List {
+pub fn list(modules: &[Module], replaces: &[Replace], budget: &Budget) -> List {
     let own: HashSet<&str> = modules
         .iter()
         .filter_map(|one| one.path.as_deref())
         .collect();
     let mut chosen: BTreeMap<&str, Chosen> = BTreeMap::new();
-    for require in modules.iter().flat_map(|module| &module.requires) {
+    for require in budget.each(modules.iter().flat_map(|module| &module.requires)) {
         if own.contains(require.path.as_str()) {
             continue;
         }
@@ -109,18 +109,18 @@ pub fn list(modules: &[Module], replaces: &[Replace]) -> List {
         if !require.indirect {
             one.direct = true;
             // One more than is shown, as the version in use is left out.
-            let version = require.version.as_str();
+            let version = &require.version;
             if one.asked.len() <= MOST_ASKED && !one.asked.contains(&version) {
                 one.asked.push(version);
             }
         }
     }
     // Go marks the module of a tool as indirect, as no code uses it.
-    for tool in modules.iter().flat_map(|module| &module.tools) {
+    for tool in budget.each(modules.iter().flat_map(|module| &module.tools)) {
         let folders = successors(Some(tool.as_str()), |path| {
             Some(folder_of(path)).filter(|path| !path.is_empty())
         });
-        for path in folders.take(DEEPEST_TOOL) {
+        for path in budget.each(folders).take(DEEPEST_TOOL) {
             if let Some(one) = chosen.get_mut(path) {
                 one.direct = true;
                 break;
@@ -129,20 +129,21 @@ pub fn list(modules: &[Module], replaces: &[Replace]) -> List {
     }
     let modules_replace = modules.iter().flat_map(|module| &module.replaces);
     let book = Replaced {
-        of_all: collect(replaces.iter()),
-        of_one: collect(modules_replace),
+        of_all: collect(budget.each(replaces)),
+        of_one: collect(budget.each(modules_replace)),
     };
     let mut list = List {
         own: if modules.len() > 1 { modules.len() } else { 0 },
         ..List::default()
     };
-    for (path, one) in chosen {
+    for (path, one) in budget.each(chosen) {
+        let path = &Text::from(path);
         let (name, version) = match book.find(path, one.version) {
             Some(With::Folder) => {
                 list.own += 1;
                 continue;
             }
-            Some(With::Module { path, version }) => (path.as_str(), version.as_str()),
+            Some(With::Module { path, version }) => (path, version),
             None => (path, one.version),
         };
         let mut package = Package::named(name, Some(version));
@@ -153,20 +154,20 @@ pub fn list(modules: &[Module], replaces: &[Replace]) -> List {
             // The same version again would tell nothing new.
             let lower = one.asked.into_iter().filter(|asked| *asked != version);
             let plain = Ask {
-                key: text(path),
-                package: Some(text(name)),
+                key: path.clone(),
+                package: Some(name.clone()),
                 ..Ask::default()
             };
             let mut asks: Vec<Ask> = lower
                 .map(|asked| Ask {
-                    wanted: Some(text(asked)),
+                    wanted: Some(asked.clone()),
                     ..plain.clone()
                 })
                 .collect();
             if asks.is_empty() {
                 asks.push(plain);
             }
-            package.asked_by(&asks.iter().collect::<Vec<_>>());
+            package.asked_by(&asks);
         }
         list.add(package);
     }
@@ -174,11 +175,11 @@ pub fn list(modules: &[Module], replaces: &[Replace]) -> List {
 }
 
 struct Chosen<'a> {
-    version: &'a str,
+    version: &'a Text,
     known: Option<Version>,
     direct: bool,
     /// Without repeats, and only as many as can be shown.
-    asked: Vec<&'a str>,
+    asked: Vec<&'a Text>,
 }
 
 fn parse(version: &str) -> Option<Version> {
@@ -212,17 +213,21 @@ fn collect<'a>(replaces: impl Iterator<Item = &'a Replace>) -> Lines<'a> {
 mod tests {
     use super::*;
 
+    fn list(modules: &[Module], replaces: &[Replace]) -> List {
+        super::list(modules, replaces, &Budget::default())
+    }
+
     fn require(path: &str, version: &str, indirect: bool) -> Require {
         Require {
-            path: path.to_owned(),
-            version: version.to_owned(),
+            path: path.into(),
+            version: version.into(),
             indirect,
         }
     }
 
     fn module(path: &str, requires: Vec<Require>) -> Module {
         Module {
-            path: Some(path.to_owned()),
+            path: Some(path.into()),
             go: Some((1, 26)),
             requires,
             ..Module::default()
@@ -231,12 +236,12 @@ mod tests {
 
     fn replace(path: &str, version: Option<&str>, with: Option<(&str, &str)>) -> Replace {
         Replace {
-            path: path.to_owned(),
-            version: version.map(str::to_owned),
+            path: path.into(),
+            version: version.map(Text::from),
             with: match with {
                 Some((path, version)) => With::Module {
-                    path: path.to_owned(),
-                    version: version.to_owned(),
+                    path: path.into(),
+                    version: version.into(),
                 },
                 None => With::Folder,
             },
@@ -266,7 +271,7 @@ mod tests {
             ],
         );
         shop.tools = vec!["golang.org/x/tools/cmd/stringer".into(), "other".into()];
-        let packages = list(&[shop], &[]).sorted();
+        let packages = list(&[shop], &[]).sorted(&Budget::default());
         let direct: Vec<_> = packages.iter().map(|one| one.direct).collect();
         assert_eq!(direct, [true, true, false]);
         let cobra = one(&packages, "github.com/spf13/cobra");
@@ -293,12 +298,12 @@ mod tests {
         );
         let list = list(&[shop, till], &[]);
         assert_eq!(list.own, 2);
-        let packages = list.sorted();
+        let packages = list.sorted(&Budget::default());
         assert_eq!(packages.len(), 1);
         assert_eq!(packages[0].version.as_deref(), Some("v0.31.0"));
         assert_eq!(
             (packages[0].direct, &packages[0].asked[..]),
-            (true, &["v0.9.0".to_owned()][..])
+            (true, &["v0.9.0".into()][..])
         );
     }
 
@@ -336,7 +341,7 @@ mod tests {
         )];
         let list = list(&[shop], &work);
         assert_eq!(list.own, 1);
-        let packages = list.sorted();
+        let packages = list.sorted(&Budget::default());
         let names: Vec<_> = packages.iter().map(|one| one.name.as_str()).collect();
         assert_eq!(
             names,
@@ -344,7 +349,10 @@ mod tests {
         );
         let fork = one(&packages, "example.com/fork");
         assert_eq!(fork.version.as_deref(), Some("v1.2.0"));
-        assert_eq!((&fork.aliases[..], fork.direct), (&[path("a")][..], true));
+        assert_eq!(
+            (&fork.aliases[..], fork.direct),
+            (&[Text::from(path("a").as_str())][..], true)
+        );
     }
 
     #[test]
@@ -354,7 +362,7 @@ mod tests {
         let mut shop = module("example.com/shop", requires.collect());
         shop.replaces = vec![replace("a", None, Some((&long, "v1.0.0")))];
         // A copy for each of them would be 18 GB.
-        let packages = list(&[shop], &[]).sorted();
+        let packages = list(&[shop], &[]).sorted(&Budget::default());
         assert_eq!(packages.len(), 1);
         assert!(packages[0].name.len() < 400);
         assert_eq!(packages[0].asked.len(), MOST_ASKED);
@@ -363,8 +371,8 @@ mod tests {
     #[test]
     fn an_old_file_may_not_name_everything() {
         let mut old = module("example.com/shop", vec![require("a.b/c", "v1.0.0", false)]);
-        let sums = |paths: &[&str]| -> HashSet<String> {
-            paths.iter().map(|path| (*path).to_owned()).collect()
+        let sums = |paths: &[&str]| -> HashSet<Text> {
+            paths.iter().map(|path| Text::from(*path)).collect()
         };
         let more = sums(&["a.b/c", "a.b/d"]);
         assert!(!is_partial(&old, Some(&more)));

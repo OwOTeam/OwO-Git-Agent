@@ -39,4 +39,19 @@ pub(super) const CODES: &[Code] = &[
         "packages_too_many",
         "The lock files of this project are too large together",
     ),
+    code(
+        30_973,
+        "packages_tangled",
+        "Reading this file takes too much work",
+    ),
+    code(
+        30_974,
+        "packages_lock_beside",
+        "This lock file was not used, as another one counts",
+    ),
+    code(
+        30_975,
+        "packages_lock_missing",
+        "The package manager that package.json asks for has no lock file here",
+    ),
 ];

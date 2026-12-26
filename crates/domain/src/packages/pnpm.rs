@@ -6,19 +6,19 @@ use std::sync::Arc;
 
 use super::graph::{Uses, reach};
 use super::package_json::{Manifest, names, split};
-use super::{Ask, List, Origin, Package, Systems};
+use super::{Ask, Budget, List, Origin, Package, Systems, Text};
 
 /// What is the same for all entries of a package. It is there only once, as one
 /// package can have thousands of entries.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct About {
-    pub name: String,
-    pub version: Option<String>,
+    pub name: Text,
+    pub version: Option<Text>,
     pub origin: Option<Origin>,
     pub script: Option<bool>,
-    pub systems: Systems,
+    pub systems: Arc<Systems>,
     /// For the copy of a folder of the project, relative to the lock file.
-    pub folder: Option<String>,
+    pub folder: Option<Text>,
 }
 
 /// One entry of the lock file.
@@ -26,10 +26,10 @@ pub struct About {
 pub struct Locked {
     /// Such as `react-dom@19.2.0(react@19.2.0)`: a package has several entries
     /// if it was put together with different others.
-    pub key: String,
+    pub key: Text,
     pub about: Arc<About>,
     /// Name and choice, as in `Wish`.
-    pub needs: Vec<(String, String)>,
+    pub needs: Vec<(Text, Text)>,
     /// Only noted for pnpm itself and its settings.
     pub aside: bool,
 }
@@ -38,7 +38,7 @@ pub struct Locked {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Importer {
     /// Relative to the lock file, and empty right beside it.
-    pub folder: String,
+    pub folder: Text,
     pub wishes: Vec<Wish>,
 }
 
@@ -46,7 +46,7 @@ pub struct Importer {
 pub struct Wish {
     pub ask: Ask,
     /// A version, the key of an entry, or `link:` with a folder.
-    pub chosen: String,
+    pub chosen: Text,
     /// It is in the settings of pnpm, and in no manifest.
     pub in_settings: bool,
 }
@@ -68,26 +68,34 @@ pub fn take_apart(key: &str) -> (&str, Option<&str>) {
 }
 
 /// Everything that is locked, and what only a manifest names.
-pub fn list(locked: &[Locked], importers: &[Importer], manifests: &[Manifest]) -> List {
-    let places = locked.iter().enumerate();
+pub fn list(
+    locked: &[Locked],
+    importers: &[Importer],
+    manifests: &[Manifest],
+    budget: &Budget,
+) -> List {
+    let places = budget.each(locked.iter().enumerate());
     let places: HashMap<&str, usize> = places.map(|(at, one)| (one.key.as_str(), at)).collect();
     let find = |name: &str, chosen: &str| {
+        budget.spend(name.len() + chosen.len());
         let key = format!("{name}@{chosen}");
-        places
+        let at = places
             .get(key.as_str())
             .or_else(|| places.get(chosen))
-            .copied()
+            .copied();
+        at.filter(|_| !budget.is_over())
     };
     let mut list = List::default();
     let mut asked: HashMap<usize, Vec<&Ask>> = HashMap::new();
-    // By the folder of the part, and then by the name.
-    let mut wishes: HashMap<&str, HashMap<&str, &Wish>> = HashMap::new();
+    // By the folder of the part, and then by the name: what is wanted, and the
+    // entry that was found for it.
+    let mut wishes: HashMap<&str, HashMap<&str, (&Wish, Option<usize>)>> = HashMap::new();
     let read: HashSet<&str> = manifests.iter().map(|one| one.folder.as_str()).collect();
     let (mut for_use, mut for_dev, mut in_settings) = (Vec::new(), Vec::new(), Vec::new());
-    for importer in importers {
+    for importer in budget.each(importers) {
         let is_read = read.contains(importer.folder.as_str());
-        let of_part = wishes.entry(&importer.folder).or_default();
-        for wish in &importer.wishes {
+        let of_part = wishes.entry(importer.folder.as_str()).or_default();
+        for wish in budget.each(&importer.wishes) {
             let at = find(&wish.ask.key, &wish.chosen);
             if wish.in_settings {
                 in_settings.extend(at);
@@ -102,37 +110,36 @@ pub fn list(locked: &[Locked], importers: &[Importer], manifests: &[Manifest]) -
                     asked.entry(at).or_default().push(&wish.ask);
                 }
             } else {
-                of_part.insert(&wish.ask.key, wish);
+                of_part.insert(&wish.ask.key, (wish, at));
             }
         }
     }
     let parts = names(manifests);
-    let asks = manifests.iter().flat_map(|manifest| &manifest.asks);
-    let used: HashSet<&str> = asks.filter(|ask| !ask.peer).map(|ask| &*ask.key).collect();
-    for manifest in manifests {
+    let asks = budget.each(manifests.iter().flat_map(|manifest| &manifest.asks));
+    let asks = asks.filter(|ask| !ask.peer);
+    let used: HashSet<&str> = asks.map(|ask| ask.key.as_str()).collect();
+    for manifest in budget.each(manifests) {
         let of_part = wishes.get(manifest.folder.as_str());
-        for ask in &manifest.asks {
-            let wish = of_part.and_then(|wishes| wishes.get(&*ask.key));
-            // A folder of the project has no entry.
-            if wish.is_some_and(|wish| wish.chosen.starts_with("link:")) {
-                continue;
-            }
-            match wish.and_then(|wish| Some((wish, find(&ask.key, &wish.chosen)?))) {
-                Some((wish, at)) => {
+        for ask in budget.each(&manifest.asks) {
+            let wish = of_part.and_then(|wishes| wishes.get(ask.key.as_str()));
+            match wish {
+                // A folder of the project has no entry.
+                Some((wish, _)) if wish.chosen.starts_with("link:") => {}
+                Some((wish, Some(at))) => {
                     // `catalog:` stands for what the lock file knows.
                     let ask = if ask.wanted.is_some() { ask } else { &wish.ask };
-                    asked.entry(at).or_default().push(ask);
+                    asked.entry(*at).or_default().push(ask);
                 }
-                None if parts.contains(ask.name()) => {}
+                _ if parts.contains(ask.name()) => {}
                 // Depending on its settings, pnpm leaves out what the user of a
                 // part has to bring. Then another line says what is in use.
-                None if ask.peer && used.contains(&*ask.key) => {}
-                None => list.add_unlocked(ask),
+                _ if ask.peer && used.contains(ask.key.as_str()) => {}
+                _ => list.add_unlocked(ask),
             }
         }
     }
-    let needs = locked.iter().map(|one| {
-        let needs = one.needs.iter();
+    let needs = budget.each(locked).map(|one| {
+        let needs = budget.each(&one.needs);
         needs
             .filter_map(|(name, chosen)| find(name, chosen))
             .collect()
@@ -140,14 +147,14 @@ pub fn list(locked: &[Locked], importers: &[Importer], manifests: &[Manifest]) -
     let needs: Vec<Vec<usize>> = needs.collect();
     // All parts of the project are in the lock file, so nothing is missing.
     let uses = Uses {
-        for_use: reach(for_use, &needs),
-        for_dev: reach(for_dev, &needs),
+        for_use: reach(for_use, &needs, budget),
+        for_dev: reach(for_dev, &needs, budget),
         complete: true,
     };
-    let in_settings = reach(in_settings, &needs);
+    let in_settings = reach(in_settings, &needs, budget);
     let folders = importers.iter().map(|one| one.folder.as_str());
     let mut own: HashSet<&str> = folders.filter(|folder| !folder.is_empty()).collect();
-    for (at, one) in locked.iter().enumerate() {
+    for (at, one) in budget.each(locked.iter().enumerate()) {
         let about = &one.about;
         if let Some(folder) = &about.folder {
             own.insert(folder);
@@ -157,12 +164,12 @@ pub fn list(locked: &[Locked], importers: &[Importer], manifests: &[Manifest]) -
         if one.aside && !in_settings[at] {
             continue;
         }
-        let mut package = Package::named(&about.name, about.version.as_deref());
+        let mut package = Package::named(&about.name, about.version.as_ref());
         package.origin = about.origin;
         package.script = about.script;
-        package.systems = about.systems.clone();
+        package.systems = Arc::clone(&about.systems);
         package.only_dev = uses.only_dev(at);
-        package.asked_by(asked.get(&at).map_or(&[], Vec::as_slice));
+        package.asked_by(budget.each(asked.remove(&at).unwrap_or_default()));
         list.add(package);
     }
     list.own = own.len();
@@ -173,23 +180,26 @@ pub fn list(locked: &[Locked], importers: &[Importer], manifests: &[Manifest]) -
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::super::package_json::ask;
-    use super::super::tests::quickly;
     use super::*;
+
+    fn list(locked: &[Locked], importers: &[Importer], manifests: &[Manifest]) -> List {
+        super::list(locked, importers, manifests, &Budget::default())
+    }
 
     fn locked(key: &str, needs: &[(&str, &str)]) -> Locked {
         let (name, version) = take_apart(key);
         let needs = needs.iter();
         let about = About {
-            name: name.to_owned(),
-            version: version.map(str::to_owned),
+            name: name.into(),
+            version: version.map(Text::from),
             origin: Some(Origin::Registry),
             ..About::default()
         };
         Locked {
-            key: key.to_owned(),
+            key: Text::whole(key),
             about: Arc::new(about),
             needs: needs
-                .map(|(name, chosen)| ((*name).to_owned(), (*chosen).to_owned()))
+                .map(|(name, chosen)| (Text::from(*name), Text::from(*chosen)))
                 .collect(),
             ..Locked::default()
         }
@@ -198,14 +208,14 @@ mod tests {
     fn wish(name: &str, wanted: &str, chosen: &str, dev: bool) -> Wish {
         Wish {
             ask: ask(name, wanted, dev),
-            chosen: chosen.to_owned(),
+            chosen: chosen.into(),
             in_settings: false,
         }
     }
 
     fn importer(folder: &str, wishes: Vec<Wish>) -> Importer {
         Importer {
-            folder: folder.to_owned(),
+            folder: Text::whole(folder),
             wishes,
         }
     }
@@ -259,7 +269,7 @@ mod tests {
         ];
         let list = list(&entries, &importers, &manifests);
         assert_eq!(list.own, 1);
-        let packages = list.sorted();
+        let packages = list.sorted(&Budget::default());
         assert_eq!(packages.len(), 3);
         let dom = one(&packages, "dom");
         assert_eq!((dom.direct, dom.only_dev), (true, Some(false)));
@@ -290,7 +300,7 @@ mod tests {
             ask("new", "^1", true),
             peer("new"),
         ];
-        let packages = list(&entries, &importers, &[manifest("", asks)]).sorted();
+        let packages = list(&entries, &importers, &[manifest("", asks)]).sorted(&Budget::default());
         assert_eq!(packages.len(), 3);
         assert_eq!(one(&packages, "lodash").aliases, ["old"]);
         assert_eq!(one(&packages, "ms").asked, ["^2.1.0"]);
@@ -308,7 +318,7 @@ mod tests {
         let asks = names.iter().map(|name| ask(name, "1", false));
         let manifests = [manifest(&folder, asks.collect())];
         let entries = [locked("p7@1.0.0", &[])];
-        let packages = quickly(|| list(&entries, &importers, &manifests)).sorted();
+        let packages = list(&entries, &importers, &manifests).sorted(&Budget::default());
         assert_eq!(packages.len(), 20_000);
         assert_eq!(one(&packages, "p7").version.as_deref(), Some("1.0.0"));
     }
@@ -317,7 +327,8 @@ mod tests {
     fn a_part_without_a_manifest_still_says_what_it_wants() {
         let entries = [locked("ms@2.1.3", &[])];
         let importers = [importer("sub", vec![wish("ms", "2", "2.1.3", true)])];
-        let packages = list(&entries, &importers, &[manifest("", Vec::new())]).sorted();
+        let packages =
+            list(&entries, &importers, &[manifest("", Vec::new())]).sorted(&Budget::default());
         let ms = one(&packages, "ms");
         assert_eq!((ms.direct, ms.only_dev), (true, Some(true)));
         assert_eq!(ms.asked, ["2"]);
@@ -352,7 +363,7 @@ mod tests {
         let asks = vec![ask("till", "workspace:*", false)];
         let list = list(&entries, &importers, &[manifest("", asks)]);
         assert_eq!(list.own, 1);
-        let packages = list.sorted();
+        let packages = list.sorted(&Budget::default());
         assert_eq!(packages.len(), 2);
         // What the copy needs is needed by the project.
         assert_eq!(one(&packages, "ms").only_dev, Some(false));

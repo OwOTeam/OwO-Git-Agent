@@ -3,10 +3,11 @@
 
 use std::collections::HashMap;
 use std::iter::once;
+use std::sync::Arc;
 
 use super::files::around;
 use super::package_json::Manifest;
-use super::{Ask, List, Origin, Package, Systems};
+use super::{Ask, Budget, List, Origin, Package, Systems, Text};
 
 const FOLDER: &str = "node_modules/";
 
@@ -14,38 +15,42 @@ const FOLDER: &str = "node_modules/";
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Locked {
     /// Relative to the lock file.
-    pub place: String,
+    pub place: Text,
     /// Only there if the place has another name.
-    pub name: Option<String>,
-    pub version: Option<String>,
-    pub licence: Option<String>,
+    pub name: Option<Text>,
+    pub version: Option<Text>,
+    pub licence: Option<Text>,
     /// Leads to a part of the project.
     pub link: bool,
     pub dev: bool,
     pub script: bool,
     pub origin: Option<Origin>,
-    pub systems: Systems,
+    pub systems: Arc<Systems>,
 }
 
 /// Everything that is locked, and what only a manifest names.
-pub fn list(locked: Vec<Locked>, manifests: &[Manifest]) -> List {
+pub fn list(locked: &[Locked], manifests: &[Manifest], budget: &Budget) -> List {
     let mut list = List::default();
     let mut asked: HashMap<usize, Vec<&Ask>> = HashMap::new();
-    let places = places(&locked);
-    for manifest in manifests {
+    let places = places(locked, budget);
+    for manifest in budget.each(manifests) {
         // Node looks beside the part of the project, then folder by folder
         // further up. Which folders have packages is the same for every wish.
         let folders = once(manifest.folder.as_str()).chain(around(&manifest.folder));
         let folders: Vec<_> = folders.filter_map(|folder| places.get(folder)).collect();
-        for ask in &manifest.asks {
-            let found = folders.iter().find_map(|names| names.get(&*ask.key));
+        for ask in budget.each(&manifest.asks) {
+            let found = budget
+                .each(&folders)
+                .find_map(|names| names.get(ask.key.as_str()));
             match found {
                 Some(at) => asked.entry(*at).or_default().push(ask),
+                // Perhaps it is there, but nobody looked any further.
+                None if budget.is_over() => break,
                 None => list.add_unlocked(ask),
             }
         }
     }
-    for (at, one) in locked.iter().enumerate() {
+    for (at, one) in budget.each(locked.iter().enumerate()) {
         // The first entry is the project itself. A link leads to an entry that
         // is counted on its own.
         if one.place.is_empty() || one.link {
@@ -55,14 +60,14 @@ pub fn list(locked: Vec<Locked>, manifests: &[Manifest]) -> List {
             list.own += 1;
             continue;
         };
-        let name = one.name.as_deref().unwrap_or(name);
-        let mut package = Package::named(name, one.version.as_deref());
+        let name = one.name.clone().unwrap_or_else(|| budget.text(name));
+        let mut package = Package::named(&name, one.version.as_ref());
         package.licence.clone_from(&one.licence);
         package.only_dev = Some(one.dev);
         package.script = Some(one.script);
         package.origin = one.origin;
-        package.systems = one.systems.clone();
-        package.asked_by(asked.get(&at).map_or(&[], Vec::as_slice));
+        package.systems = Arc::clone(&one.systems);
+        package.asked_by(budget.each(asked.remove(&at).unwrap_or_default()));
         list.add(package);
     }
     list
@@ -70,9 +75,10 @@ pub fn list(locked: Vec<Locked>, manifests: &[Manifest]) -> List {
 
 /// Folder by folder, the names of the packages in its `node_modules` with the
 /// number of the entry.
-fn places(locked: &[Locked]) -> HashMap<&str, HashMap<&str, usize>> {
+fn places<'a>(locked: &'a [Locked], budget: &Budget) -> HashMap<&'a str, HashMap<&'a str, usize>> {
     let mut places: HashMap<&str, HashMap<&str, usize>> = HashMap::new();
-    for (at, one) in locked.iter().enumerate() {
+    for (at, one) in budget.each(locked.iter().enumerate()) {
+        budget.spend(one.place.len());
         if let Some((folder, name)) = one.place.rsplit_once(FOLDER) {
             let folder = folder.strip_suffix('/').unwrap_or(folder);
             places.entry(folder).or_default().insert(name, at);
@@ -85,13 +91,16 @@ fn places(locked: &[Locked]) -> HashMap<&str, HashMap<&str, usize>> {
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::super::package_json::ask;
-    use super::super::tests::quickly;
     use super::*;
+
+    fn list(locked: Vec<Locked>, manifests: &[Manifest]) -> List {
+        super::list(&locked, manifests, &Budget::default())
+    }
 
     fn locked(place: &str, version: &str) -> Locked {
         Locked {
-            place: place.to_owned(),
-            version: Some(version.to_owned()),
+            place: place.into(),
+            version: Some(version.into()),
             origin: Some(Origin::Registry),
             ..Locked::default()
         }
@@ -138,7 +147,7 @@ mod tests {
             ],
         );
         assert_eq!(list.own, 1);
-        let packages = list.sorted();
+        let packages = list.sorted(&Budget::default());
         assert_eq!(packages.len(), 3);
         assert!(one(&packages, "chalk", "4.0.0").direct);
         assert!(one(&packages, "color", "4.0.0").direct);
@@ -159,7 +168,7 @@ mod tests {
             locked("node_modules/b/node_modules/ms", "2.0.0"),
             locked("node_modules/ms", "2.1.0"),
         ];
-        let packages = list(entries, &[]).sorted();
+        let packages = list(entries, &[]).sorted(&Budget::default());
         assert_eq!(packages.len(), 3);
         assert_eq!(one(&packages, "ms", "2.0.0").only_dev, Some(false));
         let versions: Vec<_> = packages[1..]
@@ -170,15 +179,17 @@ mod tests {
     }
 
     #[test]
-    fn a_part_that_is_very_deep_is_not_slow() {
+    fn a_part_that_is_very_deep_takes_few_steps() {
         // Looking for each of the names in each of the folders would mean
         // forty million paths with up to four thousand letters.
         let folder = vec!["a"; 2000].join("/");
         let asks = (0..20_000).map(|at| ask(&format!("p{at}"), "1", false));
         let manifests = [manifest(&folder, asks.collect())];
         let entries = vec![locked("node_modules/p7", "1.0.0")];
-        let packages = quickly(|| list(entries, &manifests)).sorted();
+        let budget = Budget::default();
+        let packages = super::list(&entries, &manifests, &budget).sorted(&budget);
         assert_eq!(packages.len(), 20_001);
+        assert!(budget.spent() < 1_000_000, "{}", budget.spent());
     }
 
     #[test]
@@ -192,7 +203,7 @@ mod tests {
             ask("lodash", "^4", true),
         ];
         let entries = vec![renamed, locked("node_modules/lodash", "4.18.1")];
-        let packages = list(entries, &[manifest("", asks)]).sorted();
+        let packages = list(entries, &[manifest("", asks)]).sorted(&Budget::default());
         let old = one(&packages, "lodash", "3.10.1");
         assert_eq!(
             (&old.aliases[..], &old.asked[..]),
@@ -208,7 +219,7 @@ mod tests {
             ask("shared", "workspace:*", false),
         ];
         let twice = manifest("app", vec![ask("react", "^18", true)]);
-        let packages = list(Vec::new(), &[manifest("", asks), twice]).sorted();
+        let packages = list(Vec::new(), &[manifest("", asks), twice]).sorted(&Budget::default());
         assert_eq!(packages.len(), 1);
         let react = one(&packages, "react", "");
         assert_eq!(

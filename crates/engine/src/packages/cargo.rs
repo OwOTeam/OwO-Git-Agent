@@ -5,11 +5,15 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use owo_git_domain::packages::cargo::{Locked, Manifest, Need, by_key, inherit, list};
-use owo_git_domain::packages::{Ask, Kind, Systems, Text, Trouble, cut, text};
+use owo_git_domain::packages::{Ask, Budget, Kind, Systems, Text, Trouble};
 use toml_edit::{Document, Item, TableLike, TomlError};
 
+use super::allowance::Allowance;
 use super::depth::is_too_deep;
-use super::{Draft, Found, Lock, Paper, Room, above, line_at, text_of, unreadable, unsupported};
+use super::{
+    Draft, Found, Lock, MOST_IN_MANIFEST, Paper, Room, above, line_at, not_over, tangled, text_of,
+    unreadable, unsupported,
+};
 
 /// Commas, brackets and equals signs. A project with 5,000 packages has about
 /// 60,000.
@@ -34,52 +38,54 @@ impl Part {
     }
 }
 
+pub(super) fn drafts(mut parts: Vec<Part>, work: &mut Allowance) -> Vec<Draft> {
+    let is_over = work.spend(|budget| {
+        share(&mut parts, budget);
+        budget.is_over()
+    });
+    let groups = groups(parts).into_iter();
+    groups
+        .map(|(root, inner)| draft(root, inner, is_over, work))
+        .collect()
+}
+
 /// A manifest without a lock file belongs to the nearest one further up that
 /// knows it, or to the nearest workspace. Otherwise it stands alone.
-pub(super) fn drafts(mut parts: Vec<Part>) -> Vec<Draft> {
-    share(&mut parts);
+fn groups(parts: Vec<Part>) -> Vec<(Part, Vec<Part>)> {
     let (roots, others): (Vec<Part>, Vec<Part>) = parts.into_iter().partition(Part::is_root);
     let places = roots.iter().enumerate();
     let places: HashMap<String, usize> =
         places.map(|(at, root)| (root.folder.clone(), at)).collect();
     let known: Vec<Option<HashSet<Text>>> = roots.iter().map(parts_in_lock).collect();
-    let mut inner: Vec<Vec<Part>> = roots.iter().map(|_| Vec::new()).collect();
-    let mut alone = Vec::new();
+    let mut groups: Vec<(Part, Vec<Part>)> =
+        roots.into_iter().map(|root| (root, Vec::new())).collect();
     for part in others {
         let root = above(&part.folder, |folder| places.contains_key(folder));
         let at = root.and_then(|folder| places.get(folder).copied());
-        let name = part
-            .manifest
-            .as_ref()
-            .ok()
-            .and_then(|one| one.package.as_ref());
+        let manifest = part.manifest.as_ref().ok();
+        let name = manifest.and_then(|manifest| manifest.package.as_ref());
         let belongs = at.filter(|at| match (&known[*at], name) {
             (Some(known), Some(name)) => known.contains(name),
             // Nobody can tell, so the place decides.
             _ => true,
         });
         match belongs {
-            Some(at) => inner[at].push(part),
-            None => alone.push(part),
+            Some(at) => groups[at].1.push(part),
+            None => groups.push((part, Vec::new())),
         }
     }
-    let groups = roots.into_iter().zip(inner);
-    let alone = alone.into_iter().map(|part| (part, Vec::new()));
     groups
-        .chain(alone)
-        .map(|(root, inner)| draft(root, inner))
-        .collect()
 }
 
 /// Gives every part what it takes from its workspace.
-fn share(parts: &mut [Part]) {
+fn share(parts: &mut [Part], budget: &Budget) {
     let shared: HashMap<String, Vec<Ask>> = parts
         .iter()
         .filter_map(|part| Some((part.folder.clone(), part.shared.clone()?)))
         .collect();
     let shared: HashMap<&str, HashMap<&str, &Ask>> = shared
         .iter()
-        .map(|(folder, asks)| (folder.as_str(), by_key(asks)))
+        .map(|(folder, asks)| (folder.as_str(), by_key(asks, budget)))
         .collect();
     for part in parts {
         let own = shared
@@ -88,7 +94,7 @@ fn share(parts: &mut [Part]) {
         let from = own.or_else(|| above(&part.folder, |folder| shared.contains_key(folder)));
         let from = from.and_then(|folder| shared.get(folder));
         if let (Ok(manifest), Some(from)) = (&mut part.manifest, from) {
-            inherit(&mut manifest.asks, from);
+            inherit(&mut manifest.asks, from, budget);
         }
     }
 }
@@ -101,13 +107,13 @@ fn parts_in_lock(root: &Part) -> Option<HashSet<Text>> {
         .ok()?
         .iter()
         .filter(|one| one.source.is_none());
-    Some(own.map(|one| text(&one.name)).collect())
+    Some(own.map(|one| one.name.clone()).collect())
 }
 
-pub(super) fn read(found: Found, room: &mut Room) -> Part {
+pub(super) fn read(found: Found, room: &mut Room, budget: &Budget) -> Part {
     let lock = found.locks.into_iter().next().map(|lock| match lock {
         Lock::Paper(_, paper) => {
-            let locked = read_lock(&paper, room);
+            let locked = read_lock(&paper, room, budget);
             (paper.path, locked)
         }
         Lock::Other { path, manager } => {
@@ -115,7 +121,7 @@ pub(super) fn read(found: Found, room: &mut Room) -> Part {
             (path, Err(trouble))
         }
     });
-    let (manifest, shared) = match read_manifest(&found.manifest) {
+    let (manifest, shared) = match read_manifest(&found.manifest, budget) {
         Ok((manifest, shared)) => (Ok(manifest), shared),
         Err(trouble) => (Err(trouble), None),
     };
@@ -128,46 +134,40 @@ pub(super) fn read(found: Found, room: &mut Room) -> Part {
     }
 }
 
-fn draft(root: Part, inner: Vec<Part>) -> Draft {
-    let has_lock = root.lock.is_some();
-    let mut files = vec![root.path];
-    let mut troubles = Vec::new();
+fn draft(root: Part, inner: Vec<Part>, is_over: bool, work: &mut Allowance) -> Draft {
+    let mut draft = Draft::new(Kind::Cargo, root.folder, vec![root.path]);
+    if is_over {
+        draft.troubles.push(tangled(&draft.files[0]));
+    }
     let mut locked = Vec::new();
     if let Some((path, lock)) = root.lock {
-        files.push(path);
+        draft.has_lock = true;
+        draft.files.push(path);
         match lock {
             Ok(found) => locked = found,
-            Err(trouble) => troubles.push(trouble),
+            Err(trouble) => draft.troubles.push(trouble),
         }
     }
-    let mut manifests = Vec::new();
     // Without this one, nobody knows what the project asks for itself.
     let readable = root.manifest.is_ok();
     let mut parts = vec![root.manifest];
     for part in inner {
-        files.push(part.path);
+        draft.files.push(part.path);
         parts.push(part.manifest);
     }
     let all = parts.len();
+    let mut manifests = Vec::new();
     for part in parts {
         match part {
             Ok(manifest) => manifests.push(manifest),
-            Err(trouble) => troubles.push(trouble),
+            Err(trouble) => draft.troubles.push(trouble),
         }
     }
     let complete = manifests.len() == all;
-    if !readable {
-        locked.clear();
-        manifests.clear();
+    if readable {
+        draft.fill(work, |budget| list(&locked, &manifests, complete, budget));
     }
-    Draft {
-        kind: Kind::Cargo,
-        folder: root.folder,
-        files,
-        has_lock,
-        list: list(&locked, &manifests, complete),
-        troubles,
-    }
+    draft
 }
 
 fn parse<'a>(paper: &Paper, text: &'a str) -> Result<Document<&'a str>, Trouble> {
@@ -180,30 +180,35 @@ fn parse<'a>(paper: &Paper, text: &'a str) -> Result<Document<&'a str>, Trouble>
     })
 }
 
-fn read_manifest(paper: &Paper) -> Result<(Manifest, Option<Vec<Ask>>), Trouble> {
-    let document = parse(paper, text_of(paper, MARKS, MOST_MARKS)?)?;
+fn read_manifest(paper: &Paper, budget: &Budget) -> Result<(Manifest, Option<Vec<Ask>>), Trouble> {
+    let document = parse(paper, text_of(paper, MARKS, MOST_IN_MANIFEST, budget)?)?;
     let file = document.as_table();
     let mut asks = Vec::new();
-    read_asks(file, &Arc::default(), &mut asks);
+    let everywhere = Systems::default().shared();
+    read_asks(file, &everywhere, &mut asks, budget);
     if let Some(targets) = table(file.get("target")) {
         for (condition, target) in targets.iter() {
             if let Some(target) = target.as_table_like() {
-                read_asks(target, &Arc::new(Systems::of_cargo(condition)), &mut asks);
+                // One condition can be about thousands of packages.
+                let systems = Systems::of_cargo(condition).shared();
+                read_asks(target, &systems, &mut asks, budget);
             }
         }
     }
     let package = table(file.get("package")).and_then(|about| text_in(about, "name"));
-    let package = package.map(text);
+    let package = package.map(|name| budget.text(name));
     let shared = table(file.get("workspace")).map(|workspace| {
         let mut asks = Vec::new();
-        read_asks(workspace, &Arc::default(), &mut asks);
+        read_asks(workspace, &everywhere, &mut asks, budget);
         asks
     });
+    not_over(&paper.path, budget)?;
     Ok((Manifest { package, asks }, shared))
 }
 
 /// The tables of one manifest, or of one condition in it.
-fn read_asks(from: &dyn TableLike, systems: &Arc<Systems>, asks: &mut Vec<Ask>) {
+fn read_asks(from: &dyn TableLike, systems: &Arc<Systems>, asks: &mut Vec<Ask>, budget: &Budget) {
+    let text = |from: &str| budget.text(from);
     for (field, dev) in [
         ("dependencies", false),
         ("build-dependencies", false),
@@ -211,7 +216,8 @@ fn read_asks(from: &dyn TableLike, systems: &Arc<Systems>, asks: &mut Vec<Ask>) 
         ("dev-dependencies", true),
         ("dev_dependencies", true),
     ] {
-        for (key, item) in table(from.get(field)).iter().flat_map(|table| table.iter()) {
+        let wishes = table(from.get(field)).into_iter();
+        for (key, item) in budget.each(wishes.flat_map(|table| table.iter())) {
             let mut ask = Ask {
                 key: text(key),
                 wanted: item.as_str().map(text),
@@ -238,8 +244,8 @@ fn text_in<'a>(table: &'a dyn TableLike, key: &str) -> Option<&'a str> {
     table.get(key).and_then(Item::as_str)
 }
 
-fn read_lock(paper: &Paper, room: &mut Room) -> Result<Vec<Locked>, Trouble> {
-    let text = room.text_of(paper, MARKS, MOST_MARKS)?;
+fn read_lock(paper: &Paper, room: &mut Room, budget: &Budget) -> Result<Vec<Locked>, Trouble> {
+    let text = room.text_of(paper, MARKS, MOST_MARKS, budget)?;
     let document = parse(paper, text)?;
     let version = document.get("version").and_then(Item::as_integer);
     if let Some(version) = version.filter(|version| *version > NEWEST_FORMAT) {
@@ -254,7 +260,7 @@ fn read_lock(paper: &Paper, room: &mut Room) -> Result<Vec<Locked>, Trouble> {
         .as_array_of_tables()
         .ok_or_else(|| unreadable(&paper.path, 1))?;
     let mut locked = Vec::new();
-    for entry in entries {
+    for entry in budget.each(entries) {
         // Without a name there is nothing to show, so the file is damaged.
         let line = entry.span().map_or(0, |span| span.start);
         let missing = || unreadable(&paper.path, line_at(text.as_bytes(), line));
@@ -262,15 +268,16 @@ fn read_lock(paper: &Paper, room: &mut Room) -> Result<Vec<Locked>, Trouble> {
         let needs = needs.iter().flat_map(|needs| needs.iter());
         let version = text_in(entry, "version").ok_or_else(missing)?;
         locked.push(Locked {
-            name: text_in(entry, "name").ok_or_else(missing)?.to_owned(),
-            version: cut(version).to_owned(),
-            source: text_in(entry, "source").map(str::to_owned),
-            needs: needs
-                .filter_map(|need| need.as_str())
-                .map(Need::parse)
+            name: budget.text(text_in(entry, "name").ok_or_else(missing)?),
+            version: budget.text(version),
+            source: text_in(entry, "source").map(|source| budget.text(source)),
+            needs: budget
+                .each(needs.filter_map(|need| need.as_str()))
+                .map(|need| Need::parse(need, budget))
                 .collect(),
         });
     }
+    not_over(&paper.path, budget)?;
     Ok(locked)
 }
 
@@ -293,9 +300,10 @@ mod tests {
             path: "Cargo.toml".into(),
             bytes: Ok(manifest.into_bytes()),
         };
-        let (mut manifest, shared) = read_manifest(&paper).unwrap();
+        let budget = Budget::default();
+        let (mut manifest, shared) = read_manifest(&paper, &budget).unwrap();
         let shared = shared.unwrap();
-        inherit(&mut manifest.asks, &by_key(&shared));
+        inherit(&mut manifest.asks, &by_key(&shared, &budget), &budget);
         let [a, b] = &manifest.asks[..] else {
             panic!("{manifest:?}");
         };
@@ -306,7 +314,7 @@ mod tests {
             (&a.package, &shared[0].package),
         ] {
             let (one, other) = (one.as_ref().unwrap(), other.as_ref().unwrap());
-            assert!(Arc::ptr_eq(one, other) && one.len() < 400);
+            assert!(one.is_shared_with(other) && one.len() < 400);
         }
     }
 }
