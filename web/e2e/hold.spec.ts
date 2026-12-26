@@ -82,15 +82,19 @@ async function services(page: Page) {
 }
 
 /**
- * The settings ask how much is left of each plan, and the stand-in for Claude
- * Code has used up most of its week. The message about that has its one place,
- * above every window, and stays until somebody closes it.
+ * The settings ask how much is left of each plan, and both stand-ins have used
+ * up most of their week. The messages about that have their one place, above
+ * every window, and stay until somebody closes them.
  */
-const warning = (page: Page) => page.locator('.toast, .notice').filter({ hasText: /12\s?%/ });
+const warnings = (page: Page) => page.locator('.toast, .notice').filter({ hasText: /1[25]\s?%/ });
 
-async function closeWarning(page: Page) {
-  await warning(page).getByRole('button').last().click();
-  await expect(warning(page)).toHaveCount(0);
+async function closeWarnings(page: Page) {
+  await expect(warnings(page)).toHaveCount(2);
+  // The place of the upper one is kept as long as there is one below it.
+  for (const left of [1, 0]) {
+    await warnings(page).last().getByRole('button').last().click();
+    await expect(warnings(page)).toHaveCount(left);
+  }
 }
 
 test('says what waiting means before anybody has to wait', async ({ page, world, ui }) => {
@@ -104,11 +108,11 @@ test('says what waiting means before anybody has to wait', async ({ page, world,
   const asked = page.getByRole('dialog', { name: 'Let Claude Code ask you first' });
   await expect(asked).toContainText(settingsOf(world));
   await expect(asked.getByRole('region', { name: 'What is added' })).toContainText('agent-hold claude');
-  await expect(warning(page)).toBeVisible();
+  await expect(warnings(page)).toHaveCount(2);
   await settled(page);
-  if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/${ui}-hold-warning.png` });
-  // It can lie on the button of the window, so it has to be possible to close it from there.
-  await closeWarning(page);
+  if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/${ui}-hold-warnings.png` });
+  // If the path of the program is short, they lie on the button, so it has to be possible to close them in the window.
+  await closeWarnings(page);
   await asked.getByRole('button', { name: 'Write it and connect' }).click();
   await expect(asked).toBeHidden();
   await expect(claude).toContainText('Asks you first');
@@ -278,7 +282,7 @@ for (const [language, theme] of [
     if (ui === 'glass') await page.getByRole('button', { name: words.projects }).click();
     await page.getByRole('button', { name: words.settings, exact: true }).first().click();
     await page.getByRole('tab', { name: words.section }).click();
-    await closeWarning(page);
+    await closeWarnings(page);
     await page.getByRole('button', { name: words.connect }).click();
     await shots('entries');
     await page.getByRole('button', { name: words.write }).click();
