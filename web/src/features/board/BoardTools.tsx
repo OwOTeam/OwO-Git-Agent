@@ -39,28 +39,26 @@ export function BoardTools({ project, state }: { project: Project; state: BoardS
   const { Button } = useKit();
   const reading = state.busy === 'scan';
   return (
-    <div className="board-tools">
-      <div className="board-tools__line">
-        <div className="board-tools__help">
-          <PaperChoice state={state} />
-          <NamingButton project={project} state={state} />
-          <TrashButton state={state} />
-          <BoardHelp />
-        </div>
-        <div className="board-tools__fill">
-          <Button icon={RefreshCw} busy={reading} disabled={!state.canRead} onClick={state.read}>
-            {t('board.scan')}
+    <div className="board-tools__line">
+      <div className="board-tools__help">
+        <PaperChoice state={state} />
+        <NamingButton project={project} state={state} />
+        <TrashButton state={state} />
+        <BoardHelp />
+      </div>
+      <div className="board-tools__fill">
+        <Button icon={RefreshCw} busy={reading} disabled={!state.canRead} onClick={state.read}>
+          {t('board.scan')}
+        </Button>
+        {state.summarizing ? (
+          <Button icon={Square} onClick={state.stop}>
+            {t('assistant.stop')}
           </Button>
-          {state.summarizing ? (
-            <Button icon={Square} onClick={state.stop}>
-              {t('assistant.stop')}
-            </Button>
-          ) : (
-            <Button icon={NotebookText} disabled={reading || state.board!.talks === 0} onClick={state.summarize}>
-              {t('board.summarize')}
-            </Button>
-          )}
-        </div>
+        ) : (
+          <Button icon={NotebookText} disabled={reading || state.board!.talks === 0} onClick={state.summarize}>
+            {t('board.summarize')}
+          </Button>
+        )}
       </div>
     </div>
   );

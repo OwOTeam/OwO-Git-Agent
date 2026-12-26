@@ -36,8 +36,8 @@ const edges = (page: Page) =>
       };
       const box = (part: Element) => {
         const { left, right } = part.getBoundingClientRect();
-        const { paddingLeft, paddingRight, borderLeftWidth, borderRightWidth, backgroundColor } = getComputedStyle(part);
-        const quiet = part.matches('button') && backgroundColor === 'rgba(0, 0, 0, 0)';
+        const { paddingLeft, paddingRight, borderLeftWidth, borderRightWidth } = getComputedStyle(part);
+        const quiet = part.matches(':is(.board-tools__help, .read-from) button');
         const room = (a: string, b: string) => (quiet ? Number.parseFloat(a) + Number.parseFloat(b) : 0);
         return { left: left + room(paddingLeft, borderLeftWidth), right: right - room(paddingRight, borderRightWidth) };
       };
@@ -85,12 +85,15 @@ for (const { width, language, theme, view } of LOOKS) {
 test('in a narrow window the lines of the board fill it', async ({ page, world, ui }) => {
   await open(page, world, [shop(world)]);
   await openView(page, 'Board');
-  await page.setViewportSize({ width: 700, height: 1000 });
-  await expect(page.locator('.finder__line')).toBeVisible();
-  await settled(page);
-  for (const name of ['.capture-line', '.board-tools__fill', '.finder__line']) {
-    const room = await page.locator(name).evaluate((line) => Math.round(line.getBoundingClientRect().right - line.lastElementChild!.getBoundingClientRect().right));
-    expect(room, name).toBeLessThanOrEqual(1);
+  for (const width of [700, 390]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await expect(page.locator('.finder__line')).toBeVisible();
+    await settled(page);
+    const lanes = (await page.locator('[data-tour=board-lanes]').boundingBox())!;
+    for (const name of ['.capture-line', '.board-tools__fill', '.finder__line']) {
+      const last = (await page.locator(`${name} > :last-child`).boundingBox())!;
+      expect(Math.abs(last.x + last.width - lanes.x - lanes.width), `${name} at ${width}`).toBeLessThanOrEqual(1);
+    }
+    await check(page, `${ui}-board-even-${width}`);
   }
-  await check(page, `${ui}-board-even-700`);
 });
