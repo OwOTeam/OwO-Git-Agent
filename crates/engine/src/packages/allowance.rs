@@ -16,6 +16,8 @@ use owo_git_domain::packages::budget::{MOST_KEPT, MOST_STEPS};
 const FOR_FILES: Duration = Duration::from_millis(3500);
 const FOR_LISTS: Duration = Duration::from_millis(1500);
 
+const TOO_LITTLE: Duration = Duration::from_millis(5);
+
 /// What is left for the rest of the files.
 pub(super) struct Allowance {
     steps: usize,
@@ -44,6 +46,11 @@ impl Allowance {
             time,
             stop: Arc::clone(stop),
         }
+    }
+
+    /// Whether there is no time left, or nobody waits any more.
+    pub fn is_late(&self) -> bool {
+        self.stop.load(Ordering::Relaxed) || self.time.is_some_and(|left| left < TOO_LITTLE)
     }
 
     /// Does one part of the work. A bad file must leave something for the

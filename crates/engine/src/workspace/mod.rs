@@ -153,7 +153,7 @@ pub struct Workspace {
     counts: people::Counts,
     storage: storage::LastCount,
     /// The packages of one project are read once at a time.
-    packages: locks::Named,
+    packages: packages::Lane,
     skill_places: skills::SkillPlaces,
     /// Settings files of agents are changed one at a time.
     skill_lock: tokio::sync::Mutex<()>,
@@ -201,7 +201,7 @@ impl Workspace {
             github: github::Access::new(&home),
             counts: people::Counts::default(),
             storage: storage::LastCount::default(),
-            packages: locks::Named::default(),
+            packages: packages::Lane::default(),
             skill_places: skills::SkillPlaces::new(&home),
             skill_lock: tokio::sync::Mutex::default(),
             boards: board::Boards::new(&home),

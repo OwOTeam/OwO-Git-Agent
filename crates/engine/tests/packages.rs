@@ -305,7 +305,8 @@ async fn reads_only_so_many_lists() {
     repo.write("package.json", r#"{ "dependencies": { "react": "19" } }"#);
     let view = look(&repo).await;
     assert!(view.cut);
-    assert_eq!(view.groups.len(), 500);
+    // Of the 500 that were read, the page gets these.
+    assert_eq!((view.groups.len(), view.left_out), (200, 300));
     assert_eq!(view.groups[0].packages[0].name, "react");
 }
 

@@ -253,3 +253,68 @@ fn every_kind_survives_files_that_are_made_to_harm() {
         }
     }
 }
+
+/// The word before the bracket was looked at for every line below it.
+#[test]
+fn a_long_word_counts_once() {
+    let word = "a".repeat(890_000);
+    let text = format!("module a\n{word} (\n{})\n", "a\n".repeat(49_000));
+    let good = "module b\ngo 1.24\nrequire a.b/c v1.0.0\n";
+    let found = vec![
+        found(Kind::Go, "a", &text, None),
+        found(Kind::Go, "b", good, None),
+    ];
+    let mut reading = reading();
+    for one in found {
+        reading.add(one);
+    }
+    assert!(reading.for_files.spent().0 < 5_000_000);
+    let (groups, _) = reading.groups();
+    assert_eq!(names(&groups[0].packages), ["a.b/c v1.0.0"]);
+}
+
+#[test]
+fn a_catalog_with_a_long_name_is_looked_up_once() {
+    let catalog = "c".repeat(200_000);
+    let all = |line: &dyn Fn(usize) -> String| (0..2_000).map(line).collect::<String>();
+    let shared = all(&|at| format!("    p{at}:\n      specifier: ^1.0.0\n"));
+    let wishes = all(&|at| format!("      p{at}:\n        version: 1.0.0\n"));
+    let entries = all(&|at| format!("  p{at}@1.0.0: {{}}\n"));
+    let lock = format!(
+        "lockfileVersion: '9.0'\ncatalogs:\n  ? {catalog}\n  :\n{shared}importers:\n  .:\n    \
+         dependencies:\n{wishes}packages:\n{entries}snapshots:\n{entries}"
+    );
+    let group = group(
+        Kind::Pnpm,
+        r#"{ "dependencies": { "p1": "^1" } }"#,
+        Some(&lock),
+    );
+    assert!(group.troubles.is_empty(), "{:?}", group.troubles);
+    assert_eq!(group.packages.len(), 2_000);
+}
+
+/// A key with many parts takes 1 KB for each in the library for TOML.
+#[test]
+fn toml_that_is_too_tangled_never_gets_to_the_library() {
+    let pairs = |range: std::ops::Range<usize>, end: &str| -> String {
+        range.map(|at| format!("[a.b{at}{end}]\n")).collect()
+    };
+    let again = format!("{}{}", pairs(0..17_000, ".c"), pairs(0..17_000, ""));
+    let deep: String = (0..20_000)
+        .map(|at| format!("{at}{}=1\n", ".a".repeat(16)))
+        .collect();
+    let normal: String = (0..5_000)
+        .map(|at| {
+            format!("[[package]]\nname = \"p{at}\"\nversion = \"1.0.0\"\nsource = \"registry+a\"\n")
+        })
+        .collect();
+    let manifest = "[package]\nname = \"shop\"\n[dependencies]\np1 = \"1\"\n";
+    for lock in [&again, &deep] {
+        let group = group(Kind::Cargo, manifest, Some(lock));
+        assert_eq!(trouble(&group).1, "packages_tangled");
+    }
+    let shop = "[[package]]\nname = \"shop\"\nversion = \"0.1.0\"\ndependencies = [\"p1\"]\n";
+    let group = group(Kind::Cargo, manifest, Some(&format!("{shop}{normal}")));
+    assert!(group.troubles.is_empty(), "{:?}", group.troubles);
+    assert_eq!(group.packages.len(), 5_000);
+}

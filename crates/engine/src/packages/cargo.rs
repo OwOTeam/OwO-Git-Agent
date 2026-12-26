@@ -9,7 +9,7 @@ use owo_git_domain::packages::{Ask, Budget, Kind, Systems, Text, Trouble};
 use toml_edit::{Document, Item, TableLike, TomlError};
 
 use super::allowance::Allowance;
-use super::depth::is_too_deep;
+use super::depth::is_tangled;
 use super::{
     Draft, Found, Lock, MOST_IN_MANIFEST, Paper, Room, above, line_at, not_over, tangled, text_of,
     unreadable, unsupported,
@@ -19,6 +19,8 @@ use super::{
 /// 60,000.
 const MARKS: &[u8] = b",[{=";
 const MOST_MARKS: usize = 300_000;
+/// A real one with 5,000 packages has about 2 MB.
+const LARGEST_TOML: usize = 4_000_000;
 const NEWEST_FORMAT: i64 = 4;
 
 /// One manifest and, if it is beside it, the lock file.
@@ -171,8 +173,8 @@ fn draft(root: Part, inner: Vec<Part>, is_over: bool, work: &mut Allowance) -> D
 }
 
 fn parse<'a>(paper: &Paper, text: &'a str) -> Result<Document<&'a str>, Trouble> {
-    if is_too_deep(text) {
-        return Err(unreadable(&paper.path, 1));
+    if text.len() > LARGEST_TOML || is_tangled(text) {
+        return Err(tangled(&paper.path));
     }
     Document::parse(text).map_err(|error: TomlError| {
         let place = error.span().map_or(0, |span| span.start);

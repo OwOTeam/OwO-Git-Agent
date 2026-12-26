@@ -31,6 +31,9 @@ export function Packages({ project }: { project: Project }) {
       {error && !busy && <Problem error={error} onRetry={() => void again()} />}
       <Overview view={data} />
       {data.cut && <Note>{t('packages.cut')}</Note>}
+      {data.left_out > 0 && (
+        <Note>{t('packages.groups_left_out', { count: data.left_out, number: number(data.left_out) })}</Note>
+      )}
       {direct + brought > FEW && (
         <div className="packages__find">
           <input
@@ -47,7 +50,7 @@ export function Packages({ project }: { project: Project }) {
         </div>
       )}
       {hits.slice(0, shown).map((one) => (
-        <Group key={`${one.group.kind} ${one.group.folder}`} hits={one} name={project.name} searching={wanted !== ''} />
+        <Group key={`${one.group.kind} ${one.group.files[0]}`} hits={one} name={project.name} searching={wanted !== ''} />
       ))}
       {rest > 0 && (
         <Button kind="quiet" onClick={() => setShown(nextStep(shown, hits.length, 50))}>

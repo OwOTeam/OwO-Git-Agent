@@ -197,12 +197,16 @@ fn parse(text: &str, budget: &Budget) -> Result<File, usize> {
                 open = None;
                 Some(())
             }
+            // Looked at only once, as thousands of lines can follow.
             (None, [word, "("]) => {
                 open = Some(word);
-                Some(())
+                is_word(word).then_some(())
             }
             (Some(word), rest) => file.add(word, rest, remark, budget),
-            (None, [word, rest @ ..]) => file.add(word, rest, remark, budget),
+            (None, [word, rest @ ..]) => {
+                let read = file.add(word, rest, remark, budget);
+                read.filter(|()| is_word(word))
+            }
         };
         read.ok_or(last)?;
     }
@@ -212,9 +216,14 @@ fn parse(text: &str, budget: &Budget) -> Result<File, usize> {
     }
 }
 
+/// The mark of a conflict is none.
+fn is_word(text: &str) -> bool {
+    text.chars().all(char::is_alphabetic)
+}
+
 impl File {
     /// `None` if the line is not what the word asks for. Other words say nothing
-    /// about modules in use, but the mark of a conflict is no word.
+    /// about modules in use.
     fn add(&mut self, word: &str, rest: &[&str], remark: &str, budget: &Budget) -> Option<()> {
         let module = &mut self.module;
         match (word, rest) {
@@ -236,7 +245,7 @@ impl File {
             ("tool", [path]) => module.tools.push(budget.text(path)),
             ("use", [folder]) => self.uses.push(budget.whole(folder)),
             ("module" | "go" | "require" | "replace" | "tool" | "use", _) => return None,
-            _ => return word.chars().all(char::is_alphabetic).then_some(()),
+            _ => {}
         }
         Some(())
     }

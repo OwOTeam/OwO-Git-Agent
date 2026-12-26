@@ -89,9 +89,10 @@ fn format_of(text: &str) -> String {
         .collect()
 }
 
-/// What the parts of a project agreed on, by the name of the list that it is in
-/// and the name of the package. `catalog:` leads there.
-type Catalogs<'a> = HashMap<(&'a str, &'a str), Ask>;
+/// What the parts of a project agreed on: lists by their name, and in each the
+/// wishes by the name of the package. `catalog:` leads there. The names are not
+/// put together to one key, as a very long one would be read for each package.
+type Catalogs<'a> = HashMap<&'a str, HashMap<&'a str, Ask>>;
 
 /// Both parts of the wish `name: wanted`, and the wish itself.
 fn wish(name: &Text, about: &Yaml, dev: bool, budget: &Budget) -> Ask {
@@ -117,14 +118,16 @@ impl Reader<'_> {
     }
 
     fn catalogs<'a>(&self, document: &'a Yaml) -> Catalogs<'a> {
-        let mut catalogs = HashMap::new();
-        for (catalog, wishes) in document.get("catalogs").entries() {
-            for (name, about) in wishes.entries() {
+        let lists = document.get("catalogs").entries().iter();
+        let lists = lists.map(|(catalog, wishes)| {
+            let wishes = wishes.entries().iter();
+            let wishes = wishes.map(|(name, about)| {
                 let wish = wish(name, about, false, self.budget);
-                catalogs.insert((catalog.as_str(), name.as_str()), wish);
-            }
-        }
-        catalogs
+                (name.as_str(), wish)
+            });
+            (catalog.as_str(), wishes.collect())
+        });
+        lists.collect()
     }
 
     /// As seen from the lock file. One outside of the project keeps its name,
@@ -203,8 +206,8 @@ impl Reader<'_> {
             let catalog = about.get("specifier").text();
             let catalog = catalog.and_then(|wanted| wanted.strip_prefix("catalog:"));
             let shared = catalog.and_then(|catalog| match catalog {
-                "" => catalogs.get(&("default", name.as_str())),
-                other => catalogs.get(&(other, name.as_str())),
+                "" => catalogs.get("default")?.get(name.as_str()),
+                other => catalogs.get(other)?.get(name.as_str()),
             });
             // A copy of what is shared takes no more memory than a few pointers.
             let ask = match shared {

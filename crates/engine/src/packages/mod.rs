@@ -15,6 +15,7 @@ mod pnpm;
 mod yaml;
 mod yarn;
 
+use std::collections::HashSet;
 use std::mem::take;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
@@ -112,6 +113,16 @@ impl Reading {
             go: Vec::new(),
             dart: Vec::new(),
         }
+    }
+
+    /// For finding and reading the files. It uses the same time.
+    pub fn find<T>(&mut self, work: impl FnOnce(&Budget) -> T) -> T {
+        self.for_files.spend(work)
+    }
+
+    /// Whether there is no time for another file.
+    pub fn is_late(&self) -> bool {
+        self.for_files.is_late()
     }
 
     /// Takes a moment for large files, so it does not belong into an async
@@ -232,6 +243,10 @@ impl Draft {
     }
 
     fn finish(mut self) -> Option<Group> {
+        // Reading a file and making its list can find the same.
+        let mut said = HashSet::new();
+        self.troubles
+            .retain(|one| said.insert((one.path.clone(), one.code, one.detail.clone())));
         if !self.has_lock && self.troubles.is_empty() {
             if self.packages.is_empty() {
                 return None;

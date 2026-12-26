@@ -39,12 +39,16 @@ export const systemNames = (systems: string[]) => systems.map((name) => SYSTEMS[
 const HARMLESS = ['packages_lock_unused', 'packages_lock_beside', 'packages_lock_missing'];
 
 /** All groups added up, and whether something is missing in the sum. */
-export function addUp({ groups, others, cut }: PackagesView) {
+export function addUp({ groups, others, cut, left_out }: PackagesView) {
   const add = (count: (group: PackageGroup) => number) => groups.reduce((sum, group) => sum + count(group), 0);
   return {
     direct: add((group) => group.direct),
     brought: add((group) => group.brought),
-    partly: cut || others.length > 0 || groups.some((group) => group.troubles.some(({ code }) => !HARMLESS.includes(code))),
+    partly:
+      cut ||
+      left_out > 0 ||
+      others.length > 0 ||
+      groups.some((group) => group.troubles.some(({ code }) => !HARMLESS.includes(code))),
   };
 }
 

@@ -7,6 +7,8 @@ export interface PackagesView {
   bare: number;
   /** There are more lists than are read. */
   cut: boolean;
+  /** Places that are not in `groups`, because there are too many. */
+  left_out: number;
 }
 
 export type PackageKind = 'npm' | 'pnpm' | 'yarn' | 'cargo' | 'go' | 'dart';
@@ -43,7 +45,7 @@ export interface Package {
   licence: string | null;
   /** The project asks for it itself. */
   direct: boolean;
-  /** The lock file has it in other words, so this is only the most likely entry. */
+  /** The lock file does not have what the project asks for, so this is only the most likely entry. */
   probable: boolean;
   /** The project says which version is taken, whoever needs the package. */
   pinned: boolean;

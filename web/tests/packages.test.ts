@@ -36,6 +36,7 @@ const view = (groups: PackageGroup[], more: Partial<PackagesView> = {}): Package
   others: [],
   bare: 0,
   cut: false,
+  left_out: 0,
   ...more,
 });
 
@@ -53,6 +54,7 @@ describe('packages', () => {
       expect(addUp(view([group('a', [], { troubles: [used] })])).partly).toBe(false);
     }
     expect(addUp(view([web], { cut: true })).partly).toBe(true);
+    expect(addUp(view([web], { left_out: 1 })).partly).toBe(true);
     // Another language is no reason to say that there are no packages.
     expect(addUp(view([], { others: [{ name: 'Python', files: ['setup.py'], count: 1 }] })).partly).toBe(true);
   });

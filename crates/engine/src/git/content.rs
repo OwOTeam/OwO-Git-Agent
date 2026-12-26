@@ -3,7 +3,6 @@
 use std::path::PathBuf;
 
 use owo_git_domain::media::is_media;
-use tokio::io::AsyncReadExt;
 
 use super::Git;
 use super::run::pour;
@@ -73,27 +72,6 @@ impl Git {
             Ok(info) if info.is_file() => Ok(file),
             _ => Err(EngineError::new("file_missing", path)),
         }
-    }
-
-    /// A file of the working folder that Git may also ignore. `None` if there is
-    /// none. A link is refused, as it could lead out of the project.
-    pub async fn small_file(&self, path: &str, most: u64) -> Result<Option<Vec<u8>>> {
-        let file = self.inside(path)?;
-        self.real_folder(path).await?;
-        match tokio::fs::symlink_metadata(&file).await {
-            Ok(info) if info.is_file() => {}
-            Ok(_) => return Err(EngineError::new("bad_path", path)),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-            Err(error) => return Err(error.into()),
-        }
-        let mut bytes = Vec::new();
-        // It could grow meanwhile, so the size is counted and not asked for.
-        let mut reader = tokio::fs::File::open(&file).await?.take(most + 1);
-        reader.read_to_end(&mut bytes).await?;
-        if bytes.len() as u64 > most {
-            return Err(EngineError::new("too_large", path));
-        }
-        Ok(Some(bytes))
     }
 
     /// Finds a file and tells its size, before anything of it is read.

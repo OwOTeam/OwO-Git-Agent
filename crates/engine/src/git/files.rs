@@ -13,17 +13,13 @@ impl Git {
     /// Files that Git tracks or would track. The second value is true if there
     /// are more than `limit`.
     pub async fn files(&self, folder: &str, limit: usize) -> Result<(Vec<String>, bool)> {
-        self.files_where(folder, limit, |_| true).await
+        let output = self.file_names(folder).await?;
+        Ok(self.still_there(&output, limit, |_| true))
     }
 
-    /// Only the files that are wanted, by their path. The others do not count
-    /// for the limit, and nobody looks whether they are still there.
-    pub async fn files_where(
-        &self,
-        folder: &str,
-        limit: usize,
-        wanted: fn(&str) -> bool,
-    ) -> Result<(Vec<String>, bool)> {
+    /// What Git knows about, with a zero after each name. Some of it may have
+    /// been deleted.
+    pub async fn file_names(&self, folder: &str) -> Result<Vec<u8>> {
         let mut args = vec![
             "ls-files",
             "-z",
@@ -36,8 +32,19 @@ impl Git {
             self.inside(folder)?;
             args.extend(["--", folder]);
         }
-        let output = self.run(&args).await?;
-        let text = String::from_utf8_lossy(&output);
+        self.run(&args).await
+    }
+
+    /// Only the files that are wanted, by their path. The others do not count
+    /// for the limit, and nobody looks whether they are still there. This asks
+    /// the disk for every one, so many of them take a while.
+    pub fn still_there(
+        &self,
+        names: &[u8],
+        limit: usize,
+        wanted: impl Fn(&str) -> bool,
+    ) -> (Vec<String>, bool) {
+        let text = String::from_utf8_lossy(names);
         let mut names: Vec<String> = Vec::new();
         let all = text.split('\0').filter(|name| !name.is_empty());
         for name in all.filter(|name| wanted(name)) {
@@ -47,12 +54,12 @@ impl Git {
                 continue;
             }
             if names.len() == limit {
-                return Ok((names, true));
+                return (names, true);
             }
             names.push(name.to_owned());
         }
         names.sort_by_key(|name| name.to_lowercase());
-        Ok((names, false))
+        (names, false)
     }
 
     /// Which files are ignored and which are new. Everything else is tracked.

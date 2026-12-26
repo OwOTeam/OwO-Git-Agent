@@ -29,7 +29,7 @@ export function Group({ hits, name, searching }: Props) {
   return (
     <Card title={place} mark={<Tag>{manager}</Tag>}>
       {group.troubles.map((trouble) => (
-        <Note key={`${trouble.path} ${trouble.code}`}>
+        <Note key={`${trouble.path} ${trouble.code} ${trouble.detail}`}>
           <Trouble trouble={trouble} />
         </Note>
       ))}
