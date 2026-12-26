@@ -91,7 +91,7 @@ impl Workspace {
         let below = folder.clone();
         let mut found = tokio::task::spawn_blocking(move || scan_for_repositories(&below, DEPTH))
             .await
-            .map_err(|error| EngineError::new("io_failed", error.to_string()))?;
+            .map_err(|error| EngineError::broken("io_failed", &error))?;
         if found.is_empty() {
             let place = real(&folder);
             if let Ok(Around::Repository(root)) = around(&place, &place).await {

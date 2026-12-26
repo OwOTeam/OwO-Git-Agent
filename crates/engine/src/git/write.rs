@@ -17,7 +17,7 @@ impl Git {
         let work = move || replace(&file, &content, &hidden);
         tokio::task::spawn_blocking(work)
             .await
-            .map_err(|error| EngineError::new("unexpected", error.to_string()))?
+            .map_err(|error| EngineError::broken("unexpected", &error))?
             .map_err(|error| EngineError::new("file_not_written", error.to_string()))
     }
 }

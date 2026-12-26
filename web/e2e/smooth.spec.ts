@@ -72,10 +72,11 @@ for (const [who, still] of [
     await slowDown(page);
     const shut = await film(page, watched, () => button.click());
     const opened = await film(page, watched, () => button.click());
-    for (const { part, below } of [shut, opened]) {
+    for (const { part, below, moving } of [shut, opened]) {
       expect(firstOf(part, 'height')).not.toBe(lastOf(part, 'height'));
       expect(between(part, 'height')).toBe(0);
       expect(between(below, 'top')).toBe(0);
+      expect(moving.flat()).toEqual([]);
     }
     expect(await first.innerText()).toBe(words);
 
@@ -85,9 +86,34 @@ for (const [who, still] of [
     });
     expect(firstOf(staged.row, 'top')).not.toBe(lastOf(staged.row, 'top'));
     expect([between(staged.row, 'top'), between(staged.next, 'top')]).toEqual([0, 0]);
+    expect(staged.moving.flat()).toEqual([]);
 
-    await openView(page, 'History');
-    expect(await fading(page)).toBe(0);
+    // Not for a single picture either: a page that is not there for a moment blinks.
+    const menu = page.locator('.context-menu');
+    const question = page.getByRole('dialog');
+    const steps = {
+      'a menu': async () => {
+        await first.locator(row('c.txt')).click({ button: 'right' });
+        await expect(menu).toBeVisible();
+      },
+      'no menu': async () => {
+        await page.keyboard.press('Escape');
+        await expect(menu).toBeHidden();
+      },
+      'a question': async () => {
+        await page.getByRole('button', { name: 'Discard changes in c.txt' }).click();
+        await expect(question).toBeVisible();
+      },
+      'no question': async () => {
+        await question.getByRole('button', { name: 'Cancel' }).click();
+        await expect(question).toHaveCount(0);
+      },
+      'another page': async () => {
+        await openView(page, 'History');
+        await expect(page.getByRole('list', { name: 'Files in this commit' })).toBeVisible();
+      },
+    };
+    for (const [name, step] of Object.entries(steps)) expect((await film(page, {}, step)).moving.flat(), name).toEqual([]);
   });
 }
 
@@ -203,12 +229,16 @@ test('nothing glides when somebody types, uses the arrow keys, or does nothing a
   const find = page.getByRole('combobox', { name: 'Find cards' });
   await find.click();
   const card = await named(page.locator('[data-key^="card "]').filter({ hasText: 'Describe the interface' }), 'card');
-  const found = await film(page, { card }, async () => {
-    await find.pressSequentially('describe');
-    await expect(page.locator('.card-open').filter({ visible: true })).toHaveCount(1);
-  });
-  expect(firstOf(found.card, 'top')).not.toBe(lastOf(found.card, 'top'));
-  expect(between(found.card, 'top')).toBe(0);
+  // Each letter can take cards away, and the others jump to their new places every time.
+  const tops: number[] = [];
+  for (const letter of 'describe') {
+    const found = await film(page, { card }, () => page.keyboard.press(letter));
+    expect(between(found.card, 'top'), letter).toBe(0);
+    expect(found.moving.flat(), letter).toEqual([]);
+    tops.push(firstOf(found.card, 'top'), lastOf(found.card, 'top'));
+  }
+  await expect(page.locator('.card-open').filter({ visible: true })).toHaveCount(1);
+  expect(tops[0]).not.toBe(tops.at(-1));
 });
 
 test('a folded text opens in the same way, and what is long only fades', async ({ page, world, ui }) => {

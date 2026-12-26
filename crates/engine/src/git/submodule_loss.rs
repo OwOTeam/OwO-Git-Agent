@@ -104,7 +104,7 @@ impl Git {
 async fn inside(place: &Path) -> Result<Vec<String>> {
     let place = place.to_owned();
     let found = tokio::task::spawn_blocking(move || repositories_in(&place)).await;
-    found.map_err(|error| EngineError::new("io_failed", error.to_string()))
+    found.map_err(|error| EngineError::broken("io_failed", &error))
 }
 
 /// `None` if all of it can be downloaded again.

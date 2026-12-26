@@ -355,14 +355,24 @@ kbd { flex: none; padding: 0 6px; border: 1px solid var(--color-border); border-
 }
 
 /* Also set when the user turned motion off. The spinner keeps turning slowly:
-   it is the only sign that something is still going on. */
+   it is the only sign that something is still going on. However short it is,
+   the first picture of a movement would be drawn, and in that a page or a
+   window is not there yet. With a delay below zero, it is over from the start. */
 [data-motion='off'] *,
 [data-motion='off'] *::before,
 [data-motion='off'] *::after {
   scroll-behavior: auto !important;
   transition-duration: 0.01ms !important;
   animation-duration: 0.01ms !important;
+  animation-delay: -1ms !important;
   animation-iteration-count: 1 !important;
+}
+
+/* The same for what changes its look. Only the bars of a list wait before they go, which is no movement. */
+[data-motion='off'] :where(:not([data-quiet-bars])),
+[data-motion='off'] *::before,
+[data-motion='off'] *::after {
+  transition-delay: -1ms !important;
 }
 
 [data-motion='off'] .spin {

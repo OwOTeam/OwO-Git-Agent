@@ -94,7 +94,7 @@ impl Workspace {
         let mut views = Vec::new();
         for look in looks {
             let look = look.await;
-            let look = look.map_err(|error| EngineError::new("io_failed", error.to_string()))?;
+            let look = look.map_err(|error| EngineError::broken("io_failed", &error))?;
             views.push(look?.view);
         }
         Ok(views)

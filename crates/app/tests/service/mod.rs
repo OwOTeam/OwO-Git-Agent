@@ -1,13 +1,16 @@
 //! The program as the hook of an agent, and as the service it talks to.
 
-use std::io::Write;
-use std::net::TcpListener;
+use std::io::{ErrorKind, Read, Write};
+use std::net::{TcpListener, TcpStream};
 use std::path::Path;
 use std::process::{Child, Command, Output, Stdio};
 use std::time::{Duration, Instant};
 
 use reqwest::{Method, RequestBuilder};
 use serde_json::{Value, json};
+
+/// A hook calls within milliseconds. A busy computer needs longer to start it.
+const PATIENCE: Duration = Duration::from_secs(10);
 
 pub fn programs() -> [&'static str; 2] {
     // The second one is for Windows, and does the same without the first one.
@@ -37,6 +40,38 @@ pub fn hook(program: &str, home: &Path, args: [&str; 2], message: &str) -> Child
         .write_all(message.as_bytes())
         .unwrap();
     child
+}
+
+/// The hook that calls. If it decides by itself, this ends with words instead of never.
+pub fn caller(listener: &TcpListener) -> TcpStream {
+    listener.set_nonblocking(true).unwrap();
+    let start = Instant::now();
+    loop {
+        match listener.accept() {
+            Ok((caller, _)) => {
+                // On some systems it is like the listener.
+                caller.set_nonblocking(false).unwrap();
+                caller.set_read_timeout(Some(PATIENCE)).unwrap();
+                return caller;
+            }
+            Err(error) if error.kind() == ErrorKind::WouldBlock && start.elapsed() < PATIENCE => {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            Err(error) => panic!("the hook has called nobody: {error}"),
+        }
+    }
+}
+
+/// Everything it says, up to these letters.
+pub fn hear(caller: &mut TcpStream, end: &str) -> String {
+    let mut heard = String::new();
+    let mut part = [0; 4096];
+    while !heard.ends_with(end) {
+        let count = caller.read(&mut part).unwrap_or(0);
+        assert!(count > 0, "the hook has said only a part: {heard}");
+        heard.push_str(std::str::from_utf8(&part[..count]).unwrap());
+    }
+    heard
 }
 
 pub fn is_silent(output: &Output) -> bool {

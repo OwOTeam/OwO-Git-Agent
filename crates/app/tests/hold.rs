@@ -5,17 +5,17 @@
 
 mod service;
 
-use std::io::{Read, Write};
+use std::io::Write;
 use std::net::TcpListener;
 use std::path::Path;
-use std::process::Output;
+use std::process::{Child, Output};
 use std::time::Duration;
 
 use owo_git_engine::hold::Gate;
-use owo_git_engine::store::Home;
+use owo_git_engine::store::{Home, write_json};
 use reqwest::Method;
 use serde_json::{Value, json};
-use service::{Service, hook, is_silent, programs, wait_for};
+use service::{Service, caller, hear, hook, is_silent, programs, wait_for};
 
 const COMMIT: &str = "git add -A && git commit -m 'fix: x'";
 
@@ -28,7 +28,12 @@ fn message(folder: &Path, line: &str) -> String {
 }
 
 fn hooked(program: &str, home: &Path, agent: &str, message: &str) -> Output {
-    let child = hook(program, home, ["agent-hold", agent], message);
+    ended(hook(program, home, ["agent-hold", agent], message))
+}
+
+/// The hook itself would wait for the user for more than ten minutes.
+fn ended(mut child: Child) -> Output {
+    wait_for("the hook still waits", || child.try_wait().unwrap());
     child.wait_with_output().unwrap()
 }
 
@@ -46,8 +51,18 @@ fn told(output: &Output) -> (String, String) {
 fn held_home() -> tempfile::TempDir {
     let home = tempfile::tempdir().unwrap();
     let held = json!({ "projects": ["p"], "hooks": [] });
-    std::fs::write(home.path().join("held.json"), held.to_string()).unwrap();
+    // As the program writes it. What the hook cannot read is as if nobody wanted to be asked.
+    write_json(&home.path().join("held.json"), &held).unwrap();
     home
+}
+
+/// Without this, a test in which nobody is asked could be right for another reason.
+fn assert_that_a_commit_is_asked_about(home: &Path, listener: &TcpListener) {
+    let text = message(Path::new("/p"), COMMIT);
+    let waiting = hook(programs()[0], home, ["agent-hold", "claude"], &text);
+    // It is gone at once, so the line runs.
+    drop(caller(listener));
+    assert!(is_silent(&ended(waiting)));
 }
 
 #[test]
@@ -76,6 +91,7 @@ fn most_lines_are_not_even_sent() {
     }
     assert!(listener.accept().is_err(), "somebody was asked");
     assert!(!home.path().join("missed-commands.jsonl").exists());
+    assert_that_a_commit_is_asked_about(home.path(), &listener);
 
     // Nobody wants to be asked in any project.
     std::fs::remove_file(home.path().join("held.json")).unwrap();
@@ -98,19 +114,15 @@ fn answered(program: &str, agent: &str, line: &str, answer: &str) -> (Output, St
     let gate = Gate::open(&Home::isolated_in(home.path()), port).unwrap();
     let answer = answer.replace("PROOF", &gate.answer);
     let service = std::thread::spawn(move || {
-        let (mut connection, _) = listener.accept().unwrap();
-        let mut heard = String::new();
-        let mut part = [0; 4096];
-        while !heard.ends_with("\"posix\"}") {
-            let count = connection.read(&mut part).unwrap();
-            assert!(count > 0, "{heard}");
-            heard.push_str(std::str::from_utf8(&part[..count]).unwrap());
-        }
+        let mut connection = caller(&listener);
+        let heard = hear(&mut connection, "\"posix\"}");
         connection.write_all(answer.as_bytes()).unwrap();
         heard
     });
     let output = hooked(program, home.path(), agent, &message(Path::new("/p"), line));
-    let heard = service.join().unwrap();
+    let Ok(heard) = service.join() else {
+        panic!("{program}, {agent}, {line}: not asked, and said {output:?}");
+    };
     assert!(heard.contains(&format!("Authorization: Bearer {}\r\n", gate.key)));
     // The other key is only for the way back.
     assert!(!heard.contains(&gate.answer));
@@ -177,8 +189,9 @@ fn a_task_of_this_program_is_not_asked_twice() {
     let mut input = child.stdin.take().unwrap();
     input.write_all(text.as_bytes()).unwrap();
     drop(input);
-    assert!(is_silent(&child.wait_with_output().unwrap()));
+    assert!(is_silent(&ended(child)));
     assert!(listener.accept().is_err());
+    assert_that_a_commit_is_asked_about(home.path(), &listener);
 }
 
 /// The only question, as soon as it can be answered.
@@ -231,20 +244,23 @@ async fn waits_for_the_user_and_says_what_was_missed() {
         let answer = json!({ "decision": decision, "round": request["round"], "reason": "" });
         let answered = service.ask(&token, Method::POST, &path, &answer).await;
         assert_eq!(answered.0, 204);
-        assert_eq!(told(&waiting.wait_with_output().unwrap()).0, expected);
+        assert_eq!(told(&ended(waiting)).0, expected);
     }
     // The agent was stopped, so nobody waits for an answer any more.
     let mut waiting = run();
     question(&service).await;
     waiting.kill().unwrap();
     waiting.wait().unwrap();
+    let mut left = Value::Null;
     for _ in 0..600 {
         let all = service.read(&token, "/agents/requests");
-        if all.await.1["requests"] == json!([]) {
+        left = all.await.1["requests"].clone();
+        if left == json!([]) {
             break;
         }
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
+    assert_eq!(left, json!([]), "nobody waits for this answer any more");
 
     // Neither key opens the door of the other.
     let line = json!({
@@ -266,8 +282,8 @@ async fn waits_for_the_user_and_says_what_was_missed() {
     question(&service).await;
     service.quit().await;
     assert!(Gate::find(&home).is_none());
-    assert!(is_silent(&waiting.wait_with_output().unwrap()));
-    assert!(is_silent(&run().wait_with_output().unwrap()));
+    assert!(is_silent(&ended(waiting)));
+    assert!(is_silent(&ended(run())));
     // It is about no project that is held.
     let elsewhere = tempfile::tempdir().unwrap();
     let text = message(elsewhere.path(), COMMIT);

@@ -126,7 +126,7 @@ impl Git {
         let output = self.run(&args).await?;
         // A long history takes a moment, and other requests go on meanwhile.
         let counted = tokio::task::spawn_blocking(move || gather(&output)).await;
-        counted.map_err(|error| EngineError::new("io_failed", error.to_string()))
+        counted.map_err(|error| EngineError::broken("io_failed", &error))
     }
 
     /// When somebody with this address made their commits, on all branches, in

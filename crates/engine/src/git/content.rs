@@ -150,7 +150,7 @@ impl Git {
 async fn beside<T: Send + 'static>(work: impl FnOnce() -> Result<T> + Send + 'static) -> Result<T> {
     tokio::task::spawn_blocking(work)
         .await
-        .map_err(|error| EngineError::new("archive_unreadable", error.to_string()))?
+        .map_err(|error| EngineError::broken("archive_unreadable", &error))?
 }
 
 fn check_size(bytes: u64) -> Result<()> {

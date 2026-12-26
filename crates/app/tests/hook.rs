@@ -5,7 +5,7 @@
 
 mod service;
 
-use std::io::{Read, Write};
+use std::io::Write;
 use std::net::TcpListener;
 use std::path::Path;
 use std::process::Output;
@@ -15,7 +15,7 @@ use owo_git_engine::follow::Ear;
 use owo_git_engine::store::Home;
 use reqwest::Method;
 use serde_json::{Value, json};
-use service::{Service, hook, is_silent, programs};
+use service::{Service, caller, hear, hook, is_silent, programs};
 
 const SECRET: &str = "hunter2";
 /// The hook itself gives up after 0.2 seconds. The rest is for a busy computer.
@@ -45,13 +45,8 @@ fn only_the_kind_of_a_step_leaves_the_program() {
             .unwrap()
             .key;
         let service = std::thread::spawn(move || {
-            let (mut connection, _) = listener.accept().unwrap();
-            let mut heard = String::new();
-            let mut part = [0; 4096];
-            while !heard.ends_with("}}}") {
-                let count = connection.read(&mut part).unwrap();
-                heard.push_str(std::str::from_utf8(&part[..count]).unwrap());
-            }
+            let mut connection = caller(&listener);
+            let heard = hear(&mut connection, "}}}");
             connection
                 .write_all(b"HTTP/1.1 204 No Content\r\n\r\n")
                 .unwrap();

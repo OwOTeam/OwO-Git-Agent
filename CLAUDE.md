@@ -102,7 +102,7 @@ Git 和服务：
 - 程序自己的 Git 命令不碰子模块：`Git::command` 关掉了 `submodule.recurse`，只有获取除外。要动子模块就走 `workspace/submodules`，它先问用户。
 - 子模块可以是列表里的一个项目。它的 AI 许可是自己的，不要用主项目的；它的 `.git` 是文件，要读里面的东西用 `own_storage`，不要直接拼 `.git/…`。从项目里删掉子模块或工作目录之前，先用 `listed_in` 查里面有没有列表里的项目（设计文档 5.68）。
 - 往项目里写文件先过 `inside` 和 `real_folder`：前者挡住 `..`，后者挡住符号链接。
-- 日志里不要写提交说明、代码、提示词和完整的命令参数。GitHub 令牌、GPG 密钥和口令也不行。
+- 日志里不要写提交说明、代码、提示词和完整的命令参数。GitHub 令牌、GPG 密钥和口令也不行。崩溃时的话也不行，里面可能带着正在读的内容：`JoinError` 只经过 `EngineError::broken`，不要对它用 `to_string`。
 - 测试不能碰到使用者的真实配置：浏览器测试用临时的 `GIT_CONFIG_GLOBAL` 和 `GNUPGHOME`，`gh`、GitHub 和 skills.sh 用替身（`e2e/outside.ts`、`e2e/hub.ts`）。推送到 github.com 的测试用 `hosted()`，它让一个本地脚本代替 SSH；不要让测试连真的 GitHub。用到替身的测试必须取 `outside`，否则它不启动。
 - 只跑某个浏览器测试时写完整文件名，例如 `e2e/hub.spec.ts`：`hub` 会匹配到文件夹名里的 `github`。
 - Claude Code 和 Codex 的对话记录没有公开格式，只读，只取需要的字段，读不懂就跳过（`talks/`）。唯一会删除它们的是 `talks/removal.rs`：只删看板垃圾桶里、用户看过清单并确认的（ADR-0034），一个对话的几个文件一起删或都不删（`removal/aside.rs`，没删完的下次读取时改回原名），不要加别的入口。判断一句话是不是用户说的，只用 `talks/words.rs`。用量从同样的记录里数（`talks/used.rs`），只留数字、时间、模型和文件夹，不进账本；算法变了就把 `workspace/talk_usage/shelf.rs` 的 `RULE` 加一（ADR-0065）。日志里不写对话内容。测试的对话放在 `<数据文件夹>/agents/`，不会读到真实的。

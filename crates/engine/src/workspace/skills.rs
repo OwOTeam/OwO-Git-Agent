@@ -110,5 +110,5 @@ pub(super) async fn waiting<T: Send + 'static>(
 ) -> Result<T> {
     tokio::task::spawn_blocking(action)
         .await
-        .map_err(|error| EngineError::new("io_failed", error.to_string()))?
+        .map_err(|error| EngineError::broken("io_failed", &error))?
 }

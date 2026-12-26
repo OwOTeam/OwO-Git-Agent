@@ -5,7 +5,7 @@ import type { Page } from '@playwright/test';
 import { agentsOf } from './atWork';
 import { check, colourOf, settled } from './checks';
 import { widths } from './phones';
-import { call, expect, open, test, type Repo, type World } from './world';
+import { call, expect, open, openView, test, type Repo, type World } from './world';
 import { desks } from './workshop';
 
 const AGENTS = join(import.meta.dirname, '../../crates/engine/tests/agents');
@@ -81,7 +81,23 @@ async function services(page: Page) {
   await page.getByRole('tab', { name: 'AI services' }).click();
 }
 
-test('says what waiting means before anybody has to wait', async ({ page, world }) => {
+/**
+ * The settings ask how much is left of each plan, and both stand-ins have used
+ * up most of their week. The messages about that have their one place, above
+ * every window, and stay until somebody closes them.
+ */
+const warnings = (page: Page) => page.locator('.toast, .notice').filter({ hasText: /1[25]\s?%/ });
+
+async function closeWarnings(page: Page) {
+  await expect(warnings(page)).toHaveCount(2);
+  // The place of the upper one is kept as long as there is one below it.
+  for (const left of [1, 0]) {
+    await warnings(page).last().getByRole('button').last().click();
+    await expect(warnings(page)).toHaveCount(left);
+  }
+}
+
+test('says what waiting means before anybody has to wait', async ({ page, world, ui }) => {
   await open(page, world, [shop(world)]);
   await services(page);
   const list = page.getByRole('list', { name: 'Ask me before agents outside use Git' });
@@ -92,6 +108,11 @@ test('says what waiting means before anybody has to wait', async ({ page, world 
   const asked = page.getByRole('dialog', { name: 'Let Claude Code ask you first' });
   await expect(asked).toContainText(settingsOf(world));
   await expect(asked.getByRole('region', { name: 'What is added' })).toContainText('agent-hold claude');
+  await expect(warnings(page)).toHaveCount(2);
+  await settled(page);
+  if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/${ui}-hold-warnings.png` });
+  // If the path of the program is short, they lie on the button, so it has to be possible to close them in the window.
+  await closeWarnings(page);
   await asked.getByRole('button', { name: 'Write it and connect' }).click();
   await expect(asked).toBeHidden();
   await expect(claude).toContainText('Asks you first');
@@ -205,7 +226,9 @@ test('the desks have the switch as well', async ({ page, world }) => {
   await expect(page.getByText('No agent is connected yet, so nobody asks you.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Connect one in the settings' })).toBeVisible();
   await call(page, 'PUT', '/agents/claude/hold', { on: true });
+  // A project begins with its changes again.
   await page.reload();
+  await openView(page, 'Board');
   await expect(page.getByText('No answer counts as “no”.')).toBeVisible();
   await knob.click();
   await expect(knob).not.toBeChecked();
@@ -213,9 +236,9 @@ test('the desks have the switch as well', async ({ page, world }) => {
 });
 
 const WORDS = {
-  en: { settings: 'Settings', section: 'AI services', connect: 'Connect Codex for questions…', write: 'Write it and connect', title: 'Ask me before agents outside use Git', add: 'Add a project', on: 'Asks you first', knob: 'Ask before Git', missed: 'Git ran without asking you' },
-  'zh-CN': { settings: '设置', section: 'AI 服务', connect: '接上 Codex 的提问…', write: '写入并接上', title: '外部的智能体用 Git 之前先问我', add: '添加项目', on: '会先问你', knob: '用 Git 之前先问我', missed: '没问你就运行了的 Git' },
-  de: { settings: 'Einstellungen', section: 'KI-Dienste', connect: 'Codex für Rückfragen verbinden …', write: 'Schreiben und verbinden', title: 'Mich fragen, bevor Agenten außerhalb Git nutzen', add: 'Projekt hinzufügen', on: 'Fragt dich zuerst', knob: 'Vor Git fragen', missed: 'Git lief, ohne dich zu fragen' },
+  en: { projects: 'Show projects', settings: 'Settings', section: 'AI services', connect: 'Connect Codex for questions…', write: 'Write it and connect', title: 'Ask me before agents outside use Git', add: 'Add a project', on: 'Asks you first', knob: 'Ask before Git', missed: 'Git ran without asking you' },
+  'zh-CN': { projects: '显示项目列表', settings: '设置', section: 'AI 服务', connect: '接上 Codex 的提问…', write: '写入并接上', title: '外部的智能体用 Git 之前先问我', add: '添加项目', on: '会先问你', knob: '用 Git 之前先问我', missed: '没问你就运行了的 Git' },
+  de: { projects: 'Projekte anzeigen', settings: 'Einstellungen', section: 'KI-Dienste', connect: 'Codex für Rückfragen verbinden …', write: 'Schreiben und verbinden', title: 'Mich fragen, bevor Agenten außerhalb Git nutzen', add: 'Projekt hinzufügen', on: 'Fragt dich zuerst', knob: 'Vor Git fragen', missed: 'Git lief, ohne dich zu fragen' },
 };
 
 for (const [language, theme] of [
@@ -255,8 +278,11 @@ for (const [language, theme] of [
     again.stop();
     await expect(dialog).toHaveCount(0, { timeout: 10_000 });
 
+    // The list of projects has made room when the window was narrow, and only comes back when it is asked for.
+    if (ui === 'glass') await page.getByRole('button', { name: words.projects }).click();
     await page.getByRole('button', { name: words.settings, exact: true }).first().click();
     await page.getByRole('tab', { name: words.section }).click();
+    await closeWarnings(page);
     await page.getByRole('button', { name: words.connect }).click();
     await shots('entries');
     await page.getByRole('button', { name: words.write }).click();

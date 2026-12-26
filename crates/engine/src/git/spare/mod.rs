@@ -218,8 +218,7 @@ impl Git {
             (lost, same)
         };
         let found = tokio::task::spawn_blocking(look).await;
-        let (mut lost, same) =
-            found.map_err(|error| EngineError::new("io_failed", error.to_string()))?;
+        let (mut lost, same) = found.map_err(|error| EngineError::broken("io_failed", &error))?;
         let paths: Vec<String> = same.iter().map(|one| one.path.clone()).collect();
         let now = Git::new(self.home()).content_ids(&paths).await?;
         let other = same

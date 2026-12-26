@@ -192,7 +192,7 @@ impl Workspace {
         let workspace = Arc::clone(self);
         let told = move || workspace.told(agents, folders, (first, last), &zone);
         let told = tokio::task::spawn_blocking(told).await;
-        told.map_err(|error| EngineError::new("io_failed", error.to_string()))
+        told.map_err(|error| EngineError::broken("io_failed", &error))
     }
 
     pub(super) fn forget_refused_talks(&self) {

@@ -145,7 +145,7 @@ impl Source {
         let zipped = archive.name.ends_with(".zip");
         tokio::task::spawn_blocking(move || unpack::unpack(&from, &to, zipped))
             .await
-            .map_err(|error| EngineError::new("update_incomplete", error.to_string()))??;
+            .map_err(|error| EngineError::broken("update_incomplete", &error))??;
         std::fs::remove_file(&place)?;
         Ok(folder.join(&archive.package))
     }

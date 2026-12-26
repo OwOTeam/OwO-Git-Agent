@@ -66,6 +66,7 @@
 
 - Board → Conversations now says how the last turn of each conversation came out: done, waits for your answer, stopped with steps left, stopped by you, or failed. It used to say “Open, not working” for all of them. No mark in the title is needed, and what the record does not say is called “not clear”, never guessed. Orange means it is your turn now; what is closed or was quiet for a day is no longer orange. The desks say the same, so a conversation with `[WIP]` in its title that has come to rest counts as stopped there, not as done.
 - After a click, things no longer jump: parts are pushed open and shut, rows slide to their new places, and new pages fade in. Typing, arrow keys, shortcuts and what refreshes by itself are as quick as before. With motion switched off, everything is in its place at once.
+- After a click, things no longer jump: parts are pushed open and shut, rows slide to their new places, and new pages fade in. Typing, arrow keys, shortcuts and what refreshes by itself are as quick as before. With motion switched off, everything is in its place at once, and pages, windows and menus no longer blink when they open.
 - A conversation that Claude Code went on with in another file is one card now, reads from the first word to the last, and is deleted as a whole or not at all. What you did to its older cards is kept.
 - An old conversation only goes to the trash if every answer in it can be read in a newer one. Otherwise it stays and leads to the one that branched off. Before you delete one for good, you see which other conversation would lose its beginning. A line above the board tells you once when something new is in the trash.
 - You can move any conversation to the trash and put it back with its card just as it was. The trash keeps those apart from what the program sorted out. Only “Delete for good” deletes files.
@@ -96,6 +97,7 @@
 - 用键盘按下“获取”“提交”这类按钮，做完以后焦点还在原处，不用从页面开头重新按 Tab。忙的时候再按、或者再按 Enter，也不会重复提交。
 - 按住 Enter 或空格不放只算按一次，不会顺带同意刚弹出来的询问。
 - 几个询问接连出现时（AI 要用工具、把代码交给云端），焦点不再留在上一个的“同意”上。
+- 关掉动效以后，换页、打开弹窗和菜单不再先空白一下。
 - 开关一个 skill 时，只改智能体设置文件里的那一处，不再把整个文件重新排版，Windows 的换行也照旧。关掉再打开，文件和原来一字不差；只有原来就空着的一组，或者原来没有这个文件时，样子可能不同，内容一样。让 Codex 多等一会儿的设置也这样写。
 
 ### 新增

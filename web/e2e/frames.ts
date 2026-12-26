@@ -10,12 +10,15 @@ export interface Shot {
   opacity: number;
 }
 
-/** Everything that was watched, by name. In a picture in which something was not there, it is null. */
-export type Film<Name extends string> = Record<Name, (Shot | null)[]> & { at: number[] };
+/**
+ * Everything that was watched, by name. In a picture in which something was not
+ * there, it is null. `moving` is how much of the whole page was on its way.
+ */
+export type Film<Name extends string> = Record<Name, (Shot | null)[]> & { at: number[]; moving: string[][] };
 
 interface Camera {
   on: boolean;
-  frames: { at: number; shots: Record<string, Shot | null> }[];
+  frames: { at: number; moving: string[]; shots: Record<string, Shot | null> }[];
 }
 
 /**
@@ -34,10 +37,17 @@ export async function film<Name extends string>(page: Page, parts: Record<Name, 
       const { top, bottom, height } = element.getBoundingClientRect();
       return { top, bottom, height, opacity: Number(getComputedStyle(element).opacity) };
     };
+    // The signs for "busy" turn for ever, and a lamp has the beat of the page.
+    const moving = () =>
+      document.getAnimations().flatMap(({ effect }) => {
+        if (!(effect instanceof KeyframeEffect) || effect.getComputedTiming().iterations === Infinity) return [];
+        if (!effect.target || effect.target.closest('.lamp-dots')) return [];
+        return [`${effect.target.tagName}.${effect.target.getAttribute('class')}${effect.pseudoElement ?? ''}`];
+      });
     const take = () => {
       if (!camera.on) return;
       const shots = Object.fromEntries(Object.entries<string>(parts).map(([name, selector]) => [name, shoot(selector)]));
-      camera.frames.push({ at: performance.now(), shots });
+      camera.frames.push({ at: performance.now(), moving: moving(), shots });
       requestAnimationFrame(take);
     };
     take();
@@ -51,7 +61,7 @@ export async function film<Name extends string>(page: Page, parts: Record<Name, 
   });
   const names = Object.keys(parts) as Name[];
   const all = Object.fromEntries(names.map((name) => [name, frames.map(({ shots }) => shots[name] ?? null)]));
-  return { ...all, at: frames.map(({ at }) => at) } as Film<Name>;
+  return { ...all, at: frames.map(({ at }) => at), moving: frames.map(({ moving }) => moving) } as Film<Name>;
 }
 
 /** So that a locator can be watched: the page gives it a name of its own. */

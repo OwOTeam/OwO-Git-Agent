@@ -86,9 +86,11 @@ async function shop(page: Page, world: World) {
 test('a project says what it has used, in its four kinds', async ({ page, world, ui }) => {
   const { id, file } = await shop(page, world);
   await openCard(page);
-  await expect(card(page).locator('.tokens__total')).toContainText('At least 37K');
+  // 35,000 in the two conversations, 115 in the task that is gone, and 2000 for the question.
+  await expect(card(page).locator('.tokens__total')).toContainText('At least 37.1K');
+  await expect(card(page).getByTitle('37,115', { exact: true })).toBeVisible();
   // The kinds add up to the total, and the cheapest is named as such.
-  for (const [kind, sum] of [['Newly read', '4K'], ['Written to the cache', '1.5K'], ['Output', '4.5K'], ['Read from the cache', '27K']]) {
+  for (const [kind, sum] of [['Newly read', '4K'], ['Written to the cache', '1.5K'], ['Output', '4.5K'], ['Read from the cache', '27.1K']]) {
     const part = card(page).locator('.tokens__kinds > div').filter({ hasText: kind! });
     await expect(part.locator('dd strong'), kind).toHaveText(sum!);
   }
@@ -123,12 +125,13 @@ test('a project says what it has used, in its four kinds', async ({ page, world,
   const before = await call(page, 'GET', `/projects/${id}/tokens?offset=0`);
   expect(mistakes('ProjectTokens', before)).toEqual([]);
   expect(before.total.requests).toBe(5);
+  expect(before.total.tokens).toEqual({ input: 4010, cache_write: 1500, output: 4505, cached: 27_100 });
   // Claude Code deletes its records after a while. What was counted stays.
   rmSync(file);
   await page.waitForTimeout(1100);
   await page.reload();
   await openCard(page);
-  await expect(card(page).locator('.tokens__total')).toContainText('At least 37K');
+  await expect(card(page).locator('.tokens__total')).toContainText('At least 37.1K');
   await page.getByText('By month, model, agent and conversation').click();
   await division.getByRole('button', { name: 'Top conversations' }).click();
   await expect(rows(page).first()).toContainText('Not in the list of conversations');

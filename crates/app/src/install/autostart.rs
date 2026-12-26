@@ -48,7 +48,7 @@ fn place() -> Result<PathBuf> {
 async fn aside<T: Send + 'static>(work: impl FnOnce() -> Result<T> + Send + 'static) -> Result<T> {
     spawn_blocking(work)
         .await
-        .map_err(|error| EngineError::new("io_failed", error.to_string()))?
+        .map_err(|error| EngineError::broken("io_failed", &error))?
 }
 
 /// For systems on which a file is enough: it is there or not.
