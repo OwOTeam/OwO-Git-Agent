@@ -18,12 +18,9 @@ fn scan(board: &mut Board, talks: &[Talk], app: &[&str]) {
     }
     let archived = board.archived(archive);
     let spared = Spared {
-        put_back: board.more.put_back.clone(),
-        changed: board.talks_of_changed_cards(),
         active_since: NOW.to_owned(),
         archived: archived.clone(),
-        binned: board.beyond.binned.clone(),
-        ..Spared::default()
+        ..board.spared()
     };
     let (kept, trash) = sort_out(talks.to_vec(), &spared);
     let findings = find(&kept, &Context::default());
@@ -88,7 +85,7 @@ fn a_card_comes_back_from_the_trash_as_it_was() {
     );
     board.arrange(Rule::Mine, Some(mine));
 
-    board.put_talks_back(&["b".to_owned()], true);
+    board.put_talks_back(&["b".to_owned()], true, NOW);
     scan(&mut board, &talks(), &[]);
     assert_eq!(trash(&board), []);
     assert_eq!(board.shown(), before);
@@ -102,7 +99,7 @@ fn one_without_a_change_by_the_user_comes_back_too() {
     board.bin(&talks()[0], MOVED);
     scan(&mut board, &talks(), &[]);
     assert_eq!(titles(&board).len(), 2);
-    board.put_talks_back(&["a".to_owned()], true);
+    board.put_talks_back(&["a".to_owned()], true, NOW);
     scan(&mut board, &talks(), &[]);
     assert_eq!(board.shown(), before);
 }
@@ -174,4 +171,85 @@ fn deleted_for_good_its_card_goes_too() {
     assert_eq!((trash(&board), titles(&board).len()), (Vec::new(), 1));
     scan(&mut board, &talks(), &[]);
     assert_eq!(trash(&board), [("c".to_owned(), Cause::Moved)]);
+}
+
+#[test]
+fn an_undo_leaves_nothing_behind() {
+    let mut board = Board::default();
+    scan(&mut board, &talks(), &[]);
+    board.bin(&talks()[1], MOVED);
+    scan(&mut board, &talks(), &[]);
+    board.put_talks_back(&["b".to_owned()], true, NOW);
+    assert!(board.more.put_back.is_empty() && board.beyond.back.is_empty());
+    // It goes on in another file, and is still one conversation.
+    let mut later = talks();
+    later.push(talk("b2", "Import", "u10 m11 u30 m31"));
+    scan(&mut board, &later, &[]);
+    assert_eq!(titles(&board).len(), 3);
+
+    // What the rules had put there, and the user back, stays that way.
+    let mut silent = talks();
+    silent.push(talk("silent", "Silent", "u40"));
+    scan(&mut board, &silent, &[]);
+    let ids = ["silent".to_owned()];
+    board.put_talks_back(&ids, true, NOW);
+    scan(&mut board, &silent, &[]);
+    board.bin(&silent[3], NOW);
+    scan(&mut board, &silent, &[]);
+    assert_eq!(trash(&board), [("silent".to_owned(), Cause::Moved)]);
+    board.put_talks_back(&ids, true, NOW);
+    scan(&mut board, &silent, &[]);
+    assert_eq!((trash(&board), titles(&board).len()), (Vec::new(), 4));
+}
+
+/// As a model writes it, for several conversations and a line of a plan.
+fn written_by_a_model(board: &mut Board, talks: &[&str]) {
+    let source = |talk: &&str| Source {
+        agent: Agent::Claude,
+        talk: (*talk).to_owned(),
+        title: String::new(),
+        at: String::new(),
+        quote: String::new(),
+    };
+    let mut card = Card::manual("model".to_owned(), "In short", "", Stage::Doing, NOW);
+    card.origin = Origin::Model;
+    card.sources = talks.iter().map(source).collect();
+    let mut plan = Card::manual("plan".to_owned(), "Plan", "", Stage::Planned, NOW);
+    for card in &mut board.cards {
+        card.merged_into = Some("model".to_owned());
+    }
+    plan.merged_into = Some("model".to_owned());
+    board.cards.extend([card, plan]);
+}
+
+#[test]
+fn the_card_of_a_model_goes_with_the_last_of_its_conversations() {
+    let mut board = Board::default();
+    let two = talks()[..2].to_vec();
+    scan(&mut board, &two, &[]);
+    written_by_a_model(&mut board, &["a", "b"]);
+    assert_eq!(titles(&board), ["In short"]);
+    board.bin(&two[0], MOVED);
+    scan(&mut board, &two, &[]);
+    assert_eq!(titles(&board), ["In short"]);
+    // What it stood for besides them is on the board again.
+    board.bin(&two[1], MOVED);
+    scan(&mut board, &two, &[]);
+    assert_eq!(titles(&board), ["Plan"]);
+
+    // One is deleted for good, and the other one comes back.
+    board.forget_deleted(&["a".to_owned()], &[]);
+    scan(&mut board, &two[1..], &[]);
+    assert_eq!(titles(&board), ["Plan"]);
+    board.put_talks_back(&["b".to_owned()], true, NOW);
+    scan(&mut board, &two[1..], &[]);
+    assert_eq!(titles(&board), ["In short"]);
+    // And goes, too.
+    board.bin(&two[1], MOVED);
+    scan(&mut board, &two[1..], &[]);
+    assert_eq!(titles(&board), ["Plan"]);
+    board.forget_deleted(&["b".to_owned()], &[]);
+    scan(&mut board, &[], &[]);
+    assert_eq!(titles(&board), ["Plan"]);
+    assert!(board.cards.len() == 1 && board.beyond.deleted.is_empty());
 }

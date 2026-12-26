@@ -6,6 +6,8 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
+use super::replaced::replaced;
+use super::trash::Cause;
 use super::{Agent, Ask, Talk};
 use crate::work::goes_on::{Family, Kind, Step, Trail};
 
@@ -31,6 +33,19 @@ pub struct Kin {
     pub forked_at: Option<String>,
     /// The latest of those that began with a copy of this one.
     pub fork: Option<Fork>,
+    /// Which of its files begin with a copy of another conversation.
+    pub copied: Vec<Copied>,
+    /// A newer conversation has all of it, and the user wants to see both.
+    pub part_of: Option<String>,
+}
+
+/// The beginning of a file that belongs to another conversation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Copied {
+    pub file: String,
+    /// When the last thing in it happened.
+    pub until: String,
+    pub of: String,
 }
 
 /// A conversation that parted from another one.
@@ -38,9 +53,8 @@ pub struct Kin {
 pub struct Fork {
     pub talk: String,
     pub at: String,
-    /// It took the place of the other one: nobody went on with that, and
-    /// nothing in the project comes from its own part.
-    pub instead: bool,
+    /// Why the other one is not needed any more, if that is so.
+    pub instead: Option<Cause>,
 }
 
 impl Talk {
@@ -205,7 +219,28 @@ pub fn whole(talks: Vec<Talk>) -> Vec<Talk> {
     for ((one, other), last) in common {
         part(&mut whole, one, other, &last);
     }
+    note_copies(&mut whole, &family, &ids);
     whole.into_values().collect()
+}
+
+/// Notes until when files only repeat another conversation, and which.
+fn note_copies(whole: &mut BTreeMap<usize, Talk>, family: &Family, ids: &[String]) {
+    let mut copies: BTreeMap<usize, (&str, usize)> = BTreeMap::new();
+    for pair in family.parted() {
+        let known = copies.entry(pair.copy).or_default();
+        if known.0 < &pair.last[..] {
+            *known = (&pair.last, pair.source);
+        }
+    }
+    for (copy, (until, source)) in copies {
+        if let Some(talk) = whole.get_mut(&family.newest[copy]) {
+            talk.kin.copied.push(Copied {
+                file: ids[copy].clone(),
+                until: until.to_owned(),
+                of: ids[family.newest[source]].clone(),
+            });
+        }
+    }
 }
 
 /// Notes that two conversations have the same beginning, up to `last`.
@@ -221,7 +256,7 @@ fn part(whole: &mut BTreeMap<usize, Talk>, one: usize, other: usize, last: &str)
     let (older, newer) = if is_older { (a, b) } else { (b, a) };
     let Some(at) = rank(newer).1 else { return };
     let fork = Fork {
-        instead: is_replaced(older, last, &at),
+        instead: replaced(older, newer),
         talk: newer.id.clone(),
         at: at.clone(),
     };
@@ -231,7 +266,7 @@ fn part(whole: &mut BTreeMap<usize, Talk>, one: usize, other: usize, last: &str)
         *known = known.take().max(Some(at));
     }
     if let Some(older) = whole.get_mut(&older) {
-        let value = |fork: &Fork| (fork.instead, fork.at.clone());
+        let value = |fork: &Fork| (fork.instead.is_some(), fork.at.clone());
         let known = &mut older.kin.fork;
         if known
             .as_ref()
@@ -240,15 +275,6 @@ fn part(whole: &mut BTreeMap<usize, Talk>, one: usize, other: usize, last: &str)
             *known = Some(fork);
         }
     }
-}
-
-/// Whether nothing would be missed without the older one: it was over before
-/// the newer one said something of its own, and it only talked. If a time is
-/// missing, nobody can say that.
-fn is_replaced(older: &Talk, last: &str, parted: &str) -> bool {
-    let mut trail = older.course.trail.iter();
-    let is_clear = trail.all(|mark| !mark.at.is_empty() && *mark.until < *parted);
-    is_clear && !own_part(older, last).any(|mark| mark.changes)
 }
 
 fn own_part<'a>(talk: &'a Talk, last: &str) -> impl Iterator<Item = &'a Mark> {

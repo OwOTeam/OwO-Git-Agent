@@ -1,25 +1,39 @@
 //! The trash of the board: conversations that came to nothing. The rules are
 //! in `domain/board/trash.rs`, and ADR-0034 says when a file may be deleted.
 
+use std::collections::BTreeSet;
 use std::ops::Deref;
 
-use owo_git_domain::board::trash::{Piece, Spared, Trashed, sort_out};
-use owo_git_domain::board::{Board, Talk};
+use owo_git_domain::board::replaced::losing_their_beginning;
+use owo_git_domain::board::trash::{Piece, Spared, Trashed, all_of, sort_out};
+use owo_git_domain::board::{Board, Source, Talk};
 use owo_git_domain::time::rfc3339;
 use serde::{Deserialize, Serialize};
 
-use super::{BoardView, Sorted, now, now_seconds};
+use super::{Asked, BoardView, Sorted, now, now_seconds};
 use crate::error::{EngineError, Result};
 use crate::talks::{Refusal, Removal, STILL_GOING};
 use crate::workspace::Workspace;
 use crate::workspace::trees::Look;
 
-/// A conversation the user wants to delete, with the size they were shown.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+/// A conversation the user wants to delete, with what they were shown.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SeenTalk {
     pub talk: String,
     pub bytes: u64,
+    /// The conversations that lose their beginning.
+    #[serde(default)]
+    pub beginning_of: Vec<String>,
+}
+
+impl SeenTalk {
+    fn is(&self, removal: &Removal) -> bool {
+        let mut losing = removal.beginning_of.iter();
+        self.talk == removal.talk
+            && self.bytes == removal.bytes
+            && losing.all(|one| self.beginning_of.contains(&one.talk))
+    }
 }
 
 /// A conversation in the trash, as it is shown.
@@ -29,12 +43,15 @@ pub struct TrashedView {
     pub item: Trashed,
     /// Its files, the oldest first.
     pub files: Vec<Piece>,
+    /// The user deleted the one that took its place.
+    pub alone: bool,
 }
 
 impl From<Trashed> for TrashedView {
     fn from(item: Trashed) -> Self {
         TrashedView {
             files: item.files.clone(),
+            alone: item.alone,
             item,
         }
     }
@@ -82,37 +99,41 @@ impl Workspace {
         board: &mut Board,
     ) -> Result<Sorted> {
         let talks = self.talks(id, look, &mut board.above).await?;
-        self.sort_out(id, talks, board).await
+        let mut sorted = self.sort_out(id, talks, board, Asked::ByUser).await?;
+        self.measure(&mut sorted.trash);
+        Ok(sorted)
     }
 
+    /// The same for conversations that were read already, without their sizes.
     pub(in crate::workspace) async fn sort_out(
         &self,
         id: &str,
         talks: Vec<Talk>,
         board: &Board,
+        asked: Asked,
     ) -> Result<Sorted> {
-        let archived = self.archived(board).await?;
+        let archived = self.archived(board, asked).await?;
         let spared = Spared {
             talks: self.task_conversations(id)?.into_iter().collect(),
-            put_back: board.more.put_back.clone(),
-            unanswered: board.talks_of_kept_cards(),
-            changed: board.talks_of_changed_cards(),
             active_since: rfc3339(now_seconds() - STILL_GOING as i64),
             archived: archived.clone(),
-            binned: board.beyond.binned.clone(),
+            ..board.spared()
         };
-        let (talks, mut trash) = sort_out(talks, &spared);
-        for item in &mut trash {
-            for file in &mut item.files {
-                file.bytes = self.boards.library.bytes(item.agent, &file.talk);
-            }
-            item.bytes = item.files.iter().map(|file| file.bytes).sum();
-        }
+        let (talks, trash) = sort_out(talks, &spared);
         Ok(Sorted {
             talks,
             trash,
             archived,
         })
+    }
+
+    fn measure(&self, trash: &mut [Trashed]) {
+        for item in trash {
+            for file in &mut item.files {
+                file.bytes = self.boards.library.bytes(item.agent, &file.talk);
+            }
+            item.bytes = item.files.iter().map(|file| file.bytes).sum();
+        }
     }
 
     /// Puts conversations into the trash. No file changes, and their cards wait
@@ -122,6 +143,7 @@ impl Workspace {
         let sorted = self.sorted_talks(id, Look::Whole, &mut board).await?;
         // Another window can have put it there already.
         let is_there = |id: &String| board.beyond.binned.iter().any(|one| one.is(id));
+        let is_there = |id: &String| is_there(id) || sorted.has_thrown(id);
         let is_new = |id: &String| sorted.talks.iter().any(|talk| talk.is(id)) || !is_there(id);
         let talks: Vec<String> = talks.iter().filter(|id| is_new(id)).cloned().collect();
         let wanted = sorted.find(&talks)?;
@@ -156,8 +178,8 @@ impl Workspace {
         })
     }
 
-    /// Takes conversations out of the trash, for good. Without `back`, the
-    /// rules decide about them again.
+    /// Takes conversations out of the trash. The rules never put them there
+    /// again, unless `back` is false: then these decide.
     pub async fn put_talks_back(
         &self,
         id: &str,
@@ -165,7 +187,7 @@ impl Workspace {
         back: bool,
     ) -> Result<BoardView> {
         self.change_board(id, |board| {
-            board.put_talks_back(talks, back);
+            board.put_talks_back(talks, back, &now());
             Ok(())
         })?;
         self.scan_board(id, None, None).await
@@ -173,47 +195,78 @@ impl Workspace {
 
     /// What deleting these conversations would do.
     pub async fn plan_removal(&self, id: &str, talks: &[String]) -> Result<Vec<Removal>> {
-        // The trash as it is now, not as it was shown.
+        Ok(self.removal_of(id, talks).await?.0)
+    }
+
+    /// The same, with the trash as it is now, and not as it was shown.
+    async fn removal_of(&self, id: &str, talks: &[String]) -> Result<(Vec<Removal>, Vec<Trashed>)> {
         let mut board = self.load_board(id)?;
-        let trash = self.sorted_talks(id, Look::Whole, &mut board).await?.trash;
-        let trash = trash.into_iter().filter(|item| talks.contains(&item.talk));
-        let files = |item: Trashed| item.files.into_iter().map(|file| file.talk).collect();
-        let known = trash.map(|item| (item.agent, files(item))).collect();
+        let all = self.talks(id, Look::Whole, &mut board.above).await?;
+        let sorted = self.sort_out(id, all.clone(), &board, Asked::ByUser);
+        let trash = sorted.await?.trash;
+        let wanted = trash.iter().filter(|item| talks.contains(&item.talk));
+        let files = |item: &Trashed| item.files.iter().map(|file| file.talk.clone()).collect();
+        let known = wanted.map(|item| (item.agent, files(item))).collect();
         let (places, others) = self.all_places_of(id, &board.above).await?;
         let library = &self.boards.library;
         let mut plan = library.plan_removal(known, &places, &others).await?;
+        name_the_losing(&mut plan, &all_of(all));
         for talk in talks {
             if !plan.iter().any(|removal| removal.talk == *talk) {
                 plan.push(Removal::refused(talk, Refusal::Wanted));
             }
         }
-        Ok(plan)
+        Ok((plan, trash))
     }
 
     /// Deletes conversations that are in the trash and look as they did when
     /// the user agreed.
     pub async fn remove_talks(&self, id: &str, seen: &[SeenTalk]) -> Result<RemovedTalks> {
         let names: Vec<String> = seen.iter().map(|item| item.talk.clone()).collect();
-        let mut talks = self.plan_removal(id, &names).await?;
+        let (mut talks, trash) = self.removal_of(id, &names).await?;
         for removal in &mut talks {
             if removal.refused.is_some() {
                 continue;
             }
-            let is_same =
-                |item: &SeenTalk| item.talk == removal.talk && item.bytes == removal.bytes;
-            if seen.iter().any(is_same) {
+            if seen.iter().any(|item| item.is(removal)) {
                 self.boards.library.remove(removal).await?;
             } else {
                 removal.refused = Some(Refusal::Changed);
             }
         }
-        let gone = talks.iter().filter(|one| one.refused.is_none());
-        let gone: Vec<String> = gone.map(|one| one.talk.clone()).collect();
+        let gone = talks.iter().filter(|one| one.is_gone());
+        let gone: Vec<String> = gone.flat_map(|one| one.ids().to_vec()).collect();
         self.change_board(id, |board| {
-            board.forget_binned(&gone);
+            board.forget_deleted(&gone, &trash);
             Ok(())
         })?;
         let board = self.scan_board(id, None, None).await?;
         Ok(RemovedTalks { board, talks })
+    }
+}
+
+/// Notes which conversations began with a copy of one that goes, and have not
+/// all of its beginning.
+fn name_the_losing(plan: &mut [Removal], all: &[Talk]) {
+    let goes = plan.iter().filter(|removal| removal.refused.is_none());
+    let going: BTreeSet<&String> = goes.flat_map(Removal::ids).collect();
+    let is_going = |talk: &&Talk| talk.files().any(|id| going.contains(id));
+    let (going, staying): (Vec<&Talk>, Vec<&Talk>) = all.iter().partition(is_going);
+    for removal in plan.iter_mut().filter(|one| one.refused.is_none()) {
+        let own = going.iter();
+        let own = own.filter(|talk| removal.ids().iter().any(|id| talk.is(id)));
+        let mut found: Vec<Source> = Vec::new();
+        for talk in own.flat_map(|talk| losing_their_beginning(talk, &staying)) {
+            if !found.iter().any(|one| one.talk == talk.id) {
+                found.push(Source {
+                    agent: talk.agent,
+                    talk: talk.id.clone(),
+                    title: talk.name(),
+                    at: talk.updated_at.clone(),
+                    quote: String::new(),
+                });
+            }
+        }
+        removal.beginning_of = found;
     }
 }

@@ -11,6 +11,7 @@ use super::archived::Archived;
 use super::binned::Binned;
 use super::find::{QUOTE_CHARS, TITLE_CHARS};
 use super::kin::{Mark, once, whole};
+use super::replaced::{NewerCopy, has_all, newer_copies};
 use super::{Agent, Board, Origin, Talk, shorten, title};
 
 /// How a conversation went, besides the words.
@@ -45,9 +46,10 @@ pub enum Cause {
     Unanswered,
     /// A newer conversation has all its answers.
     Copy,
-    /// The user changed a message and sent it again, which began a new one.
-    /// Nothing in the project comes from the old one after that. Version 1.0.0
-    /// does not know this word, so its files say `Copy`, see [`super::beyond`].
+    /// The user said the last message again in other words before anybody
+    /// answered it, which began a new one with all the answers of this one.
+    /// Version 1.0.0 does not know this word, so its files say `Copy`, see
+    /// [`super::beyond`].
     Resent,
     /// The user put it there, see [`super::binned`].
     Moved,
@@ -79,6 +81,10 @@ pub struct Trashed {
     /// The files, the oldest first. All of them go, or none.
     #[serde(skip)]
     pub files: Vec<Piece>,
+    /// The user deleted the one that took its place, so this is the last one
+    /// with these words.
+    #[serde(skip)]
+    pub alone: bool,
 }
 
 /// What must not end up in the trash.
@@ -86,8 +92,9 @@ pub struct Trashed {
 pub struct Spared {
     /// Conversations that this program works with.
     pub talks: BTreeSet<String>,
-    /// Conversations the user put back.
-    pub put_back: BTreeSet<String>,
+    /// Conversations the user put back, and when. Version 1.0.0 did not note
+    /// that.
+    pub put_back: BTreeMap<String, Option<String>>,
     /// These stay without an answer, too: the user did something to their card.
     pub unanswered: BTreeSet<String>,
     /// The cards that the user did something to stand for these. They stay,
@@ -100,14 +107,52 @@ pub struct Spared {
     /// These the user put into the trash, and they stay there until somebody
     /// goes on with them.
     pub binned: Vec<Binned>,
+    /// These stay in the trash as well, see [`Alone`].
+    pub alone: BTreeMap<String, Alone>,
+}
+
+/// About an old copy, noted when the user deleted the newer one. Nothing takes
+/// its place any more, and it does not come back on its own for that.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Alone {
+    /// Why it was in the trash.
+    pub cause: Cause,
+    /// When something happened in it last. Later, somebody goes on with it.
+    pub at: String,
+}
+
+/// Why a conversation leaves the board.
+struct Why {
+    cause: Cause,
+    newer: Option<String>,
+    alone: bool,
+}
+
+impl From<Cause> for Why {
+    fn from(cause: Cause) -> Self {
+        Why {
+            cause,
+            newer: None,
+            alone: false,
+        }
+    }
 }
 
 impl Spared {
     fn holds(&self, talk: &Talk) -> bool {
-        let is_wanted = |id: &String| self.talks.contains(id) || self.put_back.contains(id);
+        let is_wanted = |id: &String| self.talks.contains(id) || self.put_back.contains_key(id);
         talk.files().any(is_wanted)
             || talk.updated_at > self.active_since
             || self.archived.holds(talk)
+    }
+
+    /// Whether the user put it beside a newer copy of all of it. If the first of
+    /// these came later, somebody went on with it, and both are one.
+    fn is_apart(&self, talk: &Talk, copy: &NewerCopy) -> bool {
+        self.put_back.get(&talk.id).is_some_and(|back| {
+            let times = back.as_ref().zip(copy.first.as_ref());
+            times.is_none_or(|(back, first)| first <= back)
+        })
     }
 
     /// `on` is when somebody went on with a copy of all of it.
@@ -125,55 +170,59 @@ impl Spared {
 /// The conversations that are worth reading, and those that are not. Each one
 /// is there once, with all its files.
 pub fn sort_out(talks: Vec<Talk>, spared: &Spared) -> (Vec<Talk>, Vec<Trashed>) {
-    let ((apart, files), mut trash) = split_copies(once(talks), spared);
+    let ((apart, files), mut thrown) = split_copies(once(talks), spared);
     let mut kept = Vec::new();
     for talk in whole(files).into_iter().chain(apart) {
-        match cause(&talk, spared) {
-            Some((cause, newer)) => trash.push(Trashed::new(talk, cause, newer)),
+        match why(&talk, spared) {
+            Some(why) => thrown.push((talk, why)),
             // A command alone says nothing about the project.
             None if talk.requests.is_empty() => {}
             None => kept.push(talk),
         }
     }
-    lead_to_the_last(&mut trash);
+    lead_to_the_last(&mut thrown, &kept);
+    let trash = thrown.into_iter();
+    let trash = trash.map(|(talk, why)| Trashed::new(talk, why));
+    let mut trash: Vec<Trashed> = trash.collect();
     trash.sort_by(|a, b| b.at.cmp(&a.at));
     (kept, trash)
 }
 
 /// Those that are completely in a newer one: some the user put back, and the
 /// others in the trash. In between are the files that are not.
-type Split = ((Vec<Talk>, Vec<Talk>), Vec<Trashed>);
+type Split = ((Vec<Talk>, Vec<Talk>), Vec<(Talk, Why)>);
 
 fn split_copies(talks: Vec<Talk>, spared: &Spared) -> Split {
-    let copies = newer_copies(&talks).into_iter().zip(&talks);
-    let copies = copies.map(|(newer, talk)| {
-        let newer = newer?;
-        Some((newer.id.clone(), talk.own_part(&newer.course.trail)))
-    });
-    let copies: Vec<Option<(String, Option<String>)>> = copies.collect();
-    let (mut apart, mut files, mut trash) = (Vec::new(), Vec::new(), Vec::new());
+    let copies = newer_copies(&talks);
+    let (mut apart, mut files, mut thrown) = (Vec::new(), Vec::new(), Vec::new());
     for (mut talk, copy) in talks.into_iter().zip(copies) {
-        let Some((newer, on)) = copy else {
+        let Some(copy) = copy else {
             files.push(talk);
             continue;
         };
-        if spared.put_back.contains(&talk.id) || spared.is_binned(&talk, on.as_deref()) {
+        let is_changed = copy.cause == Cause::Resent && spared.changed.contains(&talk.id);
+        if spared.is_apart(&talk, &copy) || spared.is_binned(&talk, copy.on.as_deref()) {
             // The user decided about this one, although the newer one says the same.
             talk.kin.forked_at = Some(talk.updated_at.clone());
+            talk.kin.part_of = Some(copy.talk);
             apart.push(talk);
-        } else if spared.holds(&talk) {
+        } else if spared.holds(&talk) || is_changed {
             files.push(talk);
         } else {
-            trash.push(Trashed::new(talk, Cause::Copy, Some(newer)));
+            let why = Why {
+                newer: Some(copy.talk),
+                ..Why::from(copy.cause)
+            };
+            thrown.push((talk, why));
         }
     }
-    ((apart, files), trash)
+    ((apart, files), thrown)
 }
 
 /// Every conversation, whatever became of it. A complete copy of an older one
 /// is there for itself, as in the trash.
 pub fn all_of(talks: Vec<Talk>) -> Vec<Talk> {
-    let ids = talks.iter().map(|talk| talk.id.clone()).collect();
+    let ids = talks.iter().map(|talk| (talk.id.clone(), None)).collect();
     let spared = Spared {
         put_back: ids,
         ..Spared::default()
@@ -183,7 +232,7 @@ pub fn all_of(talks: Vec<Talk>) -> Vec<Talk> {
 }
 
 impl Trashed {
-    fn new(talk: Talk, cause: Cause, newer: Option<String>) -> Self {
+    fn new(talk: Talk, why: Why) -> Self {
         let piece = |talk: &String| Piece {
             talk: talk.clone(),
             bytes: 0,
@@ -192,8 +241,9 @@ impl Trashed {
             agent: talk.agent,
             title: shorten(&talk.title, TITLE_CHARS),
             opening: shorten(talk.opening(), QUOTE_CHARS),
-            cause,
-            newer,
+            cause: why.cause,
+            newer: why.newer,
+            alone: why.alone,
             files: talk.files().map(piece).collect(),
             at: talk.updated_at,
             bytes: 0,
@@ -203,32 +253,57 @@ impl Trashed {
 }
 
 /// Who changed a message three times wants to see the last one, and not another
-/// one in the trash.
-fn lead_to_the_last(trash: &mut [Trashed]) {
-    let resent = trash.iter().filter(|item| item.cause == Cause::Resent);
-    let next = resent.filter_map(|item| Some((item.talk.clone(), item.newer.clone()?)));
-    let next: BTreeMap<String, String> = next.collect();
-    for item in trash.iter_mut() {
-        for _ in 0..next.len() {
-            let Some(last) = item.newer.as_ref().and_then(|newer| next.get(newer)) else {
+/// one in the trash. A copy keeps the name of the one it is a copy of. Whatever
+/// is named goes by the newest of its files.
+fn lead_to_the_last(thrown: &mut [(Talk, Why)], kept: &[Talk]) {
+    let all = || kept.iter().chain(thrown.iter().map(|(talk, _)| talk));
+    let find = |id: &str| all().find(|talk| talk.is(id));
+    let resent = |talk: &Talk| {
+        let mut resent = thrown.iter().filter(|(_, why)| why.cause == Cause::Resent);
+        let (_, why) = resent.find(|(one, _)| one.id == talk.id)?;
+        find(why.newer.as_ref()?)
+    };
+    let last = thrown.iter().map(|(talk, why)| {
+        let mut newer = find(why.newer.as_ref()?)?;
+        for _ in 0..thrown.len() {
+            let is_resent = why.cause == Cause::Resent;
+            let next = is_resent.then(|| resent(newer)).flatten();
+            let Some(next) = next.filter(|next| has_all(next, talk)) else {
                 break;
             };
-            item.newer = Some(last.clone());
+            newer = next;
         }
+        Some(newer.id.clone())
+    });
+    let last: Vec<Option<String>> = last.collect();
+    for ((_, why), last) in thrown.iter_mut().zip(last) {
+        why.newer = last.or(why.newer.take());
     }
 }
 
-fn cause(talk: &Talk, spared: &Spared) -> Option<(Cause, Option<String>)> {
+/// Why the rules put it into the trash, if they do.
+fn why(talk: &Talk, spared: &Spared) -> Option<Why> {
     if spared.is_binned(talk, None) {
-        return Some((Cause::Moved, None));
+        return Some(Cause::Moved.into());
     }
     if spared.holds(talk) {
         return None;
     }
     let touched = |known: &BTreeSet<String>| talk.files().any(|id| known.contains(id));
-    let instead = talk.kin.fork.as_ref().filter(|fork| fork.instead);
-    if let Some(fork) = instead.filter(|_| !touched(&spared.changed)) {
-        return Some((Cause::Resent, Some(fork.talk.clone())));
+    let fork = talk.kin.fork.as_ref();
+    let instead = fork.and_then(|fork| Some((fork.instead?, &fork.talk)));
+    if let Some((cause, newer)) = instead.filter(|_| !touched(&spared.changed)) {
+        return Some(Why {
+            newer: Some(newer.clone()),
+            ..Why::from(cause)
+        });
+    }
+    let alone = spared.alone.get(&talk.id);
+    if let Some(known) = alone.filter(|known| talk.updated_at <= known.at) {
+        return Some(Why {
+            alone: true,
+            ..Why::from(known.cause)
+        });
     }
     // Whoever writes a mark into the title still needs it.
     let marked = title::read(&talk.title).state.is_some();
@@ -240,37 +315,7 @@ fn cause(talk: &Talk, spared: &Spared) -> Option<(Cause, Option<String>)> {
     } else {
         Cause::Unanswered
     };
-    Some((talk.course.trouble.unwrap_or(without_words), None))
-}
-
-/// For every conversation the newest one that has all its answers, if there is
-/// one. The words of the user do not count: the copy exists because they were
-/// changed.
-fn newer_copies(talks: &[Talk]) -> Vec<Option<&Talk>> {
-    let mut holders: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
-    for (index, talk) in talks.iter().enumerate() {
-        for answer in &talk.course.answers {
-            holders.entry(answer).or_default().push(index);
-        }
-    }
-    // Of two that are the same, one has to stay.
-    let age = |talk: &Talk| {
-        let answers = talk.course.answers.len();
-        (talk.updated_at.clone(), answers, talk.id.clone())
-    };
-    let newer = |(index, talk): (usize, &Talk)| {
-        let first = talk.course.answers.first()?;
-        let others = holders[first.as_str()]
-            .iter()
-            .filter(|other| **other != index);
-        let others = others.map(|other| &talks[*other]);
-        others
-            .filter(|other| other.agent == talk.agent && other.id != talk.id)
-            .filter(|other| age(other) > age(talk))
-            .filter(|other| talk.course.answers.is_subset(&other.course.answers))
-            .max_by_key(|other| age(other))
-    };
-    talks.iter().enumerate().map(newer).collect()
+    Some(talk.course.trouble.unwrap_or(without_words).into())
 }
 
 impl Board {
@@ -291,16 +336,31 @@ impl Board {
             .collect()
     }
 
+    /// What the user said about conversations. The rest is up to the caller.
+    pub fn spared(&self) -> Spared {
+        let back = self.more.put_back.iter();
+        let since = |id: &String| self.beyond.back.get(id).cloned();
+        Spared {
+            put_back: back.map(|id| (id.clone(), since(id))).collect(),
+            unanswered: self.talks_of_kept_cards(),
+            changed: self.talks_of_changed_cards(),
+            binned: self.beyond.binned.clone(),
+            alone: self.beyond.alone.clone(),
+            ..Spared::default()
+        }
+    }
+
     /// The user wants to see these on the board, whatever the rules say. With
-    /// `false`, the rules decide again.
-    pub fn put_talks_back(&mut self, talks: &[String], back: bool) {
+    /// `false`, the rules decide again. What only the user had put into the
+    /// trash is as before, so nothing is noted about it.
+    pub fn put_talks_back(&mut self, talks: &[String], back: bool, now: &str) {
         for talk in talks {
-            let is_known = self.more.trash.iter().any(|item| item.talk == *talk);
-            let is_known = (back && self.unbin(talk)) || is_known;
             if !back {
                 self.more.put_back.remove(talk);
-            } else if is_known {
+                self.beyond.back.remove(talk);
+            } else if !self.unbin(talk) && self.more.trash.iter().any(|item| item.talk == *talk) {
                 self.more.put_back.insert(talk.clone());
+                self.beyond.back.insert(talk.clone(), now.to_owned());
             }
         }
     }

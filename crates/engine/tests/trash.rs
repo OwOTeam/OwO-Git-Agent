@@ -85,6 +85,7 @@ impl Fixture {
         let seen = plan.iter().map(|removal| SeenTalk {
             talk: removal.talk.clone(),
             bytes: removal.bytes,
+            ..SeenTalk::default()
         });
         let seen: Vec<SeenTalk> = seen.collect();
         let done = self.workspace.remove_talks(&self.id, &seen);
@@ -162,7 +163,8 @@ async fn conversations_that_came_to_nothing_leave_the_board() {
         [
             ("command", Cause::Command),
             ("limit", Cause::Limit),
-            ("old", Cause::Copy),
+            // It has a question that is not in the new one.
+            ("old", Cause::Resent),
             ("stopped", Cause::Interrupted),
         ]
     );

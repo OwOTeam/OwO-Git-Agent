@@ -8,12 +8,12 @@ mod version_1_0_0;
 
 use std::path::Path;
 
-use common::talks::{Fixture, answer, fixture, touch, turn, user};
+use common::talks::{Fixture, answer, fixture, losing, touch, turn, user};
 use owo_git_domain::board::Stage;
 use owo_git_domain::board::lookup::Shown;
 use owo_git_domain::board::trash::Cause;
 use owo_git_domain::board::{Agent, Origin};
-use owo_git_engine::talks::{Refusal, Removal};
+use owo_git_engine::talks::Refusal;
 use owo_git_engine::workspace::{BoardView, SeenTalk};
 use serde_json::{Value, json};
 use version_1_0_0 as old;
@@ -26,11 +26,6 @@ fn summary(at: i64) -> Vec<Value> {
 }
 
 impl Fixture {
-    async fn scan(&self) -> BoardView {
-        let board = self.workspace.scan_board(&self.id, None, None);
-        board.await.unwrap()
-    }
-
     /// What is said in a conversation, and where another file begins.
     async fn words(&self, talk: &str) -> Vec<(String, bool)> {
         let page = self
@@ -38,23 +33,6 @@ impl Fixture {
             .read_talk(&self.id, Agent::Claude, talk, None, 100);
         let said = page.await.unwrap().messages.into_iter();
         said.map(|said| (said.text, said.new_file)).collect()
-    }
-
-    async fn plan(&self, talk: &str) -> Vec<Removal> {
-        let talks = [talk.to_owned()];
-        let plan = self.workspace.plan_removal(&self.id, &talks);
-        plan.await.unwrap()
-    }
-
-    /// Agrees to what `plan` said.
-    async fn delete(&self, plan: &[Removal]) -> Vec<Removal> {
-        let seen = plan.iter().map(|removal| SeenTalk {
-            talk: removal.talk.clone(),
-            bytes: removal.bytes,
-        });
-        let seen: Vec<SeenTalk> = seen.collect();
-        let done = self.workspace.remove_talks(&self.id, &seen);
-        done.await.unwrap().talks
     }
 }
 
@@ -210,10 +188,10 @@ async fn what_the_user_did_to_the_cards_of_an_old_board_ends_up_on_one() {
 }
 
 #[tokio::test]
-async fn an_old_one_that_was_only_talk_makes_way_for_the_new_one() {
+async fn a_question_that_nobody_answered_makes_way_for_its_new_words() {
     let it = fixture().await;
     let start = turn(400, "Import the customers");
-    let before = [start.clone(), turn(390, "From a table?")];
+    let before = [start.clone(), vec![user(390, json!("From a table?"))]];
     let file = it.resting("before", "Import", &before);
     let after = [start.clone(), turn(300, "From a web page")];
     it.resting("after", "Import", &after);
@@ -259,10 +237,14 @@ async fn an_old_one_that_was_only_talk_makes_way_for_the_new_one() {
 }
 
 #[tokio::test]
-async fn an_old_one_that_was_used_later_or_changed_a_file_stays() {
+async fn an_old_one_with_an_answer_of_its_own_stays() {
     let it = fixture().await;
+    // Only words, and it was over in time, but nobody can read them elsewhere.
+    let start = turn(410, "Pay the suppliers");
+    it.resting("asked", "Pay", &[start.clone(), turn(405, "By card?")]);
+    it.resting("instead", "Pay later", &[start, turn(310, "In May")]);
     let start = turn(400, "Import the customers");
-    // Only words, but both were used at the same time, under the same name.
+    // Both were used at the same time, under the same name.
     let late = [
         start.clone(),
         turn(390, "From a table"),
@@ -270,7 +252,7 @@ async fn an_old_one_that_was_used_later_or_changed_a_file_stays() {
     ];
     it.resting("late", "Import", &late);
     it.resting("other", "Import", &[start, turn(300, "From a web page")]);
-    // It was over in time, but it changed something.
+    // It changed something.
     let start = turn(380, "Export the invoices");
     let mut edited = turn(370, "As a table");
     let input = json!({ "file_path": it.file("a.rs") });
@@ -284,6 +266,8 @@ async fn an_old_one_that_was_used_later_or_changed_a_file_stays() {
         ("Export again", "again"),
         ("Import", "late"),
         ("Import", "other"),
+        ("Pay", "asked"),
+        ("Pay later", "instead"),
     ];
     assert_eq!(cards(&board), expected);
     assert_eq!((trash(&board), board.trash_news.bytes), (vec![], 0));
@@ -295,6 +279,7 @@ async fn an_old_one_that_was_used_later_or_changed_a_file_stays() {
     let to = |talk: &str, title: &str| Some((talk.to_owned(), title.to_owned()));
     assert_eq!(fork("late"), to("other", "Import"));
     assert_eq!(fork("wrote"), to("again", "Export again"));
+    assert_eq!(fork("asked"), to("instead", "Pay later"));
     assert_eq!((fork("other"), fork("again")), (None, None));
     // And both cards are still there after the next look.
     assert_eq!(cards(&it.scan().await), expected);
@@ -311,11 +296,18 @@ async fn all_files_of_a_conversation_are_deleted_or_none() {
     ];
     let one = it.resting("part-one", "Import", &turns[..2]);
     let two = it.resting("part-two", "Import", &turns[1..]);
+    // Said again in other words, in a file with only the last messages. All
+    // that came before is nowhere else, so nothing goes on its own.
     let after = [turns[2].clone(), turn(300, "From a web page")];
-    let new = it.resting("sent-again", "Import", &after);
+    let new = it.resting("sent-again", "Import, again", &after);
     let board = it.scan().await;
-    let resent = [("part-two", Cause::Resent, Some("sent-again"))];
-    assert_eq!(trash(&board), resent);
+    assert_eq!(trash(&board), []);
+    let both = [("Import", "part-two"), ("Import, again", "sent-again")];
+    assert_eq!(cards(&board), both);
+    let fork = card(&board, "part-two").fork.as_ref();
+    assert_eq!(fork.map(|fork| &fork.talk[..]), Some("sent-again"));
+    let board = it.bin(&["part-two"]).await.unwrap();
+    assert_eq!(trash(&board), [("part-two", Cause::Moved, None)]);
     let size = |file: &Path| std::fs::metadata(file).unwrap().len();
     let files = board.trash[0].files.iter();
     let files: Vec<_> = files.map(|file| (&file.talk[..], file.bytes)).collect();
@@ -325,6 +317,16 @@ async fn all_files_of_a_conversation_are_deleted_or_none() {
     // Because of one of them, both stay: it is open, or was written just now.
     let plan = it.plan("part-two").await;
     assert_eq!((plan[0].pieces, plan[0].refused), (2, None));
+    // The user hears of it before, or nothing is deleted.
+    assert_eq!(losing(&plan[0]), ["sent-again"]);
+    assert_eq!(plan[0].beginning_of[0].title, "Import, again");
+    let seen = [SeenTalk {
+        talk: "part-two".to_owned(),
+        bytes: plan[0].bytes,
+        ..SeenTalk::default()
+    }];
+    let done = it.workspace.remove_talks(&it.id, &seen).await.unwrap();
+    assert_eq!(done.talks[0].refused, Some(Refusal::Changed));
     it.open("part-one", "idle");
     let refused = it.plan("part-two").await;
     assert_eq!(refused[0].refused, Some(Refusal::Running));
@@ -343,5 +345,7 @@ async fn all_files_of_a_conversation_are_deleted_or_none() {
     assert!(!one.exists() && !two.exists() && new.exists());
     let left = std::fs::read_dir(new.parent().unwrap()).unwrap();
     assert_eq!(left.count(), 1);
-    assert_eq!(trash(&it.scan().await), []);
+    let board = it.scan().await;
+    assert_eq!(trash(&board), []);
+    assert_eq!(cards(&board), both[1..]);
 }

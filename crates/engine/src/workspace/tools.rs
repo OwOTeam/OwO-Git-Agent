@@ -175,10 +175,7 @@ impl Workspace {
             }
             "board" => {
                 let cards = self.board(&repo.id)?.cards.into_iter();
-                let open = cards.filter(|shown| {
-                    let hidden = shown.card.merged_into.is_some();
-                    !hidden && shown.card.stage.is_open()
-                });
+                let open = cards.filter(|shown| shown.card.stage.is_open());
                 let cards = open.map(|shown| {
                     let (card, importance) = (shown.card, shown.weight);
                     json!({ "title": card.title, "note": card.note, "stage": card.stage,

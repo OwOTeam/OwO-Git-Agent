@@ -3,6 +3,7 @@
 //! never goes to the trash, and its card stays where it is. See ADR-0069.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
@@ -58,7 +59,7 @@ pub struct ArchivedTalk {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Archived {
-    app: AppArchive,
+    app: Arc<AppArchive>,
     own: BTreeMap<String, bool>,
 }
 
@@ -118,9 +119,9 @@ fn newest_first(talk: &Talk) -> Vec<&String> {
 
 impl Board {
     /// What the desktop app says, together with what the user said here.
-    pub fn archived(&self, app: AppArchive) -> Archived {
+    pub fn archived(&self, app: impl Into<Arc<AppArchive>>) -> Archived {
         Archived {
-            app,
+            app: app.into(),
             own: self.beyond.archive.clone(),
         }
     }

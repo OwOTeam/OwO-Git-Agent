@@ -13,10 +13,8 @@ const NOW: &str = "2026-12-26";
 fn scan(board: &mut Board, talks: &[Talk]) {
     board.more.numbering.is_new = false;
     let spared = Spared {
-        put_back: board.more.put_back.clone(),
-        changed: board.talks_of_changed_cards(),
         active_since: NOW.to_owned(),
-        ..Spared::default()
+        ..board.spared()
     };
     let (kept, trash) = sort_out(talks.to_vec(), &spared);
     let findings = find(&kept, &Context::default());

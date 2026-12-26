@@ -7,7 +7,6 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::labels::same;
 use super::numbering::Moved;
-use super::trash::Cause;
 use super::{Board, Card, Finding, Origin, Talk};
 
 impl Card {
@@ -96,7 +95,7 @@ impl Board {
         let newest = |id: &str| {
             let is_copy = |talk: &str| {
                 let mut copies = self.more.trash.iter();
-                copies.find(|item| item.talk == talk && item.cause == Cause::Copy)
+                copies.find(|item| item.talk == talk)
             };
             // A copy says nothing that is not in the newer one, too.
             let id = is_copy(id)

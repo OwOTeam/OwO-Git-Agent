@@ -1,6 +1,8 @@
 //! One conversation can have several records, see [`super::goes_on`]. Helpers are
 //! copied with it. Here such records become one again, before anything is worked
-//! out from them.
+//! out from them. Which ones belong together is known from the board
+//! ([`crate::board::kin`]), so that nobody has to find it out twice, and both
+//! always say the same.
 //!
 //! If both files got answers after they parted, they are two conversations.
 //! Then what they share stays with the one it was copied from.
@@ -8,41 +10,82 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use super::goes_on::{Family, Kind, Step, Trail};
 use super::links::{How, Parent};
 use super::record::{Log, Record, Words};
 use super::{Act, End, What};
-use crate::board::Agent;
+use crate::board::kin::Copied;
+use crate::board::{Agent, Talk};
+
+/// Which files belong together, by their ids.
+#[derive(Debug, Clone, Default)]
+pub struct Files {
+    /// The conversation of each file, which is called by the newest of them.
+    newest: BTreeMap<String, String>,
+    copied: BTreeMap<String, Copied>,
+}
+
+impl Files {
+    pub fn of(talks: &[Talk]) -> Self {
+        let own = |talk: &Talk| {
+            let id = talk.id.clone();
+            let files: Vec<String> = talk.files().cloned().collect();
+            files.into_iter().map(move |file| (file, id.clone()))
+        };
+        let mut newest: BTreeMap<String, String> = talks.iter().flat_map(own).collect();
+        // The board shows both, but what was done in both was done once.
+        let parts = talks.iter().filter_map(|talk| {
+            let whole = newest.get(talk.kin.part_of.as_ref()?)?;
+            Some((talk.id.clone(), whole.clone()))
+        });
+        let parts: Vec<(String, String)> = parts.collect();
+        newest.extend(parts);
+        let copied = talks
+            .iter()
+            .flat_map(|talk| talk.kin.copied.iter().cloned());
+        Files {
+            newest,
+            copied: copied.map(|copy| (copy.file.clone(), copy)).collect(),
+        }
+    }
+
+    /// The conversation that a file belongs to.
+    pub fn talk_of<'a>(&'a self, file: &'a str) -> &'a str {
+        self.newest.get(file).map_or(file, String::as_str)
+    }
+}
 
 /// Each conversation once, under the id of its newest record, with everything
 /// that was done in it. Codex goes on in the same file, so its records stay as
 /// they are.
-pub fn whole(records: Vec<Record>) -> Vec<Record> {
+pub fn whole(records: Vec<Record>, files: &Files) -> Vec<Record> {
     let is_claude = |record: &Record| record.agent == Agent::Claude;
     let (talks, others): (Vec<Record>, Vec<Record>) = records
         .into_iter()
         .partition(|record| is_claude(record) && record.helps.is_none());
-    let family = Family::of(&talks.iter().map(trail).collect::<Vec<_>>());
-    let cuts = cuts(&family);
-    let newest = family.newest;
 
-    let ids: Vec<String> = talks.iter().map(|talk| talk.id.clone()).collect();
-    let mut together: BTreeMap<usize, Vec<Record>> = BTreeMap::new();
-    for (at, mut talk) in talks.into_iter().enumerate() {
-        if let Some((last, source)) = cuts.get(&at) {
-            cut(&mut talk, last);
-            let actor = ids[newest[*source]].clone();
+    // In the order in which they came.
+    let mut together: Vec<(String, Vec<Record>)> = Vec::new();
+    let mut places: BTreeMap<String, usize> = BTreeMap::new();
+    for mut talk in talks {
+        if let Some(copy) = files.copied.get(&talk.id) {
+            cut(&mut talk, &copy.until);
+            let actor = copy.of.clone();
             let how = How::Copy;
             Arc::make_mut(&mut talk.log).parent = Some(Parent { actor, how });
         }
         // They only say which one is a copy, and that is known now.
         talk.answers.clear();
-        together.entry(newest[at]).or_default().push(talk);
+        let id = files.talk_of(&talk.id).to_owned();
+        let place = *places.entry(id.clone()).or_insert(together.len());
+        if place == together.len() {
+            together.push((id, Vec::new()));
+        }
+        together[place].1.push(talk);
     }
     let mut talks: Vec<Record> = Vec::new();
     let mut order: Vec<String> = Vec::new();
     for (newest, mut parts) in together {
-        parts.sort_by_key(|part| (part.id == ids[newest], began(part).to_owned()));
+        parts.sort_by_key(|part| (part.id == newest, began(part).to_owned()));
         order.extend(parts.iter().map(|part| part.id.clone()));
         talks.extend(joined(parts));
     }
@@ -59,39 +102,6 @@ pub fn whole(records: Vec<Record>) -> Vec<Record> {
 fn began(talk: &Record) -> &str {
     let acts = talk.log.acts.iter().map(|act| &act.from[..]);
     acts.min().unwrap_or(&talk.log.began_at)
-}
-
-/// What the rule needs of a record.
-fn trail(talk: &Record) -> Trail<'_> {
-    let kind = |act: &Act| match act.what {
-        What::Asked { .. } => Kind::Asked,
-        What::Answered { .. } => Kind::Answered {
-            done: act.end == End::Done,
-        },
-        _ => Kind::Other,
-    };
-    let steps = talk.log.acts.iter().map(|act| Step {
-        id: &act.id,
-        at: &act.from,
-        kind: kind(act),
-    });
-    Trail {
-        id: &talk.id,
-        began: began(talk),
-        steps: steps.collect(),
-    }
-}
-
-/// Until when the records of a fork only repeat another conversation, and which.
-fn cuts(family: &Family) -> BTreeMap<usize, (String, usize)> {
-    let mut cuts: BTreeMap<usize, (String, usize)> = BTreeMap::new();
-    for pair in family.parted() {
-        let known = cuts.entry(pair.copy).or_default();
-        if known.0 < pair.last {
-            *known = (pair.last.clone(), pair.source);
-        }
-    }
-    cuts
 }
 
 fn cut(record: &mut Record, last: &str) {

@@ -2338,6 +2338,7 @@
   "error.talk_running": "Dieses Gespräch ist offen, oder in der letzten Stunde ist etwas darin passiert. Gerade kann es nicht in den Papierkorb.",
   "error.talk_archived": "Dieses Gespräch ist archiviert. Hol es zuerst aus dem Archiv.",
   "error.talk_of_task": "Dieses Gespräch gehört zu einer Aufgabe. Entferne sie zuerst bei den Aufgaben aus der Liste.",
+  "error.talk_in_trash": "Dieses Gespräch liegt im Papierkorb. Leg es zuerst zurück aufs Board.",
   "error.unknown_terminal": "Dieses Terminal ist beendet.",
   "error.too_many_terminals": "Zu viele Terminals sind offen. Beende zuerst eines.",
   "error.git_nothing_to_tidy": "Kein Commit wartet auf den Push.",

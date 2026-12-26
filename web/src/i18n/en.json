@@ -2338,6 +2338,7 @@
   "error.talk_running": "This conversation is open, or somebody worked in it within the last hour. It cannot go to the trash now.",
   "error.talk_archived": "This conversation is archived. Take it out of the archive first.",
   "error.talk_of_task": "This conversation belongs to a task. Remove the task from the list in the tasks view first.",
+  "error.talk_in_trash": "This conversation is in the trash. Put it back on the board first.",
   "error.unknown_terminal": "This terminal has ended.",
   "error.too_many_terminals": "Too many terminals are open. End one first.",
   "error.git_nothing_to_tidy": "There are no commits waiting to be pushed.",

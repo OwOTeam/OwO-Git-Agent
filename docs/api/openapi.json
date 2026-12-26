@@ -6354,6 +6354,13 @@
              "type": "integer",
              "minimum": 0,
              "description": "As the preview said. If it is different now, the conversation stays"
+            },
+            "beginning_of": {
+             "type": "array",
+             "items": {
+              "type": "string"
+             },
+             "description": "The ids that the preview named there. If one is missing, the conversation stays"
             }
            }
           }
@@ -20513,7 +20520,8 @@
      "cause",
      "at",
      "bytes",
-     "files"
+     "files",
+     "alone"
     ],
     "properties": {
      "agent": {
@@ -20581,6 +20589,10 @@
         }
        }
       }
+     },
+     "alone": {
+      "type": "boolean",
+      "description": "The one that took its place was deleted for good, so this is the last one with these words"
      }
     }
    },

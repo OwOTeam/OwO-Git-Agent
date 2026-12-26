@@ -349,7 +349,7 @@
 
 `labels` 里的感叹号保留，例如 `!!api`；`weight` 是卡片的重要程度，0 到 3。`own_weight` 是用户自己设的，为 `null` 时按标记算。`advice` 是模型建议现在做它的理由。`order` 是 `{ rule, mine, suggested_at }`，`rule` 是 `weight`、`mine`、`suggested`、`recent` 或 `first`，`mine` 是用户自己的顺序（卡片编号）。
 
-`trash` 是分拣出去的对话：`[{ agent, talk, title, opening, cause, newer?, at, bytes, files }]`。`cause` 是 `limit`、`login`、`failed`、`interrupted`、`command`、`unanswered`、`copy`（内容在新的一份里都有）、`resent`（改写后重发了，旧的那份后来没再用，也没改过文件）或 `moved`（用户自己移过来的）；只有 `copy` 和 `resent` 带 `newer`，它是取代这个对话的编号。`files` 是它的每一个文件，最早的在前：`[{ talk, bytes }]`。`trash_news` 是用户还没听说过的：`{ talks, bytes }`，说过以后用 `PUT /trash/told` 清掉。`returned` 是用户移到垃圾桶、又有人接着用、因此回到看板的，格式和卡片的 `sources` 相同，也用 `PUT /trash/told` 清掉。
+`trash` 是分拣出去的对话：`[{ agent, talk, title, opening, cause, newer?, at, bytes, files, alone }]`。`cause` 是 `limit`、`login`、`failed`、`interrupted`、`command`、`unanswered`、`copy`（内容在新的一份里都有）、`resent`（回答在新的一份里都有，最后一句没有得到回答，改写后重发了）或 `moved`（用户自己移过来的）；只有 `copy` 和 `resent` 带 `newer`，它是取代这个对话的编号。`alone` 为真表示取代它的那份已经永久删除，这是剩下的一份，这时没有 `newer`。`files` 是它的每一个文件，最早的在前：`[{ talk, bytes }]`。`trash_news` 是用户还没听说过的：`{ talks, bytes }`，说过以后用 `PUT /trash/told` 清掉。`returned` 是用户移到垃圾桶、又有人接着用、因此回到看板的，格式和卡片的 `sources` 相同，也用 `PUT /trash/told` 清掉。
 
 一个对话可以有好几个文件：在 Claude Code 里接着说，有时会另开一个，把前面的抄过去。它只算一个对话，编号是最新那个文件的；用旧文件的编号来问也找得到它。卡片的 `fork` 是从它抄了开头、后来各走各路的另一个对话 `{ agent, talk, title, at, quote }`，没有就是 `null`。
 
@@ -399,13 +399,13 @@
 | `POST /tasks/preview` | `{ path, stage, title?, cards?, merge? }` → `{ places, path, branch, line, under, lines, seen, same, pending, hinder }`：把新任务（`title`）或自己记的卡片（`cards`）写进待办文件会加哪几行，不写任何内容。`path` 为 `null` 时取第一个能写的文件。`same` 是文件里已经有的，`pending` 是文件里原有的、没提交的改动，`hinder` 是不能提交的原因：`operation`、`detached`、`ignored` 或 `null` |
 | `POST /tasks` | 同样的内容加上预览里的 `seen`（那时文件的指纹），写进文件，返回 `{ board, path, branch, cards }`。没带 `seen` 或文件变了时返回 `file_changed`。`path` 必须是预览里 `places` 的一个。`merge` 是同意合并的卡片；文件里已经有同一件事而没同意时返回 `task_known`，超过看板能逐条读取的数量时返回 `list_full`，文件都不变 |
 | `POST /files/commit` | `{ path, message, accepted? }` → `{ id }`：只提交这一个待办或计划文件，不推送。支持 `X-Rehearsed`。不在任何分支上时返回 `git_detached` |
-| `PUT /trash` | `{ talks, back }`，把垃圾桶里的对话放回看板，以后不再自动收走；`back` 为假时重新按规则判断 |
+| `PUT /trash` | `{ talks, back }`，把垃圾桶里的对话放回看板。程序收走的以后不再自动收走，用户自己移过去的和没有移过一样；`back` 为假时重新按规则判断 |
 | `PUT /trash/told` | `{ talks }`，用户已经知道这些对话进了垃圾桶，或者从那里回来了，不再放进 `trash_news` 和 `returned`。别的都不改 |
 | `POST /trash/move` | `{ talks }`，把对话移到垃圾桶。文件不动，用 `PUT /trash` 放回。几个里有一个不行就都不移：`30870_talk_running`（开着，或一小时内有动静）、`30871_talk_archived`、`30872_talk_of_task` |
 | `GET /archive` | 归档的对话，最近的在前：`[{ agent, talk, title, opening, at, by }]`，`by` 是 `app`（在 Claude 桌面版里归档）或 `user`（在这里归档） |
 | `PUT /archive` | `{ talks, archived }`，归档或取出，返回新的列表。只记在本程序的数据里，桌面版不变 |
 | `POST /trash/preview` | `{ talks }`，删除这些对话会怎样，什么都不改：`[{ talk, bytes, pieces, refused, files_stay, beginning_of }]`。`pieces` 是文件个数：一个对话的几个文件一起删，有一个不能删就都留下。`refused` 是不能删的原因：`running`（还开着，或一小时内有动静）、`wanted`（不在垃圾桶里）、`changed`、`elsewhere`（别的项目里也有这个对话的文件）、`failed`，可以删时为 `null`。删除以后还可能是 `partly`（删掉了一部分文件，剩下的删不掉，还在）和 `gone`（早就被别人删掉了）。`beginning_of` 是会丢掉开头的对话，格式和卡片的 `sources` 相同：它们从这里分出去，只抄了最后几条，以前的别处没有。`bytes` 包括附带的文件；`files_stay` 为真表示它们被别的对话引用，会留下 |
-| `POST /trash/delete` | `{ talks: [{ talk, bytes }] }`，**永久删除**对话文件，返回 `{ board, talks }`，`talks` 的结构同上。`bytes` 必须是预览里的数，和现在的对不上就不删 |
+| `POST /trash/delete` | `{ talks: [{ talk, bytes, beginning_of? }] }`，**永久删除**对话文件，返回 `{ board, talks }`，`talks` 的结构同上。`bytes` 必须是预览里的数，`beginning_of` 是预览里写明的那些对话的编号；和现在的对不上、或者少了一个，就不删 |
 | `GET /mentions?words` | 对话里同时出现这些词的卡片：`[{ card, quote }]`。每行一个词，最多 12 个、共 400 字节。只读允许读取的对话，不发给模型 |
 | `DELETE /summary` | 撤销模型的归纳和它建议的顺序 |
 | `GET /talks` | 上次读取时这个项目有哪些对话，最近的在前：`[{ agent, talk, title, model?, at }]`。不重新读取 |

@@ -7,7 +7,10 @@ use owo_git_domain::board::Agent;
 use owo_git_domain::model::Settings;
 use owo_git_domain::time::rfc3339;
 use owo_git_engine::store::Home;
-use owo_git_engine::workspace::{ActorView, Lately, WorkPage, WorkView, Workspace};
+use owo_git_engine::talks::Removal;
+use owo_git_engine::workspace::{
+    ActorView, BoardView, Lately, SeenTalk, WorkPage, WorkView, Workspace,
+};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
@@ -155,6 +158,51 @@ impl Fixture {
     pub fn file(&self, name: &str) -> PathBuf {
         self.repo.path.join(name)
     }
+
+    pub async fn scan(&self) -> BoardView {
+        let board = self.workspace.scan_board(&self.id, None, None);
+        board.await.unwrap()
+    }
+
+    pub async fn bin(&self, talks: &[&str]) -> Result<BoardView, &'static str> {
+        let talks = ids(talks);
+        let board = self.workspace.bin_talks(&self.id, &talks);
+        board.await.map_err(|error| error.code)
+    }
+
+    pub async fn put_back(&self, talk: &str) -> BoardView {
+        let talks = ids(&[talk]);
+        let back = self.workspace.put_talks_back(&self.id, &talks, true);
+        back.await.unwrap()
+    }
+
+    pub async fn plan(&self, talk: &str) -> Vec<Removal> {
+        let talks = ids(&[talk]);
+        let plan = self.workspace.plan_removal(&self.id, &talks);
+        plan.await.unwrap()
+    }
+
+    /// Agrees to what `plan` said.
+    pub async fn delete(&self, plan: &[Removal]) -> Vec<Removal> {
+        let seen = plan.iter().map(|removal| SeenTalk {
+            talk: removal.talk.clone(),
+            bytes: removal.bytes,
+            beginning_of: losing(removal),
+        });
+        let seen: Vec<SeenTalk> = seen.collect();
+        let done = self.workspace.remove_talks(&self.id, &seen);
+        done.await.unwrap().talks
+    }
+}
+
+pub fn ids(talks: &[&str]) -> Vec<String> {
+    talks.iter().map(|&talk| talk.to_owned()).collect()
+}
+
+/// The conversations that lose their beginning with it.
+pub fn losing(removal: &Removal) -> Vec<String> {
+    let losing = removal.beginning_of.iter();
+    losing.map(|one| one.talk.clone()).collect()
 }
 
 pub fn find<'a>(work: &'a WorkView, id: &str) -> &'a ActorView {

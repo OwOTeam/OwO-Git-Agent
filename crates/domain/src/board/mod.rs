@@ -10,6 +10,7 @@
 //! and [`away`] remembers those on other branches. [`claim`] says who works on
 //! what, and [`same`] recognises the card of a line whose marks changed. [`kin`]
 //! puts the files of one conversation together, and [`joined`] its cards.
+//! [`replaced`] decides whether one is still needed beside a newer one.
 //! [`binned`] is what the user put into the trash, and [`archived`] what is put
 //! away for good. [`beyond`] is what version 1.0.0 does not know.
 
@@ -42,6 +43,7 @@ pub mod paper;
 mod plain;
 pub mod question;
 mod relabel;
+pub mod replaced;
 mod reply;
 pub mod rest;
 mod same;

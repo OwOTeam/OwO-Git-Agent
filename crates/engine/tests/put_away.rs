@@ -9,7 +9,7 @@ mod version_1_0_0;
 
 use std::path::{Path, PathBuf};
 
-use common::talks::{Fixture, ago, find, fixture, touch, turn, user};
+use common::talks::{Fixture, ago, find, fixture, ids, touch, turn, user};
 use owo_git_domain::board::archived::{ArchivedTalk, Archiver};
 use owo_git_domain::board::order::Rule;
 use owo_git_domain::board::trash::Cause;
@@ -19,28 +19,7 @@ use owo_git_engine::workspace::{BoardView, Lately, SeenTalk};
 use serde_json::{Value, json};
 use version_1_0_0 as old;
 
-fn ids(talks: &[&str]) -> Vec<String> {
-    talks.iter().map(|&talk| talk.to_owned()).collect()
-}
-
 impl Fixture {
-    async fn scan(&self) -> BoardView {
-        let board = self.workspace.scan_board(&self.id, None, None);
-        board.await.unwrap()
-    }
-
-    async fn bin(&self, talks: &[&str]) -> Result<BoardView, &'static str> {
-        let talks = ids(talks);
-        let board = self.workspace.bin_talks(&self.id, &talks);
-        board.await.map_err(|error| error.code)
-    }
-
-    async fn put_back(&self, talk: &str) -> BoardView {
-        let talks = ids(&[talk]);
-        let back = self.workspace.put_talks_back(&self.id, &talks, true);
-        back.await.unwrap()
-    }
-
     async fn archive(&self, talk: &str, archived: bool) -> Vec<ArchivedTalk> {
         let talks = ids(&[talk]);
         let list = self.workspace.archive_talks(&self.id, &talks, archived);
@@ -160,7 +139,19 @@ async fn whoever_goes_on_with_it_gets_it_back() {
     let told = it.workspace.tell_trash(&it.id, &ids(&["import"])).unwrap();
     assert!(told.returned.is_empty());
 
-    // It is as if it had never been there.
+    // It is as if it had never been there: in a new file, it is still one.
+    let next = [
+        turn(300, "Now the suppliers"),
+        turn(200, "And the invoices"),
+    ];
+    it.bin(&["paging", "import"]).await.unwrap();
+    it.put_back("import").await;
+    it.resting("import-2", "Import", &[&parts[..], &next[1..]].concat());
+    let board = it.scan().await;
+    let mut both = titles(&board);
+    both.sort_unstable();
+    assert_eq!(both, ["Export", "Import"]);
+    std::fs::remove_file(import.with_file_name("import-2.jsonl")).unwrap();
     touch(&import, 0);
     assert_eq!(it.bin(&["import"]).await.unwrap_err(), "talk_running");
 }
@@ -220,13 +211,12 @@ async fn three_files_are_one_conversation_here_too() {
     assert_eq!(board.trash[0].files.len(), 3);
     assert!(titles(&board).is_empty());
 
-    let talks = ids(&["three"]);
-    let plan = it.workspace.plan_removal(&it.id, &talks);
-    let plan = plan.await.unwrap();
+    let plan = it.plan("three").await;
     assert_eq!((plan[0].pieces, plan[0].refused), (3, None));
     let seen = [SeenTalk {
         talk: "three".to_owned(),
         bytes: plan[0].bytes,
+        ..SeenTalk::default()
     }];
     let done = it.workspace.remove_talks(&it.id, &seen).await.unwrap();
     assert!(done.board.trash.is_empty() && done.board.cards.is_empty());
@@ -309,9 +299,7 @@ async fn the_rules_leave_the_archive_alone() {
     assert_eq!(trash(&board), [("silent", Cause::Unanswered)]);
     assert!(board.returned.is_empty());
     assert_eq!(it.archived().await.len(), 2);
-    let talks = ids(&["export"]);
-    let plan = it.workspace.plan_removal(&it.id, &talks);
-    assert!(plan.await.unwrap()[0].refused.is_some());
+    assert!(it.plan("export").await[0].refused.is_some());
 }
 
 #[tokio::test]

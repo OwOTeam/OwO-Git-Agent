@@ -40,7 +40,7 @@ mod names;
 mod schema;
 mod trash;
 
-pub(super) use archive::Sorted;
+pub(super) use archive::{Asked, Sorted};
 pub use away::AwayView;
 use away::away_view;
 pub use claims::ClaimWish;
@@ -148,7 +148,13 @@ impl BoardView {
             files: board.shelf.clone(),
             trash: board.whole_trash().map(TrashedView::from).collect(),
             trash_news: TrashNews::of(board),
-            returned: board.beyond.returned.clone(),
+            returned: board
+                .beyond
+                .returned
+                .iter()
+                .cloned()
+                .map(Source::from)
+                .collect(),
             away: away_view(&board.more.away),
             numbering: board.more.numbering.number,
             moved: board.more.numbering.moved.clone(),

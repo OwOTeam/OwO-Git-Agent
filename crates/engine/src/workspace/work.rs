@@ -2,7 +2,7 @@
 //! detail. The rules are in `domain/work`, the reading in `talks/log`. Nothing
 //! is saved, and nothing leaves this computer.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use owo_git_domain::board::{Agent, Step, Talk, shorten};
@@ -16,7 +16,7 @@ use owo_git_domain::work::totals::{Totals, totals};
 use owo_git_domain::work::{Act, Actor, End, What};
 use serde::{Deserialize, Serialize};
 
-use super::at_work::{AtWork, TalksAtWork};
+use super::at_work::AtWork;
 use super::board::now_seconds;
 use super::places::work_trees;
 use super::trees::Look;
@@ -174,31 +174,22 @@ impl Workspace {
         let id = &self.project_id(id);
         // Helpers are named after their conversation.
         let wanted = actor.split(':').next().unwrap_or(actor);
-        let recent = Lately::Week.since().unwrap_or_default();
-        let TalksAtWork {
-            talks,
-            trash,
-            archive,
-        } = self.talks_at_work(id, Look::Whole).await?;
-        let is_wanted = |talk: &Talk| talk.agent == agent && talk.id == wanted;
-        let talks: Vec<Talk> = talks
-            .into_iter()
-            .filter(|talk| is_wanted(talk) || talk.updated_at >= recent)
-            .collect();
-        let unknown = || EngineError::new("unknown_talk", actor);
+        let recent = Lately::Week.since();
+        let mut found = self.talks_at_work(id, Look::Whole).await?;
         // The others say who started it, and who is meant by a message.
-        let records = self.whole_talks(&talks, &trash).await?;
+        let is_wanted = |talk: &Talk| talk.agent == agent && talk.is(wanted);
+        found.keep_since(recent.as_deref(), is_wanted);
+        let unknown = || EngineError::new("unknown_talk", actor);
+        let records = self.whole_talks(&found).await?;
         let played = self.play(id, Look::Whole, records).await?;
         let followed = self.followed_in(id, &played)?;
         let mut played = played
             .into_iter()
             .find(|one| one.actor.agent == agent && one.is(actor))
             .ok_or_else(unknown)?;
-        // A conversation begins in its first record, and its list is in the last.
-        let record = |id: &str| talks.iter().find(|one| one.agent == agent && one.id == id);
-        let last = record(&played.actor.id);
-        let first = played.before.iter().find_map(|id| record(id)).or(last);
-        let shown = view(&played, &followed, archive.holds(&played));
+        let mut talks = found.talks.iter();
+        let own = talks.find(|talk| talk.agent == agent && talk.id == played.actor.id);
+        let shown = view(&played, &followed, found.archive.holds(&played));
         let files = changed(&played, &PathBuf::from(self.project(id)?.path));
         let mut jobs = jobs(&played.acts);
         let took = took(&jobs);
@@ -217,11 +208,11 @@ impl Workspace {
             id: id.clone(),
         });
         let commits = commits.collect();
-        let steps = last.and_then(|talk| talk.requests.last());
+        let steps = own.and_then(|talk| talk.requests.last());
         Ok(WorkPage {
             actor: shown,
             // A helper has no record of its own here, so both stay empty.
-            goal: first.map_or_else(String::new, |talk| shorten(talk.opening(), GOAL_CHARS)),
+            goal: own.map_or_else(String::new, |talk| shorten(talk.opening(), GOAL_CHARS)),
             steps: steps.map(|ask| ask.steps.clone()).unwrap_or_default(),
             files,
             commits,
@@ -232,20 +223,26 @@ impl Workspace {
         })
     }
 
+    /// What was done in all files of these conversations.
     pub(super) async fn records(&self, talks: &[Talk]) -> Result<Vec<Record>> {
-        let names: Vec<_> = talks
-            .iter()
-            .map(|talk| (talk.agent, talk.id.clone()))
-            .collect();
+        let own = talks.iter().flat_map(|talk| {
+            let files = talk.files();
+            files.map(move |file| ((talk.agent, file.clone()), talk))
+        });
+        let own: Vec<((Agent, String), &Talk)> = own.collect();
+        let names: Vec<(Agent, String)> = own.iter().map(|(name, _)| name.clone()).collect();
+        let own: BTreeMap<(Agent, String), &Talk> = own.into_iter().collect();
         let found = self.boards.library.logs(&names).await?;
         let records = found
             .into_iter()
             .map(|found| {
-                let own = talks.iter().find(|talk| talk.id == found.id);
+                let own = own.get(&(found.agent, found.id.clone()));
+                // Of Claude, it is known which one is a copy.
+                let answers = own.filter(|talk| talk.agent == Agent::Codex);
                 Record {
                     agent: found.agent,
-                    title: own.map_or(found.title, Talk::name),
-                    answers: own.map_or_else(BTreeSet::new, |talk| talk.course.answers.clone()),
+                    title: own.map_or(found.title, |talk| talk.name()),
+                    answers: answers.map_or_else(BTreeSet::new, |talk| talk.course.answers.clone()),
                     folder: found.folder.to_string_lossy().into_owned(),
                     id: found.id,
                     helps: found.helps,

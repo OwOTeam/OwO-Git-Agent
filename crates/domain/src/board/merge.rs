@@ -166,10 +166,10 @@ impl Board {
         self.cards.iter().find(|card| card.id == id)
     }
 
-    /// Whether a card of a model stands for this one, or it is in the trash.
+    /// Whether it is in the trash, or a card of a model that is not covers it.
     pub fn is_covered(&self, card: &Card) -> bool {
-        let target = card.merged_into.as_deref();
-        target.is_some_and(|target| self.card(target).is_some()) || self.is_binned(card)
+        let target = card.merged_into.as_ref().and_then(|id| self.card(id));
+        target.is_some_and(|target| !self.is_binned(target)) || self.is_binned(card)
     }
 
     /// Takes over the result of a scan. Without `talks`, no conversations were

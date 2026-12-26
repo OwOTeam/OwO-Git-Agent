@@ -2338,6 +2338,7 @@
   "error.talk_running": "这个对话还开着，或者一小时内有过动静，现在不能移到垃圾桶。",
   "error.talk_archived": "这个对话已经归档。先取消归档，再移到垃圾桶。",
   "error.talk_of_task": "这个对话属于一个任务。先在“任务”里把任务从列表删除。",
+  "error.talk_in_trash": "这个对话在垃圾桶里。先放回看板，再归档。",
   "error.unknown_terminal": "这个终端已经结束。",
   "error.too_many_terminals": "打开的终端太多，请先结束一个。",
   "error.git_nothing_to_tidy": "没有还没推送的提交。",

@@ -4,15 +4,18 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use serde::{Deserialize, Serialize};
+use serde::de::IgnoredAny;
+use serde::{Deserialize, Deserializer, Serialize};
 
 use super::binned::Binned;
 use super::more::is_default;
-use super::trash::{Cause, Piece, Trashed};
-use super::{Board, Card, Origin, Source, Talk};
+use super::trash::{Alone, Cause, Piece, Trashed};
+use super::{Agent, Board, Card, Origin, Source, Talk};
 
 /// Unlike in the other files, something unknown is no error here, and so the next
-/// version needs no fourth file.
+/// version needs no fourth file. That is why its entries have types of their own:
+/// those of the other files refuse what they do not know. An entry that cannot
+/// be read at all, for example of another agent, is left out alone.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Beyond {
@@ -21,25 +24,103 @@ pub struct Beyond {
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub before: BTreeMap<String, Vec<String>>,
     /// Conversations that began with a copy of another one, by the id of that.
-    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
-    pub forks: BTreeMap<String, Source>,
+    #[serde(
+        skip_serializing_if = "BTreeMap::is_empty",
+        deserialize_with = "known_by_id"
+    )]
+    pub forks: BTreeMap<String, Link>,
     /// Conversations in the trash that the user has heard of.
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     pub told: BTreeSet<String>,
     /// What the user put into the trash, the latest first.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(skip_serializing_if = "Vec::is_empty", deserialize_with = "known")]
     pub binned: Vec<Binned>,
     /// Those that came back because somebody went on with them, until the user
     /// has heard of it.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub returned: Vec<Source>,
+    #[serde(skip_serializing_if = "Vec::is_empty", deserialize_with = "known")]
+    pub returned: Vec<Link>,
+    /// When the user put conversations back. Which ones is in the second file.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub back: BTreeMap<String, String>,
+    /// Old copies in the trash whose newer one the user deleted.
+    #[serde(
+        skip_serializing_if = "BTreeMap::is_empty",
+        deserialize_with = "known_by_id"
+    )]
+    pub alone: BTreeMap<String, Alone>,
+    /// Files that the user deleted for good, as long as a card names them.
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub deleted: BTreeSet<String>,
     /// What the user said about the archive, by the id of the conversation. For
     /// all others, the desktop app decides.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub archive: BTreeMap<String, bool>,
     /// More about those in the trash. Only filled in the file.
-    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    #[serde(
+        skip_serializing_if = "BTreeMap::is_empty",
+        deserialize_with = "known_by_id"
+    )]
     pub trash: BTreeMap<String, InTrash>,
+}
+
+/// The way to a conversation.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Link {
+    pub agent: Agent,
+    pub talk: String,
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub at: String,
+}
+
+impl From<Link> for Source {
+    fn from(link: Link) -> Self {
+        Source {
+            agent: link.agent,
+            talk: link.talk,
+            title: link.title,
+            at: link.at,
+            quote: String::new(),
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Entry<T> {
+    Known(T),
+    Unknown(IgnoredAny),
+}
+
+impl<T> Entry<T> {
+    fn known(self) -> Option<T> {
+        match self {
+            Entry::Known(entry) => Some(entry),
+            Entry::Unknown(IgnoredAny) => None,
+        }
+    }
+}
+
+fn known<'de, D, T>(source: D) -> Result<Vec<T>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    let entries: Vec<Entry<T>> = Vec::deserialize(source)?;
+    Ok(entries.into_iter().filter_map(Entry::known).collect())
+}
+
+fn known_by_id<'de, D, T>(source: D) -> Result<BTreeMap<String, T>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    let entries: BTreeMap<String, Entry<T>> = BTreeMap::deserialize(source)?;
+    let known = entries.into_iter();
+    Ok(known
+        .filter_map(|(id, entry)| Some((id, entry.known()?)))
+        .collect())
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -47,6 +128,8 @@ pub struct Beyond {
 pub struct InTrash {
     #[serde(skip_serializing_if = "is_default")]
     pub resent: bool,
+    #[serde(skip_serializing_if = "is_default")]
+    pub alone: bool,
     /// Empty if there is only one.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub files: Vec<Piece>,
@@ -69,6 +152,7 @@ impl Board {
     pub fn beyond(&self) -> Beyond {
         let more = |item: &Trashed| InTrash {
             resent: item.cause == Cause::Resent,
+            alone: item.alone,
             files: match &item.files[..] {
                 [_] => Vec::new(),
                 files => files.to_vec(),
@@ -94,6 +178,7 @@ impl Board {
             if more.resent && item.cause == Cause::Copy {
                 item.cause = Cause::Resent;
             }
+            item.alone = more.alone;
             item.files = more.files;
             if item.files.is_empty() {
                 let talk = item.talk.clone();
@@ -116,9 +201,35 @@ impl Board {
         let more = &mut self.more;
         more.trash = trash;
         let is_there = |id: &String| more.trash.iter().any(|item| item.talk == *id);
+        // Another one has all of it after all.
+        let alone = &mut self.beyond.alone;
+        alone.retain(|id, _| {
+            !more
+                .trash
+                .iter()
+                .any(|item| item.talk == *id && !item.alone)
+        });
         // Whoever puts something back has heard of it, also if they undo that.
         let told = &mut self.beyond.told;
         told.retain(|id| is_there(id) || more.put_back.contains(id));
+    }
+
+    /// These were deleted for good, each with the ids of all its files. `trash`
+    /// is what was in the trash before. What was in there only because one of
+    /// them had all of it stays, and nobody deletes it along.
+    pub fn forget_deleted(&mut self, gone: &[String], trash: &[Trashed]) {
+        let is_gone = |id: &String| gone.contains(id);
+        let left = trash.iter().filter(|item| !is_gone(&item.talk));
+        let left = left.filter(|item| item.newer.as_ref().is_some_and(is_gone));
+        let left = left.map(|item| {
+            let (cause, at) = (item.cause, item.at.clone());
+            (item.talk.clone(), Alone { cause, at })
+        });
+        self.beyond.alone.extend(left);
+        self.beyond.alone.retain(|id, _| !is_gone(id));
+        self.beyond.back.retain(|id, _| !is_gone(id));
+        self.more.put_back.retain(|id| !is_gone(id));
+        self.forget_binned(gone);
     }
 
     /// What came into the trash since the user was told.
@@ -156,12 +267,11 @@ impl Board {
         };
         let fork = |talk: &Talk| {
             let fork = talk.kin.fork.as_ref()?;
-            let source = Source {
+            let source = Link {
                 agent: talk.agent,
                 title: title(&fork.talk)?,
                 talk: fork.talk.clone(),
                 at: fork.at.clone(),
-                quote: String::new(),
             };
             Some((talk.id.clone(), source))
         };
@@ -182,7 +292,7 @@ impl Board {
             .sources
             .first()
             .filter(|_| card.origin == Origin::Talk)?;
-        self.beyond.forks.get(&own.talk).cloned()
+        self.beyond.forks.get(&own.talk).cloned().map(Source::from)
     }
 }
 
@@ -207,6 +317,7 @@ mod tests {
             at: String::new(),
             bytes: 5 * files.len() as u64,
             files,
+            alone: false,
         }
     }
 

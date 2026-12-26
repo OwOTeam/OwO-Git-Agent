@@ -2,7 +2,9 @@
 //! desktop app has one, and the user can add to it here or take something out.
 //! That is only noted in the data of this program. See ADR-0069.
 
-use owo_git_domain::board::archived::{AppArchive, Archived, ArchivedTalk};
+use std::sync::Arc;
+
+use owo_git_domain::board::archived::{Archived, ArchivedTalk};
 use owo_git_domain::board::trash::Trashed;
 use owo_git_domain::board::{Agent, Board, Talk};
 
@@ -10,12 +12,24 @@ use crate::error::{EngineError, Result};
 use crate::workspace::Workspace;
 use crate::workspace::trees::Look;
 
+/// Who wants to know what is in the archive of the desktop app.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::workspace) enum Asked {
+    /// They get what is true now.
+    ByUser,
+    /// It looks again every few seconds, all day, so the answer may be so old.
+    ByTimer,
+}
+
 impl Workspace {
-    pub(super) async fn archived(&self, board: &Board) -> Result<Archived> {
+    pub(super) async fn archived(&self, board: &Board, asked: Asked) -> Result<Archived> {
         // It is about conversations of Claude, so the same answer counts.
         let app = match self.allowed_agents().contains(&Agent::Claude) {
-            true => self.boards.library.app_archive().await?,
-            false => AppArchive::default(),
+            true => {
+                let may_be_known = asked == Asked::ByTimer;
+                self.boards.library.app_archive(may_be_known).await?
+            }
+            false => Arc::default(),
         };
         Ok(board.archived(app))
     }
@@ -56,11 +70,24 @@ pub(in crate::workspace) struct Sorted {
 }
 
 impl Sorted {
+    /// By the id of any of its files.
+    pub(super) fn has_thrown(&self, id: &str) -> bool {
+        let mut files = self.trash.iter().flat_map(|item| &item.files);
+        files.any(|file| file.talk == id)
+    }
+
     /// By the ids of any of their files. All of them, or an error.
     pub(super) fn find(&self, ids: &[String]) -> Result<Vec<&Talk>> {
         let find = |id: &String| {
             let found = self.talks.iter().find(|talk| talk.is(id));
-            found.ok_or_else(|| EngineError::new("unknown_talk", id))
+            found.ok_or_else(|| {
+                // A window can still show it where it was a moment ago.
+                let code = match self.has_thrown(id) {
+                    true => "talk_in_trash",
+                    false => "unknown_talk",
+                };
+                EngineError::new(code, id)
+            })
         };
         ids.iter().map(find).collect()
     }

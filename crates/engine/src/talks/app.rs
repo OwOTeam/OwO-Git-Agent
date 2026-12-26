@@ -6,8 +6,8 @@
 use std::collections::HashMap;
 use std::fs::DirEntry;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, PoisonError};
-use std::time::SystemTime;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant, SystemTime};
 
 use owo_git_domain::board::archived::AppArchive;
 use serde::Deserialize;
@@ -21,6 +21,8 @@ const MAX_BYTES: u64 = 4 * 1024 * 1024;
 const MAX_FILES: usize = 5_000;
 /// Folders inside each other.
 const DEPTH: usize = 5;
+/// The list of conversations looks again after ten seconds.
+const KEPT: Duration = Duration::from_secs(15);
 
 /// Nothing else of these files is kept, not even for a moment.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -36,27 +38,50 @@ struct Session {
 /// How a file looked when it was read, and what it said.
 type Known = ((u64, Option<SystemTime>), Option<Session>);
 
-/// Each file is read again only after a change.
 #[derive(Default)]
-pub(super) struct Seen(Mutex<HashMap<PathBuf, Known>>);
+pub(super) struct Seen {
+    /// Each file is read again only after a change.
+    files: Mutex<HashMap<PathBuf, Known>>,
+    /// The last answer, and when that was.
+    last: Mutex<Option<(Instant, Arc<AppArchive>)>>,
+}
 
 impl Library {
     /// Only call it if the user lets this program read the conversations of
-    /// Claude.
-    pub async fn app_archive(&self) -> Result<AppArchive> {
+    /// Claude. With `may_be_known`, an answer of the last few seconds is enough:
+    /// even without reading a file, looking at each of them takes a while.
+    pub async fn app_archive(&self, may_be_known: bool) -> Result<Arc<AppArchive>> {
         let Some(folder) = self.places.app.clone() else {
-            return Ok(AppArchive::default());
+            return Ok(Arc::default());
         };
         let seen = self.app.clone();
-        blocking(move || seen.read(&folder.join(FOLDER))).await
+        if let Some(known) = seen.lately().filter(|_| may_be_known) {
+            return Ok(known);
+        }
+        blocking(move || {
+            let archive = Arc::new(seen.read(&folder.join(FOLDER)));
+            *lock(&seen.last) = Some((Instant::now(), archive.clone()));
+            archive
+        })
+        .await
     }
 }
 
+fn lock<T>(value: &Mutex<T>) -> MutexGuard<'_, T> {
+    value.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 impl Seen {
+    fn lately(&self) -> Option<Arc<AppArchive>> {
+        let last = lock(&self.last);
+        let (at, archive) = last.as_ref()?;
+        (at.elapsed() < KEPT).then(|| archive.clone())
+    }
+
     fn read(&self, folder: &Path) -> AppArchive {
         let mut files = Vec::new();
         collect(folder, DEPTH, &mut files);
-        let mut known = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut known = lock(&self.files);
         let mut now = HashMap::with_capacity(files.len());
         let mut archive = AppArchive::default();
         for file in files {
@@ -154,5 +179,25 @@ mod tests {
             seen.read(&root.path().join("missing")),
             AppArchive::default()
         );
+    }
+
+    #[tokio::test]
+    async fn an_answer_is_enough_for_some_seconds() {
+        let home = tempfile::tempdir().unwrap();
+        let library = Library::new(&crate::store::Home::isolated_in(home.path()));
+        let folder = home.path().join("agents/claude-app").join(FOLDER);
+        std::fs::create_dir_all(&folder).unwrap();
+        let write = |archived: bool| {
+            let text = format!(r#"{{"cliSessionId":"a","isArchived":{archived}}}"#);
+            std::fs::write(folder.join("a.json"), text).unwrap();
+        };
+        write(true);
+        assert!(library.app_archive(true).await.unwrap().current["a"]);
+        write(false);
+        assert!(library.app_archive(true).await.unwrap().current["a"]);
+        // Whoever asks for it themselves gets what is true now, and so does
+        // everybody after that.
+        assert!(!library.app_archive(false).await.unwrap().current["a"]);
+        assert!(!library.app_archive(true).await.unwrap().current["a"]);
     }
 }

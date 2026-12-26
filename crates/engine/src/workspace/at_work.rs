@@ -1,13 +1,15 @@
 //! Whose work is read: which conversations are in the list, and which are in
-//! the trash or in the archive.
+//! the trash or in the archive. A conversation is in it or not as a whole, with
+//! all of its files.
 
 use std::collections::BTreeSet;
 
 use owo_git_domain::board::Talk;
-use owo_git_domain::board::trash::{Cause, Trashed};
+use owo_git_domain::board::trash::Trashed;
 use owo_git_domain::work::scene::Played;
+use owo_git_domain::work::whole::Files;
 
-use super::board::Sorted;
+use super::board::{Asked, Sorted};
 use super::trees::Look;
 use super::{Lately, Workspace};
 use crate::error::Result;
@@ -23,11 +25,29 @@ pub(super) struct AtWork {
     pub archived: usize,
 }
 
-/// The files of the conversations that came to something, and the others.
+/// The conversations that came to something, and the others.
 pub(super) struct TalksAtWork {
     pub talks: Vec<Talk>,
+    pub files: Files,
     pub trash: Vec<Trashed>,
     pub archive: Archive,
+}
+
+impl TalksAtWork {
+    /// Leaves out the conversations without news since then, unless one is
+    /// wanted anyway, and says which ones that were.
+    pub fn keep_since(&mut self, since: Option<&str>, wanted: impl Fn(&Talk) -> bool) -> Vec<Talk> {
+        let is_recent = |talk: &Talk| since.is_none_or(|since| *talk.updated_at >= *since);
+        let kept = self
+            .talks
+            .iter()
+            .filter(|talk| is_recent(talk) || wanted(talk));
+        let kept = kept.map(|talk| self.files.talk_of(&talk.id).to_owned());
+        let kept: BTreeSet<String> = kept.collect();
+        let files = &self.files;
+        let older = |talk: &mut Talk| !kept.contains(files.talk_of(&talk.id));
+        self.talks.extract_if(.., older).collect()
+    }
 }
 
 /// Which conversations are in the archive.
@@ -59,50 +79,37 @@ impl Archive {
 
 impl Workspace {
     pub(super) async fn lately_at_work(&self, id: &str, lately: Lately) -> Result<AtWork> {
-        let since = lately.since();
-        let TalksAtWork {
-            talks,
-            trash,
-            archive,
-        } = self.talks_at_work(id, Look::Whole).await?;
-        let is_recent = |talk: &Talk| since.as_ref().is_none_or(|since| talk.updated_at >= *since);
-        let (talks, older): (Vec<Talk>, Vec<Talk>) = talks.into_iter().partition(is_recent);
+        let mut found = self.talks_at_work(id, Look::Whole).await?;
+        let older = found.keep_since(lately.since().as_deref(), |_| false);
+        let records = self.whole_talks(&found).await?;
+        let archive = found.archive;
         let older = older
             .iter()
             .filter(|talk| !archive.files.contains(&talk.id));
-        let records = self.whole_talks(&talks, &trash).await?;
         let played = self.play(id, Look::Whole, records).await?;
         let (put_away, played) = played.into_iter().partition(|one| archive.holds(one));
         Ok(AtWork {
             played,
             put_away,
             older: older.count(),
-            trashed: trash.len(),
+            trashed: found.trash.len(),
             archived: archive.talks,
         })
     }
 
+    /// The desks, the lamps and the list ask for this every few seconds, so
+    /// nothing in here is copied or found out twice.
     pub(super) async fn talks_at_work(&self, id: &str, look: Look) -> Result<TalksAtWork> {
         let mut board = self.load_board(id)?;
-        let mut talks = self.talks(id, look, &mut board.above).await?;
-        let sorted = self.sort_out(id, talks.clone(), &board).await?;
+        let talks = self.talks(id, look, &mut board.above).await?;
+        let sorted = self.sort_out(id, talks, &board, Asked::ByTimer).await?;
         let archive = Archive::of(&sorted);
-        let mut trash = sorted.trash;
-        // What was sent again in other words was work all the same.
-        trash.retain(|item| item.cause != Cause::Resent);
-        let gone: BTreeSet<&String> = trash
-            .iter()
-            .flat_map(|item| item.files.iter().map(|file| &file.talk))
-            .collect();
-        // A command alone says nothing about the project.
-        talks.retain(|talk| !gone.contains(&talk.id) && !talk.requests.is_empty());
-        // A conversation that was moved has two files. The newer one counts.
+        let mut talks = sorted.talks;
         talks.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
-        let mut known = BTreeSet::new();
-        talks.retain(|talk| known.insert(talk.id.clone()));
         Ok(TalksAtWork {
+            files: Files::of(&talks),
             talks,
-            trash,
+            trash: sorted.trash,
             archive,
         })
     }

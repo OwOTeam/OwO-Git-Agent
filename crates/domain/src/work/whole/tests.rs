@@ -1,9 +1,12 @@
+use super::super::goes_on::Kind;
 use super::super::links::{Dispatch, How};
 use super::super::presence::Open;
 use super::super::record::{Closing, Ending};
 use super::super::scene::{Played, scene};
 use super::super::tests::{act, started};
 use super::*;
+use crate::board::kin::{self, Mark};
+use crate::board::trash::Course;
 
 const BRIEF: &str = "Sort the list of customers by their last order, and write the tests first.";
 
@@ -65,8 +68,49 @@ fn helper(id: &str, talk: &str, acts: Vec<Act>) -> Record {
     }
 }
 
+/// What the board reads of the same file.
+fn talk(record: &Record) -> Talk {
+    let marks = record.log.acts.iter().filter_map(|act| {
+        let kind = match act.what {
+            What::Asked { .. } => Kind::Asked,
+            What::Answered { .. } => Kind::Answered {
+                done: act.end == End::Done,
+            },
+            _ => return None,
+        };
+        Some(Mark {
+            id: act.id.clone(),
+            at: act.from.clone(),
+            until: act.from.clone(),
+            kind,
+            changes: false,
+        })
+    });
+    let trail = Arc::new(marks.collect());
+    Talk {
+        agent: record.agent,
+        id: record.id.clone(),
+        title: String::new(),
+        model: String::new(),
+        requests: Vec::new(),
+        offers: Vec::new(),
+        updated_at: record.log.active_at.clone(),
+        course: Course {
+            trail,
+            ..Course::default()
+        },
+        kin: Default::default(),
+    }
+}
+
+fn joined_up(records: Vec<Record>) -> Vec<Record> {
+    let talks = records.iter().filter(|record| record.helps.is_none());
+    let talks = kin::whole(talks.map(talk).collect());
+    whole(records, &Files::of(&talks))
+}
+
 fn play(records: Vec<Record>) -> Vec<Played> {
-    let mut played = scene(&whole(records), &[], 0);
+    let mut played = scene(&joined_up(records), &[], 0);
     played.sort_by(|a, b| a.actor.id.cmp(&b.actor.id));
     played
 }
@@ -308,5 +352,20 @@ fn only_a_shared_answer_is_a_sure_sign() {
         id: id.to_owned(),
         ..a.clone()
     };
-    assert_eq!(whole(vec![codex("a"), codex("b")]).len(), 2);
+    assert_eq!(joined_up(vec![codex("a"), codex("b")]).len(), 2);
+}
+
+#[test]
+fn a_copy_that_the_user_put_back_did_nothing_a_second_time() {
+    let a = record("a", vec![asked(0), answered(1)]);
+    let b = record("b", vec![asked(0), answered(1), asked(2), answered(3)]);
+    let mut talks = [talk(&a), talk(&b)];
+    talks[0].kin.part_of = Some("b".to_owned());
+    let files = Files::of(&talks);
+    let one = whole(vec![a, b], &files);
+    assert_eq!(told(&scene(&one, &[], 0))[0].1, ["a"]);
+    assert_eq!((one.len(), files.talk_of("a")), (1, "b"));
+    // The other one is not in the list.
+    let files = Files::of(&talks[..1]);
+    assert_eq!(files.talk_of("a"), "a");
 }

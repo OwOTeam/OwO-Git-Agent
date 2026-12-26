@@ -6,6 +6,7 @@ use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 
+use super::beyond::Link;
 use super::find::{QUOTE_CHARS, TITLE_CHARS};
 use super::more::is_default;
 use super::trash::{Cause, Piece, Trashed};
@@ -73,19 +74,18 @@ impl Binned {
             at: self.at.clone(),
             bytes: self.files.iter().map(|file| file.bytes).sum(),
             files: self.files.clone(),
+            alone: false,
         }
     }
 }
 
 impl Board {
-    /// Puts a conversation into the trash. Whoever does that does not want what
-    /// they said about it before.
+    /// Puts a conversation into the trash. Whatever they said about it before
+    /// counts again when it comes back.
     pub fn bin(&mut self, talk: &Talk, now: &str) {
         let binned = &mut self.beyond.binned;
         binned.retain(|one| !one.holds(talk));
         binned.insert(0, Binned::of(talk, now));
-        let back = &mut self.more.put_back;
-        back.retain(|id| !talk.is(id));
         self.beyond.returned.retain(|one| !talk.is(&one.talk));
     }
 
@@ -120,7 +120,7 @@ impl Board {
         let rules = &self.more.trash;
         self.beyond.binned.retain(|one| {
             // Somebody went on in another file that begins with all of it.
-            let mut copies = rules.iter().filter(|item| item.cause == Cause::Copy);
+            let mut copies = rules.iter().filter(|item| item.newer.is_some());
             let copy = copies.find(|item| item.agent == one.agent && one.is(&item.talk));
             let newer = copy.and_then(|item| item.newer.as_ref());
             let is_newer = |talk: &Talk| newer.is_some_and(|id| talk.is(id));
@@ -134,12 +134,11 @@ impl Board {
             // Otherwise the scan began before it was put there.
             let is_used = talk.updated_at > one.at;
             if is_used {
-                returned.push(Source {
+                returned.push(Link {
                     agent: talk.agent,
                     talk: talk.id.clone(),
                     title: talk.name(),
                     at: talk.updated_at.clone(),
-                    quote: String::new(),
                 });
             }
             !is_used
@@ -148,7 +147,8 @@ impl Board {
     }
 
     /// The files of these were deleted for good, so their cards go, too.
-    pub fn forget_binned(&mut self, talks: &[String]) {
+    /// `talks` are the ids of all the files.
+    pub(super) fn forget_binned(&mut self, talks: &[String]) {
         let is_gone = |one: &Binned| talks.iter().any(|talk| one.is(talk));
         if !self.beyond.binned.iter().any(is_gone) {
             return;
@@ -158,7 +158,13 @@ impl Board {
         let own: BTreeSet<String> = own.map(|card| card.id.clone()).collect();
         self.cards.retain(|card| !own.contains(&card.id));
         self.more.mine.retain(|id| !own.contains(id));
-        self.beyond.binned.retain(|one| !is_gone(one));
+        let gone = self.beyond.binned.extract_if(.., |one| is_gone(one));
+        let gone = gone.flat_map(|one| one.files.into_iter().map(|file| file.talk));
+        let gone: Vec<String> = gone.collect();
+        self.beyond.deleted.extend(gone);
+        let sources = self.cards.iter().flat_map(|card| &card.sources);
+        let named: BTreeSet<&String> = sources.map(|source| &source.talk).collect();
+        self.beyond.deleted.retain(|id| named.contains(id));
     }
 
     /// Whether all that a card stands for is in the trash, because the user put
@@ -167,15 +173,19 @@ impl Board {
         self.stands_for(card, |_| true)
     }
 
-    /// Whether these are all that a card stands for.
+    /// Whether these are all that a card stands for, besides those that are
+    /// already deleted.
     fn stands_for(&self, card: &Card, wanted: impl Fn(&Binned) -> bool) -> bool {
         let is_there = |source: &Source| {
             let mut binned = self.beyond.binned.iter().filter(|one| wanted(one));
             binned.any(|one| one.agent == source.agent && one.is(&source.talk))
         };
-        matches!(card.origin, Origin::Talk | Origin::Leftover)
-            && !card.sources.is_empty()
-            && card.sources.iter().all(is_there)
+        let is_deleted = |source: &Source| self.beyond.deleted.contains(&source.talk);
+        let mut sources = card.sources.iter();
+        // A model writes one card for several conversations.
+        matches!(card.origin, Origin::Talk | Origin::Leftover | Origin::Model)
+            && card.sources.iter().any(is_there)
+            && sources.all(|source| is_there(source) || is_deleted(source))
     }
 
     /// Cards that stay without a finding: the user did something to them, or
