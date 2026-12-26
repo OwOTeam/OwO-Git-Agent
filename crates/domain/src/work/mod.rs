@@ -20,6 +20,7 @@ pub mod scene;
 pub mod spent;
 pub mod times;
 pub mod totals;
+pub mod whole;
 
 use std::collections::BTreeMap;
 

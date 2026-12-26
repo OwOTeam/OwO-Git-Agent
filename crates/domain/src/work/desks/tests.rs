@@ -96,6 +96,7 @@ impl Scene {
         };
         let played = Played {
             actor,
+            before: Vec::new(),
             acts,
             step: None,
             end: None,

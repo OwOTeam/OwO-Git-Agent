@@ -23,6 +23,8 @@ fn record(id: &str, active_at: &str, acts: Vec<Act>) -> Record {
             acts,
             ..Log::default()
         }),
+        before: Vec::new(),
+        copied_until: String::new(),
     }
 }
 

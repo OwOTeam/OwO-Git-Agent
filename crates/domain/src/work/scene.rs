@@ -16,6 +16,8 @@ use super::{Act, Actor, End, What, settle};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Played {
     pub actor: Actor,
+    /// Ids of the older records it is made of, see [`super::whole`].
+    pub before: Vec<String>,
     pub acts: Vec<Act>,
     /// The step of the task list that is worked on.
     pub step: Option<String>,
@@ -30,6 +32,13 @@ pub struct Played {
     /// The words up to this moment belong to the conversation it was copied
     /// from. Empty if all of them are its own.
     pub copied_until: String,
+}
+
+impl Played {
+    /// Also by the id of an older record.
+    pub fn is(&self, id: &str) -> bool {
+        self.actor.id == id || self.before.iter().any(|one| one == id)
+    }
 }
 
 /// Everybody and what they did, whoever was active last first. `roots` are the
@@ -59,7 +68,10 @@ pub fn scene(records: &[Record], roots: &[PathBuf], now: i64) -> Vec<Played> {
         };
         let end = call.map(|(end, _)| *end).filter(|_| !is_back);
         let mut acts = settle(record.log.acts.clone(), presence);
-        let copied_until = ties.cut_history(record, &mut acts);
+        let mut copied_until = ties.cut_history(record, &mut acts);
+        if copied_until.is_empty() {
+            copied_until.clone_from(&record.copied_until);
+        }
         for act in &mut acts {
             act.actor.clone_from(&record.id);
             ties.resolve(record, act);
@@ -87,6 +99,7 @@ pub fn scene(records: &[Record], roots: &[PathBuf], now: i64) -> Vec<Played> {
                 began_at: record.log.began_at.clone(),
                 active_at: record.log.active_at.clone(),
             },
+            before: record.before.clone(),
             acts,
             step: record.log.step.clone(),
             end: end.filter(|_| record.helps.is_some()),
@@ -115,6 +128,7 @@ fn is_back(log: &Log, ended: Option<&str>) -> bool {
 
 /// What connects the records.
 struct Ties<'a> {
+    /// Also by the ids of older records.
     records: BTreeMap<&'a str, &'a Record>,
     parents: BTreeMap<String, Parent>,
     /// Conversations and helpers by the call that started them.
@@ -126,7 +140,10 @@ impl<'a> Ties<'a> {
     fn new(records: &'a [Record]) -> Self {
         let by_id: BTreeMap<&str, &Record> = records
             .iter()
-            .map(|record| (&record.id[..], record))
+            .flat_map(|record| {
+                let ids = record.before.iter().chain([&record.id]);
+                ids.map(move |id| (&id[..], record))
+            })
             .collect();
         let calls = |of: fn(&Record) -> &Vec<Dispatch>| {
             let calls = records.iter().flat_map(of);
@@ -215,12 +232,12 @@ impl<'a> Ties<'a> {
 
     /// Replaces the names of the program by the ids of the conversations.
     fn resolve(&self, record: &Record, act: &mut Act) {
-        let talk = record.helps.as_ref().unwrap_or(&record.id);
+        let talk = record.talk();
         let find = |name: &str| {
             let own = format!("{talk}:{name}");
             let ids = [name, &own[..]];
-            let id = ids.into_iter().find(|id| self.records.contains_key(id));
-            let found = id.map(str::to_owned);
+            let found = ids.into_iter().find_map(|id| self.records.get(id));
+            let found = found.map(|record| record.id.clone());
             found.or_else(|| self.names.get(name).cloned())
         };
         match &mut act.what {

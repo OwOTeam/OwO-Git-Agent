@@ -88,6 +88,29 @@ pub struct Record {
     /// As in [`crate::board::trash::Course`].
     pub answers: BTreeSet<String>,
     pub log: Arc<Log>,
+    /// Ids of the older records that belong to it, the oldest first. Only
+    /// [`super::whole`] knows them, and the next one.
+    pub before: Vec<String>,
+    /// What happened up to this moment was left out, because it belongs to the
+    /// conversation this one was copied from. Empty if nothing was.
+    pub copied_until: String,
+}
+
+impl Record {
+    /// Also by the id of an older record.
+    pub fn is(&self, id: &str) -> bool {
+        self.id == id || self.before.iter().any(|one| one == id)
+    }
+
+    /// The part in front of the names of its helpers. The file of a helper stays
+    /// where it is, also when its conversation goes on in a new record.
+    pub(super) fn talk(&self) -> &str {
+        match (self.id.split_once(':'), &self.helps) {
+            (Some((talk, _)), _) => talk,
+            (None, Some(talk)) => talk,
+            (None, None) => &self.id,
+        }
+    }
 }
 
 /// The helpers whose ids stand in the answers to the calls that sent them, and
@@ -95,13 +118,19 @@ pub struct Record {
 pub(super) fn named_helpers(records: &[Record]) -> BTreeMap<String, &String> {
     let mut found = BTreeMap::new();
     for record in records {
-        let talk = record.helps.as_ref().unwrap_or(&record.id);
+        let talk = record.talk();
         for act in &record.log.acts {
             if let What::Started {
                 whom: Some(name), ..
             } = &act.what
             {
-                found.insert(format!("{talk}:{name}"), &record.id);
+                let is_whole = name.contains(':');
+                let id = if is_whole {
+                    name.clone()
+                } else {
+                    format!("{talk}:{name}")
+                };
+                found.insert(id, &record.id);
             }
         }
     }
