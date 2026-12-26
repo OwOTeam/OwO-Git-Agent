@@ -4,14 +4,14 @@
 use std::path::Path;
 
 use owo_git_domain::mcp_market::{
-    self, Answers, Filled, MarketServer, Place, Runner, Way, in_english, plain,
+    self, Answers, Filled, MarketServer, Place, Runner, Shown, Way, in_english, plain,
 };
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use super::origins::Origin;
 use super::{LONGEST_NAME, Reach, ServerView, ToolServer, told};
-use crate::agents::is_installed;
+use crate::agents::{is_installed, locate_in};
 use crate::error::{EngineError, Result};
 use crate::mcp::market::{ADDRESS, Directory};
 use crate::store::Home;
@@ -21,6 +21,8 @@ use crate::workspace::{Workspace, lock};
 /// Fewer letters would find almost everything.
 const FEWEST_LETTERS: usize = 3;
 const LONGEST_SEARCH: usize = 100;
+/// Entries that are remembered while somebody fills in what they need.
+const MOST_SEEN: usize = 20;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct MarketPage {
@@ -43,10 +45,19 @@ pub struct MarketPage {
 #[derive(Debug, Clone, Serialize)]
 pub struct MarketDetail {
     pub server: MarketServer,
-    /// Comes back when the user agrees, so that nobody gets anything else than
-    /// what was shown.
+    /// Of what the entry says. It comes back with every question about it.
     pub hash: String,
     pub missing: Vec<Runner>,
+}
+
+/// What adding it with these answers would put on the list.
+#[derive(Debug, Clone, Serialize)]
+pub struct MarketShown {
+    #[serde(flatten)]
+    pub shown: Shown,
+    /// Comes back when the user agrees, so that nobody gets anything else than
+    /// what was shown.
+    pub seen: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -77,10 +88,13 @@ pub struct Addition {
     /// In the directory.
     pub name: String,
     pub hash: String,
+    /// From `MarketShown`.
+    pub seen: String,
     pub way: WayKind,
     /// What it is called in the list.
     pub title: String,
-    /// By the ids of the settings.
+    /// By the ids of the settings. Without an answer the default counts, and an
+    /// empty one leaves something out.
     pub answers: Answers,
 }
 
@@ -97,8 +111,15 @@ pub(super) fn directory(home: &Home) -> Result<Option<Directory>> {
 
 pub(super) fn hash_of(server: &MarketServer) -> String {
     // Everything that decides what would run or be contacted. Not the stars.
-    let seen = format!("{}\n{}\n{:?}", server.name, server.version, server.ways);
-    let digest = Sha256::digest(seen);
+    digest(&(&server.name, &server.version, &server.ways))
+}
+
+pub(super) fn seen_of(hash: &str, shown: &Shown) -> String {
+    digest(&(hash, shown))
+}
+
+fn digest(content: &impl std::fmt::Debug) -> String {
+    let digest = Sha256::digest(format!("{content:?}"));
     digest.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
@@ -119,9 +140,9 @@ impl Workspace {
     /// How a program of the directory is called. `None` if it is not there.
     pub(super) fn runner(&self, name: &str) -> Option<String> {
         match &self.servers.runners {
-            Some(folder) => Some(folder.join(name))
-                .filter(|program| program.is_file())
-                .map(|program| program.to_string_lossy().into_owned()),
+            Some(folder) => {
+                locate_in(folder, name).map(|program| program.to_string_lossy().into_owned())
+            }
             None => is_installed(name).then(|| name.to_owned()),
         }
     }
@@ -170,6 +191,7 @@ impl Workspace {
         self.servers.origins.change(|more| more.market = agreed)?;
         if let Some(directory) = self.servers.directory.as_ref().filter(|_| !agreed) {
             directory.forget();
+            lock(&self.servers.seen).clear();
             lock(&self.servers.origins.news).clear();
         }
         self.mcp_market(None).await
@@ -185,17 +207,51 @@ impl Workspace {
         let entry = self.agreed_directory()?.newest(name).await?;
         let server = mcp_market::read(&entry);
         let server = server.ok_or_else(|| EngineError::code("mcp_market_bad_answer"))?;
+        let hash = hash_of(&server);
+        let mut seen = lock(&self.servers.seen);
+        seen.retain(|(known, _)| *known != hash);
+        seen.truncate(MOST_SEEN - 1);
+        seen.push_front((hash.clone(), server.clone()));
+        drop(seen);
         Ok(MarketDetail {
-            hash: hash_of(&server),
+            hash,
             server,
             missing: self.missing(),
         })
     }
 
+    /// What the page has looked at before. The directory is not asked again for
+    /// every letter that somebody types.
+    pub(super) fn seen_server(&self, hash: &str) -> Result<MarketServer> {
+        self.agreed_directory()?;
+        let seen = lock(&self.servers.seen);
+        let found = seen.iter().find(|(known, _)| known == hash);
+        found
+            .map(|(_, server)| server.clone())
+            .ok_or_else(|| EngineError::code("mcp_market_changed"))
+    }
+
+    /// The command or address with these answers. It is made in the same way as
+    /// what is kept, and nothing is kept here.
+    pub fn show_from_mcp_market(
+        &self,
+        hash: &str,
+        way: WayKind,
+        answers: &Answers,
+    ) -> Result<MarketShown> {
+        let server = self.seen_server(hash)?;
+        let way = way.find(&server);
+        let way = way.ok_or_else(|| EngineError::new("mcp_not_addable", &server.name))?;
+        let shown = way.shown(answers).map_err(|wrong| told(&wrong))?;
+        let seen = seen_of(hash, &shown);
+        Ok(MarketShown { shown, seen })
+    }
+
     /// Puts a server on the list, switched off. It has not run yet.
     pub async fn add_from_mcp_market(&self, addition: Addition) -> Result<ServerView> {
         let detail = self.mcp_market_detail(&addition.name).await?;
-        let (filled, given) = agreed(&detail, &addition.hash, addition.way, &addition.answers)?;
+        let agreement = (addition.hash.as_str(), addition.seen.as_str());
+        let filled = agreed(&detail, agreement, addition.way, &addition.answers)?;
         let title = addition.title.trim();
         if title.is_empty() || title.chars().count() > LONGEST_NAME {
             return Err(EngineError::new("bad_request", "title"));
@@ -207,53 +263,34 @@ impl Workspace {
             on: false,
             allowed: Vec::new(),
         };
-        let origin = origin(&detail.server, &server.reach, &filled, given);
-        let kept = self
-            .keep_from_market(&server, origin, &filled.secret, true)
-            .await;
-        if let Err(error) = kept {
-            // Nothing is left behind of what could not be finished.
-            let _ = self.servers.origins.forget(&server.id);
-            let _ = self.keep_secret(&server.id, "").await;
-            return Err(error);
-        }
+        let origin = origin(&detail.server, &filled);
+        let _whole = self.servers.whole.lock().await;
+        let push = || self.push_server(&server);
+        self.store(&server.id, Some(&filled.secret), Some(origin), push)
+            .await?;
         Ok(self.server_view(server).await)
-    }
-
-    /// The list comes last: what it names has to be complete.
-    pub(super) async fn keep_from_market(
-        &self,
-        server: &ToolServer,
-        origin: Origin,
-        secret: &str,
-        new: bool,
-    ) -> Result<()> {
-        self.keep_secret(&server.id, secret).await?;
-        self.servers.origins.change(|more| {
-            more.servers.insert(server.id.clone(), origin);
-        })?;
-        self.keep_server(server, new)
     }
 }
 
-/// Fills in the answers if the entry is still what the user has seen. The
-/// second part are the answers that are no secret.
+/// Fills in the answers if the entry, and what is made of it, are still what the
+/// user has seen: the hash of `MarketDetail`, and `seen` of `MarketShown`.
 pub(super) fn agreed(
     detail: &MarketDetail,
-    hash: &str,
+    (hash, seen): (&str, &str),
     way: WayKind,
     answers: &Answers,
-) -> Result<(Filled, Answers)> {
+) -> Result<Filled> {
+    let changed = || EngineError::code("mcp_market_changed");
     if detail.hash != hash {
-        return Err(EngineError::code("mcp_market_changed"));
+        return Err(changed());
     }
     let way = way.find(&detail.server);
     let way = way.ok_or_else(|| EngineError::new("mcp_not_addable", &detail.server.name))?;
     let filled = way.fill(answers).map_err(|wrong| told(&wrong))?;
-    let mut given = answers.clone();
-    // Variables and headers are found again in the keyring, and only there.
-    given.retain(|id, _| id.starts_with("argument.") || id.starts_with("address."));
-    Ok((filled, given))
+    match seen_of(hash, &filled.shown) == seen {
+        true => Ok(filled),
+        false => Err(changed()),
+    }
 }
 
 pub(super) fn reach_of(place: &Place) -> Reach {
@@ -263,19 +300,20 @@ pub(super) fn reach_of(place: &Place) -> Reach {
     }
 }
 
-pub(super) fn origin(
-    server: &MarketServer,
-    reach: &Reach,
-    filled: &Filled,
-    given: Answers,
-) -> Origin {
+pub(super) fn origin(server: &MarketServer, filled: &Filled) -> Origin {
+    let mut given = filled.answers.clone();
+    // Variables and headers are found again in the keyring, and only there.
+    let is_open = |id: &str| id.starts_with("argument.") || id.starts_with("address.");
+    given.retain(|id, answer| answer.is_empty() || is_open(id));
     Origin {
         name: server.name.clone(),
         version: server.version.clone(),
-        place: reach.place().to_owned(),
+        place: filled.place.text().to_owned(),
         ran: false,
+        fetched: false,
         headers: filled.headers.clone(),
         fields: filled.fields.clone(),
+        clear: filled.clear.clone(),
         given,
         projects: Vec::new(),
     }

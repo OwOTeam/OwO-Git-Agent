@@ -134,15 +134,9 @@ async fn servers_switches_keys_and_permissions_of_version_1_0_0_go_on_as_they_we
 
     // Switching one off and on again changes nothing else.
     for on in [true, false] {
-        let wiki = &views[1].server;
         let change = ServerChange {
-            name: wiki.name.clone(),
-            reach: wiki.reach.clone(),
-            on,
-            allowed: Vec::new(),
-            secret: None,
-            fields: Default::default(),
-            projects: None,
+            on: Some(on),
+            ..ServerChange::default()
         };
         workspace.change_tool_server("b2", change).await.unwrap();
     }

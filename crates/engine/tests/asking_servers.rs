@@ -10,7 +10,7 @@ use common::server::{FakeServer, stream_of};
 use owo_git_domain::chat::{Consent, Question};
 use owo_git_domain::model::AiPolicy;
 use owo_git_domain::task::Outcome;
-use owo_git_engine::workspace::{ProviderChange, Reach, ServerChange};
+use owo_git_engine::workspace::{NewServer, ProviderChange, Reach};
 use serde_json::json;
 
 fn stand_in(kind: &str) -> String {
@@ -18,15 +18,13 @@ fn stand_in(kind: &str) -> String {
     format!("python3 '{program}' {kind}")
 }
 
-fn server_change(reach: Reach) -> ServerChange {
-    ServerChange {
+fn new_server(reach: Reach) -> NewServer {
+    NewServer {
         name: "My weather".to_owned(),
         reach,
         on: true,
         allowed: Vec::new(),
         secret: Some("SECRET_WORD=please".to_owned()),
-        fields: Default::default(),
-        projects: None,
     }
 }
 
@@ -39,7 +37,7 @@ async fn servers_of_both_generations_are_asked_about_once() {
         let line = stand_in(kind);
         let added = fixture
             .workspace
-            .add_tool_server(server_change(Reach::Program { line }));
+            .add_tool_server(new_server(Reach::Program { line }));
         let added = added.await.unwrap();
         assert!(added.has_secret);
         let views = serde_json::to_string(&fixture.workspace.tool_servers().await).unwrap();
@@ -87,12 +85,12 @@ async fn a_server_that_is_gone_does_not_stop_the_answer() {
     let server = chat_server(&[("mcp_My_weather_weather_now", json!({ "city": "gone" }))]).await;
     let fixture = fixture(TestRepo::new(), "ollama", &server.url).await;
     let line = stand_in("new");
-    let change = server_change(Reach::Program { line });
+    let change = new_server(Reach::Program { line });
     fixture.workspace.add_tool_server(change).await.unwrap();
     let line = "no-such-program-anywhere".to_owned();
-    let change = ServerChange {
+    let change = NewServer {
         name: "Missing".to_owned(),
-        ..server_change(Reach::Program { line })
+        ..new_server(Reach::Program { line })
     };
     fixture.workspace.add_tool_server(change).await.unwrap();
     let (answer, _, _) = ask(&fixture, Consent::Once).await;
@@ -123,7 +121,7 @@ async fn an_address_gets_the_token_and_the_headers_of_the_standard() {
     .await;
     let server = chat_server(&[("mcp_My_weather_sql", json!({ "region": "Köln" }))]).await;
     let fixture = fixture(TestRepo::new(), "ollama", &server.url).await;
-    let mut change = server_change(Reach::Address {
+    let mut change = new_server(Reach::Address {
         url: far.url.clone(),
     });
     change.secret = Some("top-secret".to_owned());
@@ -151,7 +149,7 @@ async fn a_private_project_is_not_described_to_a_server_elsewhere() {
     entry.ai_policy = AiPolicy::LocalOnly;
     fixture.workspace.update(entry).unwrap();
     let url = "https://mcp.invalid/mcp".to_owned();
-    let change = server_change(Reach::Address { url });
+    let change = new_server(Reach::Address { url });
     fixture.workspace.add_tool_server(change).await.unwrap();
     // Not even an attempt to reach it.
     assert!(ask(&fixture, Consent::No).await.0.unwrap().used.is_empty());

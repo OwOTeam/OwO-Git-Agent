@@ -1,5 +1,6 @@
 import type { Answers as Given, McpSetting } from '../../api/mcp';
 import { useI18n } from '../../i18n';
+import { answerTo } from '../../lib/mcp';
 import { useKit } from '../../parts/kit';
 
 /** So many optional ones are shown without unfolding them. */
@@ -7,18 +8,18 @@ const FEW = 3;
 
 interface Props {
   settings: McpSetting[];
-  answers: Given;
+  typed: Given;
   onFill: (id: string, answer: string) => void;
 }
 
 /** A field for everything an entry asks for. What is needed comes first. */
-export function Answers({ settings, answers, onFill }: Props) {
+export function Answers({ settings, typed, onFill }: Props) {
   const { t } = useI18n();
   const { Disclose } = useKit();
   const needed = settings.filter((setting) => setting.required);
   const optional = settings.filter((setting) => !setting.required);
   const one = (setting: McpSetting) => (
-    <Answer key={setting.id} setting={setting} answer={answers[setting.id] ?? ''} onFill={(answer) => onFill(setting.id, answer)} />
+    <Answer key={setting.id} setting={setting} answer={answerTo(setting, typed)} onFill={(answer) => onFill(setting.id, answer)} />
   );
   return (
     <>

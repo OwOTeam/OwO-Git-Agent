@@ -1,31 +1,33 @@
 //! MCP servers the user has added, for "Ask AI" (ADR-0026). Some of them come
 //! from a directory (ADR-0066).
 
+mod change;
 mod market;
 mod offers;
 mod origins;
+mod starting;
 mod updates;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use owo_git_domain::mcp_market::{Answers, Wrong, change_headers, change_variables};
+use owo_git_domain::mcp_market::{MarketServer, Shown, Wrong};
 use owo_git_domain::words;
 use serde::{Deserialize, Serialize};
 
-use super::terminals::random_id;
 use super::{Workspace, lock};
 use crate::error::{EngineError, Result};
-use crate::mcp::RemoteTool;
 use crate::mcp::market::Directory;
 use crate::store::{Home, read_json, write_json};
-pub use market::{Addition, MarketDetail, MarketPage, WayKind};
+pub use change::{NewServer, ServerChange};
+pub use market::{Addition, MarketDetail, MarketPage, MarketShown, WayKind};
 pub use offers::Offer;
 use offers::Open;
 pub use origins::{FieldView, News, OriginView};
 use origins::{Origin, Origins};
-pub use updates::{Agreement, MarketUpdate};
+use starting::Starting;
+pub use updates::{Agreement, MarketUpdate, UpdateShown};
 
 const FILE: &str = "mcp.json";
 const MOST_SERVERS: usize = 30;
@@ -60,28 +62,10 @@ pub struct ServerView {
     pub server: ToolServer,
     /// There is a token, or there are variables. They are never shown.
     pub has_secret: bool,
+    /// It is being connected right now, which can take minutes.
+    pub starting: bool,
     /// Only for a server from the directory.
     pub origin: Option<OriginView>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct ServerChange {
-    pub name: String,
-    pub reach: Reach,
-    pub on: bool,
-    pub allowed: Vec<String>,
-    /// A token for an address, or lines such as `NAME=value` for a program.
-    /// `None` keeps what is stored, and an empty text removes it.
-    pub secret: Option<String>,
-    /// For a server from the directory: single variables or headers by their
-    /// names. An empty text removes one.
-    #[serde(default)]
-    pub fields: Answers,
-    /// The same: projects without cloud models that may use the program.
-    /// `None` keeps them.
-    #[serde(default)]
-    pub projects: Option<Vec<String>>,
 }
 
 type OpenServers = Mutex<HashMap<String, Open>>;
@@ -91,9 +75,16 @@ pub(super) struct Servers {
     origins: Origins,
     /// `None` if this version has no market.
     directory: Option<Directory>,
+    /// What the directory said about servers that somebody looks at, by its hash.
+    seen: Mutex<VecDeque<(String, MarketServer)>>,
     /// Where `npx` and the others are, if not where the system looks.
     runners: Option<PathBuf>,
+    /// Held while the place, the origin and the key of a server are read or
+    /// written. They are in three places and only make sense together: without
+    /// its origin, a stranger would be started like a program of the user.
+    whole: tokio::sync::Mutex<()>,
     open: Arc<OpenServers>,
+    starting: Arc<Starting>,
 }
 
 impl Servers {
@@ -104,8 +95,18 @@ impl Servers {
             directory: market::directory(home)?,
             runners: None,
             list: Mutex::new(list),
+            seen: Mutex::default(),
+            whole: tokio::sync::Mutex::default(),
             open: Arc::default(),
+            starting: Arc::default(),
         })
+    }
+
+    /// Ends what runs, and stops what is still starting.
+    fn close(&self, id: &str) {
+        // In this order: what is ready in between is then found in `open`.
+        self.starting.stop(id);
+        lock(&self.open).remove(id);
     }
 }
 
@@ -124,14 +125,17 @@ impl Workspace {
         let origin = self.origin_of(&server);
         ServerView {
             has_secret: !secret.is_empty(),
+            starting: self.servers.starting.has(&server.id),
             origin: origin.map(|origin| {
                 let filled = kept_pairs(&server.reach, &secret, &origin.headers);
+                let with = Shown::of(&server.reach.as_place(), &filled, &origin.clear).with;
                 let is_filled = |name: &str| filled.iter().any(|(known, _)| known == name);
                 let fields = origin.fields.into_iter().map(|field| FieldView {
                     filled: is_filled(&field.name),
                     name: field.name,
                 });
                 OriginView {
+                    with,
                     fields: fields.collect(),
                     news: lock(&self.servers.origins.news).get(&server.id).cloned(),
                     name: origin.name,
@@ -165,123 +169,73 @@ impl Workspace {
             .ok_or_else(|| EngineError::new("unknown_mcp_server", id))
     }
 
-    /// Writes the list with this server in it.
-    fn keep_server(&self, server: &ToolServer, new: bool) -> Result<()> {
+    /// For a server that was not there before.
+    fn push_server(&self, server: &ToolServer) -> Result<()> {
         let mut list = lock(&self.servers.list);
-        let mut next = list.clone();
-        match next.iter().position(|other| other.id == server.id) {
-            Some(place) => next[place] = server.clone(),
-            None if new && next.len() < MOST_SERVERS => next.push(server.clone()),
-            None => return Err(EngineError::new("unknown_mcp_server", &server.id)),
+        if list.len() >= MOST_SERVERS {
+            return Err(EngineError::new("unknown_mcp_server", &server.id));
         }
+        let mut next = list.clone();
+        next.push(server.clone());
         write_json(&self.home.config.join(FILE), &next)?;
         *list = next;
         Ok(())
     }
 
-    pub async fn add_tool_server(&self, change: ServerChange) -> Result<ServerView> {
-        let secret = change.secret.as_deref().map(str::trim).unwrap_or_default();
-        let server = checked(random_id()?, &change, secret)?;
-        self.keep_server(&server, true)?;
-        self.keep_secret(&server.id, secret).await?;
-        Ok(self.server_view(server).await)
+    /// Changes what is on the list right now, and not an older copy.
+    fn edit_server(&self, id: &str, edit: impl FnOnce(&mut ToolServer)) -> Result<()> {
+        let mut list = lock(&self.servers.list);
+        let mut next = list.clone();
+        let server = next.iter_mut().find(|server| server.id == id);
+        edit(server.ok_or_else(|| EngineError::new("unknown_mcp_server", id))?);
+        write_json(&self.home.config.join(FILE), &next)?;
+        *list = next;
+        Ok(())
     }
 
-    pub async fn change_tool_server(&self, id: &str, change: ServerChange) -> Result<ServerView> {
-        let old = self.tool_server(id)?;
-        let given = change.secret.as_deref().map(str::trim);
-        let server = checked(id.to_owned(), &change, given.unwrap_or_default())?;
-        let origin = self.origin_of(&old);
-        let mut secret = given.map(str::to_owned);
-        match origin {
-            // Changed by hand, so from now on it is like any other.
-            Some(_) if server.reach != old.reach => {
-                self.keep_server(&server, false)?;
-                self.servers.origins.forget(id)?;
+    /// The key, the origin and last the list, so that everything the list names
+    /// is complete. If one of them cannot be written, all are as before. Only
+    /// while `Servers::whole` is held.
+    async fn store(
+        &self,
+        id: &str,
+        secret: Option<&str>,
+        origin: Option<Origin>,
+        write_list: impl FnOnce() -> Result<()>,
+    ) -> Result<()> {
+        let secret_before = match secret {
+            Some(_) => Some(self.kept_secret(id).await),
+            None => None,
+        };
+        let origins = &self.servers.origins;
+        let changes_origin = origin.is_some();
+        let origin_before = origins.read(|more| more.servers.get(id).cloned());
+        let put = |origin: Option<Origin>| {
+            origins.change(|more| match origin {
+                Some(origin) => drop(more.servers.insert(id.to_owned(), origin)),
+                None => drop(more.servers.remove(id)),
+            })
+        };
+        let mut stored = match secret {
+            Some(secret) => self.keep_secret(id, secret).await,
+            None => Ok(()),
+        };
+        if stored.is_ok() && changes_origin {
+            stored = put(origin);
+        }
+        if stored.is_ok() {
+            stored = write_list();
+        }
+        if stored.is_err() {
+            if let Some(before) = secret_before {
+                let _ = self.keep_secret(id, &before).await;
             }
-            Some(origin) => {
-                if server.on && !old.on && !origin.ran {
-                    return Err(EngineError::code("mcp_never_ran"));
-                }
-                let mut headers = origin.headers.clone();
-                if !change.fields.is_empty() {
-                    let kept = self.kept_secret(id).await;
-                    let fresh = refilled(&server.reach, &kept, &origin, &change.fields)?;
-                    secret = Some(fresh.0);
-                    headers = fresh.1;
-                }
-                self.servers.origins.change(|more| {
-                    if let Some(origin) = more.servers.get_mut(id) {
-                        origin.headers = headers;
-                        if let Some(projects) = change.projects {
-                            origin.projects = projects;
-                        }
-                    }
-                })?;
-                self.keep_server(&server, false)?;
+            if changes_origin {
+                let _ = put(origin_before);
             }
-            None => self.keep_server(&server, false)?,
         }
-        if let Some(secret) = secret {
-            self.keep_secret(id, &secret).await?;
-        }
-        // The next use connects with the new settings.
-        lock(&self.servers.open).remove(id);
-        Ok(self.server_view(server).await)
+        stored
     }
-
-    pub async fn remove_tool_server(&self, id: &str) -> Result<()> {
-        {
-            let mut list = lock(&self.servers.list);
-            let next: Vec<_> = list
-                .iter()
-                .filter(|server| server.id != id)
-                .cloned()
-                .collect();
-            if next.len() == list.len() {
-                return Err(EngineError::new("unknown_mcp_server", id));
-            }
-            write_json(&self.home.config.join(FILE), &next)?;
-            *list = next;
-        }
-        lock(&self.servers.open).remove(id);
-        self.servers.origins.forget(id)?;
-        self.secrets.remove(&secret_of(id)).await
-    }
-
-    /// Connects anew and lists what the server offers. One from the directory
-    /// that has never run is switched on, now that the user sees its tools.
-    pub async fn test_tool_server(&self, id: &str) -> Result<Vec<RemoteTool>> {
-        let server = self.tool_server(id)?;
-        lock(&self.servers.open).remove(id);
-        let tools = self.reach_server(&server).await?.tools.clone();
-        // It may have been changed or removed while it was starting.
-        let now = self.tool_server(id)?;
-        if now.reach == server.reach && self.origin_of(&now).is_some_and(|origin| !origin.ran) {
-            self.servers.origins.change(|more| {
-                if let Some(origin) = more.servers.get_mut(id) {
-                    origin.ran = true;
-                }
-            })?;
-            self.keep_server(&ToolServer { on: true, ..now }, false)?;
-        }
-        Ok(tools)
-    }
-}
-
-fn checked(id: String, change: &ServerChange, secret: &str) -> Result<ToolServer> {
-    let name = change.name.trim().to_owned();
-    if name.is_empty() || name.chars().count() > LONGEST_NAME {
-        return Err(EngineError::new("bad_request", "name"));
-    }
-    check(&change.reach, secret)?;
-    Ok(ToolServer {
-        id,
-        name,
-        reach: change.reach.clone(),
-        on: change.on,
-        allowed: change.allowed.clone(),
-    })
 }
 
 /// Variables or headers, by their names.
@@ -292,22 +246,6 @@ fn kept_pairs(reach: &Reach, secret: &str, headers: &[String]) -> Vec<(String, S
     }
 }
 
-/// What is kept, with some new values in it, and the names of the headers.
-fn refilled(
-    reach: &Reach,
-    kept: &str,
-    origin: &Origin,
-    answers: &Answers,
-) -> Result<(String, Vec<String>)> {
-    let fresh = match reach {
-        Reach::Program { .. } => {
-            change_variables(kept, &origin.fields, answers).map(|secret| (secret, Vec::new()))
-        }
-        Reach::Address { .. } => change_headers(kept, &origin.headers, &origin.fields, answers),
-    };
-    fresh.map_err(|wrong| told(&wrong))
-}
-
 /// Names the field, and never what was entered.
 fn told(wrong: &Wrong) -> EngineError {
     match wrong {
@@ -316,43 +254,6 @@ fn told(wrong: &Wrong) -> EngineError {
     }
 }
 
-fn check(reach: &Reach, secret: &str) -> Result<()> {
-    match reach {
-        Reach::Program { line } => {
-            if words::split(line).is_none_or(|words| words.is_empty()) {
-                return Err(EngineError::code("mcp_bad_address"));
-            }
-            if words::variables(secret).is_none() {
-                return Err(EngineError::code("mcp_bad_variables"));
-            }
-            Ok(())
-        }
-        Reach::Address { url } => crate::ai::check_url(url)
-            .map_err(|error| EngineError::new("mcp_bad_address", error.detail)),
-    }
-}
-
 fn secret_of(id: &str) -> String {
     format!("mcp:{id}")
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn checks_what_the_user_entered() {
-        let program = |line: &str| Reach::Program {
-            line: line.to_owned(),
-        };
-        let address = |url: &str| Reach::Address {
-            url: url.to_owned(),
-        };
-        assert!(check(&program("npx -y server"), "TOKEN=x").is_ok());
-        assert!(check(&program("npx 'open"), "").is_err());
-        assert!(check(&program("npx"), "no variable").is_err());
-        assert!(check(&address("https://example.com/mcp"), "any token").is_ok());
-        assert!(check(&address("http://127.0.0.1:9/mcp"), "").is_ok());
-        assert!(check(&address("http://example.com/mcp"), "").is_err());
-    }
 }

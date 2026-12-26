@@ -18,22 +18,16 @@ export interface McpSetting {
 export interface ProgramWay {
   kind: 'program';
   runner: Runner;
-  /** The whole command. What is not filled in yet stands in braces. */
-  line: string;
   /** Where the package is downloaded from. */
   host: string;
   /** The publisher can change what is behind this version. */
   moving: boolean;
   settings: McpSetting[];
-  /** Set by the entry, such as `NODE_ENV=production`. */
-  fixed: string[];
 }
 
 export interface AddressWay {
   kind: 'address';
-  url: string;
   settings: McpSetting[];
-  fixed: string[];
 }
 
 export type McpWay = ProgramWay | AddressWay;
@@ -88,12 +82,30 @@ export interface McpMarketDetail {
   missing: Runner[];
 }
 
+/** What would run or be contacted, made by the service from what it would keep. */
+export interface McpShown {
+  /** The whole command or address. What is still missing stands in braces. */
+  place: string;
+  /** All variables or headers. What somebody typed is covered. */
+  with: string[];
+}
+
+export interface McpMarketShown extends McpShown {
+  /** Goes back with the agreement, so that nothing else is kept than this. */
+  seen: string;
+}
+
 export interface McpMarketUpdate extends McpMarketDetail {
-  now: string;
-  then: string | null;
+  now: McpShown;
+  /** If the new version cannot be used here. */
   refusal: McpRefusal | null;
+}
+
+export interface McpUpdateShown extends McpMarketShown {
   /** Only what has no answer yet. */
   settings: McpSetting[];
+  /** Another server than now, which does not get the old key. */
+  elsewhere: string | null;
 }
 
 /** Where a server came from. Null for one that was added by hand. */
@@ -102,7 +114,9 @@ export interface McpOrigin {
   version: string;
   /** It has worked once. */
   ran: boolean;
-  news: { kind: 'newer'; version: string } | { kind: 'withdrawn' | 'gone' } | null;
+  /** Its variables or headers, as in `McpShown`. */
+  with: string[];
+  news: { kind: 'newer'; version: string } | { kind: 'withdrawn' | 'gone' | 'unknown' } | null;
   /** Projects without cloud models that may use it. */
   projects: string[];
   fields: { name: string; filled: boolean }[];

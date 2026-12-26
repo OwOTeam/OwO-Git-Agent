@@ -1,9 +1,10 @@
 //! A package to run on this computer. An entry only gives the name, the version
 //! and arguments: which program runs it, and how, is decided here.
 
-use super::filling::{Answers, Form, Part, Piece, Text, asked, shown};
-use super::text::is_plain;
-use super::{Argument, Input, Package, Refusal, Runner, Setting, Way, names};
+use super::filling::Answers;
+use super::form::{Form, Part, Piece, Text, asked};
+use super::text::is_value;
+use super::{Argument, Input, Package, Refusal, Runner, Way, names};
 use crate::words;
 
 pub(super) fn way(package: &Package) -> Result<Way, Refusal> {
@@ -43,18 +44,17 @@ pub(super) fn way(package: &Package) -> Result<Way, Refusal> {
     for (at, argument) in package.after.iter().enumerate() {
         parts.extend(self::argument(argument, at, &mut form)?);
     }
-    let settings = form.done()?;
-    let line = shown_line(&parts, &settings, &Answers::new()).ok_or(Refusal::Arguments)?;
-    Ok(Way::Program {
+    let way = Way::Program {
         runner,
-        line,
         host: what.host,
         moving: what.moving,
-        fixed: variables.fixed(),
         variables: variables.all,
-        settings,
+        settings: form.done()?,
         parts,
-    })
+    };
+    // Nobody could look at a command that cannot be written on one line.
+    way.shown(&Answers::new()).map_err(|_| Refusal::Arguments)?;
+    Ok(way)
 }
 
 struct What {
@@ -136,7 +136,7 @@ struct Variables {
 
 impl Variables {
     fn add(&mut self, input: &Input, name: &str, form: &mut Form) -> Result<(), Refusal> {
-        if !names::is_own_variable(name) || !input.value.as_deref().is_none_or(is_plain) {
+        if !names::is_own_variable(name) || !input.value.as_deref().is_none_or(is_value) {
             return match input.required || input.value.is_some() {
                 true => Err(Refusal::Arguments),
                 false => Ok(()),
@@ -148,14 +148,6 @@ impl Variables {
             self.all.push((name.to_owned(), text));
         }
         Ok(())
-    }
-
-    /// The values nobody is asked about.
-    fn fixed(&self) -> Vec<String> {
-        let fixed = self.all.iter().filter(|(_, text)| asked(text).is_empty());
-        fixed
-            .map(|(name, text)| format!("{name}={}", shown(text, &[], &Answers::new())))
-            .collect()
     }
 }
 
@@ -208,7 +200,7 @@ fn argument(argument: &Argument, at: usize, form: &mut Form) -> Result<Option<Pa
     let flag = Piece::Fixed(input.name.clone());
     if *named
         && (!input.name.starts_with('-')
-            || !is_plain(&input.name)
+            || !is_value(&input.name)
             || input.name.contains(char::is_whitespace))
     {
         return match input.required || input.value.is_some() {
@@ -225,7 +217,7 @@ fn argument(argument: &Argument, at: usize, form: &mut Form) -> Result<Option<Pa
             needs: Vec::new(),
         }));
     }
-    if !input.value.as_deref().is_none_or(is_plain) {
+    if !input.value.as_deref().is_none_or(is_value) {
         return Err(Refusal::Arguments);
     }
     let name = match (&input.value, *named, hint.is_empty()) {
@@ -252,22 +244,6 @@ fn argument(argument: &Argument, at: usize, form: &mut Form) -> Result<Option<Pa
         vec![text]
     };
     Ok(Some(Part { words, needs }))
-}
-
-/// The command as far as it is known. Optional parts come when they are filled in.
-pub(super) fn shown_line(
-    parts: &[Part],
-    settings: &[Setting],
-    answers: &Answers,
-) -> Option<String> {
-    let sure = |id: &String| {
-        let needed = |setting: &Setting| setting.id == *id && setting.required;
-        answers.contains_key(id) || settings.iter().any(needed)
-    };
-    let known = parts.iter().filter(|part| part.needs.iter().all(sure));
-    let words = known.flat_map(|part| part.words.iter());
-    let words = words.map(|word| shown(word, settings, answers));
-    line(&words.collect::<Vec<_>>())
 }
 
 /// One line for all words. `None` if it could be read in another way.

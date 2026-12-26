@@ -1,6 +1,7 @@
 import { Globe, Info, KeyRound, Monitor } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { McpMarketServer, McpRefusal, McpWay, Runner } from '../../api/mcp';
+import type { McpMarketServer, McpRefusal, McpShown, McpWay, Runner } from '../../api/mcp';
+import type { ToolServer } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { keysOf, RUNNER_PAGES, shortAddress } from '../../lib/mcp';
 import { useKit } from '../../parts/kit';
@@ -78,6 +79,23 @@ export function Exact({ label, text }: { label: string; text: string }) {
     <pre className={`${names.raw} mcp-command`} role="group" aria-label={label}>
       {text}
     </pre>
+  );
+}
+
+/** A server on the list. The service has covered what was typed. */
+export const shownOf = ({ reach, origin }: ToolServer): McpShown => ({
+  place: reach.kind === 'program' ? reach.line : reach.url,
+  with: origin?.with ?? [],
+});
+
+/** The whole command or address, and what goes with it. The label belongs to the first one. */
+export function Whole({ label, shown }: { label: string; shown: McpShown }) {
+  const { t } = useI18n();
+  return (
+    <>
+      <Exact label={label} text={shown.place} />
+      {shown.with.length > 0 && <Exact label={t('mcp.with')} text={shown.with.join('\n')} />}
+    </>
   );
 }
 

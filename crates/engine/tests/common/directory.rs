@@ -4,6 +4,7 @@
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
+use owo_git_domain::mcp_market::Answers;
 use owo_git_engine::store::Home;
 use owo_git_engine::workspace::{Addition, MarketDetail, ServerView, WayKind, Workspace};
 use serde_json::{Value, json};
@@ -19,6 +20,8 @@ pub struct Directory {
     pub entries: Arc<Mutex<Vec<Value>>>,
     /// Sent instead of every answer: the status and the body.
     pub broken: Arc<Mutex<Option<(u16, String)>>>,
+    /// The same for a single server, by its name.
+    pub odd: Arc<Mutex<Vec<(String, u16, String)>>>,
 }
 
 impl Directory {
@@ -29,16 +32,23 @@ impl Directory {
             requests: Arc::default(),
             entries: Arc::new(Mutex::new(entries)),
             broken: Arc::default(),
+            odd: Arc::default(),
         };
         let requests = Arc::clone(&directory.requests);
         let entries = Arc::clone(&directory.entries);
         let broken = Arc::clone(&directory.broken);
+        let odd = Arc::clone(&directory.odd);
         tokio::spawn(async move {
             while let Ok((mut socket, _)) = listener.accept().await {
                 let mut buffer = [0; 8192];
                 let count = socket.read(&mut buffer).await.unwrap_or(0);
                 let request = String::from_utf8_lossy(&buffer[..count]).into_owned();
-                let answer = broken.lock().unwrap().clone();
+                let odd = odd.lock().unwrap().iter().find_map(|(name, status, body)| {
+                    let address = format!("/{}/versions/", name.replace('/', "%2F"));
+                    let is_meant = request.contains(&address);
+                    is_meant.then(|| (*status, body.clone()))
+                });
+                let answer = broken.lock().unwrap().clone().or(odd);
                 let (status, body) =
                     answer.unwrap_or_else(|| answer_to(&request, &entries.lock().unwrap()));
                 requests.lock().unwrap().push(request);
@@ -162,27 +172,77 @@ impl Market {
             .map(|line| serde_json::from_str(line).unwrap())
             .collect()
     }
+
+    /// From now on, the programs download for ever, with another process below
+    /// them as the real ones have.
+    pub fn hold(&self) {
+        std::fs::write(self.runners.path().join("hold"), "").unwrap();
+    }
+
+    /// The numbers of the processes that download, once both are there.
+    pub async fn held(&self) -> Vec<String> {
+        for _ in 0..200 {
+            let text = std::fs::read_to_string(self.runners.path().join("held"));
+            let text = text.unwrap_or_default();
+            let numbers: Vec<String> = text.split_whitespace().map(str::to_owned).collect();
+            if numbers.len() == 2 {
+                return numbers;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+        panic!("nothing was started");
+    }
 }
 
-/// Agrees to what was shown.
-pub fn addition(detail: &MarketDetail, way: WayKind, answers: &[(&str, &str)]) -> Addition {
-    let answers = answers.iter();
+/// Waits until these processes are gone.
+pub async fn all_ended(numbers: &[String]) -> bool {
+    let runs = |number: &String| {
+        let mut look = std::process::Command::new("kill");
+        let look = look
+            .args(["-0", number])
+            .stderr(std::process::Stdio::null());
+        look.status().unwrap().success()
+    };
+    for _ in 0..200 {
+        if !numbers.iter().any(runs) {
+            return true;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    false
+}
+
+pub fn answers(list: &[(&str, &str)]) -> Answers {
+    let pairs = list.iter();
+    pairs
+        .map(|(id, answer)| ((*id).to_owned(), (*answer).to_owned()))
+        .collect()
+}
+
+/// Agrees to what the service shows for these answers.
+pub fn addition(
+    workspace: &Workspace,
+    detail: &MarketDetail,
+    way: WayKind,
+    list: &[(&str, &str)],
+) -> Addition {
+    let answers = answers(list);
+    let shown = workspace.show_from_mcp_market(&detail.hash, way, &answers);
     Addition {
         name: detail.server.name.clone(),
         hash: detail.hash.clone(),
+        seen: shown.map(|shown| shown.seen).unwrap_or_default(),
         way,
         title: detail.server.title.clone(),
-        answers: answers
-            .map(|(id, answer)| ((*id).to_owned(), (*answer).to_owned()))
-            .collect(),
+        answers,
     }
 }
 
 /// Adds the demo with a key.
 pub async fn add_demo(workspace: &Workspace) -> ServerView {
     let detail = workspace.mcp_market_detail(DEMO).await.unwrap();
-    let answers = [("variable.SECRET_WORD", "hush"), ("variable.ZONE", "eu")];
-    let wish = addition(&detail, WayKind::Program, &answers);
+    let answers = [("variable.SECRET_WORD", "hush")];
+    let wish = addition(workspace, &detail, WayKind::Program, &answers);
     workspace.add_from_mcp_market(wish).await.unwrap()
 }
 

@@ -514,16 +514,21 @@
 | `GET`、`DELETE /chatgpt` | ChatGPT 账号的状态；退出。`everywhere` 是假时，OpenAI 没有确认会话已结束，本机已经清除 |
 | `POST`、`DELETE /chatgpt/sign-in` | 开始登录，返回要在浏览器里打开的 `url`；不等了。登录完成后 `GET /chatgpt` 的 `url` 变回 `null`，失败时有 `error` |
 | `GET`、`POST /mcp-servers` | 用户添加的 MCP 服务器；添加一个 |
-| `PUT`、`DELETE /mcp-servers/{server}` | 修改；移除，连同保存的令牌 |
+| `PUT`、`DELETE /mcp-servers/{server}` | 修改，只传改了的部分；移除，先删保存的令牌，正在启动的也一起停下 |
 | `POST /mcp-servers/{server}/test` | 重新连接，返回它的工具。来自目录、还没有运行过的，连上以后打开 |
+| `DELETE /mcp-servers/{server}/test` | 停下它的程序或连接，正在下载的也停。等着的 `POST` 得到 `mcp_stopped`。列表里 `starting` 为真的就是正在启动 |
 | `GET /mcp-market?q` | 搜索 MCP 目录，返回 `{ host, agreed, asked, translated, servers, skipped, missing }`。不带 `q` 时谁也不问，只说有没有市场（`host` 为 `null` 就是没有）、用户同意了没有。`asked` 是实际搜的词：少于三个字符时不搜，为空。中文和德文的常用词换成英文，`translated` 为真 |
 | `PUT /mcp-market` | `{ agreed }`：同意去问目录，或收回。没同意时，其他几个都返回 `mcp_market_off` |
 | `GET /mcp-market/detail?name` | 一个服务器现在的内容和 `hash`。`ways` 里最多两种用法：本机的命令、网上的地址；都没有时 `refusal` 写明原因 |
-| `POST /mcp-market/add` | `{ name, hash, way, title, answers }` → 加进列表，关着，不运行。目录里的内容变了就返回 `mcp_market_changed` |
-| `POST /mcp-market/check` | 查来自目录的服务器有没有新版本，返回列表，结果在 `origin.news` |
-| `GET`、`POST /mcp-servers/{server}/update` | 新版本改了什么：`now`、`then`、还要填的 `settings`；`{ hash, answers }` → 换成新版本，“以后都允许”的工具重新问 |
+| `POST /mcp-market/shown` | `{ hash, way, answers }` → `{ place, with, seen }`：按这些回答会保存什么。`place` 是整条命令或地址，`with` 是一起带上的变量或请求头，人填的内容盖住。不问目录，什么也不保存 |
+| `POST /mcp-market/add` | `{ name, hash, seen, way, title, answers }` → 加进列表，关着，不运行。目录里的内容变了，或者会保存的和 `seen` 对应的不一样，都返回 `mcp_market_changed`。没有回答的用默认值，空的回答表示不要 |
+| `POST /mcp-market/check` | 查来自目录的服务器有没有新版本，返回列表，结果在 `origin.news`：`newer`、`withdrawn`（撤回了，或者目录里最新的比装着的还旧）、`gone`、`unknown`（这一个没查成）。一个没查成不影响别的，全都没查成才返回错误 |
+| `GET`、`POST /mcp-servers/{server}/update` | 目录里的新版本和现在用的 `now`；`{ hash, seen, answers }` → 换成新版本，“以后都允许”的工具重新问 |
+| `POST /mcp-servers/{server}/update/shown` | `{ hash, answers }` → `{ place, with, seen, settings, elsewhere }`：换成新版本以后会是什么，还要填哪些。`elsewhere` 是新的服务器名称：地址换了服务器，旧的密钥不带过去，要重新填 |
 
-来自目录的服务器带 `origin`：目录里的名称、版本、有没有运行过、哪些变量或请求头填过。`PUT` 时用 `fields` 单独改其中一项，用 `projects` 放行不许用云端模型的项目；改了命令或地址，就和手动添加的一样了，`origin` 变回 `null`。没运行过的不能打开，返回 `mcp_never_ran`。
+来自目录的服务器带 `origin`：目录里的名称、版本、有没有运行过、哪些变量或请求头填过。`PUT` 时用 `fields` 单独改其中一项，用 `projects`（项目编号 → 是否放行）放行不许用云端模型的项目。它的命令和地址不能改，返回 `mcp_from_market`；没运行过的不能打开，返回 `mcp_never_ran`。
+
+`PUT` 只传改了的部分，因为窗口里的内容可能是旧的。`forbid` 列出要重新询问的工具；这里不能放行工具，放行只发生在询问的地方。
 
 `secret` 只写不读：接口只说有没有（`has_secret`）。提供商 `chatgpt` 不能设置地址和密钥。
 

@@ -45,7 +45,7 @@ pub fn unpack(secret: &str, names: &[String]) -> Vec<(String, String)> {
 }
 
 /// People paste a token with or without the word in front of it.
-fn credential(name: &str, value: &str) -> String {
+pub(super) fn credential(name: &str, value: &str) -> String {
     if !name.eq_ignore_ascii_case(AUTHORIZATION) {
         return value.to_owned();
     }

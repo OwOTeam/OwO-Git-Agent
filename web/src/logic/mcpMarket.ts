@@ -1,9 +1,18 @@
 import { useEffect, useState } from 'react';
 import { api, toApiError, type ApiError } from '../api/client';
-import type { Answers, McpMarket, McpMarketDetail, McpMarketUpdate, McpSetting, McpWay } from '../api/mcp';
+import type {
+  Answers,
+  McpMarket,
+  McpMarketDetail,
+  McpMarketShown,
+  McpMarketUpdate,
+  McpSetting,
+  McpUpdateShown,
+  McpWay,
+} from '../api/mcp';
 import type { Project, ToolServer } from '../api/types';
 import { useI18n } from '../i18n';
-import { firstAnswers, givenAnswers, isComplete, isEnough, type Place } from '../lib/mcp';
+import { answersTo, isComplete, isEnough, type Place } from '../lib/mcp';
 import { keepsText } from '../lib/unsaved';
 import { useResource } from '../lib/useResource';
 import type { ToolServersState } from './servers';
@@ -64,11 +73,14 @@ export function useNewVersions(servers: ToolServersState) {
     busy: busy === 'check',
     check: () =>
       run('check', async () => {
-        const list = await api.post<ToolServer[]>(`${BASE}/check`);
-        await servers.list.reload();
-        const count = list.filter((server) => server.origin?.news).length;
-        if (!count) notify({ tone: 'info', title: t('mcp.all_new') });
-        else notify({ tone: 'attention', title: t('mcp.found_new', { count }) });
+        const list = await api.post<ToolServer[]>(`${BASE}/check`).finally(servers.list.reload);
+        const news = list.flatMap((server) => server.origin?.news ?? []);
+        const unknown = news.filter(({ kind }) => kind === 'unknown').length;
+        const count = news.length - unknown;
+        const text = unknown ? t('mcp.unchecked', { count: unknown }) : undefined;
+        if (count) notify({ tone: 'attention', title: t('mcp.found_new', { count }), text });
+        else if (unknown) notify({ tone: 'attention', title: text! });
+        else notify({ tone: 'info', title: t('mcp.all_new') });
       }),
   };
 }
@@ -77,8 +89,8 @@ export function useNewVersions(servers: ToolServersState) {
 const filling = new Set<symbol>();
 keepsText(() => filling.size > 0);
 
-/** What the user fills in. Answers stay when the settings change. */
-function useAnswers(settings: McpSetting[]) {
+/** What the user types. The service adds the defaults, so that what it shows and what it keeps are the same. */
+function useAnswers() {
   const [typed, setTyped] = useState<Answers>({});
   const begun = Object.values(typed).some((answer) => answer.trim());
   useEffect(() => {
@@ -87,12 +99,43 @@ function useAnswers(settings: McpSetting[]) {
     filling.add(mine);
     return () => void filling.delete(mine);
   }, [begun]);
-  const answers = firstAnswers(settings, typed);
+  return { typed, fill: (id: string, answer: string) => setTyped((old) => ({ ...old, [id]: answer })) };
+}
+
+/** Whoever types does not want an answer for every letter. */
+const REST = 150;
+
+/**
+ * What would be kept with these answers. While that is asked for, the last
+ * answer about the same `thing` stays, and nobody can agree.
+ */
+function useShown<T>(path: string | null, thing: string, body: object) {
+  // The same question can get another answer, once the directory was asked again.
+  const [round, setRound] = useState(0);
+  const wanted = path && JSON.stringify([path, body, round]);
+  const [last, setLast] = useState<{ of: string; thing: string; shown?: T; error?: ApiError }>();
+  useEffect(() => {
+    if (!wanted) return;
+    let late = false;
+    const [to, what] = JSON.parse(wanted) as [string, object];
+    const timer = setTimeout(async () => {
+      const answer = await api.post<T>(to, what).then(
+        (shown) => ({ shown }),
+        (reason) => ({ error: toApiError(reason) }),
+      );
+      if (!late) setLast((old) => ({ of: wanted, thing, ...(old?.thing === thing && { shown: old.shown }), ...answer }));
+    }, REST);
+    return () => {
+      late = true;
+      clearTimeout(timer);
+    };
+  }, [wanted, thing]);
+  const isNow = wanted !== null && last?.of === wanted;
   return {
-    answers,
-    fill: (id: string, answer: string) => setTyped((old) => ({ ...old, [id]: answer })),
-    complete: isComplete(settings, answers),
-    given: givenAnswers(settings, answers),
+    shown: last?.thing === thing ? last.shown : undefined,
+    isNow: isNow && !last.error,
+    error: isNow ? last.error : undefined,
+    again: () => setRound((old) => old + 1),
   };
 }
 
@@ -120,25 +163,32 @@ export function useAddition(name: string) {
   const [kind, setKind] = useState<McpWay['kind'] | null>(null);
   const ways = detail.data?.server.ways ?? [];
   const way = ways.find((item) => item.kind === kind) ?? ways[0];
-  const form = useAnswers(way?.settings ?? []);
+  const settings = way?.settings ?? [];
+  const { typed, fill } = useAnswers();
+  const answers = answersTo(settings, typed);
+  const wish = { hash: detail.data?.hash, way: way?.kind, answers };
+  const shown = useShown<McpMarketShown>(way ? `${BASE}/shown` : null, way?.kind ?? '', wish);
   const { error, busy, send, clear } = useSending();
   return {
     detail,
     way,
     setKind,
-    form,
-    error,
+    typed,
+    fill,
+    shown: shown.shown,
+    error: error ?? shown.error ?? null,
     busy,
+    ready: shown.isNow && isComplete(settings, typed),
     /** After the directory has changed: shows what it says now. */
     lookAgain: async () => {
       clear();
       await detail.reload();
+      shown.again();
     },
     add: () =>
       send(() => {
-        const { server, hash } = detail.data!;
-        const title = [...server.title].slice(0, 60).join('');
-        return api.post<ToolServer>(`${BASE}/add`, { name, hash, way: way!.kind, title, answers: form.given });
+        const title = [...detail.data!.server.title].slice(0, 60).join('');
+        return api.post<ToolServer>(`${BASE}/add`, { ...wish, name, title, seen: shown.shown!.seen });
       }),
   };
 }
@@ -147,17 +197,29 @@ export function useAddition(name: string) {
 export function useServerUpdate(server: ToolServer) {
   const path = `/mcp-servers/${server.id}/update`;
   const update = useResource(`mcp-update:${server.id}`, () => api.get<McpMarketUpdate>(path));
-  const form = useAnswers(update.data?.settings ?? []);
+  const { data } = update;
+  const { typed, fill } = useAnswers();
+  // Which settings are open depends on the answers, for example on the server that is chosen.
+  const [settings, setSettings] = useState<McpSetting[]>([]);
+  const wish = { hash: data?.hash, answers: answersTo(settings, typed) };
+  const { shown, isNow, error: wrong, again } = useShown<McpUpdateShown>(data && !data.refusal ? `${path}/shown` : null, '', wish);
+  useEffect(() => {
+    if (shown) setSettings(shown.settings);
+  }, [shown]);
   const { error, busy, send, clear } = useSending();
   return {
     update,
-    form,
-    error,
+    shown,
+    typed,
+    fill,
+    error: error ?? wrong ?? null,
     busy,
+    ready: isNow && isComplete(shown!.settings, typed),
     lookAgain: async () => {
       clear();
       await update.reload();
+      again();
     },
-    install: () => send(() => api.post<ToolServer>(path, { hash: update.data!.hash, answers: form.given })),
+    install: () => send(() => api.post<ToolServer>(path, { ...wish, seen: shown!.seen })),
   };
 }

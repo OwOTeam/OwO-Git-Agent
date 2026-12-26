@@ -1,4 +1,4 @@
-import { Play, Plus, RefreshCw } from 'lucide-react';
+import { Play, Plus, RefreshCw, Square } from 'lucide-react';
 import { useState } from 'react';
 import type { ToolServer } from '../../api/types';
 import { useI18n } from '../../i18n';
@@ -60,7 +60,7 @@ export function ToolServers({ state, market }: { state: ToolServersState; market
 function Row({ server, state, onOpen }: { server: ToolServer; state: ToolServersState; onOpen: (what: 'settings' | 'run' | 'update') => void }) {
   const { t } = useI18n();
   const { Button, Tag, names } = useKit();
-  const { name, reach, on, origin } = server;
+  const { name, reach, on, origin, starting } = server;
   const { news } = origin ?? {};
   const program = reach.kind === 'program';
   // Switched on by the first run, once the user has seen the tools.
@@ -71,8 +71,9 @@ function Row({ server, state, onOpen }: { server: ToolServer; state: ToolServers
         <span className="usage-list__name">
           <strong>{name}</strong>
           {news?.kind === 'newer' && <Tag tone="decide">{t('mcp.newer', { version: news.version })}</Tag>}
-          {news && news.kind !== 'newer' && <Tag tone="warning">{t(`mcp.${news.kind}`)}</Tag>}
-          {fresh && <Tag tone="over">{t('mcp.never_ran')}</Tag>}
+          {(news?.kind === 'withdrawn' || news?.kind === 'gone') && <Tag tone="warning">{t(`mcp.${news.kind}`)}</Tag>}
+          {news?.kind === 'unknown' && <Tag tone="over">{t('mcp.unknown_news')}</Tag>}
+          {fresh && <Tag tone="over">{t(starting ? 'mcp.runs_first' : 'mcp.never_ran')}</Tag>}
         </span>
         <span className={names.muted}>{program ? reach.line : reach.url}</span>
         <span className={names.muted}>{origin ? t('mcp.from_market', { version: origin.version }) : t('mcp.from_hand')}</span>
@@ -83,7 +84,17 @@ function Row({ server, state, onOpen }: { server: ToolServer; state: ToolServers
             {t('mcp.see_update')}
           </Button>
         )}
-        {fresh ? (
+        {fresh && starting ? (
+          <Button
+            kind="caution"
+            icon={Square}
+            label={t('mcp.stop_one', { name })}
+            busy={state.busy === 'stop'}
+            onClick={() => void state.stop(server)}
+          >
+            {t('mcp.stop')}
+          </Button>
+        ) : fresh ? (
           <Button icon={Play} label={t(program ? 'mcp.run_one' : 'mcp.connect_one', { name })} onClick={() => onOpen('run')}>
             {t(program ? 'mcp.run' : 'mcp.connect')}
           </Button>

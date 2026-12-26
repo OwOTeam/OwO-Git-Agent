@@ -1,4 +1,4 @@
-//! Servers from the directory of MCP servers: the numbers end with 1010 to 1021.
+//! Servers from the directory of MCP servers: the numbers end with 1010 to 1023.
 
 use super::{Code, code};
 
@@ -62,5 +62,15 @@ pub(super) const CODES: &[Code] = &[
         41_021,
         "mcp_sign_in",
         "The MCP server wants a sign-in, which may only be possible on its website",
+    ),
+    code(
+        31_022,
+        "mcp_stopped",
+        "The MCP server was stopped, removed or changed while it was starting",
+    ),
+    code(
+        31_023,
+        "mcp_from_market",
+        "The command of an MCP server from the directory cannot be changed",
     ),
 ];

@@ -6,28 +6,16 @@ mod common;
 
 use common::TestRepo;
 use common::asking::{ask, chat_server, fixture_with, results};
-use common::directory::{DEMO, Market, add_demo, addition, all_files, demo};
+use common::directory::{DEMO, Market, add_demo, addition, all_files, answers, demo};
 use common::server::FakeServer;
 use owo_git_domain::chat::Consent;
 use owo_git_domain::mcp_market::{Refusal, Runner};
 use owo_git_domain::model::AiPolicy;
 use owo_git_engine::store::Home;
 use owo_git_engine::workspace::{
-    ProviderChange, Reach, ServerChange, ServerView, WayKind, Workspace,
+    NewServer, ProviderChange, Reach, ServerChange, WayKind, Workspace,
 };
 use serde_json::{Value, json};
-
-fn change(view: &ServerView) -> ServerChange {
-    ServerChange {
-        name: view.server.name.clone(),
-        reach: view.server.reach.clone(),
-        on: view.server.on,
-        allowed: view.server.allowed.clone(),
-        secret: None,
-        fields: Default::default(),
-        projects: None,
-    }
-}
 
 #[tokio::test]
 async fn nobody_is_asked_before_the_user_agrees() {
@@ -168,13 +156,14 @@ async fn adding_starts_nothing_and_the_first_run_switches_it_on() {
     let workspace = market.agreed().await;
     let detail = workspace.mcp_market_detail(DEMO).await.unwrap();
 
-    let nothing = addition(&detail, WayKind::Program, &[]);
+    let nothing = addition(&workspace, &detail, WayKind::Program, &[]);
     let error = workspace.add_from_mcp_market(nothing).await.unwrap_err();
     assert_eq!(
         (error.code, error.detail.as_str()),
         ("mcp_setting_missing", "SECRET_WORD")
     );
     let bad = addition(
+        &workspace,
         &detail,
         WayKind::Program,
         &[("variable.SECRET_WORD", "hush\nPATH=/evil")],
@@ -184,7 +173,7 @@ async fn adding_starts_nothing_and_the_first_run_switches_it_on() {
         (error.code, error.detail.as_str()),
         ("mcp_setting_invalid", "SECRET_WORD")
     );
-    let online = addition(&detail, WayKind::Address, &[]);
+    let online = addition(&workspace, &detail, WayKind::Address, &[]);
     let error = workspace.add_from_mcp_market(online).await.unwrap_err();
     assert_eq!(error.code, "mcp_not_addable");
     assert!(workspace.tool_servers().await.is_empty());
@@ -195,8 +184,8 @@ async fn adding_starts_nothing_and_the_first_run_switches_it_on() {
     let origin = added.origin.clone().unwrap();
     assert!(!added.server.on && added.has_secret && !origin.ran);
     let on = ServerChange {
-        on: true,
-        ..change(&added)
+        on: Some(true),
+        ..ServerChange::default()
     };
     let error = workspace.change_tool_server(&added.server.id, on).await;
     assert_eq!(error.unwrap_err().code, "mcp_never_ran");
@@ -235,7 +224,7 @@ async fn nobody_gets_anything_else_than_what_was_shown() {
     let workspace = market.agreed().await;
     let detail = workspace.mcp_market_detail(DEMO).await.unwrap();
     let answers = [("variable.SECRET_WORD", "hush")];
-    let wish = || addition(&detail, WayKind::Program, &answers);
+    let wish = || addition(&workspace, &detail, WayKind::Program, &answers);
     // More stars do not matter, but other arguments do.
     market.directory.change(|entry| {
         entry["server"]["_meta"] = json!({ "io.modelcontextprotocol.registry/publisher-provided": {
@@ -259,7 +248,7 @@ async fn a_missing_program_is_said_and_nothing_is_installed() {
     let workspace = market.agreed().await;
     let detail = workspace.mcp_market_detail(DEMO).await.unwrap();
     assert_eq!(detail.missing, [Runner::Docker]);
-    let wish = addition(&detail, WayKind::Program, &[]);
+    let wish = addition(&workspace, &detail, WayKind::Program, &[]);
     let added = workspace.add_from_mcp_market(wish).await.unwrap();
     let error = workspace
         .test_tool_server(&added.server.id)
@@ -289,8 +278,8 @@ async fn an_online_service_gets_its_own_header() {
         .mcp_market_detail("com.example/warehouse")
         .await
         .unwrap();
-    let answers = [("header.X-API-Key", "hush")];
-    let wish = addition(&detail, WayKind::Address, &answers);
+    let given = [("header.X-API-Key", "hush")];
+    let wish = addition(&workspace, &detail, WayKind::Address, &given);
     let added = workspace.add_from_mcp_market(wish).await.unwrap();
     let fields = added.origin.as_ref().unwrap().fields.iter();
     let fields: Vec<_> = fields
@@ -300,23 +289,21 @@ async fn an_online_service_gets_its_own_header() {
     assert!(!all_files(market.home.path()).contains("hush"));
 
     // A new key goes in its place, and an unknown name is refused.
-    let mut fresh = change(&added);
-    fresh.fields = [("X-API-Key".to_owned(), "louder".to_owned())].into();
+    let with = |name: &str, value: &str| ServerChange {
+        fields: answers(&[(name, value)]),
+        ..ServerChange::default()
+    };
     let changed = workspace
-        .change_tool_server(&added.server.id, fresh)
+        .change_tool_server(&added.server.id, with("X-API-Key", "louder"))
         .await
         .unwrap();
     assert!(changed.has_secret && changed.origin.is_some());
-    let mut strange = change(&added);
-    strange.fields = [("Host".to_owned(), "evil".to_owned())].into();
     let error = workspace
-        .change_tool_server(&added.server.id, strange)
+        .change_tool_server(&added.server.id, with("Host", "evil"))
         .await;
     assert_eq!(error.unwrap_err().code, "mcp_setting_invalid");
-    let mut empty = change(&added);
-    empty.fields = [("X-API-Key".to_owned(), String::new())].into();
     let changed = workspace
-        .change_tool_server(&added.server.id, empty)
+        .change_tool_server(&added.server.id, with("X-API-Key", ""))
         .await
         .unwrap();
     assert!(!changed.has_secret);
@@ -327,7 +314,7 @@ async fn a_service_that_wants_a_sign_in_says_so() {
     let far = FakeServer::start(401, "application/json", "{}".to_owned()).await;
     let market = Market::new(Vec::new()).await;
     let workspace = market.open();
-    let new = |secret: Option<&str>| ServerChange {
+    let new = |secret: Option<&str>| NewServer {
         name: "Far".to_owned(),
         reach: Reach::Address {
             url: far.url.clone(),
@@ -335,8 +322,6 @@ async fn a_service_that_wants_a_sign_in_says_so() {
         on: true,
         allowed: Vec::new(),
         secret: secret.map(str::to_owned),
-        fields: Default::default(),
-        projects: None,
     };
     for (secret, code) in [(None, "mcp_sign_in"), (Some("wrong"), "mcp_refused")] {
         let added = workspace.add_tool_server(new(secret)).await.unwrap();
@@ -365,9 +350,10 @@ async fn a_private_project_lets_programs_from_the_market_in_one_by_one() {
 
     let used = ask(&fixture, Consent::Once).await.0.unwrap().used;
     assert!(used.iter().all(|used| used.server.is_none()), "{used:?}");
-    let now = workspace.tool_servers().await.remove(0);
-    let mut wish = change(&now);
-    wish.projects = Some(vec![fixture.id.clone()]);
+    let wish = ServerChange {
+        projects: [(fixture.id.clone(), true)].into(),
+        ..ServerChange::default()
+    };
     workspace.change_tool_server(&id, wish).await.unwrap();
     let model = chat_server(&calls).await;
     let provider = ProviderChange {

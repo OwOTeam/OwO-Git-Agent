@@ -1,68 +1,14 @@
-//! What the user fills in, and where it goes.
+//! Puts what the user fills in into its places.
 
 use std::collections::{BTreeMap, HashSet};
 
 use serde::Serialize;
 
+use super::form::{Piece, Setting, Text, asked};
 use super::packed::{self, Field};
-use super::program::{line, shown_line};
-use super::text::{is_plain, plain};
-use super::{Input, Refusal, Way, address, names};
-
-const LONGEST_ANSWER: usize = 8_000;
-const LONGEST_HINT: usize = 300;
-const MOST_CHOICES: usize = 40;
-
-/// A field in the window. The answer comes back under `id`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Setting {
-    pub id: String,
-    pub name: String,
-    pub about: String,
-    pub required: bool,
-    pub secret: bool,
-    /// Empty if there is none.
-    pub default: String,
-    /// Empty if anything can be entered.
-    pub choices: Vec<String>,
-}
-
-impl Setting {
-    /// Whether this can be an answer, once it is not empty.
-    pub fn takes(&self, answer: &str) -> bool {
-        let chosen = self.choices.is_empty() || self.choices.iter().any(|it| it == answer);
-        chosen && is_plain(answer) && answer.len() <= LONGEST_ANSWER
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Piece {
-    Fixed(String),
-    /// The answer to the setting with this id.
-    Asked(String),
-}
-
-pub type Text = Vec<Piece>;
-
-/// Words of a command that belong together.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Part {
-    pub words: Vec<Text>,
-    /// Left out as long as one of these settings has no answer.
-    pub needs: Vec<String>,
-}
-
-impl Part {
-    pub fn fixed(words: &[&str]) -> Self {
-        let words = words
-            .iter()
-            .map(|word| vec![Piece::Fixed((*word).to_owned())]);
-        Part {
-            words: words.collect(),
-            needs: Vec::new(),
-        }
-    }
-}
+use super::program::line;
+use super::text::plain;
+use super::{Way, address};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Place {
@@ -70,16 +16,62 @@ pub enum Place {
     Url(String),
 }
 
+impl Place {
+    pub fn text(&self) -> &str {
+        match self {
+            Place::Line(text) | Place::Url(text) => text,
+        }
+    }
+}
+
+/// Variables or headers whose value comes from the entry, so that everybody may
+/// read it. By their names.
+pub type Clear = BTreeMap<String, String>;
+
+/// What would run or be contacted, as people see it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Shown {
+    /// The whole command or address. What is still missing stands in braces.
+    pub place: String,
+    /// Every variable as `NAME=value`, or every header as `Name: value`. What
+    /// somebody typed is covered.
+    pub with: Vec<String>,
+}
+
+impl Shown {
+    pub fn of(place: &Place, pairs: &[(String, String)], clear: &Clear) -> Self {
+        let between = match place {
+            Place::Line(_) => "=",
+            Place::Url(_) => ": ",
+        };
+        let one = |(name, value): &(String, String)| {
+            let open = clear.get(name).is_some_and(|known| known == value);
+            let value = if open { value.as_str() } else { "•••" };
+            format!("{name}{between}{value}")
+        };
+        Shown {
+            place: place.text().to_owned(),
+            with: pairs.iter().map(one).collect(),
+        }
+    }
+}
+
 /// Ready to be kept.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Filled {
     pub place: Place,
+    /// The same, for whoever has agreed to it.
+    pub shown: Shown,
+    pub clear: Clear,
     /// Lines such as `NAME=value` for a program. For an address see `pack`.
     pub secret: String,
     /// Names of the headers in `secret`. Empty for a token alone.
     pub headers: Vec<String>,
     /// What can be filled in anew later.
     pub fields: Vec<Field>,
+    /// The answers that count, defaults included. An empty one means that
+    /// something was left out on purpose.
+    pub answers: Answers,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -92,207 +84,109 @@ pub enum Wrong {
 
 pub type Answers = BTreeMap<String, String>;
 
-/// Collects the settings while the parts of a command are read.
-#[derive(Default)]
-pub(super) struct Form {
-    pub settings: Vec<Setting>,
-}
-
-impl Form {
-    /// The text an input stands for. Names in braces become settings, and so
-    /// does an input without a value. `name` is what the setting is called; if
-    /// it is empty, the name in the braces is.
-    pub fn text(&mut self, place: &str, input: &Input, name: &str) -> Text {
-        let Some(value) = &input.value else {
-            return vec![self.ask(place, input, name)];
-        };
-        let pieces = pieces(value);
-        let only_one = pieces.iter().filter(|(_, asked)| *asked).count() == 1;
-        let mut text = Text::new();
-        for (piece, asked) in pieces {
-            if !asked {
-                text.push(Piece::Fixed(piece.to_owned()));
-                continue;
-            }
-            let described = input
-                .variables
-                .iter()
-                .find(|variable| variable.name == piece);
-            let mut own = described.cloned().unwrap_or_default();
-            own.required |= input.required;
-            own.secret |= input.secret;
-            if own.about.is_empty() {
-                own.about.clone_from(&input.about);
-            }
-            let name = if only_one && !name.is_empty() {
-                name
-            } else {
-                piece
-            };
-            text.push(self.ask(place, &own, name));
-        }
-        text
-    }
-
-    fn ask(&mut self, place: &str, input: &Input, name: &str) -> Piece {
-        let name = plain(name, 80).0;
-        let id = format!("{place}.{name}");
-        if let Some(known) = self.settings.iter_mut().find(|setting| setting.id == id) {
-            known.required |= input.required;
-            known.secret |= input.secret;
-            return Piece::Asked(id);
-        }
-        let mut choices: Vec<String> = input.choices.iter().take(MOST_CHOICES).cloned().collect();
-        if choices.is_empty() && input.switch {
-            choices = vec!["true".to_owned(), "false".to_owned()];
-        }
-        choices.retain(|choice| is_plain(choice) && !choice.is_empty());
-        let fits =
-            is_plain(&input.default) && (choices.is_empty() || choices.contains(&input.default));
-        self.settings.push(Setting {
-            id: id.clone(),
-            name,
-            about: plain(&input.about, LONGEST_HINT).0,
-            required: input.required,
-            secret: input.secret,
-            // A default for something secret is an example, and no secret.
-            default: if fits && !input.secret {
-                input.default.trim().to_owned()
-            } else {
-                String::new()
-            },
-            choices,
-        });
-        Piece::Asked(id)
-    }
-
-    pub fn is_secret(&self, text: &Text) -> bool {
-        self.any(text, |setting| setting.secret)
-    }
-
-    pub fn is_required(&self, text: &Text) -> bool {
-        self.any(text, |setting| setting.required)
-    }
-
-    fn any(&self, text: &Text, fits: impl Fn(&Setting) -> bool) -> bool {
-        let ids = asked(text);
-        self.settings
-            .iter()
-            .any(|setting| ids.contains(&setting.id.as_str()) && fits(setting))
-    }
-
-    /// What has to be filled in comes first.
-    pub fn done(mut self) -> Result<Vec<Setting>, Refusal> {
-        self.settings.sort_by_key(|setting| !setting.required);
-        let needed = self.settings.iter().filter(|setting| setting.required);
-        if needed.count() > super::MOST_SETTINGS {
-            return Err(Refusal::Arguments);
-        }
-        self.settings.truncate(super::MOST_SETTINGS);
-        Ok(self.settings)
-    }
-}
-
-/// `Bearer {token}` is `Bearer ` and the name `token`.
-fn pieces(value: &str) -> Vec<(&str, bool)> {
-    let mut found = Vec::new();
-    let mut rest = value;
-    let mut from = 0;
-    while let Some(open) = rest[from..].find('{').map(|at| from + at) {
-        let end = rest[open..].find('}').map(|at| open + at);
-        match end {
-            Some(end) if names::is_blank(&rest[open + 1..end]) => {
-                found.push((&rest[..open], false));
-                found.push((&rest[open + 1..end], true));
-                rest = &rest[end + 1..];
-                from = 0;
-            }
-            _ => from = open + 1,
-        }
-    }
-    found.push((rest, false));
-    found.retain(|(piece, asked)| *asked || !piece.is_empty());
-    found
-}
-
-pub(super) fn asked(text: &Text) -> Vec<&str> {
-    let ids = text.iter().filter_map(|piece| match piece {
-        Piece::Asked(id) => Some(id.as_str()),
-        Piece::Fixed(_) => None,
-    });
-    ids.collect()
-}
-
-/// With names in braces where something is not filled in yet.
-pub(super) fn shown(text: &Text, settings: &[Setting], answers: &Answers) -> String {
+/// The text with the answers in it. What is needed and missing stands in
+/// braces. `None` if something optional is missing: then all of it is left out.
+fn written(text: &Text, settings: &[Setting], answers: &Answers) -> Option<String> {
     let piece = |piece: &Piece| match piece {
-        Piece::Fixed(text) => text.clone(),
-        Piece::Asked(id) => answers.get(id).cloned().unwrap_or_else(|| {
-            let setting = settings.iter().find(|setting| setting.id == *id);
-            format!("{{{}}}", setting.map_or(id.as_str(), |it| it.name.as_str()))
+        Piece::Fixed(text) => Some(text.clone()),
+        Piece::Asked(id) => answers.get(id).cloned().or_else(|| {
+            let mut settings = settings.iter();
+            let setting = settings.find(|setting| setting.id == *id && setting.required)?;
+            Some(format!("{{{}}}", setting.name))
         }),
     };
     text.iter().map(piece).collect()
 }
 
-/// `None` as long as an answer is missing.
-fn filled(text: &Text, answers: &Answers) -> Option<String> {
-    let piece = |piece: &Piece| match piece {
-        Piece::Fixed(text) => Some(text.clone()),
-        Piece::Asked(id) => answers.get(id).cloned(),
-    };
-    text.iter().map(piece).collect()
+/// A way with answers in it. What people see and what is kept both come from
+/// here, so that they cannot differ.
+struct Built {
+    place: Place,
+    pairs: Vec<(String, String)>,
+    clear: Clear,
+}
+
+impl Built {
+    fn shown(&self) -> Shown {
+        Shown::of(&self.place, &self.pairs, &self.clear)
+    }
 }
 
 impl Way {
     /// Puts the answers in their places. The keys of `answers` are the ids of
-    /// the settings; what is empty counts as not answered.
+    /// the settings. Without an answer the default counts, and an empty answer
+    /// means that there is none.
     pub fn fill(&self, answers: &Answers) -> Result<Filled, Wrong> {
-        let answers = checked(self.settings(), answers)?;
-        let odd = || Wrong::Invalid(String::new());
-        let fields = self.fields();
-        match self {
-            Way::Program {
-                parts, variables, ..
-            } => {
-                let words = parts
-                    .iter()
-                    .filter(|part| part.needs.iter().all(|id| answers.contains_key(id)))
-                    .flat_map(|part| part.words.iter().filter_map(|word| filled(word, &answers)));
-                Ok(Filled {
-                    place: Place::Line(line(&words.collect::<Vec<_>>()).ok_or_else(odd)?),
-                    secret: packed::lines(&pairs(variables, &answers)),
-                    headers: Vec::new(),
-                    fields,
-                })
-            }
-            Way::Address {
-                address, headers, ..
-            } => {
-                let url = filled(address, &answers).filter(|url| address::is_fine(url));
-                let (secret, headers) = packed::pack(&pairs(headers, &answers));
-                Ok(Filled {
-                    place: Place::Url(url.ok_or_else(odd)?),
-                    secret,
-                    headers,
-                    fields,
-                })
-            }
+        let (answers, missing) = checked(self.settings(), answers)?;
+        if !missing.is_empty() {
+            return Err(Wrong::Missing(missing));
         }
+        let built = self.built(&answers)?;
+        let shown = built.shown();
+        let (secret, headers) = match self {
+            Way::Program { .. } => (packed::lines(&built.pairs), Vec::new()),
+            Way::Address { .. } => packed::pack(&built.pairs),
+        };
+        let all = self.settings().iter().map(|setting| {
+            let answer = answers.get(&setting.id).cloned();
+            (setting.id.clone(), answer.unwrap_or_default())
+        });
+        Ok(Filled {
+            place: built.place,
+            shown,
+            clear: built.clear,
+            secret,
+            headers,
+            fields: self.fields(),
+            answers: all.collect(),
+        })
     }
 
-    /// The command or address with these answers. What is missing stands in
-    /// braces, or not at all if it is optional. `None` if it cannot be written
-    /// on one line.
-    pub fn preview(&self, answers: &Answers) -> Option<String> {
-        match self {
-            Way::Program {
-                parts, settings, ..
-            } => shown_line(parts, settings, answers),
-            Way::Address {
-                address, settings, ..
-            } => Some(shown(address, settings, answers)),
+    /// What `fill` would keep. Something may still be missing.
+    pub fn shown(&self, answers: &Answers) -> Result<Shown, Wrong> {
+        let (answers, _) = checked(self.settings(), answers)?;
+        Ok(self.built(&answers)?.shown())
+    }
+
+    fn built(&self, answers: &Answers) -> Result<Built, Wrong> {
+        let settings = self.settings();
+        let write = |text: &Text| written(text, settings, answers);
+        let place = match self {
+            Way::Program { parts, .. } => {
+                let sure = |id: &String| {
+                    let needed = |setting: &Setting| setting.id == *id && setting.required;
+                    answers.contains_key(id) || settings.iter().any(needed)
+                };
+                let known = parts.iter().filter(|part| part.needs.iter().all(sure));
+                let words = known.flat_map(|part| part.words.iter().filter_map(write));
+                line(&words.collect::<Vec<_>>()).map(Place::Line)
+            }
+            Way::Address { address, .. } => {
+                let complete = asked(address).iter().all(|id| answers.contains_key(*id));
+                let url = write(address).filter(|url| !complete || address::is_fine(url));
+                url.map(Place::Url)
+            }
+        };
+        let (mut pairs, mut clear) = (Vec::new(), Clear::new());
+        for (name, text) in self.texts() {
+            let Some(value) = write(text) else { continue };
+            let value = match self {
+                Way::Program { .. } => value,
+                Way::Address { .. } => packed::credential(name, &value),
+            };
+            if asked(text)
+                .iter()
+                .all(|id| is_public(id, settings, answers))
+            {
+                clear.insert(name.clone(), value.clone());
+            }
+            pairs.push((name.clone(), value));
         }
+        Ok(Built {
+            place: place.ok_or_else(|| Wrong::Invalid(String::new()))?,
+            pairs,
+            clear,
+        })
     }
 
     /// What the user can still change later: variables or headers.
@@ -331,7 +225,13 @@ fn field(name: &str, text: &Text) -> Option<Field> {
     if asked(text).len() > 1 {
         return None;
     }
-    let fixed = |pieces: &[Piece]| shown(&pieces.to_vec(), &[], &Answers::new());
+    let fixed = |pieces: &[Piece]| {
+        let texts = pieces.iter().map(|piece| match piece {
+            Piece::Fixed(text) => text.as_str(),
+            Piece::Asked(_) => "",
+        });
+        texts.collect::<String>()
+    };
     Some(Field {
         name: name.to_owned(),
         before: fixed(&text[..at]),
@@ -339,20 +239,28 @@ fn field(name: &str, text: &Text) -> Option<Field> {
     })
 }
 
-/// Only the ones with an answer.
-fn pairs(texts: &[(String, Text)], answers: &Answers) -> Vec<(String, String)> {
-    let pair = |(name, text): &(String, Text)| Some((name.clone(), filled(text, answers)?));
-    texts.iter().filter_map(pair).collect()
+/// Whether the answer is one that the entry itself names, or still missing.
+/// Everything else was typed, and may be a key that the entry does not call one.
+fn is_public(id: &str, settings: &[Setting], answers: &Answers) -> bool {
+    let setting = settings.iter().find(|setting| setting.id == id);
+    match (answers.get(id), setting) {
+        (None, _) => true,
+        (Some(answer), Some(setting)) => {
+            !setting.secret && (*answer == setting.default || setting.choices.contains(answer))
+        }
+        (Some(_), None) => false,
+    }
 }
 
-fn checked(settings: &[Setting], answers: &Answers) -> Result<Answers, Wrong> {
+/// The answers that count, and the names of what is needed and missing.
+fn checked(settings: &[Setting], answers: &Answers) -> Result<(Answers, Vec<String>), Wrong> {
     let known: HashSet<&str> = settings.iter().map(|setting| setting.id.as_str()).collect();
     if let Some(strange) = answers.keys().find(|id| !known.contains(id.as_str())) {
         return Err(Wrong::Invalid(plain(strange, 80).0));
     }
     let (mut fine, mut missing) = (Answers::new(), Vec::new());
     for setting in settings {
-        let answer = answers.get(&setting.id).map_or("", |answer| answer.trim());
+        let answer = answers.get(&setting.id).unwrap_or(&setting.default).trim();
         if answer.is_empty() {
             if setting.required {
                 missing.push(setting.name.clone());
@@ -364,8 +272,5 @@ fn checked(settings: &[Setting], answers: &Answers) -> Result<Answers, Wrong> {
         }
         fine.insert(setting.id.clone(), answer.to_owned());
     }
-    match missing.is_empty() {
-        true => Ok(fine),
-        false => Err(Wrong::Missing(missing)),
-    }
+    Ok((fine, missing))
 }

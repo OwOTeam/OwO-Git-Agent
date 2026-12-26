@@ -1,12 +1,12 @@
 import { Plus, RefreshCw } from 'lucide-react';
-import type { McpWay } from '../../api/mcp';
+import type { McpShown, McpWay } from '../../api/mcp';
 import type { ToolServer } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { lacks, RUNNER_PAGES } from '../../lib/mcp';
 import { useAddition } from '../../logic/mcpMarket';
 import { useKit } from '../../parts/kit';
 import { Answers } from './Answers';
-import { About, Exact, Facts, Lacking, Part, WhyNot } from './words';
+import { About, Facts, Lacking, Part, Whole, WhyNot } from './words';
 
 interface Props {
   /** In the directory, and what it is called on the page. */
@@ -20,7 +20,7 @@ interface Props {
 export function AddWindow({ name, title, onAdded, onClose }: Props) {
   const { t } = useI18n();
   const { Button, Loading, Problem, Views, Window, names } = useKit();
-  const { detail, way, setKind, form, error, busy, lookAgain, add } = useAddition(name);
+  const { detail, way, setKind, typed, fill, shown, ready, error, busy, lookAgain, add } = useAddition(name);
   const { server, missing } = detail.data ?? {};
   const lacking = way && missing && lacks(way, missing);
   const changed = error?.code === 'mcp_market_changed';
@@ -39,7 +39,7 @@ export function AddWindow({ name, title, onAdded, onClose }: Props) {
             kind="primary"
             icon={Plus}
             busy={busy}
-            disabled={!way || Boolean(lacking) || changed || !form.complete}
+            disabled={!ready || Boolean(lacking) || changed}
             onClick={() => void add().then((added) => added && onAdded(added))}
           >
             {t('mcp.add')}
@@ -62,11 +62,11 @@ export function AddWindow({ name, title, onAdded, onClose }: Props) {
               onChange={(kind) => setKind(kind as McpWay['kind'])}
             />
           )}
-          {way && <WhatHappens way={way} />}
+          {way && <WhatHappens way={way} shown={shown} />}
           {lacking && <Lacking runner={lacking} />}
           {way && way.settings.length > 0 && (
             <Part title={t('mcp.needs')}>
-              <Answers settings={way.settings} answers={form.answers} onFill={form.fill} />
+              <Answers settings={way.settings} typed={typed} onFill={fill} />
             </Part>
           )}
           {way && (
@@ -91,17 +91,16 @@ export function AddWindow({ name, title, onAdded, onClose }: Props) {
   );
 }
 
-function WhatHappens({ way }: { way: McpWay }) {
+function WhatHappens({ way, shown }: { way: McpWay; shown: McpShown | undefined }) {
   const { t } = useI18n();
-  const { Note, names } = useKit();
+  const { Loading, Note, names } = useKit();
   const program = way.kind === 'program';
   const title = t(program ? 'mcp.will_run' : 'mcp.will_connect');
   const silent = !program && !way.settings.some((setting) => setting.secret);
   return (
     <>
       <Part title={title}>
-        <Exact label={title} text={program ? way.line : way.url} />
-        {way.fixed.length > 0 && <Exact label={t('mcp.fixed')} text={way.fixed.join('\n')} />}
+        {shown ? <Whole label={title} shown={shown} /> : <Loading />}
         {program && (
           <p className={names.muted}>
             {t('mcp.downloads', { runner: RUNNER_PAGES[way.runner].name, host: way.host })}

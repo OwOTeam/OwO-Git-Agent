@@ -28,7 +28,7 @@ export async function useHelpers(api: Client, on: On, id: string, model: Model) 
   const late = await api.call('post', '/chat-questions/{question}', { question: 'gone' }, { consent: 'no' });
   expect(late.data.code).toBe('30117_git_outdated_view');
   await on('get', '/chats/{chat}', { chat: answer.data.result.chat.id });
-  await api.call('put', '/mcp-servers/{server}', { server: added.id }, { ...server, on: false, secret: null });
+  await api.call('put', '/mcp-servers/{server}', { server: added.id }, { on: false });
   expect((await api.call('get', '/mcp-servers')).data).toMatchObject([{ name: 'Weather', on: false, has_secret: true }]);
   await api.call('delete', '/mcp-servers/{server}', { server: added.id });
 

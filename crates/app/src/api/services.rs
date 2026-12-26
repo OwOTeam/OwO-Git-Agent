@@ -5,7 +5,7 @@ use axum::Router;
 use axum::extract::{Path, State};
 use axum::routing::{get, post, put};
 use owo_git_engine::mcp::RemoteTool;
-use owo_git_engine::workspace::{ChatGptView, ServerChange, ServerView};
+use owo_git_engine::workspace::{ChatGptView, NewServer, ServerChange, ServerView};
 use serde::{Deserialize, Serialize};
 
 use super::{App, DONE, Done, Json, Reply, reply};
@@ -16,7 +16,7 @@ pub fn routes() -> Router<App> {
         .route("/chatgpt/sign-in", post(sign_in).delete(cancel))
         .route("/mcp-servers", get(servers).post(add))
         .route("/mcp-servers/{server}", put(change).delete(remove))
-        .route("/mcp-servers/{server}/test", post(test))
+        .route("/mcp-servers/{server}/test", post(test).delete(stop))
 }
 
 async fn chatgpt(State(app): State<App>) -> Reply<ChatGptView> {
@@ -61,8 +61,8 @@ async fn servers(State(app): State<App>) -> Reply<Vec<ServerView>> {
     reply(app.workspace.tool_servers().await)
 }
 
-async fn add(State(app): State<App>, Json(change): Json<ServerChange>) -> Reply<ServerView> {
-    reply(app.workspace.add_tool_server(change).await?)
+async fn add(State(app): State<App>, Json(new): Json<NewServer>) -> Reply<ServerView> {
+    reply(app.workspace.add_tool_server(new).await?)
 }
 
 async fn change(
@@ -80,4 +80,10 @@ async fn remove(State(app): State<App>, Path(server): Path<String>) -> Done {
 
 async fn test(State(app): State<App>, Path(server): Path<String>) -> Reply<Vec<RemoteTool>> {
     reply(app.workspace.test_tool_server(&server).await?)
+}
+
+/// Also while the first start is still downloading.
+async fn stop(State(app): State<App>, Path(server): Path<String>) -> Done {
+    app.workspace.stop_tool_server(&server)?;
+    DONE
 }

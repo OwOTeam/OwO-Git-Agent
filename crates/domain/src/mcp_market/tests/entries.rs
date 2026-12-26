@@ -150,7 +150,7 @@ fn says_who_published_it_without_more_than_the_name_proves() {
 fn shows_texts_of_strangers_without_what_nobody_can_see() {
     let long = "word ".repeat(200);
     let mut entry = entry(vec![npm()], Vec::new());
-    entry.title = "De\u{202e}mo\n\u{200b}SQL\u{1b}[1m".to_owned();
+    entry.title = "De\u{202e}mo\n\u{200b}SQL\u{3164}\u{2800}\u{1b}[1m".to_owned();
     entry.about = long;
     entry.source = "javascript:alert(1)".to_owned();
     entry.website = "https://example.com/demo".to_owned();
@@ -203,15 +203,36 @@ fn takes_the_first_way_that_works() {
 }
 
 #[test]
-fn only_something_later_is_a_new_version() {
-    for (found, own, newer) in [
-        ("1.9.0", "1.8.0", true),
-        ("1.8.0", "1.8.0", false),
-        ("1.7.9", "1.8.0", false),
-        ("2.0.0-beta.1", "2.0.0", false),
-        ("2026-12-26", "2026-12-01", true),
-        ("2026-12-26", "2026-12-26", false),
+fn knows_what_is_later_and_what_is_earlier() {
+    use std::cmp::Ordering::{Equal, Greater, Less};
+    for (found, own, order) in [
+        ("1.9.0", "1.8.0", Greater),
+        ("1.8.0", "1.8.0", Equal),
+        ("1.7.9", "1.8.0", Less),
+        ("2.0.0-beta.1", "2.0.0", Less),
+        ("2026-12-26", "2026-12-01", Greater),
+        ("2026-12-26", "2026-12-26", Equal),
+        ("2025.9", "2025.10", Less),
+        ("1.2", "1.2.0", Equal),
+        // Nobody can say which one is later.
+        ("blue", "green", Greater),
     ] {
-        assert_eq!(is_newer(found, own), newer, "{found} after {own}");
+        assert_eq!(compare(found, own), order, "{found} after {own}");
+    }
+}
+
+#[test]
+fn says_which_server_answers_at_an_address() {
+    let same = |one: &str, other: &str| server_of(one) == server_of(other);
+    assert!(same(
+        "https://A.example.com/v1",
+        "https://a.example.com:443/v2?x"
+    ));
+    for other in [
+        "https://b.example.com/v1",
+        "https://a.example.com:8443/v1",
+        "npx -y a@1.0.0",
+    ] {
+        assert!(!same("https://a.example.com/v1", other), "{other}");
     }
 }

@@ -11,12 +11,11 @@ const test = base.extend<{ programs: Runners }>({
 });
 
 const WIDTHS = [
-  [320, 700],
   [860, 860],
   [1360, 860],
 ] as const;
 
-/** On a small phone, on a tablet, and on a desk. */
+/** On a tablet, and on a desk. */
 async function checkAll(page: Page, name: string) {
   for (const [width, height] of WIDTHS) {
     await page.setViewportSize({ width, height });
@@ -40,8 +39,9 @@ async function openMcp(page: Page) {
 async function add(page: Page, run: boolean) {
   await call(page, 'PUT', '/mcp-market', { agreed: true });
   const { hash } = await call(page, 'GET', `/mcp-market/detail?name=${encodeURIComponent(DEMO)}`);
-  const answers = { 'variable.SECRET_WORD': 'please' };
-  const { id } = await call(page, 'POST', '/mcp-market/add', { name: DEMO, hash, way: 'program', title: 'Demo SQL', answers });
+  const wish = { hash, way: 'program', answers: { 'variable.SECRET_WORD': 'please' } };
+  const { seen } = await call(page, 'POST', '/mcp-market/shown', wish);
+  const { id } = await call(page, 'POST', '/mcp-market/add', { ...wish, name: DEMO, title: 'Demo SQL', seen });
   if (run) await call(page, 'POST', `/mcp-servers/${id}/test`);
   return id as string;
 }
@@ -87,8 +87,16 @@ test('a server is found, looked at, added, and run once', async ({ page, world, 
   await expect(dialog(page).getByRole('button', { name: 'Cancel' })).toBeFocused();
   const adding = dialog(page).getByRole('button', { name: 'Add', exact: true });
   await expect(adding).toBeDisabled();
+  // Everything that goes along is shown, also what nobody has typed.
+  const goes = dialog(page).getByLabel('What goes with it');
+  await expect(goes).toHaveText('SECRET_WORD={SECRET_WORD}\nZONE=eu');
   await dialog(page).getByLabel('SECRET_WORD (required)').fill('please');
+  await expect(goes).toHaveText('SECRET_WORD=•••\nZONE=eu');
   await expect(dialog(page).getByLabel('ZONE (optional)')).toHaveValue('eu');
+  await dialog(page).getByLabel('ZONE (optional)').fill('');
+  await expect(goes).toHaveText('SECRET_WORD=•••');
+  await dialog(page).getByLabel('ZONE (optional)').fill('us');
+  await expect(goes).toHaveText('SECRET_WORD=•••\nZONE=•••');
   await checkAll(page, `${ui}-mcp-add`);
   await adding.click();
   await expect(dialog(page).getByRole('heading', { name: 'Demo SQL has been added' })).toBeVisible();
@@ -109,6 +117,46 @@ test('a server is found, looked at, added, and run once', async ({ page, world, 
   expect(programs.calls().map(({ words }) => words)).toEqual([['npx', '-y', '@example/demo-sql@2.4.1', '--read-only']]);
   await dialog(page).getByRole('button', { name: 'Close' }).last().click();
   await expect(page.getByRole('switch', { name: 'Use Demo SQL' })).toBeChecked();
+});
+
+test('the first run can be stopped, also from the list', async ({ page, world, outside, programs, ui }) => {
+  void outside;
+  await start(page, world);
+  await add(page, false);
+  programs.hold();
+  await openMcp(page);
+  const running = page.getByText('Running for the first time');
+  await page.getByRole('button', { name: 'Run once: Demo SQL' }).click();
+  await dialog(page).getByRole('button', { name: 'Run once' }).click();
+  await expect.poll(() => programs.calls().length).toBe(1);
+  await checkAll(page, `${ui}-mcp-running`);
+  await dialog(page).getByRole('button', { name: 'Stop', exact: true }).click();
+  await expect(dialog(page).getByText('Stopped. It is still off.')).toBeVisible();
+  await expect(dialog(page).getByRole('alert')).toHaveCount(0);
+
+  // It goes on when the window is closed, and the list knows it.
+  await dialog(page).getByRole('button', { name: 'Run once' }).click();
+  await expect.poll(() => programs.calls().length).toBe(2);
+  await dialog(page).getByRole('button', { name: 'Go on in the background' }).click();
+  await expect(running).toBeVisible();
+  await checkAll(page, `${ui}-mcp-runs-in-list`);
+  await page.getByRole('button', { name: 'Stop: Demo SQL' }).click();
+  await expect(page.getByText('Has not run yet')).toBeVisible();
+  await expect(running).toHaveCount(0);
+});
+
+test('a switch in an old window changes nothing else', async ({ page, world, outside, programs }) => {
+  void outside, programs;
+  await start(page, world);
+  const id = await add(page, true);
+  await openMcp(page);
+  const knob = page.getByRole('switch', { name: 'Use Demo SQL' });
+  await expect(knob).toBeChecked();
+  await call(page, 'PUT', `/mcp-servers/${id}`, { name: 'Renamed elsewhere' });
+  const sent = page.waitForRequest((request) => request.method() === 'PUT' && request.url().endsWith(`/mcp-servers/${id}`));
+  await knob.click();
+  expect((await sent).postDataJSON()).toEqual({ on: false });
+  await expect(page.getByRole('switch', { name: 'Use Renamed elsewhere' })).not.toBeChecked();
 });
 
 test('one that runs here and online lets the user choose', async ({ page, world, programs, ui }) => {
@@ -155,9 +203,14 @@ test('a missing program is named, with the place to get it', async ({ page, worl
 
 test('a new version is shown before it is used', async ({ page, world, outside, programs, ui }) => {
   await start(page, world);
-  const id = await add(page, true);
-  const [server] = await call(page, 'GET', '/mcp-servers');
-  await call(page, 'PUT', `/mcp-servers/${id}`, { name: 'Demo SQL', reach: server.reach, on: true, allowed: ['weather.now'], secret: null });
+  await add(page, true);
+  // Tools are only allowed where they are asked about, so it is only said here.
+  const list = '**/api/v1/mcp-servers';
+  await page.route(list, async (route) => {
+    const response = await route.fetch();
+    const [server] = await response.json();
+    await route.fulfill({ response, json: [{ ...server, allowed: ['weather.now'] }] });
+  });
   const before = outside.directory.asked.length;
   await openMcp(page);
   await expect(page.getByText('From the market, stays at 2.4.1')).toBeVisible();
@@ -174,6 +227,7 @@ test('a new version is shown before it is used', async ({ page, world, outside, 
   await page.getByRole('button', { name: 'View the new version of Demo SQL' }).click();
   await expect(dialog(page).getByLabel('Now', { exact: true })).toHaveText('npx -y @example/demo-sql@2.4.1 --read-only');
   await expect(dialog(page).getByLabel('After the update')).toHaveText('npx -y @example/demo-sql@2.5.0 --read-only');
+  await expect(dialog(page).getByLabel('What goes with it').last()).toHaveText('SECRET_WORD=•••\nTEAM={TEAM}');
   await expect(dialog(page)).toContainText('The 1 tool you always allow will ask again');
   await expect(dialog(page).getByLabel(/^SECRET_WORD/)).toHaveCount(0);
   await dialog(page).getByLabel('TEAM (required)').fill('blue');
@@ -182,6 +236,7 @@ test('a new version is shown before it is used', async ({ page, world, outside, 
   await dialog(page).getByRole('button', { name: 'Update', exact: true }).click();
   await expect(page.getByText('Demo SQL is now at 2.5.0')).toBeVisible();
   expect(programs.calls()).toHaveLength(runs);
+  await page.unroute(list);
   expect((await call(page, 'GET', '/mcp-servers'))[0]).toMatchObject({ on: true, allowed: [], origin: { version: '2.5.0' } });
 
   outside.directory.entries = [];

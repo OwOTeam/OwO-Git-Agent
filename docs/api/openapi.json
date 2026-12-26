@@ -15751,7 +15751,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/ServerChange"
+        "$ref": "#/components/schemas/NewServer"
        }
       }
      }
@@ -15884,6 +15884,28 @@
       "$ref": "#/components/responses/Error"
      }
     }
+   },
+   "delete": {
+    "summary": "Stop the program or the connection, also while it is still starting",
+    "operationId": "deleteMcpServersServerTest",
+    "parameters": [
+     {
+      "name": "server",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
    }
   },
   "/mcp-servers/{server}/update": {
@@ -15941,11 +15963,16 @@
         "additionalProperties": false,
         "required": [
          "hash",
+         "seen",
          "answers"
         ],
         "properties": {
          "hash": {
           "type": "string"
+         },
+         "seen": {
+          "type": "string",
+          "description": "From the last answer of `shown`. If something else would be kept, nothing is"
          },
          "answers": {
           "$ref": "#/components/schemas/McpAnswers"
@@ -15962,6 +15989,64 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/ToolServer"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/mcp-servers/{server}/update/shown": {
+   "post": {
+    "summary": "What the new version would be with these answers. Nothing is changed",
+    "operationId": "postMcpServersServerUpdateShown",
+    "parameters": [
+     {
+      "name": "server",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "hash",
+         "answers"
+        ],
+        "properties": {
+         "hash": {
+          "type": "string",
+          "description": "From `McpMarketUpdate`"
+         },
+         "answers": {
+          "$ref": "#/components/schemas/McpAnswers"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/McpUpdateShown"
         }
        }
       }
@@ -16073,6 +16158,64 @@
     }
    }
   },
+  "/mcp-market/shown": {
+   "post": {
+    "summary": "What would be kept with these answers. Nothing is kept, and the directory is not asked",
+    "operationId": "postMcpMarketShown",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "hash",
+         "way",
+         "answers"
+        ],
+        "properties": {
+         "hash": {
+          "type": "string",
+          "description": "From `McpMarketDetail`"
+         },
+         "way": {
+          "type": "string",
+          "enum": [
+           "program",
+           "address"
+          ]
+         },
+         "answers": {
+          "$ref": "#/components/schemas/McpAnswers"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/McpMarketShown"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/mcp-market/add": {
    "post": {
     "summary": "Add a server from the directory, switched off. Nothing is started",
@@ -16092,6 +16235,7 @@
         "required": [
          "name",
          "hash",
+         "seen",
          "way",
          "title",
          "answers"
@@ -16104,6 +16248,10 @@
          "hash": {
           "type": "string",
           "description": "Of what was shown. If the directory says something else now, nothing is added"
+         },
+         "seen": {
+          "type": "string",
+          "description": "From the last answer of `shown`. If something else would be kept, nothing is"
          },
          "way": {
           "type": "string",
@@ -24423,6 +24571,49 @@
    "ServerChange": {
     "type": "object",
     "additionalProperties": false,
+    "description": "Only what is different. Everything else stays as it is stored, also if somebody has changed it in the meantime",
+    "properties": {
+     "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60
+     },
+     "reach": {
+      "$ref": "#/components/schemas/Reach"
+     },
+     "on": {
+      "type": "boolean"
+     },
+     "forbid": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Tools that are asked about again. Nothing is allowed here: that only happens where a tool is asked about"
+     },
+     "secret": {
+      "type": "string",
+      "description": "As in `NewServer`. An empty text removes it"
+     },
+     "fields": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "string"
+      },
+      "description": "For a server from the directory: single variables or headers by their names. An empty text removes one"
+     },
+     "projects": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "boolean"
+      },
+      "description": "The same: whether a project without cloud models may use the program, by the ids of the projects"
+     }
+    }
+   },
+   "NewServer": {
+    "type": "object",
+    "additionalProperties": false,
     "required": [
      "name",
      "reach",
@@ -24452,24 +24643,7 @@
        "string",
        "null"
       ],
-      "description": "A token for an address, or lines such as `NAME=value` for a program. Null keeps what is stored, an empty text removes it"
-     },
-     "fields": {
-      "type": "object",
-      "additionalProperties": {
-       "type": "string"
-      },
-      "description": "For a server from the directory: single variables or headers by their names. An empty text removes one"
-     },
-     "projects": {
-      "type": [
-       "array",
-       "null"
-      ],
-      "items": {
-       "type": "string"
-      },
-      "description": "The same: projects without cloud models that may use the program. Null keeps them"
+      "description": "A token for an address, or lines such as `NAME=value` for a program"
      }
     }
    },
@@ -24483,6 +24657,7 @@
      "on",
      "allowed",
      "has_secret",
+     "starting",
      "origin"
     ],
     "properties": {
@@ -24509,6 +24684,10 @@
       "type": "boolean",
       "description": "A token or variables are stored. They are never shown"
      },
+     "starting": {
+      "type": "boolean",
+      "description": "It is being connected right now, which can take minutes. See `DELETE /mcp-servers/{server}/test`"
+     },
      "origin": {
       "oneOf": [
        {
@@ -24527,7 +24706,7 @@
     "additionalProperties": {
      "type": "string"
     },
-    "description": "By the ids of the settings"
+    "description": "By the ids of the settings. Without an answer the default counts, and an empty one leaves something out"
    },
    "McpSetting": {
     "type": "object",
@@ -24578,11 +24757,9 @@
       "required": [
        "kind",
        "runner",
-       "line",
        "host",
        "moving",
-       "settings",
-       "fixed"
+       "settings"
       ],
       "properties": {
        "kind": {
@@ -24599,10 +24776,6 @@
          "docker"
         ]
        },
-       "line": {
-        "type": "string",
-        "description": "The whole command. What is not filled in yet stands in braces"
-       },
        "host": {
         "type": "string",
         "description": "Where the package is downloaded from"
@@ -24616,13 +24789,6 @@
         "items": {
          "$ref": "#/components/schemas/McpSetting"
         }
-       },
-       "fixed": {
-        "type": "array",
-        "items": {
-         "type": "string"
-        },
-        "description": "Variables with a value that the entry fixes, as `NAME=value`"
        }
       }
      },
@@ -24631,9 +24797,7 @@
       "additionalProperties": false,
       "required": [
        "kind",
-       "url",
-       "settings",
-       "fixed"
+       "settings"
       ],
       "properties": {
        "kind": {
@@ -24642,21 +24806,11 @@
          "address"
         ]
        },
-       "url": {
-        "type": "string"
-       },
        "settings": {
         "type": "array",
         "items": {
          "$ref": "#/components/schemas/McpSetting"
         }
-       },
-       "fixed": {
-        "type": "array",
-        "items": {
-         "type": "string"
-        },
-        "description": "Headers with a value that the entry fixes, as `Name: value`"
        }
       }
      }
@@ -24876,6 +25030,54 @@
      }
     }
    },
+   "McpShown": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "place",
+     "with"
+    ],
+    "properties": {
+     "place": {
+      "type": "string",
+      "description": "The whole command or address. What is still missing stands in braces"
+     },
+     "with": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "All variables as `NAME=value`, or all headers as `Name: value`. What somebody typed is covered"
+     }
+    },
+    "description": "What would run or be contacted, made from exactly what would be kept"
+   },
+   "McpMarketShown": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "place",
+     "with",
+     "seen"
+    ],
+    "properties": {
+     "place": {
+      "type": "string",
+      "description": "The whole command or address. What is still missing stands in braces"
+     },
+     "with": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "All variables as `NAME=value`, or all headers as `Name: value`. What somebody typed is covered"
+     },
+     "seen": {
+      "type": "string",
+      "description": "Comes back with the agreement, so that nothing else is kept than what was shown"
+     }
+    }
+   },
    "McpMarketUpdate": {
     "type": "object",
     "additionalProperties": false,
@@ -24883,9 +25085,7 @@
      "server",
      "hash",
      "now",
-     "then",
      "refusal",
-     "settings",
      "missing"
     ],
     "properties": {
@@ -24896,15 +25096,7 @@
       "type": "string"
      },
      "now": {
-      "type": "string",
-      "description": "The command or address before"
-     },
-     "then": {
-      "type": [
-       "string",
-       "null"
-      ],
-      "description": "And after. Null if the new version cannot be used here"
+      "$ref": "#/components/schemas/McpShown"
      },
      "refusal": {
       "oneOf": [
@@ -24914,14 +25106,8 @@
        {
         "type": "null"
        }
-      ]
-     },
-     "settings": {
-      "type": "array",
-      "items": {
-       "$ref": "#/components/schemas/McpSetting"
-      },
-      "description": "Only what has no answer yet"
+      ],
+      "description": "If the new version cannot be used here"
      },
      "missing": {
       "type": "array",
@@ -24937,6 +25123,48 @@
      }
     }
    },
+   "McpUpdateShown": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "place",
+     "with",
+     "seen",
+     "settings",
+     "elsewhere"
+    ],
+    "properties": {
+     "place": {
+      "type": "string",
+      "description": "The whole command or address. What is still missing stands in braces"
+     },
+     "with": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "All variables as `NAME=value`, or all headers as `Name: value`. What somebody typed is covered"
+     },
+     "seen": {
+      "type": "string",
+      "description": "Comes back with the agreement, so that nothing else is kept than what was shown"
+     },
+     "settings": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/McpSetting"
+      },
+      "description": "Only what has no answer yet"
+     },
+     "elsewhere": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The name of another server than now. It does not get the key of the old one, so that is asked for again"
+     }
+    }
+   },
    "McpOrigin": {
     "type": "object",
     "additionalProperties": false,
@@ -24944,6 +25172,7 @@
      "name",
      "version",
      "ran",
+     "with",
      "news",
      "projects",
      "fields"
@@ -24958,6 +25187,13 @@
      "ran": {
       "type": "boolean",
       "description": "It has worked once"
+     },
+     "with": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Its variables or headers, as in `McpShown`"
      },
      "news": {
       "oneOf": [
@@ -24991,7 +25227,8 @@
           "type": "string",
           "enum": [
            "withdrawn",
-           "gone"
+           "gone",
+           "unknown"
           ]
          }
         }
@@ -25000,7 +25237,7 @@
         "type": "null"
        }
       ],
-      "description": "What the directory said when it was last asked"
+      "description": "What the directory said when it was last asked. `unknown`: it gave no answer that could be used"
      },
      "projects": {
       "type": "array",

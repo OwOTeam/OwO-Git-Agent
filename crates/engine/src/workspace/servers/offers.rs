@@ -11,7 +11,8 @@ use owo_git_domain::words;
 use serde_json::Value;
 
 use super::origins::Origin;
-use super::{FILE, OpenServers, Reach, ToolServer, secret_of};
+use super::starting::Running;
+use super::{FILE, OpenServers, Reach, ToolServer};
 use crate::ai::is_local_url;
 use crate::error::{EngineError, Result};
 use crate::mcp::{Client, FIRST_START, RemoteTool, START, Way, free_name};
@@ -33,6 +34,16 @@ pub struct Offer {
     client: Arc<Client>,
 }
 
+/// What is needed to connect once.
+struct Start {
+    way: Way,
+    /// How long it may take.
+    most: Duration,
+    /// Once it has worked, this version is on this computer.
+    is_fetched: bool,
+    running: Running,
+}
+
 pub(super) struct Open {
     client: Arc<Client>,
     used: Instant,
@@ -45,12 +56,17 @@ impl Workspace {
         self: &Arc<Self>,
         repo: &RepoEntry,
     ) -> (Vec<Offer>, Vec<Used>) {
-        let mut servers = lock(&self.servers.list).clone();
         let project = self.project_id(&repo.id);
-        servers.retain(|server| {
-            let origin = self.origin_of(server);
-            server.on && may_use(repo.ai_policy, &project, server, origin.as_ref())
-        });
+        let servers: Vec<ToolServer> = {
+            // A server and its origin of the same moment.
+            let _whole = self.servers.whole.lock().await;
+            let mut servers = lock(&self.servers.list).clone();
+            servers.retain(|server| {
+                let origin = self.origin_of(server);
+                server.on && may_use(repo.ai_policy, &project, server, origin.as_ref())
+            });
+            servers
+        };
         // All at once, because each program can take a while to start.
         let begin = |server: &ToolServer| {
             let (workspace, server) = (Arc::clone(self), server.clone());
@@ -89,14 +105,58 @@ impl Workspace {
         (offers, missing)
     }
 
+    /// `server` is what the caller has seen. If it is another one by now, it is
+    /// not started: neither the old command, nor one the caller knows nothing of.
     pub(super) async fn reach_server(&self, server: &ToolServer) -> Result<Arc<Client>> {
-        if let Some(open) = lock(&self.servers.open).get_mut(&server.id) {
+        let id = &server.id;
+        self.is_still(server)?;
+        if let Some(open) = lock(&self.servers.open).get_mut(id) {
             open.used = Instant::now();
             return Ok(Arc::clone(&open.client));
         }
-        let secret = self.secrets.get(&secret_of(&server.id), None).await;
-        let secret = secret.map(|(secret, _)| secret).unwrap_or_default();
+        let start = self.start_of(server).await?;
+        let client = tokio::select! {
+            client = Client::connect(&start.way, start.most) => Arc::new(client?),
+            () = start.running.stopped() => return Err(EngineError::code("mcp_stopped")),
+        };
+        {
+            let mut open = lock(&self.servers.open);
+            // Removed or changed in the meantime: nobody would ever end it.
+            if start.running.is_stopped() {
+                return Err(EngineError::code("mcp_stopped"));
+            }
+            self.is_still(server)?;
+            let client = Arc::clone(&client);
+            let used = Instant::now();
+            open.insert(id.clone(), Open { client, used });
+        }
+        tokio::spawn(end_when_idle(
+            Arc::downgrade(&self.servers.open),
+            Arc::downgrade(&client),
+            id.clone(),
+        ));
+        if start.is_fetched {
+            self.has_been_fetched(server).await;
+        }
+        Ok(client)
+    }
+
+    fn is_still(&self, server: &ToolServer) -> Result<()> {
+        let now = self.tool_server(&server.id)?;
+        match now.reach == server.reach {
+            true => Ok(()),
+            false => Err(EngineError::code("mcp_stopped")),
+        }
+    }
+
+    /// Everything about a server at the same moment. An update in between would
+    /// otherwise start the old command without its origin, and that means with
+    /// the whole environment of the user.
+    async fn start_of(&self, server: &ToolServer) -> Result<Start> {
+        let _whole = self.servers.whole.lock().await;
+        self.is_still(server)?;
         let origin = self.origin_of(server);
+        let secret = self.kept_secret(&server.id).await;
         let way = match &server.reach {
             Reach::Program { line } => {
                 let mut words = words::split(line).unwrap_or_default();
@@ -118,20 +178,30 @@ impl Workspace {
                 ),
             },
         };
-        let first = origin.is_some_and(|origin| !origin.ran);
-        let most = if first { FIRST_START } else { START };
-        let client = Arc::new(Client::connect(&way, most).await?);
-        let open = Open {
-            client: Arc::clone(&client),
-            used: Instant::now(),
-        };
-        lock(&self.servers.open).insert(server.id.clone(), open);
-        tokio::spawn(end_when_idle(
-            Arc::downgrade(&self.servers.open),
-            Arc::downgrade(&client),
-            server.id.clone(),
-        ));
-        Ok(client)
+        // After an update as well: the new version is not here yet, either.
+        let is_new = origin.is_some_and(|origin| !origin.fetched);
+        Ok(Start {
+            way,
+            most: if is_new { FIRST_START } else { START },
+            is_fetched: is_new,
+            running: self.servers.starting.begin(&server.id),
+        })
+    }
+
+    async fn has_been_fetched(&self, server: &ToolServer) {
+        let _whole = self.servers.whole.lock().await;
+        if self.is_still(server).is_err() || self.origin_of(server).is_none() {
+            return;
+        }
+        let noted = self.servers.origins.change(|more| {
+            if let Some(origin) = more.servers.get_mut(&server.id) {
+                origin.fetched = true;
+            }
+        });
+        // It works all the same. Only the next start may take longer again.
+        if let Err(error) = noted {
+            tracing::warn!(code = error.code, "first start of an MCP server not noted");
+        }
     }
 
     pub(in crate::workspace) fn is_allowed(&self, offer: &Offer) -> bool {

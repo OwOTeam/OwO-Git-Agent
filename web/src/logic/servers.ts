@@ -1,27 +1,37 @@
 import { useState } from 'react';
 import { api, toApiError, type ApiError } from '../api/client';
-import type { Reach, RemoteTool, ToolServer } from '../api/types';
+import type { Reach, RemoteTool, ServerChange, ToolServer } from '../api/types';
 import { useI18n } from '../i18n';
 import { useResource } from '../lib/useResource';
 import { useAction, useShell } from './shell';
 
 const BASE = '/mcp-servers';
+/** While one of them is starting, which can take minutes. */
+const LOOK = 3000;
 
-/** What a change consists of. What only the service knows is left out. */
-const changeOf = ({ name, reach, on, allowed }: ToolServer) => ({ name, reach, on, allowed, secret: null });
+const change = (id: string, what: ServerChange) => api.put<ToolServer>(`${BASE}/${id}`, what);
 
 /** MCP servers the user has added for questions. */
 export function useToolServers() {
   const { t } = useI18n();
   const { confirm, notify } = useShell();
   const { busy, run } = useAction();
-  const list = useResource('mcp-servers', () => api.get<ToolServer[]>(BASE));
+  const [waits, setWaits] = useState(false);
+  const list = useResource(
+    'mcp-servers',
+    async () => {
+      const servers = await api.get<ToolServer[]>(BASE);
+      setWaits(servers.some((server) => server.starting));
+      return servers;
+    },
+    waits ? LOOK : 0,
+  );
   return {
     list,
     busy,
     run,
-    turn: (server: ToolServer, on: boolean) =>
-      run('turn', () => api.put(`${BASE}/${server.id}`, { ...changeOf(server), on }).then(list.reload)),
+    turn: (server: ToolServer, on: boolean) => run('turn', () => change(server.id, { on }).then(list.reload)),
+    stop: (server: ToolServer) => run('stop', () => api.remove(`${BASE}/${server.id}/test`).then(list.reload)),
     remove: async (server: ToolServer) => {
       const agreed = await confirm({
         title: t('servers.remove_title', { name: server.name }),
@@ -67,22 +77,40 @@ export function useServerTest(onDone: () => Promise<unknown>) {
   return { tools, error, busy, test };
 }
 
+/** Tools the user wants to be asked about again. */
+function useForbidden(allowed: string[]) {
+  const [forbidden, setForbidden] = useState<string[]>([]);
+  return {
+    allowed: allowed.filter((tool) => !forbidden.includes(tool)),
+    forbid: (tool: string) => setForbidden([...forbidden, tool]),
+    forbidden,
+  };
+}
+
 /** A new server, or one that was added by hand and is changed. */
 export function useServerForm(server: ToolServer | null, onSaved: () => Promise<unknown>) {
-  const [id, setId] = useState(server?.id ?? null);
+  /** As it is stored, as far as this window knows. */
+  const [stored, setStored] = useState(server);
   const [name, setName] = useState(server?.name ?? '');
   const [kind, setKind] = useState<Reach['kind']>(server?.reach.kind ?? 'program');
   const [place, setPlace] = useState(server ? (server.reach.kind === 'program' ? server.reach.line : server.reach.url) : '');
   /** Null keeps what is stored. */
   const [secret, setSecret] = useState<string | null>(null);
-  const [allowed, setAllowed] = useState(server?.allowed ?? []);
+  const { allowed, forbid, forbidden } = useForbidden(server?.allowed ?? []);
   const { tools, error, busy, test } = useServerTest(onSaved);
   const save = () =>
     test(async () => {
       const reach: Reach = kind === 'program' ? { kind, line: place } : { kind, url: place.trim() };
-      const change = { name, reach, on: server?.on ?? true, allowed, secret };
-      const saved = await (id ? api.put<ToolServer>(`${BASE}/${id}`, change) : api.post<ToolServer>(BASE, change));
-      setId(saved.id);
+      const moved = JSON.stringify(reach) !== JSON.stringify(stored?.reach);
+      const saved = await (stored
+        ? change(stored.id, {
+            ...(name !== stored.name && { name }),
+            ...(moved && { reach }),
+            ...(secret !== null && { secret }),
+            forbid: forbidden,
+          })
+        : api.post<ToolServer>(BASE, { name, reach, on: true, allowed: [], secret }));
+      setStored(saved);
       setSecret(null);
       return saved.id;
     });
@@ -95,9 +123,9 @@ export function useServerForm(server: ToolServer | null, onSaved: () => Promise<
     setPlace,
     secret,
     setSecret,
-    hasSecret: server?.has_secret ?? false,
+    hasSecret: stored?.has_secret ?? false,
     allowed,
-    forbid: (tool: string) => setAllowed(allowed.filter((item) => item !== tool)),
+    forbid,
     tools,
     error,
     busy,
@@ -108,23 +136,24 @@ export function useServerForm(server: ToolServer | null, onSaved: () => Promise<
 
 /** A server from the directory. Its command is not changed here. */
 export function useMarketServerForm(server: ToolServer, onSaved: () => Promise<unknown>) {
+  const [stored, setStored] = useState(server);
   const [name, setName] = useState(server.name);
   /** New values by the names of the fields. */
   const [fields, setFields] = useState<Record<string, string>>({});
-  const [projects, setProjects] = useState(server.origin?.projects ?? []);
-  const [allowed, setAllowed] = useState(server.allowed);
+  /** Only the projects that were clicked. */
+  const [projects, setProjects] = useState<Record<string, boolean>>({});
+  const { allowed, forbid, forbidden } = useForbidden(server.allowed);
   const { tools, error, busy, test } = useServerTest(onSaved);
-  const ran = server.origin?.ran ?? false;
+  const ran = stored.origin?.ran ?? false;
   return {
     name,
     setName,
     fields,
     fill: (field: string, value: string) => setFields({ ...fields, [field]: value }),
-    projects,
-    let: (project: string, inside: boolean) =>
-      setProjects(inside ? [...projects, project] : projects.filter((item) => item !== project)),
+    mayUse: (project: string) => projects[project] ?? stored.origin?.projects.includes(project) ?? false,
+    let: (project: string, inside: boolean) => setProjects({ ...projects, [project]: inside }),
     allowed,
-    forbid: (tool: string) => setAllowed(allowed.filter((item) => item !== tool)),
+    forbid,
     tools,
     error,
     busy,
@@ -134,9 +163,15 @@ export function useMarketServerForm(server: ToolServer, onSaved: () => Promise<u
     save: () =>
       test(async () => {
         const fresh = Object.fromEntries(Object.entries(fields).filter(([, value]) => value.trim()));
-        const change = { ...changeOf(server), name, allowed, fields: fresh, projects };
-        const saved = await api.put<ToolServer>(`${BASE}/${server.id}`, change);
+        const saved = await change(stored.id, {
+          ...(name !== stored.name && { name }),
+          fields: fresh,
+          projects,
+          forbid: forbidden,
+        });
+        setStored(saved);
         setFields({});
+        setProjects({});
         return saved.id;
       }, ran),
   };

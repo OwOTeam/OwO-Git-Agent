@@ -30,15 +30,15 @@ export function keysOf(way: McpWay): { kind: 'needed' | 'optional' | 'unsaid'; c
 /** Fewer letters find too much. Chinese needs only one or two, and becomes an English word. */
 export const isEnough = (words: string) => words.length >= 3 || /[^\p{ASCII}]/u.test(words);
 
-export const firstAnswers = (settings: McpSetting[], known: Answers = {}): Answers =>
-  Object.fromEntries(settings.map(({ id, default: usual }) => [id, known[id] ?? usual]));
+/** What a field shows: the default, until somebody types or empties it. */
+export const answerTo = ({ id, default: usual }: McpSetting, typed: Answers) => typed[id] ?? usual;
 
-/** Only what belongs to these settings and is not empty. */
-export const givenAnswers = (settings: McpSetting[], answers: Answers): Answers =>
-  Object.fromEntries(settings.flatMap(({ id }) => (answers[id]?.trim() ? [[id, answers[id].trim()]] : [])));
+/** Only what was typed, and only for these settings. Without an answer the default counts, and an empty one takes it away. */
+export const answersTo = (settings: McpSetting[], typed: Answers): Answers =>
+  Object.fromEntries(settings.flatMap(({ id }) => (id in typed ? [[id, typed[id]!]] : [])));
 
-export const isComplete = (settings: McpSetting[], answers: Answers) =>
-  settings.every(({ id, required }) => !required || Boolean(answers[id]?.trim()));
+export const isComplete = (settings: McpSetting[], typed: Answers) =>
+  settings.every((setting) => !setting.required || Boolean(answerTo(setting, typed).trim()));
 
 /** Without `https://`, which is the same for all of them. */
 export const shortAddress = (url: string) => url.replace(/^https:\/\//, '').replace(/\/$/, '');

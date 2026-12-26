@@ -53,8 +53,24 @@ export interface ToolServer {
   /** Tools that are used without asking. */
   allowed: string[];
   has_secret: boolean;
+  /** It is being connected right now, which can take minutes. */
+  starting: boolean;
   /** Only for a server from the directory. */
   origin: McpOrigin | null;
+}
+
+/** Only what is different: a window can be older than what is stored. */
+export interface ServerChange {
+  name?: string;
+  reach?: Reach;
+  on?: boolean;
+  /** Tools to be asked about again. */
+  forbid?: string[];
+  secret?: string;
+  /** Single variables or headers of a server from the directory. */
+  fields?: Record<string, string>;
+  /** Whether a project without cloud models may use it. */
+  projects?: Record<string, boolean>;
 }
 
 export interface RemoteTool {

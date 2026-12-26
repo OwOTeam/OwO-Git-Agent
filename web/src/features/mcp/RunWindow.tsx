@@ -1,10 +1,10 @@
-import { Play } from 'lucide-react';
+import { Play, Square } from 'lucide-react';
 import type { ToolServer } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { useServerTest, type ToolServersState } from '../../logic/servers';
 import { useKit } from '../../parts/kit';
 import { Tools } from './Tools';
-import { Exact } from './words';
+import { shownOf, Whole } from './words';
 
 interface Props {
   server: ToolServer;
@@ -19,8 +19,9 @@ export function RunWindow({ server, state, fresh, onClose }: Props) {
   const { t } = useI18n();
   const { Button, Loading, Problem, Window, names } = useKit();
   const { tools, error, busy, test } = useServerTest(state.list.reload);
-  const { reach } = server;
-  const program = reach.kind === 'program';
+  const program = server.reach.kind === 'program';
+  // The user did that. It is no problem.
+  const stopped = error?.code === 'mcp_stopped';
   return (
     <Window
       title={t(fresh ? 'mcp.added_title' : 'mcp.run_title', { name: server.name })}
@@ -31,12 +32,19 @@ export function RunWindow({ server, state, fresh, onClose }: Props) {
           <Button kind="primary" onClick={onClose}>
             {t('common.close')}
           </Button>
+        ) : busy ? (
+          <>
+            <Button onClick={onClose}>{t('mcp.in_background')}</Button>
+            <Button kind="caution" icon={Square} busy={state.busy === 'stop'} onClick={() => void state.stop(server)}>
+              {t('mcp.stop')}
+            </Button>
+          </>
         ) : (
           <>
             <Button first onClick={onClose}>
-              {t(busy ? 'mcp.in_background' : 'mcp.later')}
+              {t('mcp.later')}
             </Button>
-            <Button kind="primary" icon={Play} busy={busy} onClick={() => void test(async () => server.id)}>
+            <Button kind="primary" icon={Play} onClick={() => void test(async () => server.id)}>
               {t(program ? 'mcp.run' : 'mcp.connect')}
             </Button>
           </>
@@ -44,10 +52,10 @@ export function RunWindow({ server, state, fresh, onClose }: Props) {
       }
     >
       <p>{t(program ? 'mcp.run_text' : 'mcp.connect_text')}</p>
-      <Exact label={t(program ? 'servers.line' : 'servers.url')} text={program ? reach.line : reach.url} />
+      <Whole label={t(program ? 'servers.line' : 'servers.url')} shown={shownOf(server)} />
       {busy && <Loading label={t(program ? 'mcp.running' : 'mcp.connecting')} />}
-      {error && <Problem error={error} />}
-      {error && <p className={names.muted}>{t('mcp.stays_off')}</p>}
+      {error && !stopped && <Problem error={error} />}
+      {error && <p className={names.muted}>{t(stopped ? 'mcp.stopped' : 'mcp.stays_off')}</p>}
       {tools && <p>{t('mcp.is_on')}</p>}
       <Tools tools={tools} />
     </Window>

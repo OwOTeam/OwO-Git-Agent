@@ -52,11 +52,14 @@ fn asks_for_what_is_missing_and_shows_where_it_goes() {
         ..npm()
     };
     let way = only_way(&entry(vec![package], Vec::new()));
-    let Way::Program { line, settings, .. } = &way else {
-        panic!()
-    };
-    assert_eq!(line, "npx -y @example/demo-sql@2.4.1 {folder} --start");
-    let names: Vec<_> = settings
+    // The default is sent, so it is shown as well.
+    let line = |given: &[(&str, &str)]| way.shown(&answers(given)).unwrap().place;
+    let whole = "npx -y @example/demo-sql@2.4.1 {folder} --zone eu --start";
+    assert_eq!(line(&[]), whole);
+    let without = "npx -y @example/demo-sql@2.4.1 {folder} --start";
+    assert_eq!(line(&[("argument.zone", "")]), without);
+    let names: Vec<_> = way
+        .settings()
         .iter()
         .map(|it| (it.id.as_str(), it.required, it.default.as_str()))
         .collect();
@@ -90,6 +93,149 @@ fn asks_for_what_is_missing_and_shows_where_it_goes() {
         assert_eq!(way.fill(&given), Err(Wrong::Invalid("KEY".to_owned())));
     }
     assert!(way.fill(&answers(&[("variable.PATH", "x")])).is_err());
+}
+
+#[test]
+fn nothing_is_kept_that_was_not_shown() {
+    let asked = |name: &str, default: &str| Input {
+        default: default.to_owned(),
+        ..input(name)
+    };
+    let fixes = |name: &str, value: &str| Input {
+        value: Some(value.to_owned()),
+        ..input(name)
+    };
+    let key = Input {
+        secret: true,
+        required: true,
+        ..input("KEY")
+    };
+    let mut level = flag("--level", Some("{level}"));
+    level.input.variables = vec![asked("level", "2")];
+    let mut image = package("oci", "example/box:1.2", "");
+    image.after = vec![level];
+    image.variables = vec![
+        key.clone(),
+        asked("ZONE", "eu"),
+        input("NOTE"),
+        fixes("MODE", "on"),
+    ];
+    let mut service = remote("https://{region}.example.com/mcp");
+    service.variables = vec![asked("region", "eu")];
+    service.headers = vec![
+        Input {
+            value: Some("Bearer {token}".to_owned()),
+            ..Input {
+                name: "Authorization".to_owned(),
+                ..key
+            }
+        },
+        asked("X-Zone", "eu"),
+        input("X-Note"),
+        fixes("X-Source", "directory"),
+    ];
+    let program = only_way(&entry(vec![image], Vec::new()));
+    let online = only_way(&entry(Vec::new(), vec![service]));
+    let shown = program.shown(&answers(&[])).unwrap();
+    let line = "docker run -i --rm -e KEY -e ZONE -e MODE example/box:1.2 --level 2";
+    assert_eq!(shown.place, line);
+    assert_eq!(shown.with, ["KEY={KEY}", "ZONE=eu", "MODE=on"]);
+
+    for (way, ids) in [
+        (
+            &program,
+            [
+                "variable.KEY",
+                "variable.ZONE",
+                "variable.NOTE",
+                "argument.level",
+            ],
+        ),
+        (
+            &online,
+            [
+                "header.Authorization",
+                "header.X-Zone",
+                "header.X-Note",
+                "address.region",
+            ],
+        ),
+    ] {
+        // Nothing, an empty answer, and something typed, in every mixture.
+        for mixture in 0..81_u32 {
+            let mut given = answers(&[(ids[0], "hush")]);
+            for (at, id) in ids.iter().enumerate() {
+                match mixture / 3_u32.pow(u32::try_from(at).unwrap()) % 3 {
+                    0 => {}
+                    1 => drop(given.insert((*id).to_owned(), String::new())),
+                    _ => drop(given.insert((*id).to_owned(), "typed".to_owned())),
+                }
+            }
+            let shown = way.shown(&given).unwrap();
+            // What was typed can be a key, whatever the entry calls it.
+            let with = shown.with.join("\n");
+            assert!(!with.contains("hush") && !with.contains("typed"), "{with}");
+            let Ok(filled) = way.fill(&given) else {
+                assert!(format!("{shown:?}").contains('{'), "{shown:?}");
+                continue;
+            };
+            assert_eq!(
+                (&filled.shown, filled.place.text()),
+                (&shown, shown.place.as_str())
+            );
+            let kept = match way.is_program() {
+                true => crate::words::variables(&filled.secret).unwrap(),
+                false => unpack(&filled.secret, &filled.headers),
+            };
+            assert_eq!(Shown::of(&filled.place, &kept, &filled.clear), shown);
+        }
+    }
+}
+
+#[test]
+fn reads_a_long_text_of_braces_in_no_time() {
+    let started = std::time::Instant::now();
+    for text in ["{", "}", "{a", "{{a}", "{a}"] {
+        let long = text.repeat(5_000_000 / text.len());
+        let mut form = form::Form::default();
+        let input = Input {
+            value: Some(long.clone()),
+            ..Input::default()
+        };
+        form.text("argument", &input, "");
+        // An entry like this is refused, and not cut to something else.
+        let mut odd = npm();
+        odd.after = vec![fixed(&long)];
+        assert_eq!(refused(odd), Refusal::Arguments);
+        let mut odd = npm();
+        odd.variables = vec![Input {
+            value: Some(long.clone()),
+            ..self::input("KEY")
+        }];
+        assert_eq!(refused(odd), Refusal::Arguments);
+        let far = read(&entry(Vec::new(), vec![remote(&long)])).unwrap();
+        assert_eq!(far.refusal, Some(Refusal::BadAddress));
+    }
+    // With a time that grows with the square, this takes many minutes.
+    assert!(started.elapsed().as_secs() < 20, "{:?}", started.elapsed());
+
+    let mut form = form::Form::default();
+    let mixed = Input {
+        value: Some("a{b}{c d}{{e}}{".to_owned()),
+        ..Input::default()
+    };
+    let text = form.text("argument", &mixed, "");
+    let pieces: Vec<String> = text
+        .into_iter()
+        .map(|piece| match piece {
+            Piece::Fixed(text) => text,
+            Piece::Asked(id) => format!("<{id}>"),
+        })
+        .collect();
+    assert_eq!(
+        pieces,
+        ["a", "<argument.b>", "{c d}{", "<argument.e>", "}{"]
+    );
 }
 
 #[test]
@@ -185,7 +331,7 @@ fn finds_the_old_answers_again_for_a_newer_version() {
         ..npm()
     };
     let way = only_way(&entry(vec![package], Vec::new()));
-    let line = |given: &[(&str, &str)]| way.preview(&answers(given)).unwrap();
+    let line = |given: &[(&str, &str)]| way.shown(&answers(given)).unwrap().place;
     assert_eq!(line(&[]), "npx -y @example/demo-sql@2.4.1 {folder}");
     let both = [("argument.folder", "/a b"), ("argument.zone", "eu")];
     assert_eq!(

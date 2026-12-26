@@ -5,17 +5,22 @@
 mod address;
 mod english;
 mod filling;
+mod form;
 mod names;
 mod packed;
 mod program;
 mod text;
 
+use std::cmp::Ordering;
+
 use serde::Serialize;
 
 use crate::packages::version::Version;
 
+pub use address::server_of;
 pub use english::in_english;
-pub use filling::{Answers, Filled, Part, Piece, Place, Setting, Text, Wrong};
+pub use filling::{Answers, Clear, Filled, Place, Shown, Wrong};
+pub use form::{Part, Piece, Setting, Text};
 pub use packed::{Field, change_headers, change_variables, pack, unpack};
 pub use text::plain;
 
@@ -158,32 +163,25 @@ pub enum Refusal {
     Nothing,
 }
 
-/// One way to use an entry.
+/// One way to use an entry. What it would run or contact depends on the
+/// answers, so it is asked for with them: see `Way::shown`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Way {
     Program {
         runner: Runner,
-        /// The whole command. What is not filled in yet stands in braces.
-        line: String,
         /// Where the package is downloaded from.
         host: String,
         /// The name stays, but the publisher can change what is behind it.
         moving: bool,
         settings: Vec<Setting>,
-        /// Variables with a value that the entry fixes, as `NAME=value`.
-        fixed: Vec<String>,
         #[serde(skip)]
         parts: Vec<Part>,
         #[serde(skip)]
         variables: Vec<(String, Text)>,
     },
     Address {
-        /// What is not filled in yet stands in braces.
-        url: String,
         settings: Vec<Setting>,
-        /// Headers with a value that the entry fixes, as `Name: value`.
-        fixed: Vec<String>,
         #[serde(skip)]
         address: Text,
         #[serde(skip)]
@@ -257,12 +255,27 @@ pub fn read(entry: &Entry) -> Option<MarketServer> {
     })
 }
 
-/// Whether the directory now has something later than `own`. Versions that do
-/// not follow the usual form are later as soon as they are different.
-pub fn is_newer(found: &str, own: &str) -> bool {
-    match (Version::parse(found), Version::parse(own)) {
-        (Some(found), Some(own)) => found > own,
-        _ => found != own,
+/// Whether the version of the directory is later than `own`, or earlier: then it
+/// has taken `own` back. Versions that nobody can compare are later as soon as
+/// they are different.
+pub fn compare(found: &str, own: &str) -> Ordering {
+    if let (Some(found), Some(own)) = (Version::parse(found), Version::parse(own)) {
+        return found.cmp(&own);
+    }
+    // Such as `2025.10`, or a date. `1.2.0` is the same as `1.2`.
+    let numbers = |version: &str| -> Option<Vec<u64>> {
+        let between = if version.contains('.') { '.' } else { '-' };
+        let parts = version.split(between).map(|part| part.parse().ok());
+        let mut parts: Vec<u64> = parts.collect::<Option<_>>()?;
+        while parts.last() == Some(&0) {
+            parts.pop();
+        }
+        Some(parts)
+    };
+    match (numbers(found), numbers(own)) {
+        (Some(found), Some(own)) => found.cmp(&own),
+        _ if found == own => Ordering::Equal,
+        _ => Ordering::Greater,
     }
 }
 

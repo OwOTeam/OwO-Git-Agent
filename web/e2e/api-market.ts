@@ -15,26 +15,40 @@ export async function useMcpMarket(api: Client, world: World, { directory }: Out
   expect(found.servers.map((server: { refusal: string | null }) => server.refusal)).toEqual([null, null, null, 'other_kind']);
 
   const detail = (await api.call('get', '/mcp-market/detail', { name: DEMO })).data;
-  const wish = { name: DEMO, hash: detail.hash, way: 'program', title: 'Demo SQL', answers: {} };
+  const show = async (answers: object) =>
+    (await api.call('post', '/mcp-market/shown', {}, { hash: detail.hash, way: 'program', answers })).data;
+  const empty = await show({});
+  const place = 'npx -y @example/demo-sql@2.4.1 --read-only';
+  expect(empty).toMatchObject({ place, with: ['SECRET_WORD={SECRET_WORD}', 'ZONE=eu'] });
+  const wish = { name: DEMO, hash: detail.hash, seen: empty.seen, way: 'program', title: 'Demo SQL', answers: {} };
   expect((await api.call('post', '/mcp-market/add', {}, wish)).data.code).toBe('21013_mcp_setting_missing');
   const answers = { 'variable.SECRET_WORD': 'please' };
-  const added = (await api.call('post', '/mcp-market/add', {}, { ...wish, answers })).data;
+  const { seen, with: given } = await show(answers);
+  expect(given).toEqual(['SECRET_WORD=•••', 'ZONE=eu']);
+  // What was seen without the answer is not what would be kept with it.
+  expect((await api.call('post', '/mcp-market/add', {}, { ...wish, answers })).data.code).toBe('31015_mcp_market_changed');
+  const added = (await api.call('post', '/mcp-market/add', {}, { ...wish, seen, answers })).data;
   const server = added.id;
   expect(added).toMatchObject({ on: false, has_secret: true, origin: { version: '2.4.1', ran: false } });
-  const change = { name: 'Demo', reach: added.reach, on: true, allowed: [], secret: null };
-  expect((await api.call('put', '/mcp-servers/{server}', { server }, change)).data.code).toBe('31016_mcp_never_ran');
+  const change = async (what: object) => (await api.call('put', '/mcp-servers/{server}', { server }, what)).data;
+  expect((await change({ on: true })).code).toBe('31016_mcp_never_ran');
+  expect((await change({ reach: { kind: 'program', line: 'npx -y other' } })).code).toBe('31023_mcp_from_market');
   expect(calls()).toEqual([]);
   await api.call('post', '/mcp-servers/{server}/test', { server });
   expect(calls()[0]!.words).toEqual(['npx', '-y', '@example/demo-sql@2.4.1', '--read-only']);
-  const changed = await api.call('put', '/mcp-servers/{server}', { server }, { ...change, fields: { SECRET_WORD: 'again' }, projects: [] });
-  expect(changed.data).toMatchObject({ name: 'Demo', on: true });
+  const changed = await change({ name: 'Demo', fields: { SECRET_WORD: 'again' }, projects: {}, forbid: [] });
+  expect(changed).toMatchObject({ name: 'Demo', on: true, starting: false });
+  expect((await api.call('delete', '/mcp-servers/{server}/test', { server })).status).toBe(204);
 
   expect((await api.call('get', '/mcp-servers/{server}/update', { server })).data.code).toMatch(/_no_update$/);
   directory.entries = [demo('2.5.0')];
   const [news] = (await api.call('post', '/mcp-market/check')).data;
   expect(news.origin.news).toEqual({ kind: 'newer', version: '2.5.0' });
   const update = (await api.call('get', '/mcp-servers/{server}/update', { server })).data;
-  const now = await api.call('post', '/mcp-servers/{server}/update', { server }, { hash: update.hash, answers: {} });
+  const { hash } = update;
+  const next = (await api.call('post', '/mcp-servers/{server}/update/shown', { server }, { hash, answers: {} })).data;
+  expect(next).toMatchObject({ settings: [], elsewhere: null, with: ['SECRET_WORD=•••', 'ZONE=eu'] });
+  const now = await api.call('post', '/mcp-servers/{server}/update', { server }, { hash, seen: next.seen, answers: {} });
   expect(now.data).toMatchObject({ on: true, origin: { version: '2.5.0', news: null } });
   await api.call('delete', '/mcp-servers/{server}', { server });
   await api.call('put', '/mcp-market', {}, { agreed: false });

@@ -5,7 +5,7 @@ import { useMarketServerForm, type ToolServersState } from '../../logic/servers'
 import { useKit } from '../../parts/kit';
 import { RemoveButton } from './ServerWindow';
 import { AllowedTools, Tools } from './Tools';
-import { Exact, Part } from './words';
+import { Part, shownOf, Whole } from './words';
 
 /** The settings of a server from the directory. Its command stays as it was shown. */
 export function MarketServerWindow({ server, state, onClose }: { server: ToolServer; state: ToolServersState; onClose: () => void }) {
@@ -37,7 +37,7 @@ export function MarketServerWindow({ server, state, onClose }: { server: ToolSer
         <input className={names.input} value={form.name} maxLength={60} onChange={(event) => form.setName(event.target.value)} />
       </Field>
       <Part title={title}>
-        <Exact label={title} text={server.reach.kind === 'program' ? server.reach.line : server.reach.url} />
+        <Whole label={title} shown={shownOf(server)} />
         <p className={names.muted}>{t('mcp.place_stays')}</p>
       </Part>
       {server.origin!.fields.map(({ name, filled }) => (
@@ -52,7 +52,7 @@ export function MarketServerWindow({ server, state, onClose }: { server: ToolSer
           />
         </Field>
       ))}
-      {program && <PrivateProjects chosen={form.projects} onLet={form.let} />}
+      {program && <PrivateProjects mayUse={form.mayUse} onLet={form.let} />}
       <AllowedTools tools={form.allowed} onForbid={form.forbid} />
       {form.error && <Problem error={form.error} />}
       <Tools tools={form.tools} />
@@ -61,7 +61,7 @@ export function MarketServerWindow({ server, state, onClose }: { server: ToolSer
 }
 
 /** Where only local models are allowed, a stranger is let in one project at a time. */
-function PrivateProjects({ chosen, onLet }: { chosen: string[]; onLet: (project: string, inside: boolean) => void }) {
+function PrivateProjects({ mayUse, onLet }: { mayUse: (project: string) => boolean; onLet: (project: string, inside: boolean) => void }) {
   const { t } = useI18n();
   const { names } = useKit();
   const projects = usePrivateProjects();
@@ -72,7 +72,7 @@ function PrivateProjects({ chosen, onLet }: { chosen: string[]; onLet: (project:
       <p className={names.muted}>{t('mcp.private_text')}</p>
       {projects.map(({ id, name }) => (
         <label key={id} className={names.check}>
-          <input type="checkbox" checked={chosen.includes(id)} onChange={(event) => onLet(id, event.target.checked)} />
+          <input type="checkbox" checked={mayUse(id)} onChange={(event) => onLet(id, event.target.checked)} />
           <span>{name}</span>
         </label>
       ))}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AddressWay, McpMarketServer, McpSetting, ProgramWay } from '../src/api/mcp';
-import { firstAnswers, givenAnswers, isAt, isComplete, isEnough, keysOf, lacks, shortAddress, usable } from '../src/lib/mcp';
+import { answersTo, answerTo, isAt, isComplete, isEnough, keysOf, lacks, shortAddress, usable } from '../src/lib/mcp';
 
 const setting = (id: string, more: Partial<McpSetting> = {}): McpSetting => ({
   id,
@@ -15,13 +15,11 @@ const setting = (id: string, more: Partial<McpSetting> = {}): McpSetting => ({
 const program = (settings: McpSetting[] = []): ProgramWay => ({
   kind: 'program',
   runner: 'npx',
-  line: 'npx -y demo@1.0.0',
   host: 'npmjs.org',
   moving: false,
   settings,
-  fixed: [],
 });
-const address: AddressWay = { kind: 'address', url: 'https://mcp.example.com/mcp', settings: [], fixed: [] };
+const address: AddressWay = { kind: 'address', settings: [] };
 const server = (ways: McpMarketServer['ways']) => ({ ways }) as McpMarketServer;
 
 describe('servers of the directory', () => {
@@ -54,10 +52,15 @@ describe('what is typed', () => {
 
   it('starts with the defaults, and an emptied field stays empty', () => {
     const settings = [setting('a', { required: true }), setting('b', { default: 'eu' })];
-    expect(firstAnswers(settings)).toEqual({ a: '', b: 'eu' });
-    expect(firstAnswers(settings, { a: ' x ', b: '', gone: '1' })).toEqual({ a: ' x ', b: '' });
-    expect(isComplete(settings, { a: ' ', b: 'eu' })).toBe(false);
-    expect(givenAnswers(settings, { a: ' x ', b: '', gone: '1' })).toEqual({ a: 'x' });
+    const shown = (typed: Record<string, string>) => settings.map((setting) => answerTo(setting, typed));
+    expect(shown({})).toEqual(['', 'eu']);
+    expect(shown({ a: ' x ', b: '' })).toEqual([' x ', '']);
+    expect(isComplete(settings, {})).toBe(false);
+    expect(isComplete(settings, { a: ' ' })).toBe(false);
+    expect(isComplete(settings, { a: 'x', b: '' })).toBe(true);
+    // The service adds the defaults. An emptied field is sent, or its default would come back.
+    expect(answersTo(settings, {})).toEqual({});
+    expect(answersTo(settings, { a: 'x', b: '', gone: '1' })).toEqual({ a: 'x', b: '' });
   });
 
   it('shortens addresses only where nothing is lost', () => {

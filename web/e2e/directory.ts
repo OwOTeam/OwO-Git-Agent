@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, symlinkSync } from 'node:fs';
+import { existsSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { World } from './world';
 
@@ -109,6 +109,8 @@ export function runners(world: World) {
   for (const name of ['npx', 'uvx']) symlinkSync(program, join(world.folder, 'bin', name));
   const file = join(world.folder, 'bin/calls');
   return {
+    /** From now on, they download for ever. */
+    hold: () => writeFileSync(join(world.folder, 'bin/hold'), ''),
     calls: (): { words: string[]; names: string[] }[] =>
       existsSync(file)
         ? readFileSync(file, 'utf8')

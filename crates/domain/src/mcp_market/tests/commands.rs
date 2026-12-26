@@ -46,6 +46,17 @@ fn refuses_what_is_not_an_exact_version() {
         "~1.2",
         "1.0.0 || 2.0.0",
         "npm:other@1.0.0",
+        // Nearly versions. npm takes them for tags, which can move.
+        "1.0.0-a..b",
+        "1.0.0-",
+        "1.0.0-01",
+        "1.0.0+",
+        "1.0.0+a..b",
+        "01.0.0",
+        "+1.0.0",
+        "99999999999999999.0.0",
+        "9007199254740992.0.0",
+        "1.0.0-a_b",
     ] {
         assert_eq!(
             refused(package("npm", "demo", version)),
@@ -53,7 +64,29 @@ fn refuses_what_is_not_an_exact_version() {
             "{version}"
         );
     }
-    for version in ["", "latest", ">=1.0", "1.*", "2"] {
+    for version in [
+        "1.0.0",
+        "9007199254740991.0.0",
+        "1.0.0-rc.1+build.05",
+        "1.0.0-0a",
+        "1.0.0--",
+    ] {
+        only_way(&entry(vec![package("npm", "demo", version)], Vec::new()));
+    }
+    for version in [
+        "1.0",
+        "2025.08.01",
+        "1!2.0",
+        "1.0rc1.post2.dev3",
+        "1.0a1",
+        "1.0b2+local.7",
+    ] {
+        only_way(&entry(vec![package("pypi", "demo", version)], Vec::new()));
+    }
+    for version in [
+        "", "latest", ">=1.0", "1.*", "2", "1..0", "1.0.", "1.0x1", "1.0rc", "a!1.0", "1.0+",
+        "1.0+a..b",
+    ] {
         assert_eq!(
             refused(package("pypi", "demo", version)),
             Refusal::NoVersion,
@@ -111,6 +144,7 @@ fn refuses_other_places_to_download_from() {
     for image in [
         "registry.example.com/box:1.2",
         "localhost:5000/box:1.2",
+        "localhost/box:1.2",
         "192.168.1.2/box:1.2",
     ] {
         assert_eq!(
@@ -131,6 +165,7 @@ fn refuses_names_that_are_no_names() {
         "../up",
         "git+https://example.com/x",
         "a\u{202e}b",
+        "a\u{3164}b",
         "@/x",
         "@a",
         "x;id",
@@ -246,5 +281,6 @@ fn refuses_variables_that_steer_the_program_that_runs_it() {
         }],
         Vec::new(),
     ));
-    assert!(matches!(way, Way::Program { fixed, .. } if fixed == ["NODE_ENV=production"]));
+    let shown = way.shown(&answers(&[])).unwrap();
+    assert_eq!(shown.with, ["NODE_ENV=production"]);
 }

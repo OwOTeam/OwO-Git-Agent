@@ -2,8 +2,8 @@
 
 use std::net::IpAddr;
 
-use super::filling::{Answers, Form, Piece, Text, asked, shown};
-use super::text::is_plain;
+use super::form::{Form, Piece, Text};
+use super::text::{is_plain, is_value};
 use super::{Input, Refusal, Remote, Way, names};
 use crate::address::split;
 use crate::picture::{is_local_name, is_public};
@@ -15,6 +15,9 @@ pub(super) fn way(remote: &Remote) -> Result<Way, Refusal> {
         "streamable-http" => {}
         "sse" => return Err(Refusal::OldWay),
         _ => return Err(Refusal::OtherKind),
+    }
+    if !is_value(&remote.url) {
+        return Err(Refusal::BadAddress);
     }
     let mut form = Form::default();
     let whole = Input {
@@ -35,42 +38,29 @@ pub(super) fn way(remote: &Remote) -> Result<Way, Refusal> {
     if !is_fine(&example.collect::<String>()) {
         return Err(Refusal::BadAddress);
     }
-    let (headers, fixed) = headers(&remote.headers, &mut form)?;
-    let settings = form.done()?;
+    let headers = headers(&remote.headers, &mut form)?;
     Ok(Way::Address {
-        url: shown(&address, &settings, &Answers::new()),
-        settings,
-        fixed,
+        settings: form.done()?,
         address,
         headers,
     })
 }
 
-type Headers = Vec<(String, Text)>;
-
-/// All headers, and the ones the entry fixes in the form in which they are shown.
-fn headers(inputs: &[Input], form: &mut Form) -> Result<(Headers, Vec<String>), Refusal> {
-    let (mut headers, mut fixed) = (Headers::new(), Vec::new());
+fn headers(inputs: &[Input], form: &mut Form) -> Result<Vec<(String, Text)>, Refusal> {
+    let mut headers = Vec::<(String, Text)>::new();
     for input in inputs {
         let same = |(name, _): &(String, Text)| name.eq_ignore_ascii_case(&input.name);
         let fits = names::is_own_header(&input.name) && !headers.iter().any(same);
-        if !fits || !input.value.as_deref().is_none_or(is_plain) {
+        if !fits || !input.value.as_deref().is_none_or(is_value) {
             if input.required {
                 return Err(Refusal::Arguments);
             }
             continue;
         }
         let text = form.text("header", input, &input.name);
-        if asked(&text).is_empty() {
-            fixed.push(format!(
-                "{}: {}",
-                input.name,
-                shown(&text, &[], &Answers::new())
-            ));
-        }
         headers.push((input.name.clone(), text));
     }
-    Ok((headers, fixed))
+    Ok(headers)
 }
 
 /// Encrypted, on the internet, and read by every program in the same way.
@@ -95,6 +85,14 @@ fn ends_in_a_number(host: &str) -> bool {
         .next()
         .unwrap_or(host);
     last.starts_with(|c: char| c.is_ascii_digit())
+}
+
+/// Who answers there: the name in small letters, and the port. `None` for a
+/// command, and as long as the name is not known.
+pub fn server_of(url: &str) -> Option<(String, String)> {
+    let parts = split(url).filter(|parts| parts.scheme == Some("https") && parts.clear)?;
+    let port = parts.port.unwrap_or("443");
+    Some((parts.host.to_ascii_lowercase(), port.to_owned()))
 }
 
 /// A page to look at. Whether it is any good is up to the reader.

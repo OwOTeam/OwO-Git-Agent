@@ -102,8 +102,8 @@ pub use rewrite::{Rewriting, Rewritten};
 pub use rule_changes::{RulesDone, RulesForm, RulesPlan, RulesPreview, Standing};
 pub use screening::{Before, Finding, Mark, Screening};
 pub use servers::{
-    Addition, Agreement, FieldView, MarketDetail, MarketPage, MarketUpdate, News, OriginView,
-    Reach, ServerChange, ServerView, ToolServer, WayKind,
+    Addition, Agreement, FieldView, MarketDetail, MarketPage, MarketShown, MarketUpdate, NewServer,
+    News, OriginView, Reach, ServerChange, ServerView, ToolServer, UpdateShown, WayKind,
 };
 pub use sidebar::RepoSummary;
 pub use signing::{SigningChange, SigningState};

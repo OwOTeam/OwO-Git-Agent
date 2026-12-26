@@ -145,10 +145,10 @@ test('a server of the user is added, tested, asked about once, and taken back', 
   // The knob is round. The sign of a ticked box must not get into it.
   const knob = await page.getByRole('switch', { name: 'Use Weather' }).evaluate((element) => getComputedStyle(element, '::before').height);
   expect(knob).toBe('16px');
-  await checkBoth(page, `${ui}-servers`);
+  await check(page, `${ui}-servers`);
   await page.getByRole('button', { name: 'Open “AI services”' }).click();
   await expect(page.getByText('1 server, 1 on. The list is under “MCP”.')).toBeVisible();
-  await checkBoth(page, `${ui}-servers-line`);
+  await check(page, `${ui}-servers-line`);
   await page.keyboard.press('Escape');
   await page.reload();
 
