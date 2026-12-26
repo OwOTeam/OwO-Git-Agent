@@ -2,17 +2,20 @@
    the height of each row, 12 px from its left. The lamp lies below it, and nothing else moves for it.
    All sizes here belong to that picture. The beat comes from lib/beat.ts; without it, everything is on. */
 .lamp { --lamp-centre: 24px; position: absolute; inset-block: 50% 0; inset-inline-start: calc(var(--lamp-centre) - 16px); width: 34px; min-height: 24px; padding: 0; border: 0; border-radius: var(--p-radius-small); background: none; color: inherit; cursor: pointer; }
-.lamp[data-rail] { --lamp-centre: 50%; }
+/* There is nothing beside the picture here. So the upper 24 px of the row belong to the project and the
+   lower ones to the lamp, which reaches into the gap below the row: nobody can hit anything smaller. */
+.lamp[data-rail] { --lamp-centre: 50%; top: max(50%, 24px); }
 .lamp:focus-visible { outline-offset: -2px; }
 .lamp > .lamp-dots { position: absolute; top: 14px; left: 16px; translate: -50%; }
 .lamp:hover > .lamp-dots { box-shadow: 0 0 0 3px var(--p-hover); background: var(--p-hover); }
-/* On the lower right corner of the picture */
-.lamp > .lamp-mark { position: absolute; top: 0; left: 17px; }
+/* On the lower right corner of the picture, below its letters */
+.lamp > .lamp-mark { position: absolute; top: 2px; left: 17px; }
 
 .lamp-dots { display: flex; gap: 4px; border-radius: 3px; }
 /* The blue of words: on dark ground, the one of buttons is hard to see in something so small. */
-.lamp-dots > i { width: 6px; height: 6px; border-radius: 50%; background: var(--p-accent-ink); transition: opacity .3s; }
-:is([data-beat='a'] .lamp-dots > i + i, [data-beat='b'] .lamp-dots:not([data-one]) > i:first-child) { opacity: .25; }
+.lamp-dots > i { width: 6px; height: 6px; border-radius: 50%; background: var(--p-accent-ink); transition: opacity .3s steps(4); }
+[data-beat='a'] .lamp-dots > i + i,
+[data-beat='b'] .lamp-dots:not([data-one]) > i:first-child { opacity: .25; }
 /* It breathes in with one beat and out with the next, 3 seconds in all, and holds its breath in between.
    Nine small steps look as smooth as 54 pictures here, and after them the page has nothing to draw. */
 .lamp-dots[data-one] > i { transition: opacity .9s steps(9); }
