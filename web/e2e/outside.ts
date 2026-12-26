@@ -100,7 +100,7 @@ export const test = base.extend<{ outside: Outside }>({
     writeFileSync(
       gh,
       `#!/bin/sh\ncase "$1 $2" in\n--version*) echo gh ;;\n'auth token') [ -e '${done}' ] && echo token || exit 1 ;;\n` +
-        `'auth login') printf '\\n! One-time code (AB12-CD34) copied to clipboard\\nOpen this URL to continue in your web browser: https://github.com/login/device\\n' >&2\nwhile [ ! -e '${done}' ]; do sleep 0.1; done ;;\nesac\n`,
+        `'auth login') printf '\\n! One-time code (AB12-CD34) copied to clipboard\\nOpen this URL to continue in your web browser: https://github.com/login/device\\n' >&2\nwhile [ ! -e '${done}' ]; do sleep 0.1; done ;;\n'auth logout') rm '${done}' ;;\nesac\n`,
       { mode: 0o755 },
     );
     world.env.OWO_GIT_AGENT_GH = gh;

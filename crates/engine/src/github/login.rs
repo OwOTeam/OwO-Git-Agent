@@ -99,6 +99,33 @@ impl Gh {
         Ok((LoginCode { code, url: PAGE }, child))
     }
 
+    /// Ends the sign-in of `gh` on this computer, also for everybody else who
+    /// uses it. GitHub itself keeps the permission until it is taken back there.
+    pub async fn logout(&self, account: Option<&str>) -> Result<()> {
+        let plain = ["auth", "logout", "--hostname", HOST];
+        let mut named = plain.to_vec();
+        named.extend(account.iter().flat_map(|account| ["--user", account]));
+        let mut said = self.say(&named).await?;
+        // Before version 2.40 there was only one account, and no such option.
+        if account.is_some() && said.as_ref().is_some_and(|it| it.contains("unknown flag")) {
+            said = self.say(&plain).await?;
+        }
+        said.map_or(Ok(()), |detail| {
+            Err(EngineError::new("github_logout_failed", detail))
+        })
+    }
+
+    /// `None` if it worked, otherwise what it said about it.
+    async fn say(&self, args: &[&str]) -> Result<Option<String>> {
+        let output = self
+            .command(args)
+            .output()
+            .await
+            .map_err(|error| EngineError::new("gh_not_found", error.to_string()))?;
+        let said = String::from_utf8_lossy(&output.stderr).trim().to_owned();
+        Ok((!output.status.success()).then_some(said))
+    }
+
     fn command(&self, args: &[&str]) -> Command {
         let paths = std::env::var_os("PATH").unwrap_or_default();
         let mut command = Command::new(locate(&self.program, &paths, &self.places));
@@ -172,7 +199,7 @@ fn find_code(line: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{find_code, locate, usual_places};
+    use super::{Gh, find_code, locate, usual_places};
     use std::ffi::OsString;
     use std::path::{Path, PathBuf};
 
@@ -195,6 +222,22 @@ mod tests {
             assert_eq!(find_code(line), None, "{line}");
         }
     }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn says_why_gh_did_not_sign_out() {
+        use std::os::unix::fs::PermissionsExt;
+        let folder = tempfile::tempdir().unwrap();
+        let gh = folder.path().join("gh");
+        let says = "#!/bin/sh\necho 'The value of GH_TOKEN is being used' >&2\nexit 1\n";
+        std::fs::write(&gh, says).unwrap();
+        std::fs::set_permissions(&gh, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let error = Gh::new(gh.to_str().unwrap()).logout(Some("ann")).await;
+        let error = error.unwrap_err();
+        assert_eq!(error.code, "github_logout_failed");
+        assert!(error.detail.contains("GH_TOKEN"), "{}", error.detail);
+    }
+
     #[test]
     fn knows_where_the_installers_put_it() {
         let variable = |name: &str| match name {

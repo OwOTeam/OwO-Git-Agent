@@ -324,14 +324,18 @@ async fn signs_in_with_gh_and_finds_out_what_github_thinks() {
 
     // Shows a code and ends once the "user" is done.
     let folder = signed.folder.path();
-    let (gh, done) = (folder.join("gh"), folder.join("done"));
+    let (gh, done, asked) = (folder.join("gh"), folder.join("done"), folder.join("asked"));
     script(
         &gh,
         &format!(
             "case \"$1 $2\" in\n'auth token') [ -e '{0}' ] && echo good || exit 1 ;;\n\
              'auth login') echo '! First copy your one-time code: AB12-CD34' >&2\n\
-             while [ ! -e '{0}' ]; do sleep 0.05; done ;;\nesac",
-            done.display()
+             while [ ! -e '{0}' ]; do sleep 0.05; done ;;\n\
+             'auth logout') echo \"$*\" >> '{1}'\n\
+             case \"$*\" in *--user*) echo 'unknown flag: --user' >&2; exit 1 ;; esac\n\
+             [ -e '{0}' ] && rm '{0}' || exit 1 ;;\nesac",
+            done.display(),
+            asked.display()
         ),
     );
     let workspace = Workspace::open(Home::isolated_in(folder.join("home")))
@@ -364,4 +368,17 @@ async fn signs_in_with_gh_and_finds_out_what_github_thinks() {
         assert!(verdicts[0].verified && verdicts[0].id == objects[0]);
     }
     assert_eq!(github.count("POST /graphql"), 1);
+
+    // An older `gh` does not know the option with the account. Then without it.
+    workspace.github_logout().await.unwrap();
+    let state = workspace.github_state().await.unwrap();
+    assert!(state.source.is_none() && state.account.is_none() && state.error.is_none());
+    let asked = std::fs::read_to_string(&asked).unwrap();
+    let asked: Vec<_> = asked.lines().collect();
+    let plain = "auth logout --hostname github.com";
+    assert_eq!(asked, [&format!("{plain} --user ann"), plain]);
+    // The client that was kept for a minute is gone, too.
+    let error = workspace.github_client().await.err().unwrap();
+    assert_eq!(error.code, "github_signed_out");
+    workspace.github_logout().await.unwrap();
 }

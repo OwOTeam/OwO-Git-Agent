@@ -11,7 +11,7 @@ use super::{App, DONE, Done, Json, Reply, reply};
 
 pub fn routes() -> Router<App> {
     Router::new()
-        .route("/github", get(read))
+        .route("/github", get(read).delete(logout))
         .route("/github/login", post(login).delete(cancel_login))
         .route("/github/token", put(save_token).delete(forget_token))
         .route("/github/keys", post(send_key))
@@ -20,6 +20,12 @@ pub fn routes() -> Router<App> {
 
 async fn read(State(app): State<App>) -> Reply<GitHubState> {
     reply(app.workspace.github_state().await?)
+}
+
+/// Of `gh`. A token that was entered here has its own way.
+async fn logout(State(app): State<App>) -> Done {
+    app.workspace.github_logout().await?;
+    DONE
 }
 
 async fn login(State(app): State<App>) -> Reply<LoginCode> {

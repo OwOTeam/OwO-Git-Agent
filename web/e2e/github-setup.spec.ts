@@ -1,4 +1,4 @@
-import { existsSync, renameSync } from 'node:fs';
+import { existsSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { check } from './checks';
@@ -68,6 +68,27 @@ test('finds the tool of GitHub as soon as it is there', async ({ page, world, ou
   await expect(page.getByText('Found. You can sign in now')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Sign in to GitHub' })).toBeVisible();
   await expect(again).toHaveCount(0);
+});
+
+test('signs out of GitHub again, and says first who else is signed out', async ({ page, world, outside: _, ui }) => {
+  writeFileSync(join(world.folder, 'signed-in'), '');
+  await open(page, world, [world.repo('shop')]);
+  await openSigning(page);
+  const out = page.getByRole('button', { name: 'Sign out', exact: true });
+  await out.click();
+  const question = page.getByRole('dialog', { name: /^Sign out .+\?$/ });
+  await expect(question).toContainText('gh in the terminal');
+  await check(page, `${ui}-github-sign-out`);
+  await question.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByText(/^Signed in as/)).toBeVisible();
+  await out.click();
+  await question.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByText('Signed out on this computer.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Open the page with permissions' })).toHaveAttribute('href', 'https://github.com/settings/applications');
+  await expect(page.getByRole('button', { name: 'Sign in to GitHub' })).toBeVisible();
+  await expect(out).toHaveCount(0);
+  expect(existsSync(join(world.folder, 'signed-in'))).toBe(false);
+  await check(page, `${ui}-github-signed-out`);
 });
 
 test('leads to a new token in three steps', async ({ page, world, outside: _ }) => {

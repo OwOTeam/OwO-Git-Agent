@@ -61,6 +61,11 @@ pub(super) const CODES: &[Code] = &[
         "GitHub does not accept the information",
     ),
     code(
+        40_310,
+        "github_logout_failed",
+        "The sign-out was not completed",
+    ),
+    code(
         40_401,
         "market_unreachable",
         "The registry of skills cannot be reached",

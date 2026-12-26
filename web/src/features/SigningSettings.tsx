@@ -1,11 +1,14 @@
-import { BadgeCheck, Check, Copy, KeyRound, LogIn, TriangleAlert } from 'lucide-react';
+import { BadgeCheck, Check, Copy, KeyRound, LogIn, LogOut, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { useI18n } from '../i18n';
 import { useCopy } from '../logic/copy';
 import { usePublicKey, useSigning, type SigningSettings as State } from '../logic/signing';
 import { useKit } from '../parts/kit';
-import { LinkButton } from '../parts/OutLink';
+import { LinkButton, OutLink } from '../parts/OutLink';
 import { KeySteps, MissingTool, TokenSteps } from './GitHubSetup';
+
+/** Where a permission that was given to `gh` can be taken back. */
+const PERMISSIONS = 'https://github.com/settings/applications';
 
 /** One key, two switches and one account: everything for a green label. */
 export function SigningSettings() {
@@ -218,6 +221,19 @@ export function Account({ state }: { state: State }) {
     ) : (
       <MissingTool system={data.system} busy={busy === 'look'} onLook={state.lookAgain} />
     );
+  // Also for a sign-in that GitHub no longer accepts.
+  const signOut = data.source && {
+    gh: (
+      <Button kind="quiet" icon={LogOut} busy={busy === 'sign-out'} onClick={() => void state.signOut()}>
+        {t('github.log_out')}
+      </Button>
+    ),
+    token: (
+      <Button kind="quiet" busy={busy === 'forget'} onClick={state.forgetToken}>
+        {t('github.sign_out')}
+      </Button>
+    ),
+  }[data.source];
   return (
     <Card title="GitHub">
       {failure && (
@@ -227,7 +243,13 @@ export function Account({ state }: { state: State }) {
       )}
       {!account && (
         <>
+          {state.signedOut && (
+            <p role="status">
+              {t('github.logged_out')} <OutLink href={PERMISSIONS}>{t('github.permissions_page')}</OutLink>
+            </p>
+          )}
           <p>{t('github.intro')}</p>
+          {signOut}
           {signIn(t('github.sign_in'))}
           {tokenForm}
         </>
@@ -236,11 +258,7 @@ export function Account({ state }: { state: State }) {
         <>
           <p className={names.row}>
             {t('github.signed_in', { account: account.login })}
-            {data.source === 'token' && (
-              <Button kind="quiet" busy={busy === 'forget'} onClick={state.forgetToken}>
-                {t('github.sign_out')}
-              </Button>
-            )}
+            {signOut}
           </p>
           {account.manages_keys === false && (
             <>

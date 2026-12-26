@@ -5147,6 +5147,18 @@
       "$ref": "#/components/responses/Error"
      }
     }
+   },
+   "delete": {
+    "summary": "Sign out of gh on this computer",
+    "operationId": "deleteGithub",
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
    }
   },
   "/github/login": {

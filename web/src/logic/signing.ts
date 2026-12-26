@@ -38,6 +38,7 @@ export function useSigning() {
   const { busy, run } = useAction();
   const signing = useResource('signing', () => api.get<Signing>('/signing'));
   const [waiting, setWaiting] = useState(false);
+  const [signedOut, setSignedOut] = useState(false);
   // While the user is on the page of GitHub, look whether they are done.
   const github = useResource('github', () => api.get<GitHubState>('/github'), waiting ? 2000 : 0);
   const login = github.data?.login ?? null;
@@ -107,6 +108,21 @@ export function useSigning() {
       }),
     signIn: () => run('login', () => api.post('/github/login').then(github.reload)),
     cancelSignIn: () => run('cancel', () => api.remove('/github/login').then(github.reload)),
+    /** Of `gh`, which others on this computer use as well. */
+    signOut: () =>
+      run('sign-out', async () => {
+        const agreed = await confirm({
+          title: t('github.log_out_title', { account: github.data?.account?.login ?? 'GitHub' }),
+          lines: [t('github.log_out_text'), t('github.log_out_keeps')],
+          confirm: t('github.log_out'),
+        });
+        if (!agreed) return;
+        await api.remove('/github');
+        setSignedOut(true);
+        await github.reload();
+      }),
+    /** Just now. GitHub still knows the permission. */
+    signedOut: signedOut && !github.data?.source,
     saveToken: (token: string) => run('token', () => api.put('/github/token', { token }).then(github.reload)),
     forgetToken: () => run('forget', () => api.remove('/github/token').then(github.reload)),
     sendKey: () =>

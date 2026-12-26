@@ -236,7 +236,24 @@ impl Workspace {
         Ok(())
     }
 
-    /// The sign-in of `gh` belongs to that program and stays.
+    /// The sign-in of `gh` belongs to that program, so the user is told first who
+    /// else loses it. Doing it twice is no mistake.
+    pub async fn github_logout(&self) -> Result<()> {
+        *lock(&self.github.client) = None;
+        let Some(gh) = &self.github.gh else {
+            return Ok(());
+        };
+        let Some(token) = gh.token().await else {
+            return Ok(());
+        };
+        // Whoever has several accounts there has to say which. Without a
+        // connection the name is not known, and with one account not needed.
+        let account = GitHub::new(&self.github.base_url, token)?.account().await;
+        let name = account.ok().map(|account| account.login);
+        gh.logout(name.as_deref()).await
+    }
+
+    /// Only the token that was entered here. The sign-in of `gh` stays.
     pub async fn forget_github_token(&self) -> Result<()> {
         *lock(&self.github.client) = None;
         self.secrets.remove(TOKEN).await

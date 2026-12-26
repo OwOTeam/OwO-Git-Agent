@@ -281,6 +281,7 @@
 | `POST /signing/keys` | `{ name, email, passphrase }` → `{ fingerprint }` |
 | `GET /signing/keys/{fingerprint}/public` | `{ public_key }` |
 | `GET /github` | 账号、权限、账号里的密钥、进行中的登录；`system` 是服务所在的系统，`gh_installed` 是有没有找到 `gh` |
+| `DELETE /github` | 在这台电脑上退出 `gh` 的登录，终端里的 `gh` 也一起退出；填写的令牌不动。重复执行没有影响；`gh` 没照做时返回 `github_logout_failed`，并附上它说了什么 |
 | `POST`、`DELETE /github/login` | 开始登录 → `{ code, url }`；取消 |
 | `PUT`、`DELETE /github/token` | 检查并保存令牌；删除 |
 | `POST /github/keys` | `{ fingerprint }`，把公钥添加到账号 |
