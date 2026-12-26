@@ -52,6 +52,34 @@ export function talk(world: World, repo: Repo, id: string, said: Talk) {
   return file;
 }
 
+/** A request with its answer. The same one in two files is a copy. */
+export interface Turn {
+  id: string;
+  /** Such as `2026-12-02T10`. */
+  hour: string;
+  request: string;
+  reply: string;
+}
+
+/** Leaves one file of a conversation that can go on in another one. Nobody touched it for a day. */
+export function talkFile(world: World, repo: Repo, id: string, title: string, turns: Turn[]) {
+  const cwd = realpathSync(repo.path);
+  const lines = turns.flatMap(({ id, hour, request, reply }) => {
+    const answer = { id: `msg_${id}`, model: 'claude-opus-5-6', content: [{ type: 'text', text: reply }], stop_reason: 'end_turn' };
+    return [
+      { parentUuid: null, type: 'user', uuid: id, timestamp: `${hour}:00:00.000Z`, cwd, message: { content: request } },
+      { parentUuid: id, type: 'assistant', timestamp: `${hour}:05:00.000Z`, cwd, message: answer },
+    ];
+  });
+  const folder = join(world.folder, 'home/agents/claude/projects', cwd.replace(/[^a-zA-Z0-9]/g, '-'));
+  mkdirSync(folder, { recursive: true });
+  const file = join(folder, `${id}.jsonl`);
+  writeFileSync(file, [...lines, { type: 'custom-title', customTitle: title }].map((line) => `${JSON.stringify(line)}\n`).join(''));
+  const yesterday = Date.now() / 1000 - 86_400;
+  utimesSync(file, yesterday, yesterday);
+  return file;
+}
+
 /** Leaves a conversation where Codex would. It has no title of its own. */
 export function codexTalk(world: World, repo: Repo, id: string, said: Pick<Talk, 'request' | 'reply' | 'day' | 'model'>) {
   const { request, reply, day = '2026-12-10', model } = said;

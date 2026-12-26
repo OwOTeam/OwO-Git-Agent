@@ -23,6 +23,15 @@ it('only the ids of lines ever belong to something else', () => {
   expect(idNow(board, { id: 'plan', numbering: 1, file: { path: 'PLAN.md', line: null, done: 0, all: 0 } })).toBe('plan');
 });
 
+it('the card of an older file of a conversation leads to the one that is left', () => {
+  const board = { numbering: 9, moved: { older: 'whole' } };
+  const card = (id: string, numbering: number) => idNow(board, { id, numbering, file: null });
+  expect(card('older', 8)).toBe('whole');
+  expect(card('whole', 8)).toBe('whole');
+  expect(card('older', 9)).toBe('older');
+  expect(card('older', 7)).toBe('older');
+});
+
 it('the card is the one on the newer board', () => {
   const cards = [{ id: 'wip', title: 'one' }, { id: 'first', title: 'two' }] as Card[];
   const board = { numbering: 1, moved: { first: 'wip', second: 'first' }, cards } as unknown as Board;

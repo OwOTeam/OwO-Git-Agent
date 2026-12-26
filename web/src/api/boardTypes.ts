@@ -92,6 +92,8 @@ export interface Card {
   advice: string | null;
   /** The latest first. */
   workers: CardWorker[];
+  /** The conversation that began with a copy of the one of this card, and went its own way. */
+  fork: CardSource | null;
 }
 
 /** What writing labels into the line of a card changes. */
@@ -127,6 +129,8 @@ export interface Board {
   order: { rule: BoardRule; mine: string[]; suggested_at: string | null };
   /** Conversations that came to nothing, newest first. */
   trash: Trashed[];
+  /** Those that came there since the user was told, and the size of their files. */
+  trash_news: { talks: string[]; bytes: number };
   /** Cards of lines that are only on other branches. They are not on the board now. */
   away: { branch: string; path: string; count: number }[];
   /** Grows when cards get other ids, and only then. */
@@ -180,24 +184,29 @@ export interface WrittenTasks {
 /** Who can read what is pushed. */
 export type Readers = 'local' | 'private' | 'unknown' | 'public';
 
-/** A conversation that has no card, because nobody answered it or a newer copy has everything. */
+/** A conversation that has no card: nobody answered it, or a newer one took its place. */
 export interface Trashed {
   agent: Agent;
   talk: string;
   title: string;
   /** How it begins. */
   opening: string;
-  cause: 'limit' | 'login' | 'failed' | 'interrupted' | 'command' | 'unanswered' | 'copy';
+  cause: 'limit' | 'login' | 'failed' | 'interrupted' | 'command' | 'unanswered' | 'copy' | 'resent';
   /** Id of the conversation that took its place. */
   newer?: string;
   at: string;
+  /** Of all its files. */
   bytes: number;
+  /** The oldest first. `talk` is the id of the newest. */
+  files: { talk: string; bytes: number }[];
 }
 
 /** What deleting a conversation does, or did. */
 export interface Removal {
   talk: string;
   bytes: number;
+  /** How many files the conversation has. All of them go, or none. */
+  pieces: number;
   /** Why it stays. */
   refused: 'running' | 'wanted' | 'changed' | 'elsewhere' | 'failed' | null;
   /** Attached files stay, because another conversation uses them. */

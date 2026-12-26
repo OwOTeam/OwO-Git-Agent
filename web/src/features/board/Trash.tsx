@@ -1,4 +1,4 @@
-import { MessageSquare, Trash2 } from 'lucide-react';
+import { ArrowRight, MessageSquare, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import type { Trashed } from '../../api/types';
 import { useI18n } from '../../i18n';
@@ -26,7 +26,7 @@ export function TrashButton({ state }: { state: BoardState }) {
 }
 
 function TrashWindow({ state, items }: { state: BoardState; items: Trashed[] }) {
-  const { t, ago, size } = useI18n();
+  const { t, ago } = useI18n();
   const { Button, Empty, Window, names } = useKit();
   const { trash } = state;
   const [marked, mark] = useState<string[]>([]);
@@ -87,25 +87,42 @@ function TrashWindow({ state, items }: { state: BoardState; items: Trashed[] }) 
                     <strong>{trashedName(item)}</strong>
                     {item.title && item.opening !== item.title && <span>{item.opening}</span>}
                     <span className={names.muted}>{trash.cause(item)}</span>
-                    <span className={names.muted}>{[AGENTS[item.agent], ago(item.at), size(item.bytes)].join(' · ')}</span>
+                    <span className={names.muted}>{[AGENTS[item.agent], ago(item.at), trash.sizes(item)].join(' · ')}</span>
                   </span>
                 </label>
-                {item.cause !== 'command' && (
-                  <Button
-                    kind="quiet"
-                    icon={MessageSquare}
-                    label={t('board.trash_read', { title: trashedName(item) })}
-                    onClick={() => trash.read(item)}
-                  >
-                    {t('talk.read')}
-                  </Button>
-                )}
+                <span className={names.row}>
+                  <Newer item={item} state={state} />
+                  {item.cause !== 'command' && (
+                    <Button
+                      kind="quiet"
+                      icon={MessageSquare}
+                      label={t('board.trash_read', { title: trashedName(item) })}
+                      onClick={() => trash.read(item)}
+                    >
+                      {t('talk.read')}
+                    </Button>
+                  )}
+                </span>
               </li>
             ))}
           </ul>
         </>
       )}
     </Window>
+  );
+}
+
+/** Sent again in other words: the way to the conversation that took its place. */
+function Newer({ item, state }: { item: Trashed; state: BoardState }) {
+  const { t } = useI18n();
+  const { Button } = useKit();
+  const { newerOf, readNewer } = state.trash;
+  const newer = item.cause === 'resent' ? newerOf(item) : undefined;
+  if (!newer) return null;
+  return (
+    <Button kind="quiet" icon={ArrowRight} label={t('board.trash_newer_of', { title: trashedName(item) })} onClick={() => readNewer(newer)}>
+      {t('board.trash_newer')}
+    </Button>
   );
 }
 

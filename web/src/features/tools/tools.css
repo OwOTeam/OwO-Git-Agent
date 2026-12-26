@@ -41,5 +41,7 @@
 .talk > li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; min-width: 0; }
 .talk > .talk__user > .talk__words { padding: 10px 14px; border-radius: var(--p-radius); background: var(--p-fill); }
 .talk > li[aria-current] { padding-inline-start: 12px; border-inline-start: 3px solid var(--p-accent); scroll-margin-top: 16px; }
+.talk > .talk__seam { display: flex; gap: var(--p-gap); align-items: center; color: var(--p-muted); font-size: var(--p-small); text-align: center; }
+.talk__seam::before, .talk__seam::after { content: ''; flex: 1 1 0; border-top: 1px solid var(--p-line); }
 .talk__words { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-gap); min-width: 0; }
 .talk__plain { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }

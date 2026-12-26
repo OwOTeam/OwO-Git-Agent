@@ -60,10 +60,19 @@ export interface Remote {
 }
 
 /** Part of a conversation with an agent, for reading only. */
+export interface TalkMessage {
+  role: 'user' | 'agent';
+  at: string;
+  text: string;
+  tools: { name: string; count: number }[];
+  /** The conversation went on in another file here. Missing otherwise. */
+  new_file?: true;
+}
+
 export interface TalkPage {
   title: string;
   updated_at: string;
-  messages: { role: 'user' | 'agent'; at: string; text: string; tools: { name: string; count: number }[] }[];
+  messages: TalkMessage[];
   first: number;
   total: number;
 }

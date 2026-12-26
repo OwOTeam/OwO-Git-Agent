@@ -22,10 +22,12 @@ import { CardGroups, ClaimWindow } from '../../features/board/CardWorkers';
 import { Conversations } from '../../features/board/Conversations';
 import { DropNote } from '../../features/board/DropNote';
 import { FindCards } from '../../features/board/FindCards';
+import { Fork } from '../../features/board/Fork';
 import { CardProgress } from '../../features/board/Papers';
 import { StagePick } from '../../features/board/StagePick';
 import { AwayNote, MoveWindow, StorePanel, StorePick } from '../../features/board/Storing';
 import { TalkGate } from '../../features/board/TalkSources';
+import { TrashNews } from '../../features/board/TrashNews';
 import { Columns } from '../Columns';
 import { CardPanel } from './CardPanel';
 import { Btn, Disclose, Empty, Icon, IconBtn, Loading, Problem, Statement } from '../kit';
@@ -113,6 +115,7 @@ function Head({ project, state }: { project: Project; state: BoardState }) {
       {board.talks > 0 && !board.overview && !state.summarizing && (
         <p className="small muted">{t('board.summarize_hint')}</p>
       )}
+      <TrashNews state={state} />
       <AwayNote state={state} />
       {state.summarizing && <Loading label={t('board.summarizing')} />}
       {board.overview && (
@@ -284,6 +287,7 @@ function Ticket({ card, state }: { card: Card; state: BoardState }) {
       )}
       <CardAdvice card={card} state={state} />
       <CardLine card={card} state={state} />
+      <Fork card={card} state={state} />
       {card.origin === 'model' && <span className="tag inf">≈ {t('board.by_model')}</span>}
       {mark && <span className="tag open">{t(`board.${mark}`)}</span>}
       {card.news && <Tag tone="active" icon={BellDot}>{t('board.news')}</Tag>}

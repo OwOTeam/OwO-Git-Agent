@@ -8,10 +8,12 @@ export const seenBoard = ({ numbering }: { numbering: number }) => ({ 'x-board-n
 
 /** The id that a card has on a newer board. `null` if nobody can say that. The same rule as in `domain/board/numbering.rs`. */
 export function idNow(board: Pick<Board, 'numbering' | 'moved'>, { id, numbering, file }: Omit<Seen, 'line'>): string | null {
-  // Only the ids of lines ever belong to something else.
-  if (numbering === board.numbering || file?.line == null) return id;
+  if (numbering === board.numbering) return id;
+  const now = numbering + 1 === board.numbering ? board.moved[id] : undefined;
+  // Only the ids of lines ever belong to something else. Two cards of one
+  // conversation can become one, and then the id of the other leads to it.
+  if (file?.line == null) return now ?? id;
   if (numbering + 1 !== board.numbering) return null;
-  const now = board.moved[id];
   return now === undefined ? id : now;
 }
 

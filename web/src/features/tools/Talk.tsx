@@ -1,6 +1,6 @@
 import { ChevronUp, ExternalLink } from 'lucide-react';
-import { useCallback } from 'react';
-import type { CardSource, Project, TalkPage } from '../../api/types';
+import { Fragment, useCallback } from 'react';
+import type { CardSource, Project, TalkMessage } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { AGENTS } from '../../logic/agents';
 import { useOpenTalk, useTalk } from '../../logic/talk';
@@ -40,25 +40,23 @@ export function Talk({ project, source, toWords }: { project: Project; source: C
       )}
       <ol className="talk" aria-label={source.title}>
         {messages.map((message, at) => (
-          <li
-            key={before + at}
-            ref={at === spot ? show : undefined}
-            className={`talk__${message.role}`}
-            aria-current={at === spot || undefined}
-          >
-            <p className={names.muted}>
-              <strong>{message.role === 'user' ? t(ofHelper ? 'talk.asker' : 'talk.you') : AGENTS[source.agent]}</strong>{' '}
-              {message.at && dateTime(message.at)}
-            </p>
-            <Words message={message} />
-          </li>
+          <Fragment key={before + at}>
+            {message.new_file && <li className="talk__seam">{t('talk.new_file')}</li>}
+            <li ref={at === spot ? show : undefined} className={`talk__${message.role}`} aria-current={at === spot || undefined}>
+              <p className={names.muted}>
+                <strong>{message.role === 'user' ? t(ofHelper ? 'talk.asker' : 'talk.you') : AGENTS[source.agent]}</strong>{' '}
+                {message.at && dateTime(message.at)}
+              </p>
+              <Words message={message} />
+            </li>
+          </Fragment>
         ))}
       </ol>
     </>
   );
 }
 
-function Words({ message }: { message: TalkPage['messages'][number] }) {
+function Words({ message }: { message: TalkMessage }) {
   const { t } = useI18n();
   const { names } = useKit();
   return (
