@@ -17,7 +17,7 @@ pub fn read(value: &Value) -> Option<Entry> {
     // What the directory of GitHub adds. Others leave it out.
     let github = &server["_meta"][BY_PUBLISHER]["github"];
     Some(Entry {
-        name: name.to_owned(),
+        name: short(name),
         title: first(&[&server["title"], &github["displayName"]]),
         about: text(&server["description"]),
         version: text(&server["version"]),
@@ -33,8 +33,16 @@ pub fn read(value: &Value) -> Option<Entry> {
     })
 }
 
+/// Letters. The rules take no text that is nearly as long, so what is cut here
+/// is refused there, or it is only looked at and says that it was cut.
+const LONGEST_TEXT: usize = 10_000;
+
 fn text(value: &Value) -> String {
-    value.as_str().unwrap_or_default().to_owned()
+    short(value.as_str().unwrap_or_default())
+}
+
+fn short(text: &str) -> String {
+    text.chars().take(LONGEST_TEXT).collect()
 }
 
 fn first(values: &[&Value]) -> String {
@@ -48,7 +56,7 @@ fn first(values: &[&Value]) -> String {
 /// Defaults and choices are sometimes numbers, or `true`.
 fn plain(value: &Value) -> Option<String> {
     match value {
-        Value::String(text) => Some(text.clone()),
+        Value::String(text) => Some(short(text)),
         Value::Bool(_) | Value::Number(_) => Some(value.to_string()),
         _ => None,
     }
@@ -109,7 +117,7 @@ fn input(value: &Value) -> Input {
 fn named(value: &Value) -> Vec<Input> {
     let items = value.as_object().into_iter().flatten().take(MOST_PARTS);
     let one = |(name, value): (&String, &Value)| Input {
-        name: name.clone(),
+        name: short(name),
         // Names inside of names are not a thing.
         variables: Vec::new(),
         ..input(value)
@@ -160,6 +168,29 @@ mod tests {
         assert_eq!(variable.variables[0].about, "Y");
         assert_eq!(entry.remotes[0].transport, "sse");
         assert!(!format!("{entry:?}").contains("A long text"));
+    }
+
+    #[test]
+    fn keeps_no_text_that_is_longer_than_the_rules_take() {
+        let long = "{".repeat(1_000_000);
+        let value = json!({ "server": {
+            "name": "a/b", "title": long, "description": long, "version": long,
+            "repository": { "url": long }, "websiteUrl": long,
+            "packages": [{
+                "registryType": "npm", "identifier": long, "version": long,
+                "runtimeArguments": [{ "type": "named", "name": long, "value": long }],
+                "packageArguments": [{ "type": "positional", "valueHint": long, "default": long }],
+                "environmentVariables": [{ "name": "A", "value": long, "choices": [long, long],
+                    "variables": { &long: { "description": long } } }],
+            }],
+            "remotes": [{ "type": "streamable-http", "url": long,
+                "headers": [{ "name": "X", "value": long }] }],
+        } });
+        let entry = read(&value).unwrap();
+        // About twenty texts of at most ten thousand letters.
+        assert!(format!("{entry:?}").len() < 400_000);
+        let server = owo_git_domain::mcp_market::read(&entry).unwrap();
+        assert!(server.ways.is_empty() && server.refusal.is_some());
     }
 
     #[test]
