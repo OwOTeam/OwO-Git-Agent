@@ -10,6 +10,8 @@
 .desk-needs h2 { flex: none; align-self: start; padding-block: 8px; color: var(--p-alarm); font-size: inherit; line-height: 1.35; }
 .desk-needs ol { display: grid; flex: 1; gap: var(--p-gap); min-width: 0; }
 .desk-needs li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; min-width: 0; }
+/* With “already answered” there are two buttons. */
+.desk-needs li:has(> :nth-child(4)) { grid-template-columns: auto minmax(0, 1fr) auto auto; }
 .desk-needs li p { min-width: 0; line-height: 1.4; overflow-wrap: anywhere; }
 .desk-needs small { color: var(--p-ink); font-size: var(--p-small); white-space: nowrap; }
 .desk-needs[data-quiet] { justify-content: space-between; background: none; box-shadow: inset 0 0 0 1px var(--p-line); color: var(--p-muted); }
@@ -177,10 +179,12 @@
   .desk[data-lead] { justify-self: stretch; width: auto; margin: 0 0 4px -26px; }
   /* Whoever works for nobody here is not below anybody either */
   .desk[data-alone] { margin-inline-start: -26px; }
+  /* Ten desks and a time such as 02:21 AM leave no room for the name beside them. */
+  .desk-tall button { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .desk-needs:not([data-quiet]) { flex-direction: column; align-items: stretch; padding: 12px; }
   .desk-needs h2 { padding-block: 0; }
-  .desk-needs li { grid-template-columns: auto minmax(0, 1fr); }
-  .desk-needs li > :last-child { grid-column: 2; justify-self: start; }
+  .desk-needs li, .desk-needs li:has(> :nth-child(4)) { grid-template-columns: auto minmax(0, 1fr); }
+  .desk-needs li > :nth-child(n + 3) { grid-column: 2; justify-self: start; }
   .desk-needs[data-quiet] { flex-wrap: wrap; }
   .desk-line__merged { margin-inline-start: 0; }
   .desk-rest li { grid-template-columns: minmax(0, 1fr) auto; }

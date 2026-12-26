@@ -84,6 +84,7 @@ test('an alarm comes from what the program reads, and is quiet once it was seen'
   await expect(loud(page)).toHaveCount(0);
   await expect(claude.getByRole('button', { name: 'See who uses most' })).toBeFocused();
   await page.reload();
+  await openView(page, 'Board');
   await expect(claude).toContainText('Runs out early');
   await expect(loud(page)).toHaveCount(0);
 
@@ -91,6 +92,7 @@ test('an alarm comes from what the program reads, and is quiet once it was seen'
   say(91, ALARM.left);
   await call(page, 'GET', '/plans?refresh=true');
   await page.reload();
+  await openView(page, 'Board');
   await expect(claude).toContainText('Stop what can wait now');
   await expect(loud(page)).toHaveCount(1);
   await claude.getByRole('button', { name: 'See who uses most' }).click();
@@ -223,6 +225,7 @@ test('whoever does not want to be warned only sees it', async ({ page, world }) 
   await desks(page, world);
   await call(page, 'PUT', '/plans/claude', { watched: false, threshold: null });
   await tellAgain(page);
+  await openView(page, 'Board');
   await expect(line(page)).toContainText('Runs out early');
   await expect(line(page)).toContainText(new RegExp(`gone ${TIME}`));
   await expect(loud(page)).toHaveCount(0);
