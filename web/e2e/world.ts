@@ -121,11 +121,16 @@ export class World {
     });
   }
 
-  /** As after an update. Its data stays. */
-  async startAgain() {
+  /** The user closes the program. Its data stays. */
+  async close() {
     this.service!.removeAllListeners('exit');
     this.service!.kill();
     if (!(await this.endsWithin(20_000))) throw new Error('the service does not end');
+  }
+
+  /** As after an update. */
+  async startAgain() {
+    await this.close();
     return this.start();
   }
 

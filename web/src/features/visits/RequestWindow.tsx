@@ -8,7 +8,8 @@ import './visits.css';
 
 /**
  * An agent outside of this program wants a Git command, and this program would
- * carry it out. Closing the window decides nothing: the agent goes on waiting.
+ * carry it out, or the agent itself if a hook holds the command. Closing the
+ * window decides nothing: the agent goes on waiting.
  */
 export function RequestWindow({ id, onClose }: { id: string; onClose: () => void }) {
   const { t } = useI18n();
@@ -28,9 +29,11 @@ export function RequestWindow({ id, onClose }: { id: string; onClose: () => void
           <Button onClick={onClose}>{t('common.close')}</Button>
         ) : (
           <>
-            <Button kind="quiet" busy={busy === 'never'} disabled={busy !== null} onClick={() => void state.decide('never')}>
-              {t('request.never')}
-            </Button>
+            {!request.held && (
+              <Button kind="quiet" busy={busy === 'never'} disabled={busy !== null} onClick={() => void state.decide('never')}>
+                {t('request.never')}
+              </Button>
+            )}
             <Button first busy={busy === 'no'} disabled={busy !== null} onClick={() => void state.decide('no')}>
               {t('request.no')}
             </Button>
@@ -62,22 +65,33 @@ export function RequestWindow({ id, onClose }: { id: string; onClose: () => void
         </p>
       )}
       <pre className={`${names.raw} request__command`}>{request.command}</pre>
-      {warnings.length > 0 && (
+      {(warnings.length > 0 || request.others) && (
         <ul className="request__warnings">
           {warnings.map((warning) => (
             <li key={warning} data-final={isFinal(warning) || undefined}>
               <TriangleAlert size={16} aria-hidden /> {t(`request.warn_${warning}`)}
             </li>
           ))}
+          {request.others && (
+            <li>
+              <TriangleAlert size={16} aria-hidden /> {t('request.others')}
+            </li>
+          )}
         </ul>
       )}
       <WhatItDoes rehearsal={request.rehearsal} operation={request.operation} live={!working} />
+      {request.unseen.length > 0 && (
+        <section aria-label={t('request.unseen')}>
+          <p>{t('request.unseen')}</p>
+          <pre className={`${names.raw} request__command`}>{request.unseen.join('\n')}</pre>
+        </section>
+      )}
       {!working && (
         <Field label={t('request.reason')} hint={t('request.reason_hint')}>
           <input className={names.input} maxLength={500} value={state.reason} onChange={(event) => state.setReason(event.target.value)} />
         </Field>
       )}
-      <p className={names.muted}>{t('request.scope')}</p>
+      <p className={names.muted}>{t(request.held ? 'request.scope_held' : 'request.scope')}</p>
     </Window>
   );
 }

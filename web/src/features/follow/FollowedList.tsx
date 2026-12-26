@@ -8,9 +8,8 @@ import { useKit } from '../../parts/kit';
 export function FollowedList() {
   const { t } = useI18n();
   const { Button } = useKit();
-  const { data, busy, connect, follow } = useFollow();
-  const agents = data?.agents.filter(({ state }) => state !== 'off') ?? [];
-  const projects = data?.projects ?? [];
+  const { busy, connect, follow, projects, ...hooks } = useFollow();
+  const agents = hooks.agents.filter(({ state }) => state !== 'off');
   return (
     <>
       {agents.length > 0 && (

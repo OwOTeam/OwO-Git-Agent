@@ -296,8 +296,8 @@ async fn waits_for_the_user_and_says_what_was_missed() {
         (&json!(id), &json!("claude"))
     );
     let seen = json!({ "until": missed[0]["seconds"] });
-    let path = "/agents/missed";
-    let forgotten = service.ask(&service.token, Method::DELETE, path, &seen);
+    let path = "/agents/missed/seen";
+    let forgotten = service.ask(&service.token, Method::POST, path, &seen);
     assert_eq!(forgotten.await.0, 204);
     assert_eq!(get().await, json!([]));
     service.quit().await;

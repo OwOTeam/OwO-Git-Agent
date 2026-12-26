@@ -1,4 +1,5 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+import type { Missed } from '../api/follow';
 import type { Before, Screening } from '../api/secrets';
 import type { Submodule } from '../api/submodules';
 import type { TreeStart } from '../api/trees';
@@ -50,6 +51,8 @@ export type Tool =
   | { kind: 'queue' }
   /** Which agents outside of the program use it. For all projects. */
   | { kind: 'visits' }
+  /** What they have changed with Git without a question, although the user wants one. */
+  | { kind: 'missed'; all: Missed[] }
   /** Asks for a star for this program. `byItself` if nobody has clicked for it. */
   | { kind: 'star'; problem: StarProblem | null; byItself: boolean }
   /** One of them wants a Git command, and somebody has to decide. */

@@ -15,29 +15,37 @@ const PATIENCE = 5_000;
 /** Agents can make many steps in a second, and reading all of them again has its price. */
 const PAUSE = 1_000;
 
-/** The switch for each agent, and the projects that are followed. */
-export function useFollow() {
+/** What a hook is for: telling each step, or holding commands of Git. The service uses these words, too. */
+export type HookKind = 'follow' | 'hold';
+
+/** The switch for each agent, and the projects that are followed, or the same for the other hook. */
+export function useFollow(kind: HookKind = 'follow') {
   const { t } = useI18n();
   const { notify } = useShell();
   const { busy, run } = useAction();
   const { showTerminal } = useTools();
   const hooks = useResource('agent-hooks', () => api.get<Hooks>('/agents/hooks'));
   useHooksChanged(hooks.reload);
+  const { data } = hooks;
+  const agents = (kind === 'follow' ? data?.agents : data?.holds) ?? [];
+  const projects = (kind === 'follow' ? data?.projects : data?.held) ?? [];
   return {
     ...hooks,
     busy,
-    isFollowed: (project: string) => hooks.data?.projects.some(({ id }) => id === project) ?? false,
+    agents,
+    projects,
+    isFollowed: (project: string) => projects.some(({ id }) => id === project),
     /** Somebody would be heard. */
-    isConnected: hooks.data?.agents.some(({ state }) => state !== 'off') ?? false,
+    isConnected: agents.some(({ state }) => state !== 'off'),
     connect: (agent: Agent, on: boolean) =>
       run(agent, async () => {
-        await api.put(`/agents/${agent}/hook`, { on });
+        await api.put(`/agents/${agent}/${kind === 'follow' ? 'hook' : 'hold'}`, { on });
         announceHooks();
-        notify({ tone: 'ok', title: t(on ? 'follow.connected' : 'follow.disconnected', { name: AGENT_NAMES[agent] }) });
+        notify({ tone: 'ok', title: t(`${kind}.${on ? 'connected' : 'disconnected'}`, { name: AGENT_NAMES[agent] }) });
       }),
     follow: (project: string, on: boolean) =>
       run(project, async () => {
-        await api.put(`/projects/${project}/follow`, { on });
+        await api.put(`/projects/${project}/${kind}`, { on });
         announceHooks();
       }),
     /** Codex asks the user about each hook, and only in its own window. */

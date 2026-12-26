@@ -26,4 +26,15 @@ export async function useFollowing(api: Client, on: On) {
   const step = { who: { agent: 'codex', talk: 'a', helper: null }, at: 0, folder: '/', what: { kind: 'asked' } };
   expect((await api.call('post', '/agents/steps', {}, step)).data.code).toMatch(/_signed_out$/);
   await on('put', '/follow', {}, { on: false });
+
+  // The other hook, which holds commands of Git.
+  await on('put', '/hold', {}, { on: true });
+  expect((await api.call('get', '/agents/hooks')).data).toMatchObject({ projects: [], held: [{}], holds: [{ state: 'off' }, { state: 'off' }] });
+  await api.call('put', '/agents/{agent}/hold', { agent: 'codex' }, { on: true });
+  await api.call('put', '/agents/{agent}/hold', { agent: 'codex' }, { on: false });
+  const line = { who: { agent: 'codex', talk: 'a', helper: null }, folder: '/', line: 'git push', shell: 'posix' };
+  expect((await api.call('post', '/agents/holds', {}, line)).data.code).toMatch(/_signed_out$/);
+  expect((await api.call('get', '/agents/missed')).data).toEqual([]);
+  await api.call('post', '/agents/missed/seen', {}, { until: 0 });
+  await on('put', '/hold', {}, { on: false });
 }

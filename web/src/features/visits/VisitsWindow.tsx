@@ -4,8 +4,9 @@ import type { Visit } from '../../api/visits';
 import { useI18n } from '../../i18n';
 import { useVisits, useVisitWords } from '../../logic/visits';
 import { useKit } from '../../parts/kit';
-import { RESULTS, type Look } from '../../parts/results';
+import { RESULTS, STEPS, type Look } from '../../parts/results';
 import { FollowedList } from '../follow/FollowedList';
+import { HeldProjects } from '../holding/HeldProjects';
 import './visits.css';
 
 /** Which agents outside of this program used it, and for what. */
@@ -22,6 +23,7 @@ export function VisitsWindow({ onClose }: { onClose: () => void }) {
           <PauseSwitch />
           <StoppedAgents />
           <FollowedList />
+          <HeldProjects />
           {data.visits.length === 0 ? (
             <Empty icon={Bot} title={t('visits.none')}>
               <p className={names.muted}>{t('visits.none_hint')}</p>
@@ -103,6 +105,8 @@ const ENDINGS: Record<RequestEnding, Look> = {
   expired: RESULTS.cancelled,
   withdrawn: RESULTS.cancelled,
   not_possible: RESULTS.cancelled,
+  allowed: RESULTS.passed,
+  missed: STEPS.failed,
 };
 
 function Line({ visit }: { visit: Visit }) {

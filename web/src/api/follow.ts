@@ -1,5 +1,5 @@
 import type { DeskDoing } from './desks';
-import type { Agent } from './types';
+import type { Agent, GitOperation } from './types';
 
 /** The hook of this program in the settings of an agent (ADR-0060). */
 export interface Hook {
@@ -22,12 +22,28 @@ export interface AgentHook extends Hook {
   entries: string;
   /** Name of the error why it cannot be switched on. */
   obstacle: string | null;
+  /** The other hook, which holds commands of Git (ADR-0072). It goes into the same file. */
+  hold: Pick<Hook, 'state'> & { entries: string };
 }
 
 export interface Hooks {
   agents: Hook[];
   /** Projects in which the user follows agents. */
   projects: { id: string; name: string }[];
+  /** The hooks that hold commands of Git, and where the user wants that. */
+  holds: Hook[];
+  held: { id: string; name: string }[];
+}
+
+/** A line that ran without a question, because this program was closed or could not answer. */
+export interface Missed {
+  at: string;
+  /** For saying up to where the user has seen them. */
+  seconds: number;
+  agent: Agent;
+  project: string;
+  project_name: string;
+  operations: GitOperation[];
 }
 
 /** Says only where something has happened, not what. */

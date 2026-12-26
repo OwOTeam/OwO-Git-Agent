@@ -4,6 +4,7 @@ import { useI18n } from '../../i18n';
 import { SHOWN_NAME } from '../../lib/version';
 import { DEVELOPER, REPOSITORY } from '../../logic/about';
 import { useNewGuide } from '../../logic/guide';
+import { MissedOffer } from '../../logic/holding';
 import { useEdition, useFreePage, useWhatIsNew } from '../../logic/opening';
 import { useShell } from '../../logic/shell';
 import { useUpdate } from '../../logic/update';
@@ -28,6 +29,7 @@ export function Opening({ children, ...guide }: Props) {
     <>
       <Guide {...guide} />
       <NewGuide />
+      <MissedOffer />
       {children}
     </>
   );

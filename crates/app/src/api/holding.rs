@@ -30,7 +30,8 @@ pub fn holds() -> Router<App> {
 
 pub fn routes() -> Router<App> {
     Router::new()
-        .route("/agents/missed", get(missed).delete(forget))
+        .route("/agents/missed", get(missed))
+        .route("/agents/missed/seen", post(forget))
         .route("/agents/{agent}/hold", put(set_hook))
         .route("/projects/{id}/hold", put(hold))
 }

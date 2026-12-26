@@ -5,6 +5,7 @@ import { useKit } from '../../parts/kit';
 import { StarWindow } from '../about/Star';
 import { TalkConsent } from '../board/TalkSources';
 import { ModelWindow } from '../chats/ModelPicker';
+import { MissedWindow } from '../holding/MissedWindow';
 import { IgnoreFile } from '../ignore/IgnoreFile';
 import { Reason } from '../ignore/Reason';
 import { Rules } from '../ignore/Rules';
@@ -41,6 +42,7 @@ export function Tools() {
   if (tool.kind === 'consent') return <TalkConsent onClose={close} />;
   if (tool.kind === 'queue') return <QueueWindow onClose={close} />;
   if (tool.kind === 'visits') return <VisitsWindow onClose={close} />;
+  if (tool.kind === 'missed') return <MissedWindow all={tool.all} onClose={close} />;
   if (tool.kind === 'star') return <StarWindow key={String(tool.problem)} problem={tool.problem} byItself={tool.byItself} />;
   if (tool.kind === 'request') return <RequestWindow key={tool.id} id={tool.id} onClose={close} />;
   const { project } = tool;

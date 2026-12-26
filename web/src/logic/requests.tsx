@@ -16,6 +16,8 @@ const AFTER_AN_ERROR = 5_000;
 const WHILE_AT_WORK = 500;
 /** Until the button to agree works. Nobody can read faster, but a click may already be on its way. */
 const TOO_FAST = 1_000;
+/** Until an agent that runs a command itself is probably done with it. Nobody says when. */
+const THEIR_TIME = 3_000;
 
 const Context = createContext<{ requests: GitRequest[]; look: () => Promise<GitRequest[]> }>({ requests: [], look: async () => [] });
 
@@ -126,18 +128,22 @@ export function RequestOffer() {
     if (gone.length) void tellEndings(gone);
   }, [requests]);
 
+  const tellAll = (project: string) => {
+    announce(project);
+    // A further folder of the project shows the same history.
+    if (family.open && family.home(family.open).id === project) announce(family.open.id);
+  };
+
   const tellEndings = async (gone: GitRequest[]) => {
     const { visits } = await api.get<Visits>('/agents/visits').catch((): Pick<Visits, 'visits'> => ({ visits: [] }));
     for (const request of gone) {
       const ended = visits.find((visit) => visit.id === request.visit)?.ended;
-      if (ended === 'done' || ended === 'failed') {
-        announce(request.project);
-        // A further folder of the project shows the same history.
-        if (family.open && family.home(family.open).id === request.project) announce(family.open.id);
-      }
+      const isTheirs = ended === 'allowed' || ended === 'missed';
+      if (isTheirs) setTimeout(() => tellAll(request.project), THEIR_TIME);
+      else if (ended === 'done' || ended === 'failed') tellAll(request.project);
       const tone = ended && TONES[ended];
       const what = { operation: t(`operation_kind.${request.operation}`), project: request.project_name };
-      if (tone) notify({ tone, title: t(`request.ended_${ended}`, what), stays: ended === 'expired' });
+      if (tone) notify({ tone, title: t(`request.ended_${ended}`, what), stays: ended === 'expired' || ended === 'missed' });
     }
   };
 
@@ -177,6 +183,8 @@ const TONES: Partial<Record<RequestEnding, 'ok' | 'info' | 'problem'>> = {
   failed: 'problem',
   expired: 'info',
   withdrawn: 'info',
+  allowed: 'info',
+  missed: 'problem',
 };
 
 /** One request, how long it still waits, and the answer to it. */

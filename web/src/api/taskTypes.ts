@@ -97,7 +97,7 @@ export interface Rehearsal {
   tags: TouchedFile[];
   conflicts: string[];
   fails: string | null;
-  unknown: 'starts_programs' | 'too_large' | 'unfamiliar' | 'out_of_sight' | 'elsewhere' | null;
+  unknown: 'starts_programs' | 'too_large' | 'unfamiliar' | 'out_of_sight' | 'elsewhere' | 'line' | null;
   /** What looks like a secret in what is committed or pushed: where, never what. */
   secrets: Traces | null;
   /** The project notes other commits afterwards. The folders stay as they are. */

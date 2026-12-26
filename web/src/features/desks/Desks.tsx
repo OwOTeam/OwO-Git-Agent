@@ -11,6 +11,7 @@ import { useDeskWords } from '../../logic/deskWords';
 import { useKit } from '../../parts/kit';
 import { part } from '../../parts/part';
 import { ProjectFollow } from '../follow/ProjectFollow';
+import { ProjectHold } from '../holding/ProjectHold';
 import { Paces } from '../paces/Paces';
 import { DeskBox } from './DeskBox';
 import { DeskCard } from './DeskCard';
@@ -110,7 +111,12 @@ export default function Desks({ project, state: board }: { project: Project; sta
           <p>{t(read.length ? 'desks.none_text' : 'desks.unread_text')}</p>
         </Empty>
       )}
-      {view && read.length > 0 && <ProjectFollow project={project} isFollowed={view.followed} onDone={found.reload} />}
+      {view && (
+        <div className="desks__switches">
+          {read.length > 0 && <ProjectFollow project={project} isFollowed={view.followed} onDone={found.reload} />}
+          <ProjectHold project={project} />
+        </div>
+      )}
       {rows.length > 0 && <Needs state={state} words={words} />}
       {rows.length > 0 && shown.view === 'solid' && <Solid state={state} words={words} isMoving={shown.isMoving} onGiveUp={shown.giveUp} onFocusLost={() => views.current?.focus()} />}
       {rows.length > 0 && shown.view === 'flat' && (

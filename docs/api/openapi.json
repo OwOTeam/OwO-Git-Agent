@@ -15294,9 +15294,106 @@
     }
    }
   },
+  "/agents/holds": {
+   "post": {
+    "summary": "A line with Git that the hook of an agent holds until the user has decided",
+    "operationId": "postAgentsHolds",
+    "description": "Only the program of the hook calls this, with the key from `gate.json` as the bearer token. The token of the interface is not accepted, and the key opens nothing else. The answer comes after the user has decided, or after ten minutes. Nothing runs here: after a `go`, the agent runs the line itself. If the connection ends, nobody waits any more",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HeldLine"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HeldAnswer"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/agents/missed": {
+   "get": {
+    "summary": "Lines with Git that ran without a question, although the user wants one",
+    "operationId": "getAgentsMissed",
+    "description": "The latest first. The programs of the hooks write them down when this program is closed or cannot answer. Only what was done, never the line itself",
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/MissedLine"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/agents/missed/seen": {
+   "post": {
+    "summary": "The user has seen these lines",
+    "operationId": "postAgentsMissedSeen",
+    "description": "What came later stays for the next time",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "until"
+        ],
+        "properties": {
+         "until": {
+          "type": "integer",
+          "description": "`seconds` of the latest one that was shown"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/agents/hooks": {
    "get": {
-    "summary": "The hooks of this program in the settings of the agents, and the projects in which the user follows agents",
+    "summary": "The hooks of this program in the settings of the agents, and the projects in which each of the two is wanted",
     "operationId": "getAgentsHooks",
     "responses": {
      "200": {
@@ -15308,7 +15405,9 @@
          "additionalProperties": false,
          "required": [
           "agents",
-          "projects"
+          "projects",
+          "holds",
+          "held"
          ],
          "properties": {
           "agents": {
@@ -15335,6 +15434,33 @@
              }
             }
            }
+          },
+          "holds": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/HookState"
+           },
+           "description": "The hooks that hold commands of Git"
+          },
+          "held": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+             "id",
+             "name"
+            ],
+            "properties": {
+             "id": {
+              "type": "string"
+             },
+             "name": {
+              "type": "string"
+             }
+            }
+           },
+           "description": "Where agents outside wait for the user"
           }
          }
         }
@@ -15378,6 +15504,57 @@
     "summary": "Put the hook into the settings of an agent, or take it out",
     "operationId": "putAgentsAgentHook",
     "description": "Exactly what `entries` says is added to `file`. Nothing is written if the version is too old or the file is not understood",
+    "parameters": [
+     {
+      "name": "agent",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "claude",
+        "codex"
+       ]
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "on"
+        ],
+        "properties": {
+         "on": {
+          "type": "boolean"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/agents/{agent}/hold": {
+   "put": {
+    "summary": "Put the hook that holds commands of Git into the settings of an agent, or take it out",
+    "operationId": "putAgentsAgentHold",
+    "description": "Exactly what `hold.entries` says is added to `file`. Otherwise like the other hook",
     "parameters": [
      {
       "name": "agent",
@@ -15500,7 +15677,7 @@
   },
   "/agents/requests/{id}": {
    "post": {
-    "summary": "Decide about a request. Only this makes the program carry it out",
+    "summary": "Decide about a request, or about a line that a hook holds. Only this makes the program or the agent carry it out",
     "operationId": "postAgentsRequestsId",
     "parameters": [
      {
@@ -15534,7 +15711,7 @@
            "no",
            "never"
           ],
-          "description": "`never`: and the agent may not ask again in this project"
+          "description": "`never`: and the agent may not ask again in this project. Not for what a hook holds"
          },
          "round": {
           "type": "integer",
@@ -17063,6 +17240,53 @@
    "put": {
     "summary": "Follow the agents in a project, or stop it",
     "operationId": "putProjectsIdFollow",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "on"
+        ],
+        "properties": {
+         "on": {
+          "type": "boolean"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/hold": {
+   "put": {
+    "summary": "Have agents outside wait for the user before they change a project with Git, or stop it",
+    "operationId": "putProjectsIdHold",
+    "description": "For all folders of the project",
     "parameters": [
      {
       "name": "id",
@@ -25637,6 +25861,7 @@
        "unfamiliar",
        "out_of_sight",
        "elsewhere",
+       "line",
        null
       ],
       "description": "Why there is no preview"
@@ -28336,6 +28561,8 @@
        "expired",
        "withdrawn",
        "not_possible",
+       "allowed",
+       "missed",
        null
       ],
       "description": "How a request stands"
@@ -28375,6 +28602,9 @@
      "folder",
      "operation",
      "command",
+     "held",
+     "others",
+     "unseen",
      "warnings",
      "rehearsal",
      "round",
@@ -28427,7 +28657,23 @@
       "$ref": "#/components/schemas/GitOperation"
      },
      "command": {
-      "type": "string"
+      "type": "string",
+      "description": "All of the line, if the agent runs it itself"
+     },
+     "held": {
+      "type": "boolean",
+      "description": "A hook holds it. After a yes, the agent runs it in its own terminal, and not this program"
+     },
+     "others": {
+      "type": "boolean",
+      "description": "The line starts other programs, too"
+     },
+     "unseen": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Commands of Git that come after what the rehearsal shows"
      },
      "warnings": {
       "type": "array",
@@ -34591,6 +34837,128 @@
      }
     }
    },
+   "HeldLine": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "who",
+     "folder",
+     "line",
+     "shell"
+    ],
+    "description": "It is kept nowhere",
+    "properties": {
+     "who": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "agent",
+       "talk",
+       "helper"
+      ],
+      "properties": {
+       "agent": {
+        "type": "string",
+        "enum": [
+         "claude",
+         "codex"
+        ]
+       },
+       "talk": {
+        "type": "string"
+       },
+       "helper": {
+        "type": [
+         "string",
+         "null"
+        ]
+       }
+      }
+     },
+     "folder": {
+      "type": "string",
+      "description": "Where the line begins"
+     },
+     "line": {
+      "type": "string"
+     },
+     "shell": {
+      "type": "string",
+      "enum": [
+       "posix",
+       "power_shell"
+      ]
+     }
+    }
+   },
+   "HeldAnswer": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "verdict",
+     "proof"
+    ],
+    "properties": {
+     "verdict": {
+      "type": "string",
+      "enum": [
+       "go",
+       "no",
+       "free"
+      ],
+      "description": "`free`: it is about no project in which the user wants to be asked"
+     },
+     "reason": {
+      "type": "string",
+      "description": "For the agent, only with `no`"
+     },
+     "proof": {
+      "type": "string",
+      "description": "The second key from `gate.json`. Without it, the hook does not believe the answer"
+     }
+    }
+   },
+   "MissedLine": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "at",
+     "seconds",
+     "agent",
+     "project",
+     "project_name",
+     "operations"
+    ],
+    "properties": {
+     "at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "seconds": {
+      "type": "integer",
+      "description": "The same, since 1970"
+     },
+     "agent": {
+      "type": "string",
+      "enum": [
+       "claude",
+       "codex"
+      ]
+     },
+     "project": {
+      "type": "string"
+     },
+     "project_name": {
+      "type": "string"
+     },
+     "operations": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/GitOperation"
+      }
+     }
+    }
+   },
    "AgentHook": {
     "type": "object",
     "additionalProperties": false,
@@ -34603,7 +34971,8 @@
      "silenced",
      "file",
      "entries",
-     "obstacle"
+     "obstacle",
+     "hold"
     ],
     "properties": {
      "agent": {
@@ -34654,6 +35023,30 @@
        "null"
       ],
       "description": "Name of the error why it cannot be switched on"
+     },
+     "hold": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "state",
+       "entries"
+      ],
+      "description": "The hook that holds commands of Git. It goes into the same file",
+      "properties": {
+       "state": {
+        "type": "string",
+        "enum": [
+         "off",
+         "on",
+         "outdated"
+        ],
+        "description": "`outdated` leads to a program that was moved, or part of it is missing"
+       },
+       "entries": {
+        "type": "string",
+        "description": "What is added to it, word by word"
+       }
+      }
      }
     }
    },

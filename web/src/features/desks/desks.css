@@ -213,4 +213,6 @@
 }
 
 /* Above the desks: whether what they show is known at once. */
+/* Side by side where there is room for both. */
+.desks__switches { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: var(--p-gap) calc(3 * var(--p-gap)); align-items: start; min-width: 0; }
 .desks__follow { display: grid; gap: var(--p-gap); min-width: 0; }

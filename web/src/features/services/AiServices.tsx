@@ -10,6 +10,7 @@ import { useShell } from '../../logic/shell';
 import { useKit } from '../../parts/kit';
 import { PickField } from '../../parts/PickField';
 import { HookCard } from '../follow/HookCard';
+import { HoldCard } from '../holding/HoldCard';
 import { ServersLine } from '../mcp/ServersLine';
 import { ProviderKeys } from '../ProviderKeys';
 import { VisitsCard } from '../visits/VisitsCard';
@@ -63,6 +64,7 @@ export function AiServices() {
       <ServersLine />
       <VisitsCard />
       <HookCard />
+      <HoldCard />
     </>
   );
 }
