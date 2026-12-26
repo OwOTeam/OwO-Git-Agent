@@ -26,7 +26,10 @@ use macos as system;
 #[cfg(windows)]
 use windows as system;
 
+/// Of the folder it is in. An update must find it there, so it stays.
 pub const NAME: &str = "OwO! Git Agent";
+/// What the menu and the taskbar show. Every download from GitHub is this edition.
+pub const SHOWN: &str = "OwO! Git Agent (Community)";
 /// The desktop window in the folder of a download.
 pub const WINDOW: &str = "window";
 
@@ -51,7 +54,7 @@ pub fn install(shell: Option<&Path>) -> Result<()> {
         let programs: Vec<&Path> = beside.iter().map(PathBuf::as_path).collect();
         first_run::get_ready(&programs, installed_shell().as_deref());
     }
-    println!("You find it in the menu of your system as \"{NAME}\".");
+    println!("You find it in the menu of your system as \"{SHOWN}\".");
     Ok(())
 }
 

@@ -97,7 +97,7 @@
 | FR-64 | 托盘和系统通知，关闭窗口时询问一次 | `desktop/src/tray.ts`、`logic/desktop.tsx`、`lib/news.ts` | `news.test`、`shell.spec` |
 | FR-66 | 看板读取项目里的 TODO、PLAN 等文件，可以选择文件、拖动归类、把方框勾回文件 | `domain/board/shelf.rs`、`domain/board/paper.rs`、`workspace/papers.rs`、`features/board/Papers` | `papers.rs`、`papers.spec` |
 | FR-65 | 一个服务商可以存多个密钥，起别名，切换使用哪个 | `workspace/keys.rs`、`logic/keys.ts`、`features/ProviderKeys` | `models.rs`、`quota.rs`、`usage.spec` |
-| FR-67 | 检查新版本，一键更新或自动更新，装不好就换回来 | `domain/release.rs`、`engine/update`、`workspace/updates.rs`、`app/update.rs`、`app/replace.rs`、`app/renew.rs`、`logic/update.tsx`、`features/UpdateSettings` | `updates.rs`、`app/tests/update.rs`、`updates.spec` |
+| FR-67 | 检查新版本，一键更新或自动更新，装不好就换回来 | `domain/release.rs`、`engine/update`、`workspace/updates.rs`、`app/update.rs`、`app/replace.rs`、`app/renew.rs`、`logic/update.tsx`、`lib/changelog.ts`、`lib/lastVersion.ts`、`features/UpdateSettings` | `updates.rs`、`app/tests/update.rs`、`changelog.test`、`lastVersion.test`、`updates.spec`、`opening.spec` |
 | FR-68 | 登录电脑后自动在后台启动 | `app/install/autostart.rs`、`linux.rs`、`macos.rs`、`windows.rs` | `linux.rs`、`macos.rs`、`app/tests/update.rs`、`updates.spec`、`electron.spec` |
 | FR-69 | 分析一个项目占用多少磁盘空间，是什么占的 | `domain/storage.rs`、`engine/space.rs`、`workspace/storage.rs`、`lib/storage.ts`、`logic/storage.ts`、`features/storage` | `domain/storage.rs`、`tests/storage.rs`、`storage.test`、`storage.spec` |
 | FR-71 | 把任务交给 Claude Code 或 Codex：四种权限模式，可选 worktree，看过程、批准、追问、停止 | `domain/task.rs`、`engine/agents`、`workspace/tasks`、`logic/tasks.ts`、`features/tasks` | `tasks.rs`、`pushing.rs`、`tasks.spec` |
@@ -169,6 +169,7 @@
 | FR-141 | 写明 Claude Code 的套餐；套餐以外的 credits 写还剩多少或已用多少，用完会怎样；用 credits 付的按 API 价格计费 | `domain/plan.rs`、`agents/codex/limits.rs`、`agents/*/count.rs`、`logic/plans.tsx`、`features/usage/Plans.tsx` | `plan.rs`、`limits.rs`、`count.rs`、`tests/usage_agents.rs`、`agent-models.spec` |
 | FR-148 | 别人只改了文件里那一行的标记，还是原来那张卡片：标签、重要程度、指定的对话、AI 建议和手动排的位置都在；Codex 的对话改了名，下次读取就看得到。只写进用户看到的那一行，说不准就不写。把状态写进标题和文件还没做 | `domain/board/same.rs`、`domain/board/lines.rs`、`domain/board/numbering.rs`、`domain/board/away.rs`、`domain/board/title.rs`、`talks/codex.rs` | `same.rs`、`away.rs`、`finished.rs`、`lines/tests.rs`、`tests/same_cards.rs`、`tests/two_windows.rs`、`tests/board_files.rs` |
 | FR-162 | 给本程序加星：“关于”页一个按钮，登录后点一下就行；没登录时请用户去 GitHub 加星，并给出捐赠链接；用过一阵后自己问一次 | `github/star.rs`、`workspace/github.rs`、`logic/star.ts`、`lib/deeds.ts`、`features/about/Star.tsx` | `star.rs`（模拟 GitHub）、`deeds.test`、`star.spec` |
+| FR-165 | 社区版：每次打开时提示只能用于个人学习和研究、不可商用；名称处处带 (Community) | `logic/opening.ts`、`features/guide/Opening.tsx`、`lib/version.ts`、`install/mod.rs`、`desktop/src/name.ts` | `looking.test`、`opening.spec`、`no-consoles.ps1` |
 
 编号 FR-39 和章节 5.18、5.19 没有使用过，不补。
 
@@ -585,6 +586,9 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - **安全**：沙盒和上下文隔离都打开，页面没有 Node。只显示本机服务的地址，其他链接交给系统，并且只限 `https`、`http` 和 `mailto`。发送登录链接之前先确认端口上是本程序。权限只给通知、剪贴板和全屏。窗口只能连接 `127.0.0.1`（`host-resolver-rules`），拼写检查也关掉，否则 Chromium 第一次启动会自己从 Google 下载词典。打包时关掉“当作 Node 运行”等开关。
 - **标题栏**：高 36px，由页面画（`parts/WindowBar`，两套界面各有样式）；上面的按钮由系统画，所以弹窗盖住页面时照样能用，样式和左右位置也跟随系统。页面的内容都在 `#root` 里，从标题栏下面开始；弹窗、菜单和悬浮卡片在最上层，自己避开标题栏：页面的高度一律用 `--page-height`（已经减去标题栏），不用 `100dvh`；用脚本算位置时从 `lib/windows.ts` 的 `pageTop` 开始。
 - **构建号**：两次构建可以是同一个版本，所以另有构建号，例如 `202612251708-6f8c721c`：构建的时间（当地时间）和提交，末尾的 `+` 表示有没提交的改动。它只在构建页面时产生一次（`web/vite.config.ts`），写进页面，也写进 `build.txt`；程序读自己内嵌的那一份（`app/assets.rs`），所以两边总是一致。标题栏只写时间；“关于”、“通用”、`--version`、`/health` 和日志写全。比较新旧版本只看版本号，不看构建号。
+- **社区版**（FR-165）：从 GitHub 下载的都是社区版，不可商用（ADR-0028）。
+  - 名称处处带 `(Community)`：标题栏、任务栏、系统菜单、托盘、系统通知、“关于”和发布的标题。安装的文件夹、macOS 的 `.app` 和 Electron 的 `productName` 不带，否则更新找不到旧程序。Windows 上不带它的旧快捷方式在安装时换掉。
+  - 每次打开时先出现一个窗口，写明只能用于个人学习和研究、不可商用，和取得商业授权的联系方式。按一下“知道了”才继续，焦点就在这个按钮上。算一次打开的是新的窗口或标签页；重新加载页面、从托盘里再显示出来不算（记在 `sessionStorage`）。它排在引导和更新说明之前。
 - **代号**：给人看的名字，1.0.0 叫 `Big Bang`（ADR-0061）。写在 `domain/release.rs` 的 `CODE_NAME` 和 `web/package.json` 的 `codename`，由 `check_versions.py` 比对。“关于”、`--version`、日志和发布的标题写它，标题栏不写。
 - **发布的构建号**：正式发布在几台电脑上编译，号码由 `release.yml` 产生一次、用 `OWO_BUILD` 传给每一台，时间是 UTC；草稿的标题也写着它。
 - **Wayland**：窗口不知道自己的位置，也不知道自己被最小化了。所以只记住大小；要显示窗口时，没有焦点就先隐藏再显示。
@@ -694,6 +698,9 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - **页面**：服务重启时盖住页面，免得点了没反应。新版本先试一次、再正式启动，所以页面等它连续答应几秒后才重新加载。有没保存的内容时不自动加载，只提醒。
 - **自己动手安装**（`app/renew.rs`）：只换文件没有用，正在运行的服务还是旧程序，而且版本号可能一样，谁也看不出来。所以 `install` 先问同一个端口上的服务有没有会被打断的事（`GET /unfinished`），有就写明并停下，`--force` 才继续。如果只有 Git 操作，就等它做完，加了 `--force` 也等。然后关窗口、换文件、让旧服务退出，最后启动新的，把窗口打开。先换文件再停服务，这样换不成时旧服务一直都在。Windows 上正在运行的旧程序会先改名为 `.old`；这个名字可能还被更早留下的程序占着，那就用 `.old2`、`.old3`，等它们结束后再删，下次安装也会再删一遍（`install/aside.rs`）。窗口的文件夹在用时不能改名，所以最先换它，换不成就什么都还没动。用别的设置文件夹的服务、或者不回答的程序不去碰，只说明。更新时调用的 `install` 也走这里，但那时服务已经停了，所以只换文件。
 - **卸载**：同样先问、先停，再删文件，免得没有文件的程序继续运行。Windows 不能删除正在运行的程序，但可以移动，所以程序把自己移到 `%LOCALAPPDATA%\Temp`，由系统以后清理；其余文件、快捷方式和文件夹当场删掉。
+- **两个开关**：“自动检查新版本”和“自动更新”，都存在 `Settings::updates` 里：关掉检查是 `never`，只检查是 `ask`，自动更新是 `auto`。打开自动更新也就打开了检查。
+- **更新内容**：按 Markdown 显示，直接展开，放在按钮下面，因为可能很长。变更记录先写中文，最后一节 `### English summary` 是英文；界面是中文时只显示前面的部分，其他语言只显示英文（`lib/changelog.ts`）。改这个标题就要一起改。
+- **更新以后**：第一次打开时出现一个窗口，祝贺并列出这一版多了什么，取代原来的一行提示。内容来自随程序分发的 `CHANGELOG.md`，不联网。判断的办法是窗口记着上次的版本号（`lib/lastVersion.ts`），所以自己下载安装的也会出现；第一次安装和装回旧版不出现。
 - **没保存的文字**：窗口每 20 秒、并在每个请求里用 `x-owo-unsaved` 告诉服务有没有。90 秒没有消息就不算，因为窗口可能已经关了。
 - **不能改的命令**：旧版本会用新版本的 `install --shell`、`serve --port`、`open --wait --in-tray`，它们的意思不能变。
 - **开机启动**：运行 `open --in-tray`，只出现托盘，不弹窗口（Windows 上经过 `owo-git-agent-start.exe`，见 5.29）；没有装窗口时只启动服务。用户在系统设置里关掉时，这里也显示为关闭。卸载时一起删除。
@@ -879,12 +886,12 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - 在设置的最后一栏。全部内容随程序分发，打开时不联网；头像也是打包进来的图片。唯一的例外：登录了 GitHub 时，打开这一页会问一次有没有给本程序加过星。
 - 开发者一栏只写其 GitHub 公开主页上有的内容（`logic/about.ts` 的 `DEVELOPER`）。那里改了，这里要手动跟着改。
 - 第三方组件的清单由 `scripts/third_party.py` 从 `Cargo.lock` 和两份 `package-lock.json` 生成，包括名称、版本、许可和仓库地址，不含只用于测试的。`check.sh` 会比对，升级依赖后忘了重新生成就不通过。技术栈里的版本也从这份清单读取。
-- 许可证全文直接读仓库根目录的 `LICENSE`，只有一份。
+- 许可证全文直接读仓库根目录的 `LICENSE`，只有一份。上面的几句说明（`about.license_*`）是人写的摘要，换许可时要一起改。
 - 版权声明的原文仍在 `THIRD_PARTY.md`，清单不能代替它。
 - **加星**（FR-162）：
   - 加星在 GitHub 上人人看得见，所以只由用户点击触发，智能体和“问 AI”没有这个工具。接口里不能写别的仓库，只能是本程序自己的。
   - 登录后点一下就加，再点一次取消。没有登录、登录失效，或者令牌没有权限时（GitHub 对没有权限的令牌回答 404），打开一个窗口：去 GitHub 加星的链接、捐赠链接，以及登录后能一键加星。
-  - **自己问一次**（`StarPrompt`）：成功做过 50 件事以后问一次。已经加过星的不问，没有登录的无法知道，所以有“已经加过了”。选了它、“不再提示”、去了 GitHub 或加了星，以后都不再问；只是关掉的，再做 500 件事后问第二次。不盖在别的弹窗上，用户正在打字时也等着；首次引导开着时不问。
+  - **自己问一次**（`StarPrompt`）：做过 50 件事以后问一次（点了又取消的也算，自己加载的不算）。已经加过星的不问，没有登录的无法知道，所以有“已经加过了”。选了它、“不再提示”、去了 GitHub 或加了星，以后都不再问；只是关掉的，再做 500 件事后问第二次。不盖在别的弹窗上，用户正在打字时也等着；首次引导开着时不问。
   - 次数和回答记在窗口自己的存储里（`lib/deeds.ts`），不发送，也不写进设置文件：旧版本遇到不认识的设置会读不了整个文件。代价是窗口和浏览器各问一次。
 
 ### 5.49 给使用者的通用技能包（FR-82）

@@ -4,6 +4,9 @@ import { codename, version } from '../../package.json';
 declare const __BUILD__: string;
 
 export const NAME = 'OwO! Git Agent';
+/** Every download from GitHub is this one. It must not be used commercially. */
+export const EDITION = 'Community';
+export const SHOWN_NAME = `${NAME} (${EDITION})`;
 export { version };
 
 /** For reports and comparisons: with its code name and the commit it was made from. */
@@ -13,6 +16,6 @@ export const FULL_VERSION = `${version} ${codename} (build ${__BUILD__})`;
 export function windowTitle(project?: string): string {
   const [time] = __BUILD__.split('-');
   // Two builds of one version are told apart by when they were made.
-  const program = `${NAME} by OwOTeam v${version} (build ${time})`;
+  const program = `${SHOWN_NAME} by OwOTeam v${version} (build ${time})`;
   return project ? `${project} - ${program}` : program;
 }

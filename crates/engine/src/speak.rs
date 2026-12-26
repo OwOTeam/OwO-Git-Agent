@@ -72,7 +72,7 @@ impl Speaker {
 /// The first one that works is enough.
 #[cfg(target_os = "linux")]
 fn of_system(title: &str, text: &str) -> Vec<Command> {
-    const NAME: &str = "OwO! Git Agent";
+    const NAME: &str = "OwO! Git Agent (Community)";
     // Some desktops read the text as HTML. The title is always plain.
     let text = text.replace('&', "&amp;").replace('<', "&lt;");
     let mut libnotify = Command::new("notify-send");

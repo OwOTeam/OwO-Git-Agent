@@ -107,7 +107,7 @@ foreach ($name in 'one', 'two') {
 try {
     & $program install --shell (Join-Path $Package 'window')
     if ($LASTEXITCODE -ne 0) { throw 'Not installed' }
-    $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'OwO! Git Agent.lnk'
+    $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'OwO! Git Agent (Community).lnk'
     $link = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut)
     Write-Host "The shortcut starts '$($link.TargetPath)' $($link.Arguments)"
     $folder = Split-Path $link.TargetPath
@@ -131,7 +131,7 @@ try {
         if (Get-Command git -ErrorAction SilentlyContinue) { throw 'There is still a Git' }
         Start-Process $shortcut
         $script:said = $null
-        try { Wait-Until 'the message' 60 { $script:said = [Watch]::CloseBox('OwO! Git Agent'); $null -ne $script:said } }
+        try { Wait-Until 'the message' 60 { $script:said = [Watch]::CloseBox('OwO! Git Agent (Community)'); $null -ne $script:said } }
         catch { [void]$wrong.Add('No message although there is no Git') }
         $env:PATH = $paths
         Start-Sleep -Seconds 3
@@ -196,7 +196,7 @@ try {
         if ($done.ExitCode -ne 0) { [void]$wrong.Add("Not removed: $($done.ExitCode)") }
         Start-Sleep -Seconds 3
     }
-    $left = @($folder, $shortcut, (Join-Path ([Environment]::GetFolderPath('Startup')) 'OwO! Git Agent.lnk')) | Where-Object { Test-Path -LiteralPath $_ }
+    $left = @($folder, $shortcut, (Join-Path ([Environment]::GetFolderPath('Startup')) 'OwO! Git Agent (Community).lnk')) | Where-Object { Test-Path -LiteralPath $_ }
     foreach ($place in $left) { [void]$wrong.Add("Still there: $place"); Get-ChildItem -Recurse -LiteralPath $place | Select-Object -First 20 | Out-Host }
     foreach ($process in Get-Process 'owo-git-agent*' -ErrorAction SilentlyContinue) { [void]$wrong.Add("Still runs: $($process.Name)") }
 }

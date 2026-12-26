@@ -11,12 +11,15 @@ test.skip(!process.env.OWO_SHELL_TEST, 'needs a screen');
 test.skip(({ ui }) => ui !== 'glass', 'does not depend on the interface');
 
 async function launch(world: World, link: string, ...more: string[]): Promise<ElectronApplication> {
-  return _electron.launch({
+  const app = await _electron.launch({
     executablePath: PROGRAM,
     // The page follows the language of the system.
     env: { ...(process.env as Record<string, string>), LANGUAGE: 'en_US', LC_ALL: 'en_US.UTF-8' },
     args: [SHELL, `--link=${link}`, `--data=${join(world.folder, 'window')}`, ...more],
   });
+  // As in the other tests, which edition it is would be in the way.
+  await app.context().addInitScript(() => sessionStorage.setItem('owo-edition-seen', ''));
+  return app;
 }
 
 /** How the window's program ends, without anything watching it. */

@@ -18,6 +18,9 @@ mkdirSync(join(root, 'assets'), { recursive: true });
 cpSync(join(assets, 'icon-256.png'), join(root, 'assets/icon.png'));
 const icon = writeIcon();
 
+/** As in `src/name.ts`: Windows shows it in the taskbar and in the task manager. */
+const shown = `${about.productName} (Community)`;
+
 const [built] = await packager({
   dir: root,
   out: join(root, 'out/packed'),
@@ -33,7 +36,8 @@ const [built] = await packager({
   appCategoryType: 'public.app-category.developer-tools',
   // At run time it needs nothing but Electron.
   ignore: [/^\/(src|tests|scripts|out|dist-tests|node_modules)(\/|$)/, /^\/(tsconfig|package-lock|README)/],
-  win32metadata: { CompanyName: about.author, ProductName: about.productName, FileDescription: about.productName },
+  win32metadata: { CompanyName: about.author, ProductName: shown, FileDescription: shown },
+  extendInfo: mac ? { CFBundleDisplayName: shown } : undefined,
   quiet: true,
 });
 

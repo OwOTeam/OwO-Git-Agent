@@ -9,7 +9,7 @@ import { useTakeover } from '../logic/takeover';
 import { useFamily } from '../logic/trees';
 import { ContextMenu } from '../features/ContextMenu';
 import { DropArea } from '../features/DropArea';
-import { Guide } from '../features/guide/Guide';
+import { Opening } from '../features/guide/Opening';
 import { Takeover } from '../features/takeover/Takeover';
 import { Tools } from '../features/tools/Tools';
 import { LargeView } from '../features/preview/LargeView';
@@ -201,7 +201,7 @@ export function Main({ workspace }: { workspace: Workspace }) {
       <Takeover workspace={workspace} />
       <Tools />
       {workspace.loaded && (
-        <Guide
+        <Opening
           projects={projects}
           sublimeMerge={workspace.sublimeMerge}
           onAdded={(added) => {

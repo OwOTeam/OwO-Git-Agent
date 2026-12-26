@@ -1,6 +1,7 @@
 import { BrowserWindow, screen, session, shell } from 'electron';
 import { join } from 'node:path';
 import { recall, remember } from './memory';
+import { NAME } from './name';
 import { isOurs, mayOpenOutside, placeOf, SMALLEST } from './rules';
 
 /** As high as the strip in the page (`--titlebar`). */
@@ -23,7 +24,7 @@ export function createWindow(origin: string, hidden: boolean): BrowserWindow {
     minWidth: SMALLEST.width,
     minHeight: SMALLEST.height,
     show: false,
-    title: 'OwO! Git Agent',
+    title: NAME,
     icon: mac ? undefined : join(__dirname, '../assets/icon.png'),
     // The page draws the bar. The buttons on it belong to the system, so they
     // also work while a question covers the page, and stand where they do in

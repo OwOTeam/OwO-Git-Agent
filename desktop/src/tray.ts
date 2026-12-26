@@ -1,6 +1,7 @@
 import { app, Menu, nativeImage, Tray } from 'electron';
 import { join } from 'node:path';
 import type { TrayWords } from './bridge';
+import { NAME } from './name';
 
 const WORDS: TrayWords = { show: 'Show window', fetch: 'Fetch all projects', quit: 'Quit', state: '', waiting: 0 };
 
@@ -41,7 +42,7 @@ export class TrayIcon {
     ];
     if (words.state) items.unshift({ label: words.state, enabled: false }, { type: 'separator' });
     this.tray.setContextMenu(Menu.buildFromTemplate(items));
-    this.tray.setToolTip([app.name, words.state].filter(Boolean).join('\n'));
+    this.tray.setToolTip([NAME, words.state].filter(Boolean).join('\n'));
     // A number on the icon in the dock, where the system can show one.
     app.setBadgeCount(words.waiting);
   }

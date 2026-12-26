@@ -192,6 +192,8 @@ Git 和服务：
 - 点按钮打开的菜单用 `parts/Lifted.tsx`，不要自己写 `<div className="menu">`：提示在浏览器的顶层，会把普通元素盖住。
 - 提示固定在右上角，位置只在 `parts/OnTop.tsx` 决定，两套界面一样（所有者指定）。不要让它避开某个按钮，也不要在显示时移动它：新的排在下面，关掉的先留着位置（`lib/notices.ts`）。测试用 `e2e/checks.ts` 的 `inItsPlace`。新的弹窗在关闭按钮上写 `data-close`。
 - 要填本机文件夹的地方用 `features/FolderField.tsx`，不要直接写 `<input>`。添加项目只经过 `logic/adding.ts`：`useAdding` 说清哪些是新的、哪些本来就在列表里；点一下就打开的用 `addToOpen`。
+- 给人看的程序名带 `(Community)`：`install/mod.rs` 的 `SHOWN`、`desktop/src/name.ts`、`web/src/lib/version.ts` 的 `SHOWN_NAME`。文件夹和 `productName` 用不带它的 `NAME`，改了的话更新会找不到旧程序。
+- 每次打开的社区版提示在浏览器测试里默认关掉（`e2e/world.ts` 的 `tellsEdition`），否则挡住所有测试；打开时自己出现的窗口按顺序写在 `features/guide/Opening.tsx`，一次只出现一个。
 - 旧版本更新时会调用新版本的 `install --shell`、`serve --port` 和 `open --wait --in-tray`，不要改名或改变意思（ADR-0022）。
 - 往用户的项目里放通用技能包只经过 `skills/pack.rs`：它判断有没有被改过、会不会写到项目外面。放的是链接，指向数据文件夹里唯一的一份；链接含有本机路径，必须用 `Git::hide` 挡在 Git 外面。没得到同意的项目不自动更新。
 - 新的弹窗如果会自己出现，要等别的弹窗关闭（`logic/skillPack.ts` 的 `PackOffer`），并在 `e2e/world.ts` 里默认关掉，否则会挡住其他测试。

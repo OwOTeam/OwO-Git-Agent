@@ -18,7 +18,7 @@ use std::process::{Command, ExitCode};
 use owo_git_engine::follow::answer_hook;
 use owo_git_engine::hidden::hide;
 
-const TITLE: &str = "OwO! Git Agent";
+const TITLE: &str = "OwO! Git Agent (Community)";
 /// A sign for a warning, and in front of all other windows. This is a message
 /// box of the system, reached without another library.
 const SHOW: &str = "[void](New-Object -ComObject WScript.Shell).Popup($env:OWO_TEXT, 0, $env:OWO_TITLE, 48 + 4096)";

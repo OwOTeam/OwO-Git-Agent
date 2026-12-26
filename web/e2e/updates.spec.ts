@@ -72,7 +72,6 @@ test('tells once of a new version, and where to get it', async ({ page, world, o
   await expect(page.getByRole('link', { name: 'Go to the download' })).toHaveAttribute('href', /releases\/tag\/v9\.1\.0$/);
   await expect(page.getByRole('button', { name: 'Update and restart' })).toBeHidden();
   await expect(page.getByLabel('Start when I sign in')).toBeHidden();
-  await page.getByText('What is new').click();
   await expect(page.getByRole('listitem').filter({ hasText: 'The history opens faster' })).toBeVisible();
 
   await expect.poll(async () => (await call(page, 'GET', '/update')).told).toBe(true);
@@ -85,11 +84,20 @@ test('chooses what to do about new versions, and the start with the system', asy
   const installed = await Installed.on(page);
   await open(page, world, [diverged(world)]);
   await settings(page).click();
-  const mode = page.getByRole('combobox', { name: 'When there is a new version' });
-  await expect(mode).toHaveValue('ask');
-  await mode.selectOption('Update by itself');
-  await expect(page.getByText('Only installs while nobody uses it')).toBeVisible();
-  await expect.poll(async () => (await call(page, 'GET', '/settings')).updates).toBe('auto');
+  const [looks, installs] = [page.getByRole('switch', { name: 'Look for new versions' }), page.getByRole('switch', { name: 'Update by itself' })];
+  const saved = async () => (await call(page, 'GET', '/settings')).updates;
+  await expect(looks).toBeChecked();
+  await expect(installs).not.toBeChecked();
+  await looks.click();
+  await expect(page.getByText('Only asks GitHub when you click')).toBeVisible();
+  await expect.poll(saved).toBe('never');
+  // Nothing can be installed without looking for it.
+  await installs.click();
+  await expect(looks).toBeChecked();
+  await expect.poll(saved).toBe('auto');
+  await installs.click();
+  await expect(looks).toBeChecked();
+  await expect.poll(saved).toBe('ask');
   const start = page.getByLabel('Start when I sign in to the computer');
   await start.click();
   await expect(start).toBeChecked();
@@ -128,7 +136,12 @@ test('installs a new version and comes back with it', async ({ page, world }) =>
   installed.now = { ...installed.now, version: '9.1.0', found: null, progress: null, result: { version: '9.1.0', succeeded: true, seen: false } };
   installed.gone = false;
   await loaded;
-  await expect(page.getByText('Updated to 9.1.0')).toBeVisible();
+  const done = page.getByRole('dialog', { name: 'The update worked!' });
+  await expect(done.getByText('Updated to 9.1.0')).toBeVisible();
+  // Not in the change log of this build, so it leads to the page of the release.
+  await expect(done.getByRole('link', { name: 'What is new' })).toHaveAttribute('href', /releases\/tag\/v9\.1\.0$/);
+  await done.getByRole('button', { name: 'Start' }).click();
+  await expect(done).toHaveCount(0);
   await expect(settings(page)).toHaveAccessibleName('Settings');
   expect(installed.now.result?.seen).toBe(true);
 });

@@ -11,6 +11,7 @@ import type { Asked, Closing, TrayWords } from './bridge';
 import { CHANNELS } from './bridge';
 import { load, wordsFor } from './load';
 import { setMenu } from './menu';
+import { NAME } from './name';
 import { argument, HOST, isColour, isOurs, oneLine, originOf, programsNear, projectOf, startFolder } from './rules';
 import { TrayIcon } from './tray';
 import { BAR, createWindow } from './window';
@@ -100,7 +101,7 @@ async function bring(shown: BrowserWindow, address: string): Promise<void> {
     const { title, text, again, quit: leaving } = wordsFor(app.getLocale());
     const { response } = await dialog.showMessageBox({
       type: 'error',
-      title: 'OwO! Git Agent',
+      title: NAME,
       message: title,
       detail: `${text}\n\n${(error as Error).message}`,
       buttons: [again, leaving],
@@ -136,7 +137,7 @@ function pinProgram(shown: BrowserWindow) {
     appIconPath: process.execPath,
     appIconIndex: 0,
     relaunchCommand: `"${near}" open`,
-    relaunchDisplayName: 'OwO! Git Agent',
+    relaunchDisplayName: NAME,
   });
 }
 
@@ -150,7 +151,7 @@ async function checkService(origin: string) {
 function fail(error: unknown) {
   const detail = error instanceof Error ? error.message : String(error);
   void dialog
-    .showMessageBox({ type: 'error', title: 'OwO! Git Agent', message: 'OwO! Git Agent', detail })
+    .showMessageBox({ type: 'error', title: NAME, message: NAME, detail })
     .finally(() => app.exit(1));
 }
 

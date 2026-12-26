@@ -56,7 +56,7 @@ test('the page about the program fits in every language and on a phone', async (
       await expect(page.getByText('OwOTeam/OwO-Git-Agent')).toBeVisible();
       await page.setViewportSize({ width, height: 860 });
       await check(page, `${ui}-about-${language}-${width}`);
-      await page.getByText('support@owoblog.com').scrollIntoViewIfNeeded();
+      await page.getByRole('link', { name: 'support@owoblog.com' }).scrollIntoViewIfNeeded();
       await check(page, `${ui}-about-developer-${language}-${width}`);
     }
   }

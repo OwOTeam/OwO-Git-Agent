@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use owo_git_engine::Result;
 
 use super::autostart::{COMMAND, write_or_remove};
-use super::{Folders, NAME, icon, remove_file, replace_program, write};
+use super::{Folders, SHOWN, icon, remove_file, replace_program, write};
 
 /// Other programs that lie next to this one.
 pub const BESIDE: [&str; 0] = [];
@@ -65,7 +65,7 @@ pub fn set_start(entry: &Path, program: Option<&PathBuf>) -> Result<()> {
         format!(
             "[Desktop Entry]\n\
              Type=Application\n\
-             Name={NAME}\n\
+             Name={SHOWN}\n\
              Exec=\"{}\" {}\n\
              Icon=owo-git-agent\n\
              Terminal=false\n",
@@ -80,7 +80,7 @@ fn menu_entry(program: &Path) -> String {
     format!(
         "[Desktop Entry]\n\
          Type=Application\n\
-         Name={NAME}\n\
+         Name={SHOWN}\n\
          Comment=Git projects in a sidebar, with help for conflicts\n\
          Comment[de]=Git-Projekte in einer Seitenleiste, mit Hilfe bei Konflikten\n\
          Comment[zh_CN]=侧边栏管理 Git 项目，并协助解决冲突\n\
@@ -138,7 +138,7 @@ mod tests {
         let program = places(&folders).program;
         assert!(program.starts_with(&folders.home));
         assert!(entry.contains(&format!("Exec=\"{}\" open\n", program.display())));
-        assert!(entry.contains("Name=OwO! Git Agent\n"));
+        assert!(entry.contains("Name=OwO! Git Agent (Community)\n"));
         assert!(entry.contains("__owo-git-agent-Default\n"));
         // Installing the installed program again must not delete it.
         let installed = places(&folders).program;

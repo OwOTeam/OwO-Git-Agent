@@ -1,0 +1,17 @@
+const KEY = 'owo-last-version';
+
+const parts = (version: string) => version.split('.').map(Number);
+
+export function isNewer(version: string, than: string): boolean {
+  const [one, other] = [parts(version), parts(than)];
+  const at = one.findIndex((part, index) => part !== other[index]);
+  return at >= 0 && one[at]! > (other[at] ?? 0);
+}
+
+/** Whether this window had an older version before. Not the first time, because then nothing is new. */
+export function wasOlder(version: string): boolean {
+  const last = localStorage.getItem(KEY);
+  return last !== null && isNewer(version, last);
+}
+
+export const rememberVersion = (version: string) => localStorage.setItem(KEY, version);

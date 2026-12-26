@@ -114,8 +114,8 @@ it('moves an item and leaves the original list alone', () => {
 });
 
 it('names the window after the project and the program', () => {
-  expect(windowTitle('shop')).toMatch(/^shop - OwO! Git Agent by OwOTeam v\d+\.\d+\.\d+ \(build dev\)$/);
-  expect(windowTitle()).toMatch(/^OwO! Git Agent by OwOTeam/);
+  expect(windowTitle('shop')).toMatch(/^shop - OwO! Git Agent \(Community\) by OwOTeam v\d+\.\d+\.\d+ \(build dev\)$/);
+  expect(windowTitle()).toMatch(/^OwO! Git Agent \(Community\) by OwOTeam/);
 });
 
 it('explains only marks that the program understands', () => {

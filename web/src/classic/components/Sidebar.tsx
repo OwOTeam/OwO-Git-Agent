@@ -27,7 +27,7 @@ import { useSidebarMenus } from '../../logic/sidebarMenus';
 import { useFamily } from '../../logic/trees';
 import { useUpdate } from '../../logic/update';
 import { useVisitNotice } from '../../logic/visits';
-import { NAME } from '../../lib/version';
+import { EDITION, NAME } from '../../lib/version';
 import { ProjectStates } from '../../parts/ProjectStates';
 import { inset } from '../../parts/inset';
 import { StandingMark } from '../../parts/Standing';
@@ -114,7 +114,9 @@ export function Sidebar({
         {!folded && (
           <>
             <img src="/icon.svg" alt="" width={32} height={32} />
-            <strong>{NAME}</strong>
+            <strong>
+              {NAME} <small>({EDITION})</small>
+            </strong>
             <IconButton icon={FolderPlus} label={t('sidebar.add')} onClick={onAdd} />
             {settings}
           </>

@@ -6,6 +6,7 @@ import type { AddressInfo } from 'node:net';
 import { devNull, tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import type { InterfaceId } from '../src/api/types';
+import { freePort } from './port';
 
 export const PROGRAM = process.env.OWO_GIT_AGENT_BIN ?? join(import.meta.dirname, '../../target/debug/owo-git-agent');
 
@@ -259,14 +260,6 @@ export class World {
   }
 }
 
-async function freePort() {
-  const server = createServer();
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const { port } = server.address() as AddressInfo;
-  await new Promise((resolve) => server.close(resolve));
-  return port;
-}
-
 /** Calls the service as the signed-in page does. */
 export async function call(page: Page, method: string, path: string, body?: unknown) {
   return page.evaluate(
@@ -314,10 +307,17 @@ export async function useModel(page: Page, model: Model) {
 
 export interface Options {
   ui: InterfaceId;
+  /** Which edition this is, at the start. It would be in the way of the other tests. */
+  tellsEdition: boolean;
 }
 
 export const test = base.extend<Options & { world: World; model: Model }>({
   ui: ['classic', { option: true }],
+  tellsEdition: [false, { option: true }],
+  context: async ({ context, tellsEdition }, use) => {
+    if (!tellsEdition) await context.addInitScript(() => sessionStorage.setItem('owo-edition-seen', ''));
+    await use(context);
+  },
   world: async ({ ui }, use) => {
     const world = new World(ui);
     await use(world);

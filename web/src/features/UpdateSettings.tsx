@@ -1,7 +1,8 @@
 import { Download, RefreshCw, X } from 'lucide-react';
 import { ApiError, api } from '../api/client';
-import type { Autostart, NewVersion, Update, UpdateProgress, Updates } from '../api/types';
+import type { Autostart, NewVersion, Update, UpdateProgress } from '../api/types';
 import { useI18n } from '../i18n';
+import { inLanguage } from '../lib/changelog';
 import { useResource } from '../lib/useResource';
 import { FULL_VERSION, version } from '../lib/version';
 import { useAction, useShell } from '../logic/shell';
@@ -10,13 +11,12 @@ import { useKit } from '../parts/kit';
 import { OutLink } from '../parts/OutLink';
 import { Prose } from './preview/Prose';
 
-const MODES: Updates[] = ['ask', 'auto', 'never'];
-
 /** How the program starts, and how it gets newer. */
 export function UpdateSettings() {
   const { t, ago } = useI18n();
   const { settings, saveSettings } = useShell();
-  const { Button, Card, Choice, names } = useKit();
+  const { Button, Card, Choice } = useKit();
+  const { updates } = settings;
   const { update, busy, check } = useUpdate();
   if (!update) return null;
   const { found, progress, checked_at: checked } = update;
@@ -33,19 +33,26 @@ export function UpdateSettings() {
         </Button>
       </Choice>
       {found && <Found found={found} update={update} />}
-      <Choice label={t('update.mode')} hint={t(`update.mode_${settings.updates}_hint`)}>
-        <select
-          className={names.input}
-          aria-label={t('update.mode')}
-          value={settings.updates}
-          onChange={({ target }) => void saveSettings({ updates: target.value as Updates })}
-        >
-          {MODES.map((mode) => (
-            <option key={mode} value={mode}>
-              {t(`update.mode_${mode}`)}
-            </option>
-          ))}
-        </select>
+      <Choice label={t('update.looks')} hint={t(updates === 'never' ? 'update.looks_off' : 'update.looks_hint')}>
+        <input
+          type="checkbox"
+          role="switch"
+          className="switch"
+          aria-label={t('update.looks')}
+          checked={updates !== 'never'}
+          onChange={({ target }) => void saveSettings({ updates: target.checked ? 'ask' : 'never' })}
+        />
+      </Choice>
+      {/* Turning it on also turns on looking for new versions. */}
+      <Choice label={t('update.installs')} hint={t('update.installs_hint')}>
+        <input
+          type="checkbox"
+          role="switch"
+          className="switch"
+          aria-label={t('update.installs')}
+          checked={updates === 'auto'}
+          onChange={({ target }) => void saveSettings({ updates: target.checked ? 'auto' : 'ask' })}
+        />
       </Choice>
       <StartsAlone />
     </Card>
@@ -53,17 +60,13 @@ export function UpdateSettings() {
 }
 
 function Found({ found, update }: { found: NewVersion; update: Update }) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const { Button, Disclose, Problem, names } = useKit();
   const { busy, install } = useUpdate();
   const { problem, progress } = update;
+  const notes = inLanguage(found.notes, language);
   return (
     <div className="update-found">
-      {found.notes.trim() && (
-        <Disclose summary={t('update.notes')}>
-          <Prose text={found.notes} />
-        </Disclose>
-      )}
       {problem && !progress && <Problem error={new ApiError(problem.code, problem.detail)} />}
       {progress ? (
         <Progress progress={progress} version={found.version} />
@@ -80,6 +83,12 @@ function Found({ found, update }: { found: NewVersion; update: Update }) {
             <OutLink href={found.page}>{t('update.page')}</OutLink>
           </div>
         </>
+      )}
+      {/* After the button, because it can be long. */}
+      {notes && (
+        <Disclose summary={t('update.notes')} open>
+          <Prose text={notes} />
+        </Disclose>
       )}
     </div>
   );

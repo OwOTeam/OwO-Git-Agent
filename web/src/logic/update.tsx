@@ -1,8 +1,9 @@
-import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { api } from '../api/client';
 import type { Update } from '../api/types';
 import { useI18n } from '../i18n';
 import { desktop } from '../lib/desktop';
+import { rememberVersion, wasOlder } from '../lib/lastVersion';
 import { hasUnsavedText } from '../lib/unsaved';
 import { sameContent, useResource } from '../lib/useResource';
 import { version } from '../lib/version';
@@ -24,6 +25,9 @@ interface Value {
   update: Update | undefined;
   /** The newer version, if there is one that the user should know of. */
   fresh: string | null;
+  /** The version that has just taken the place of an older one, until somebody has seen it. */
+  updated: string | null;
+  closeUpdated: () => void;
   busy: string | null;
   check: () => void;
   install: () => void;
@@ -55,7 +59,12 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
     const timer = setInterval(() => hasUnsavedText() && void reload(), REMINDS);
     return () => clearInterval(timer);
   }, [reload]);
-  useNews(update, reload);
+  // Also after an installation by hand, which the service does not know of.
+  const [updated, setUpdated] = useState(() => (wasOlder(version) ? version : null));
+  useEffect(() => {
+    if (update && !isOutdated(update.version)) rememberVersion(version);
+  }, [update]);
+  useNews(update, reload, setUpdated);
   useNewPage(update);
 
   const found = update?.found;
@@ -74,6 +83,8 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
   const value: Value = {
     update,
     fresh: found?.version ?? null,
+    updated,
+    closeUpdated: () => setUpdated(null),
     busy,
     check: () => act('check', () => api.post('/update/check')),
     install: () => void install(),
@@ -83,7 +94,7 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
 }
 
 /** Says once that there is a new version, and once how installing it went. */
-function useNews(update: Update | undefined, reload: () => Promise<void>) {
+function useNews(update: Update | undefined, reload: () => Promise<void>, onUpdated: (version: string) => void) {
   const { t } = useI18n();
   const { settings, notify, openSettings } = useShell();
   const { updates } = settings;
@@ -99,7 +110,7 @@ function useNews(update: Update | undefined, reload: () => Promise<void>) {
     const news = [over?.version, fresh?.version].join(' ');
     if ((!over && !fresh) || said.current === news) return;
     said.current = news;
-    if (over?.succeeded) notify({ tone: 'ok', title: t('update.done', { version: over.version }) });
+    if (over?.succeeded) onUpdated(over.version);
     else if (over) notify({ tone: 'problem', title: t('update.back', { version: over.version }) });
     if (fresh) {
       notify({
@@ -112,7 +123,7 @@ function useNews(update: Update | undefined, reload: () => Promise<void>) {
       .post('/update/seen')
       .then(reload)
       .catch(() => (said.current = ''));
-  }, [update, updates, notify, openSettings, reload, t]);
+  }, [update, updates, notify, openSettings, reload, onUpdated, t]);
 }
 
 /** Goes on with the page of the new version, once that is here to stay. */

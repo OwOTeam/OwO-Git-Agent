@@ -7,19 +7,24 @@ use owo_git_engine::hidden::hide;
 use owo_git_engine::{EngineError, Result};
 
 use super::autostart::COMMAND;
-use super::{Folders, NAME, failed_at, gone, icon, patiently, remove_file, replace_program, write};
+use super::{
+    Folders, NAME, SHOWN, failed_at, gone, icon, patiently, remove_file, replace_program, write,
+};
 
 /// Windows offers shortcuts only through COM, and PowerShell reaches it
 /// without another library. The paths arrive as variables: as part of the
 /// text, a quotation mark in a folder name would become code.
+/// One of a build before the first release has the name without the edition.
 const MAKE_SHORTCUT: &str = "$menu = [Environment]::GetFolderPath($env:OWO_FOLDER); \
+    $old = Join-Path $menu ($env:OWO_OLD_NAME + '.lnk'); \
+    if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old }; \
     $link = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $menu ($env:OWO_NAME + '.lnk'))); \
     $link.TargetPath = $env:OWO_PROGRAM; $link.Arguments = $env:OWO_ARGUMENTS; \
     $link.IconLocation = $env:OWO_ICON; $link.WindowStyle = [int]$env:OWO_STYLE; $link.Save()";
 
 const REMOVE_SHORTCUT: &str = "$menu = [Environment]::GetFolderPath($env:OWO_FOLDER); \
-    $link = Join-Path $menu ($env:OWO_NAME + '.lnk'); \
-    if (Test-Path -LiteralPath $link) { Remove-Item -LiteralPath $link }";
+    foreach ($name in $env:OWO_NAME, $env:OWO_OLD_NAME) { $link = Join-Path $menu ($name + '.lnk'); \
+    if (Test-Path -LiteralPath $link) { Remove-Item -LiteralPath $link } }";
 
 /// The task manager can turn a shortcut in the folder for the start off. It
 /// remembers that here, and an odd first number means off.
@@ -34,7 +39,8 @@ const STARTS: &str = "$name = $env:OWO_NAME + '.lnk'; \
     if ($there -and -not ($choice -and ($choice[0] % 2))) { 'on' } else { 'off' }";
 
 /// The choice in the task manager stays as it is.
-const HAS_SHORTCUT: &str = "Test-Path (Join-Path ([Environment]::GetFolderPath($env:OWO_FOLDER)) ($env:OWO_NAME + '.lnk'))";
+const HAS_SHORTCUT: &str = "$menu = [Environment]::GetFolderPath($env:OWO_FOLDER); \
+    (Test-Path -LiteralPath (Join-Path $menu ($env:OWO_NAME + '.lnk'))) -or (Test-Path -LiteralPath (Join-Path $menu ($env:OWO_OLD_NAME + '.lnk')))";
 
 /// Names of folders, as PowerShell knows them.
 const MENU: &str = "Programs";
@@ -138,7 +144,8 @@ fn powershell(script: &str, folder: &str, program: &Path, arguments: &str) -> Re
     let (target, style) = target(program);
     let output = hide(&mut Command::new("powershell"))
         .args(["-NoProfile", "-NonInteractive", "-Command", &script])
-        .env("OWO_NAME", NAME)
+        .env("OWO_NAME", SHOWN)
+        .env("OWO_OLD_NAME", NAME)
         .env("OWO_FOLDER", folder)
         .env("OWO_PROGRAM", target)
         .env("OWO_STYLE", style)

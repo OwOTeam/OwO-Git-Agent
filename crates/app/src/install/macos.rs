@@ -6,7 +6,7 @@ use owo_git_domain::release::own;
 use owo_git_engine::{EngineError, Result};
 
 use super::autostart::{COMMAND, write_or_remove};
-use super::{Folders, NAME, icon, replace_program, write};
+use super::{Folders, NAME, SHOWN, icon, replace_program, write};
 
 /// Other programs that lie next to this one.
 pub const BESIDE: [&str; 0] = [];
@@ -94,7 +94,7 @@ fn info(version: &str) -> String {
         |key: &str, value: &str| format!("  <key>{key}</key>\n  <string>{value}</string>\n");
     plist(&format!(
         "{}{}{}{}{}{}{}{}  <key>LSUIElement</key>\n  <true/>\n",
-        entry("CFBundleName", NAME),
+        entry("CFBundleName", SHOWN),
         entry("CFBundleIdentifier", IDENTIFIER),
         entry("CFBundleExecutable", "owo-git-agent"),
         entry("CFBundleIconFile", "icon"),

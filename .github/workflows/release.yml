@@ -90,4 +90,4 @@ jobs:
         run: |
           (cd out && sha256sum * > SHA256SUMS && cat SHA256SUMS)
           python3 scripts/check_versions.py --notes > notes.md
-          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$GITHUB_REF_NAME $(python3 scripts/check_versions.py --name) (build ${OWO_BUILD%-*})" --notes-file notes.md out/*
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$GITHUB_REF_NAME $(python3 scripts/check_versions.py --name) (Community) (build ${OWO_BUILD%-*})" --notes-file notes.md out/*

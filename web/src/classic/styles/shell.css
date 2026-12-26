@@ -6,7 +6,8 @@
 /* Sidebar */
 .sidebar { display: flex; flex-direction: column; gap: var(--space-sm); min-height: 0; padding: 12px; border-inline-end: 1px solid var(--color-border); background: var(--color-nav); }
 .sidebar__header { display: flex; flex-wrap: wrap; gap: var(--space-sm); align-items: center; }
-.sidebar__header strong { flex: 1 1 6rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidebar__header strong { flex: 1 1 6rem; min-width: 0; overflow: hidden; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
+.sidebar__header small { display: block; overflow: hidden; color: var(--color-text-secondary); font-size: var(--font-size-label); font-weight: 400; text-overflow: ellipsis; }
 .sidebar__header .button--quiet { margin-inline-start: calc(var(--space-sm) * -1); }
 .shell--folded .sidebar__header { flex-direction: column; }
 .shell--folded .sidebar__header .button--quiet { margin: 0; }
