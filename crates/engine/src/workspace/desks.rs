@@ -5,6 +5,7 @@
 //! gets into the log.
 
 mod around;
+mod at_desks;
 mod seated;
 mod seen;
 
@@ -28,9 +29,9 @@ pub use seated::Followed;
 use seated::Seated;
 pub(super) use seen::LastSeen;
 
+use super::Workspace;
 use super::board::now_seconds;
 use super::work::NamedCommit;
-use super::{Lately, Workspace};
 use crate::error::{EngineError, Result};
 
 /// Of what one of them said, so much is given at once.
@@ -41,6 +42,9 @@ const MOST_WORDS: usize = 200;
 pub struct Desk {
     pub agent: Agent,
     pub id: String,
+    /// Ids of the older records that it is made of. A conversation gets a new id
+    /// when its agent goes on in a new record.
+    pub before: Vec<String>,
     /// With the marks in front. Empty if a helper was sent without a name.
     pub title: String,
     /// From the marks of the title, as in `[WIP-Test]`.
@@ -97,7 +101,7 @@ impl Workspace {
     pub async fn desks(&self, id: &str, since: &str) -> Result<DesksView> {
         let since = seconds(since).ok_or_else(|| EngineError::new("bad_request", "since"))?;
         // The commands of a week say how long one usually takes.
-        let played = Arc::new(self.lately_at_work(id, Lately::Week).await?.played);
+        let played = Arc::new(self.at_desks(id).await?);
         self.seen.keep(id, self.allowed_agents(), &played);
         let now = now_seconds();
         let seated = chosen(self.seat(id, &played)?, since);
@@ -151,13 +155,15 @@ impl Workspace {
         // The page has just asked for all desks. The card shows the same.
         let played = match self.seen.get(id, &self.allowed_agents()) {
             Some(played) => played,
-            None => Arc::new(self.lately_at_work(id, Lately::Week).await?.played),
+            None => Arc::new(self.at_desks(id).await?),
         };
-        let is_it = |one: &&Played| one.actor.agent == agent && one.actor.id == actor;
+        // The page can still know it by the id of an older record.
+        let is_it = |one: &&Played| one.actor.agent == agent && one.is(actor);
         let own = played
             .iter()
             .find(is_it)
             .ok_or_else(|| EngineError::new("unknown_talk", actor))?;
+        let actor = &own.actor.id[..];
         let is_new = |at: &str| seconds(at).is_some_and(|at| at >= from);
 
         let mut letters = BTreeMap::new();
@@ -260,6 +266,7 @@ fn desk(
         live: one.is_live,
         agent: actor.agent,
         id: actor.id.clone(),
+        before: one.played.before.clone(),
         title: actor.title.clone(),
         role: role.filter(|_| !one.is_helper()),
         is_helper: one.is_helper(),

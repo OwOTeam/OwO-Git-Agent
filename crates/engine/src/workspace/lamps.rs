@@ -16,7 +16,7 @@ use serde::Serialize;
 
 use super::board::now_seconds;
 use super::following::real;
-use super::{Lately, Workspace, lock};
+use super::{Workspace, lock};
 use crate::error::Result;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -51,7 +51,7 @@ impl Workspace {
     }
 
     async fn lamp_of(&self, project: &str) -> Result<Option<Lamp>> {
-        let played = self.lately_at_work(project, Lately::Week).await?.played;
+        let played = self.at_desks(project).await?;
         let seated = self.seat(project, &played)?;
         let places = seated.iter().map(|one| {
             let agent = one.played.actor.agent;

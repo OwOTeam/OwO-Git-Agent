@@ -5,6 +5,7 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
+use owo_git_domain::board::trash::Trashed;
 use owo_git_domain::board::{Agent, Step, Talk, shorten};
 use owo_git_domain::time::rfc3339;
 use owo_git_domain::work::apart::{Job, Tally, Took, jobs, tally, took};
@@ -137,9 +138,9 @@ impl Workspace {
             .collect();
         let older = known - talks.len();
         Ok(AtWork {
-            played: self.play(id, &talks).await?,
+            played: self.play(id, self.records(&talks).await?).await?,
             older,
-            trashed,
+            trashed: trashed.len(),
         })
     }
 
@@ -194,7 +195,7 @@ impl Workspace {
             .find(|talk| is_wanted(talk))
             .ok_or_else(unknown)?;
         // The others say who started it, and who is meant by a message.
-        let played = self.play(id, &talks).await?;
+        let played = self.play(id, self.records(&talks).await?).await?;
         let followed = self.followed_in(id, &played)?;
         let mut played = played
             .into_iter()
@@ -237,25 +238,24 @@ impl Workspace {
         })
     }
 
-    /// The conversations that came to something, and the number of the others.
-    async fn talks_at_work(&self, id: &str) -> Result<(Vec<Talk>, usize)> {
+    /// The conversations that came to something, and the others.
+    pub(super) async fn talks_at_work(&self, id: &str) -> Result<(Vec<Talk>, Vec<Trashed>)> {
         let mut board = self.load_board(id)?;
         let (mut talks, trash) = self.sorted_talks(id, &mut board).await?;
         // A conversation that was moved has two files. The newer one counts.
         talks.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
         let mut known = BTreeSet::new();
         talks.retain(|talk| known.insert(talk.id.clone()));
-        Ok((talks, trash.len()))
+        Ok((talks, trash))
     }
 
-    async fn play(&self, id: &str, talks: &[Talk]) -> Result<Vec<Played>> {
-        let id = &self.project_id(id);
+    pub(super) async fn records(&self, talks: &[Talk]) -> Result<Vec<Record>> {
         let names: Vec<_> = talks
             .iter()
             .map(|talk| (talk.agent, talk.id.clone()))
             .collect();
         let found = self.boards.library.logs(&names).await?;
-        let records: Vec<Record> = found
+        let records = found
             .into_iter()
             .map(|found| {
                 let own = talks.iter().find(|talk| talk.id == found.id);
@@ -268,9 +268,16 @@ impl Workspace {
                     helps: found.helps,
                     open: found.open,
                     log: found.log,
+                    before: Vec::new(),
+                    copied_until: String::new(),
                 }
             })
             .collect();
+        Ok(records)
+    }
+
+    pub(super) async fn play(&self, id: &str, records: Vec<Record>) -> Result<Vec<Played>> {
+        let id = &self.project_id(id);
         let git = self.git(id)?;
         let roots = roots(&git, self.project(id)?.path.into(), &records).await?;
         let mut played = scene(&records, &roots, now_seconds());

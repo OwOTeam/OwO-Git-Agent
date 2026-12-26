@@ -64,6 +64,8 @@ export interface DeskItem {
 export interface Desk {
   agent: Agent;
   id: string;
+  /** Ids of the older records that it is made of, which something here can still know. */
+  before: string[];
   title: string;
   role: string | null;
   is_helper: boolean;

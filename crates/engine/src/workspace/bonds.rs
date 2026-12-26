@@ -70,7 +70,9 @@ pub(super) fn reaches(played: &[Played], board: &Board) -> Vec<Reach> {
         played.iter().partition(|one| one.actor.id.contains(':'));
     for one in talks {
         let actor = &one.actor;
-        places.insert((name(actor.agent), &actor.id), reaches.len());
+        for id in one.before.iter().chain([&actor.id]) {
+            places.insert((name(actor.agent), id), reaches.len());
+        }
         reaches.push(Reach {
             agent: actor.agent,
             id: actor.id.clone(),

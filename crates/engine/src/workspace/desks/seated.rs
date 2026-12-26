@@ -99,7 +99,13 @@ impl Workspace {
         };
         let stays = stays(acts(), &tickets, &runs);
         let habits = Habits::new(acts().map(|(_, act)| act), &stays);
-        let tasks = self.conversations_of_tasks(id)?;
+        let tasks = self.conversations_of_tasks(id)?.into_iter();
+        // A task keeps the id with which its conversation began.
+        let tasks = tasks.map(|(talk, state)| {
+            let whole = played.iter().find(|one| one.is(&talk));
+            (whole.map_or(talk, |one| one.actor.id.clone()), state)
+        });
+        let tasks: BTreeMap<String, OwnTask> = tasks.collect();
         let calls: BTreeMap<&str, &Act> = acts().filter_map(|(_, act)| called(act)).collect();
         let heard = self.settled_now(&self.project_id(id), played);
 
@@ -186,9 +192,9 @@ fn presence(one: &Played, all: &[Played]) -> Presence {
     if one.end.is_some() {
         return actor.presence;
     }
-    let mut all = all.iter().map(|one| &one.actor);
-    let talk = all.find(|other| other.id == talk && other.agent == actor.agent);
-    match talk.map(|talk| talk.presence) {
+    let mut all = all.iter();
+    let talk = all.find(|other| other.is(talk) && other.actor.agent == actor.agent);
+    match talk.map(|talk| talk.actor.presence) {
         Some(Presence::Quiet) | None => Presence::Quiet,
         Some(_) => Presence::Recent,
     }

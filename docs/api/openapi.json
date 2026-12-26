@@ -30977,6 +30977,7 @@
     "required": [
      "agent",
      "id",
+     "before",
      "title",
      "role",
      "is_helper",
@@ -31002,6 +31003,13 @@
      "id": {
       "type": "string",
       "description": "Of a helper: the conversation, `:`, and its own id"
+     },
+     "before": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Ids of the older records that it is made of, because its agent went on in a new one. They lead to this desk, too"
      },
      "title": {
       "type": "string"
