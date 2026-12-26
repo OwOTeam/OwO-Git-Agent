@@ -100,9 +100,24 @@ def say(*blocks):
 # Said with a subscription, too, though nobody pays it then.
 price = {"costUSD": 0.0125, "costBasis": "list", "provider": "firstParty"}
 usage = {"inputTokens": 1200, "outputTokens": 340, "cacheReadInputTokens": 8000, "cacheCreationInputTokens": 0, **price}
+# What a process that ended by itself has left behind, such as one in a terminal.
+# The next ones go on from there. This one is killed, so it leaves nothing.
+left = notes().with_name("stand-in-claude-spent")
+spent = json.loads(left.read_text()) if value("--resume") and left.exists() else {}
+
+def spend():
+    """Everything this process knows of, with one more turn."""
+    before = spent.get("claude-test", {})
+    more = {name: before.get(name, 0) + count for name, count in usage.items() if not isinstance(count, str)}
+    spent["claude-test"] = {**usage, **more}
+    return spent
 
 for line in sys.stdin:
     message = json.loads(line)
+    if message["type"] == "control_request" and message["request"]["subtype"] == "get_usage":
+        answer = {"session": {"model_usage": spent}}
+        send(type="control_response", response={"subtype": "success", "request_id": message["request_id"], "response": answer})
+        continue
     if message["type"] == "control_request":
         send(type="result", subtype="error_during_execution", is_error=True)
         continue
@@ -131,7 +146,7 @@ for line in sys.stdin:
         sys.exit(1)
     if text.startswith("only talk"):
         say({"type": "text", "text": "Hello"})
-        send(type="result", subtype="success", is_error=False, result="", modelUsage={"claude-test": usage})
+        send(type="result", subtype="success", is_error=False, result="", modelUsage=spend())
         continue
     if text.startswith("git "):
         # Through whatever stands for `git` in the path, as a shell would. The
@@ -157,4 +172,4 @@ for line in sys.stdin:
         open("greeting.ts", "w").write(f"export const greeting = '{words}';\n")
     send(type="user", message={"content": [{"type": "tool_result", "tool_use_id": "t1", "is_error": not allowed}]})
     say({"type": "text", "text": "The greeting is there." if allowed else answer["message"]})
-    send(type="result", subtype="success", is_error=False, result="", modelUsage={"claude-test": usage})
+    send(type="result", subtype="success", is_error=False, result="", modelUsage=spend())

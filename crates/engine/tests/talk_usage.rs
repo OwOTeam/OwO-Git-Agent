@@ -80,15 +80,16 @@ async fn a_task_of_this_program_does_not_count_twice() {
     it.claude("script", &[ours("m4", 8)]);
     assert_eq!(it.sums().await, (1, 8));
 
-    // The user goes on in a terminal. The next turn of the task may count that.
+    // The user goes on in a terminal. No turn of the task counts that.
     it.claude("task", &[ours("m1", 1), line("m5", at + 9, 16)]);
+    it.claude("task/subagents/agent-y", &[line("m7", at + 9, 64)]);
     // And then in a copy.
     it.claude("copy", &[line("m1", at, 1), line("m6", at + 10, 32)]);
-    assert_eq!(it.sums().await, (2, 40));
+    assert_eq!(it.sums().await, (4, 120));
 
     // The task is deleted. What it used stays in the ledger.
     std::fs::remove_file(task).unwrap();
-    assert_eq!(it.again().sums().await, (2, 40));
+    assert_eq!(it.again().sums().await, (4, 120));
 }
 
 #[tokio::test]

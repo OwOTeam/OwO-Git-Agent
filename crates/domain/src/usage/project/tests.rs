@@ -164,11 +164,11 @@ fn both_counts_are_one_total_of_four_kinds() {
 #[test]
 fn a_task_is_counted_by_the_ledger_and_still_has_a_conversation() {
     let mut answers = Answers::default();
-    add(
-        &mut answers,
-        held("task"),
-        &[answer("m1", THURSDAY, [1; 4])],
-    );
+    let ours = Held {
+        program: Program::Script,
+        ..held("task")
+    };
+    add(&mut answers, ours, &[answer("m1", THURSDAY, [1; 4])]);
     let rows = [
         answer("m1", THURSDAY, [1; 4]),
         answer("m2", THURSDAY + 5, [2; 4]),
@@ -187,6 +187,15 @@ fn a_task_is_counted_by_the_ledger_and_still_has_a_conversation() {
     };
     // What both have was used once, in the one that it was copied from.
     assert_eq!((sum("task"), sum("copy")), ((4, true), (8, false)));
+
+    // Somebody goes on with it in a terminal. The ledger never hears of that.
+    let rows = [answer("m3", THURSDAY + 9, [3; 4])];
+    add(&mut answers, held("task"), &rows);
+    let mut whole = Whole::new(0);
+    count(&answers, Agent::Claude, &["task"], &mut whole);
+    assert_eq!((whole.total.requests, whole.total.all()), (2, 20));
+    let sum = whole.talks[&(Agent::Claude, "task".to_owned())];
+    assert_eq!((sum.amount.all(), sum.task), (16, true));
 }
 
 #[test]

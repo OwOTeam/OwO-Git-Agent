@@ -182,6 +182,7 @@
 | FR-173 | 外部智能体要用 Git 改东西时先停下，用户看过预演再放行；每个项目一个开关，默认关；没开着时放行，下次打开列出漏看的 | `domain/git_command/inline`、`domain/hold.rs`、`engine/hold`、`follow/entry/hold.rs`、`workspace/holding.rs`、`workspace/consents.rs`、`workspace/requests/deciding.rs`、`logic/holding.tsx`、`features/holding` | `inline/tests.rs`、`shell_words.rs`、`tests/holding.rs`、`hook_switch.rs`、`app/tests/hold.rs`、`hold.spec` |
 | FR-163 | 侧边栏里看得出哪个项目正在被智能体开发：图标下面两盏小灯轮流亮，点一下到工位；等你决定是橙色问号，额度用完是灰色时钟；侧边栏收起、分组折叠后也看得到；关掉动效时一直亮着并写出来 | `lib/lamps.ts`、`lib/beat.ts`、`lib/appearance.ts`、`logic/lamps.tsx`、`logic/openDesks.ts`、`features/lamps` | `lamps.test`、`beat.test`、`lamps.spec`、`lamps-news.spec` |
 | FR-174 | 一个项目从头到尾用了多少 token：外面的对话、从这里派出的任务和“问 AI”加在一起，同一条回答只算一次；总数和四种（新读取、写入缓存、输出、从缓存重读）写在一起，能按月、模型、智能体看，也能打开用得最多的十个对话；查得到的写“至少”，没有记录的时间另外估算或写“未知”；数过的一直留着；走 API 约多少钱单独一行 | `domain/usage/project.rs`、`domain/usage/earlier.rs`、`domain/usage/talks/in_project.rs`、`workspace/talk_usage/project.rs`、`logic/projectTokens.ts`、`features/usage/ProjectTokens` | `usage/project/tests.rs`、`usage/earlier.rs`、`tests/project_tokens.rs`、`tokens.test`、`project-tokens.spec` |
+| FR-177 | 用量不多算：任务的对话在终端里接着说过以后，每一轮仍然只算自己的，终端里的那部分算在“外面的对话” | `agents/claude/count.rs`、`agents/claude/turn.rs`、`domain/usage/talks.rs` | `count.rs`、`usage/talks/tests.rs`、`usage/project/tests.rs`、`tests/usage_agents.rs`、`tests/talk_usage.rs` |
 | FR-172 | 点了以后不硬切：展开、收起、增删、换位置和切换都有平滑的过渡，下面的内容跟着移；打字、按键移动、拖动和自己刷新的不动；关掉动效时马上到位，内容一样 | `lib/byHand.ts`、`lib/unfold.ts`、`lib/flip.ts`、`lib/arrive.ts`、`parts/Unfold.tsx`、`parts/Gliding.tsx`、`parts/useBrings.ts` | `smooth.test`、`smooth.spec` |
 | FR-176 | 看得出一个对话做没做完：不写标记也从记录里看出最后一轮是做完了、等你回答、还差几步、被停下还是失败，和工位说的一样；橙色只给现在轮到你的，关了或一天没动静的收起来；看不出来的照实写 | `domain/work/desks/mark.rs`、`outcome.rs`、`workspace/desks/seated.rs`、`workspace/work.rs`、`lib/outcome.ts`、`logic/outcome.ts`、`features/board/Presence.tsx`、`Tip.tsx`、`parts/useCard.ts` | `desks/tests/marks.rs`、`desks/tests/outcome.rs`、`tests/talk_outcome.rs`、`outcome.test`、`talk-outcome.spec` |
 
@@ -793,8 +794,12 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - **Claude 桌面版有自己的登录**，命令行版用不到（2026-12-26 在 Linux 上核对：桌面版登录着，`claude auth status` 仍是未登录；官方文档没有写）。所以只登录了桌面版的人看不到额度，列表里直接写明原因。不去读桌面版保存的登录信息。两边用同一个账号时额度是同一份。
 - **是哪种订阅**：Codex 的 `account/read` 给出 `planType`，`lib/plans.ts` 换成人们熟悉的名称，不认识的不显示。Claude Code 没有接。
 - 任务的用量记在同一个账本里，`feature` 是 `task`。统计时和 API 分开。用订阅还是 API 密钥付的，见 5.71。
-- **不重复算**：Codex 每次更新限额时会把上一次的用量再报一遍，新一轮刚开始时也会，所以只算累计值（`total`）的差。累计值跟着对话走，存在任务的 `counted` 里，下一轮接着用。Claude Code 的累计值从进程启动时算起，而每一轮都是新进程。从它的 2.1.277 起，上一个进程自己正常退出时，下一个会接着以前的数往上加；本程序在每轮结束时直接结束进程，所以每轮仍从零算起（2026-12-26 用 2.1.358 核对）。以后改成让它自己退出时，要同时改成只算差。
-- **不重复算**：Codex 每次更新限额时会把上一次的用量再报一遍，新一轮刚开始时也会，所以只算累计值（`total`）的差。累计值跟着对话走，存在任务的 `counted` 里，下一轮接着用。Claude Code 的累计值从进程启动时算起，而每一轮都是新进程；从 2.1.277 起，接着的对话会带上以前的累计（5.71 的已知限制）。
+- **不重复算**：Codex 每次更新限额时会把上一次的用量再报一遍，新一轮刚开始时也会，所以只算累计值（`total`）的差。累计值跟着对话走，存在任务的 `counted` 里，下一轮接着用。
+- **Claude Code 的累计值从哪里开始，每一轮先问它**（FR-177）。从 2.1.277 起，接着一个对话时，它从“上一个自己正常退出的进程”报出的累计往上加（[官方文档](https://code.claude.com/docs/en/agent-sdk/cost-tracking#accumulate-costs-across-multiple-calls)）。本程序的每一轮用完就结束进程，什么都不留；用户在终端里接着说过再退出，就留下了，之后的每一轮都从那个数开始。所以接着对话时，先用 `get_usage` 问它现在是多少，答了才把用户的话发过去，这一轮只算多出来的。
+  - 这个问题不进对话，也不问模型。答案按模型分开，有准确的 token 和估算的金额；`get_session_cost` 的文字是取整过的，不能用。
+  - 不认识这个问题的版本会马上拒绝；它们早于 2.1.277，本来就从零算。10 秒没有回答也按从零算，日志里写一行。这时如果用户在终端里接着说过，这一轮仍会多算。
+  - 不比较“多出来的够不够这一轮用”：结果里的 `usage` 没有子代理用的。
+  - `get_usage` 在它的类型说明里标着“以后可能会变”。2026-12-26 用真程序 2.1.358 加本机假模型核对过：在别处用了 5 万再退出，回到任务做两轮、每轮 1 万，两轮都先答 5 万、再报 6 万；没有网络、对话已经不在时也不会停住。
 
 ### 5.43 预演智能体的 Git 操作（FR-75）
 
@@ -1601,8 +1606,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 
 - 订阅用完、改由 credits 付的那一段，见 5.102。
 - 退回 0.1.0 后，旧版本不认识 `reached`，会把没有到达模型的失败也算进请求次数；费用是 0，不受影响。
-- 在终端里接着用同一个对话时，那部分用量会算进下一轮，两边都分不开。
-- **Claude Code 从 2.1.277 起，任务的后一轮会把前面几轮再算一遍**：接着一个对话时，它报的累计数包含以前的用量（[官方文档](https://code.claude.com/docs/en/agent-sdk/cost-tracking#accumulate-costs-across-multiple-calls)，2026-12-26 核对），而 `agents/claude/count.rs` 每一轮都从零算差。这是从文档和代码推出来的，没有实际跑过，还没有改，见待办。
+- 在终端里接着用同一个 Codex 对话时，那部分用量会算进任务的下一轮，两边分不开。Claude Code 分得开，见 5.42。
 
 ### 5.90 依赖包：看清用了哪些（FR-126）
 
@@ -2196,7 +2200,9 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 - 每次读记录之前先查任务，所以任务的回答不会先当成外面的显示出来。
 - 派出的帮手跟着它的对话：Claude Code 的在 `<对话>/subagents/` 里，Codex 的沿着上级的编号往上找，最多 8 层。
 - 一条回答所在的对话里只要有一个是任务，就不算。例如用户在终端里把任务的对话分出去接着说：前面抄来的不算，后面新说的算。
-- 用户没有分出去、直接在终端里接着任务的对话说，新说的也不算：任务的下一轮报的是整个对话的累计数，会把它带进账本。任务不再运行，或者 Claude Code 早于 2.1.277，这部分就两边都没有。
+- 用户没有分出去、直接在终端里接着任务的对话说（ADR-0076）：
+  - Claude Code：新说的算在这里。任务的每一轮只算自己的（5.42），所以不会重复。按每一行的 `entrypoint` 分：`sdk-cli` 和没有写的算任务，其他的算外面。用户自己写脚本（`claude -p`）接着说的分不出来，两边都没有。
+  - Codex：不算。任务的下一轮报的是整个对话的累计数，会把它带进账本；任务不再运行就两边都没有。
 
 **程序和项目**
 

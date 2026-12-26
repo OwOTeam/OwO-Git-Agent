@@ -16,12 +16,13 @@ use owo_git_domain::task::{Permission, State};
 use owo_git_domain::usage::Paid;
 use owo_git_engine::store::Home;
 use owo_git_engine::workspace::{NewTask, Task, UsageView, Workspace};
+use serde_json::json;
 
 struct Fixture {
     workspace: Arc<Workspace>,
     id: String,
     home: tempfile::TempDir,
-    _repo: TestRepo,
+    repo: TestRepo,
 }
 
 /// The stand-ins behave as if they had a key under another name.
@@ -52,7 +53,7 @@ async fn fixture(key: bool) -> Fixture {
         workspace,
         id,
         home,
-        _repo: repo,
+        repo,
     }
 }
 
@@ -203,6 +204,28 @@ async fn the_next_turn_does_not_count_the_last_one_again() {
     let ((input, cached, output), before) = (counted(&second), counted(&first));
     let added = (input - before.0, cached - before.1, output - before.2);
     assert_eq!(added, (6, 4, 2));
+}
+
+/// Claude Code goes on counting from there in every later process.
+#[tokio::test]
+async fn what_was_used_in_a_terminal_belongs_to_no_turn() {
+    let all = fixture(false).await;
+    let task = all.done(Agent::Claude, "only talk").await;
+    let one = (1200, 8000, 340);
+    assert_eq!(counted(&task), one);
+    // The user goes on in a terminal, and ends it there.
+    let used = json!({ "inputTokens": 50_000, "outputTokens": 900, "costUSD": 0.1 });
+    let left = all.repo.path.join(".git/stand-in-claude-spent");
+    std::fs::write(left, json!({ "claude-test": used }).to_string()).unwrap();
+    for turns in 2..=3 {
+        let more = all.workspace.say_to_task(&all.id, &task.id, "only talk");
+        more.await.unwrap();
+        let task = all.ready(&task.id).await;
+        let together = (one.0 * turns, one.1 * turns, one.2 * turns);
+        assert_eq!(counted(&task), together);
+    }
+    let total = all.usage().total;
+    assert_eq!((total.requests, total.output), (3, 3 * 340));
 }
 
 #[tokio::test]

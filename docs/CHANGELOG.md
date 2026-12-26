@@ -77,6 +77,14 @@
 
 ### 修复
 
+- **在终端里接着任务的对话说过以后，任务的用量不再多算。** 以前之后的每一轮都会把终端里用掉的再加一遍。现在每一轮只算自己的，终端里用掉的算在“外面的对话”。只影响 Claude Code。
+
+### English summary
+
+- After you went on with a task of Claude Code in a terminal, every later round of the task counted that part again. Now each round counts only its own, and what you used in the terminal is under “Elsewhere”.
+
+### 修复
+
 - 用键盘按下“获取”“提交”这类按钮，做完以后焦点还在原处，不用从页面开头重新按 Tab。忙的时候再按、或者再按 Enter，也不会重复提交。
 - 按住 Enter 或空格不放只算按一次，不会顺带同意刚弹出来的询问。
 - 几个询问接连出现时（AI 要用工具、把代码交给云端），焦点不再留在上一个的“同意”上。

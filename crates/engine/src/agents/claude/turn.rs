@@ -17,6 +17,9 @@ use super::count::Counter;
 const TRIES: u64 = 3;
 /// After this, a turn that does not stop is ended with its process.
 const STOP_TIMEOUT: Duration = Duration::from_secs(8);
+/// How long the first words of a turn wait for what was used before it.
+const BEFORE_TIMEOUT: Duration = Duration::from_secs(10);
+
 #[derive(Default)]
 pub struct Run {
     conversation: String,
@@ -30,14 +33,20 @@ pub struct Run {
     is_over: bool,
     /// The provider does not have this model for the user.
     refused: bool,
+    /// Claude Code has to say first where its numbers begin.
+    is_asking: bool,
+    /// What the user has said meanwhile.
+    held: Option<String>,
     counter: Counter,
 }
 
 impl Run {
-    pub fn new(counter: Counter, wanted: Option<String>) -> Self {
+    /// `resumes`: an earlier conversation goes on.
+    pub fn new(counter: Counter, wanted: Option<String>, resumes: bool) -> Self {
         Run {
             counter,
             wanted,
+            is_asking: resumes,
             ..Run::default()
         }
     }
@@ -52,15 +61,30 @@ impl Run {
     ) {
         let never = Duration::from_secs(u64::from(u32::MAX));
         let mut deadline = Box::pin(tokio::time::sleep(never));
+        let mut patience = Box::pin(tokio::time::sleep(BEFORE_TIMEOUT));
+        if self.is_asking {
+            // If it fails, the process has ended, and `next` says why.
+            let _ = talking.send(&Counter::question()).await;
+        }
         loop {
             tokio::select! {
                 order = orders.recv() => {
                     let message = match order {
                         // Nobody holds the session any more.
                         None => return,
+                        // What it hears now would already be in its numbers.
+                        Some(Order::Say(text)) if self.is_asking => {
+                            self.held = Some(text);
+                            continue;
+                        }
+                        // It has not heard anything yet.
+                        Some(Order::Stop) if self.is_asking => {
+                            self.give_up(&events, End::Stopped).await;
+                            return;
+                        }
                         Some(Order::Say(text)) => {
                             self.stopping = false;
-                            json!({ "type": "user", "message": { "role": "user", "content": text } })
+                            words(&text)
                         }
                         Some(Order::Stop) => {
                             self.stopping = true;
@@ -79,6 +103,10 @@ impl Run {
                     self.give_up(&events, End::Stopped).await;
                     return;
                 }
+                () = &mut patience, if self.is_asking => {
+                    tracing::warn!("Claude Code did not say what was used before");
+                    self.begin(&mut talking).await;
+                }
                 message = talking.next() => {
                     let Some(message) = message else {
                         let end = if self.stopping {
@@ -89,6 +117,9 @@ impl Run {
                         self.give_up(&events, end).await;
                         return;
                     };
+                    if self.is_asking && self.counter.begins_at(&message) {
+                        self.begin(&mut talking).await;
+                    }
                     self.counter.see_who_pays(&message).await;
                     let found = self.read(&message);
                     for event in found {
@@ -105,6 +136,14 @@ impl Run {
                     }
                 }
             }
+        }
+    }
+
+    /// Claude Code may hear now what the user has said.
+    async fn begin(&mut self, talking: &mut Talking) {
+        self.is_asking = false;
+        if let Some(text) = self.held.take() {
+            let _ = talking.send(&words(&text)).await;
         }
     }
 
@@ -205,6 +244,11 @@ impl Run {
     }
 }
 
+/// Of the user.
+fn words(text: &str) -> Value {
+    json!({ "type": "user", "message": { "role": "user", "content": text } })
+}
+
 fn blocks(message: &Value) -> impl Iterator<Item = &Value> {
     message["message"]["content"]
         .as_array()
@@ -269,130 +313,4 @@ pub fn subject(input: &Value) -> &str {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn follows_a_turn() {
-        let mut run = Run::default();
-        let init = json!({ "type": "system", "subtype": "init", "session_id": "s" });
-        assert_eq!(run.read(&init), [Event::Known("s".into())]);
-        // It comes again with every turn.
-        assert!(run.read(&init).is_empty());
-        let message = json!({ "type": "assistant", "message": { "content": [
-            { "type": "thinking", "thinking": "hm" },
-            { "type": "text", "text": "I look." },
-            { "type": "tool_use", "id": "t", "name": "Read", "input": { "file_path": "/a.rs" } },
-        ] } });
-        assert_eq!(
-            run.read(&message),
-            [
-                Event::Text("I look.".into()),
-                Event::Tool {
-                    id: "t".into(),
-                    name: "Read".into(),
-                    about: "/a.rs".into()
-                }
-            ]
-        );
-        let back = json!({ "type": "user", "message": { "content": [
-            { "type": "tool_result", "tool_use_id": "t", "is_error": true, "content": "no" }] } });
-        assert_eq!(
-            run.read(&back),
-            [Event::ToolEnded {
-                id: "t".into(),
-                outcome: Outcome::Failed
-            }]
-        );
-        let mut helper = message.clone();
-        helper["parent_tool_use_id"] = json!("t");
-        assert!(run.read(&helper).is_empty());
-    }
-
-    #[test]
-    fn does_not_work_with_another_model_than_the_chosen_one() {
-        let init = |model: &str| json!({ "type": "system", "subtype": "init", "session_id": "s", "model": model });
-        let works = |model: &str| {
-            Event::Works(AgentModel {
-                model: Some(model.into()),
-                effort: None,
-            })
-        };
-        let mut run = Run::new(Counter::default(), Some("opus".into()));
-        let events = run.read(&init("claude-opus-5-6"));
-        assert_eq!(events, [Event::Known("s".into()), works("claude-opus-5-6")]);
-        assert!(!run.is_over);
-        // Another one takes over later, which is shown and goes on.
-        let said = json!({ "type": "assistant", "message": { "model": "claude-sonnet-5-6", "content": [] } });
-        assert_eq!(run.read(&said), [works("claude-sonnet-5-6")]);
-        assert!(!run.is_over);
-
-        let mut run = Run::new(Counter::default(), Some("opus".into()));
-        let events = run.read(&init("claude-sonnet-5-6"));
-        assert!(run.is_over);
-        assert_eq!(
-            events[2],
-            Event::Ended(End::failed(
-                "agent_model_refused",
-                "opus → claude-sonnet-5-6"
-            ))
-        );
-    }
-
-    #[test]
-    fn says_that_the_model_does_not_exist() {
-        let mut run = Run::default();
-        run.read(&json!({ "type": "assistant", "error": "model_not_found",
-            "message": { "model": "<synthetic>", "content": [] } }));
-        let end = json!({ "type": "result", "subtype": "success", "is_error": true, "result": "no such model" });
-        assert_eq!(
-            run.read(&end),
-            [Event::Ended(End::failed(
-                "agent_model_refused",
-                "no such model"
-            ))]
-        );
-    }
-
-    #[test]
-    fn counts_each_turn_once() {
-        let mut run = Run::default();
-        let result = |input: u64| {
-            json!({ "type": "result", "subtype": "success", "is_error": false,
-                "modelUsage": { "m": { "inputTokens": input, "outputTokens": 1 } } })
-        };
-        let input = |events: &[Event]| match &events[0] {
-            Event::Used(used) => used.tokens.input,
-            _ => 0,
-        };
-        assert_eq!(input(&run.read(&result(100))), 100);
-        assert_eq!(input(&run.read(&result(130))), 30);
-        // Nothing was used, so there is only the end.
-        assert_eq!(run.read(&result(130)), [Event::Ended(End::Done)]);
-    }
-
-    #[test]
-    fn tells_a_stop_from_a_failure() {
-        let mut run = Run {
-            stopping: true,
-            ..Run::default()
-        };
-        let cut =
-            json!({ "type": "result", "subtype": "error_during_execution", "is_error": true });
-        assert_eq!(run.read(&cut), [Event::Ended(End::Stopped)]);
-        assert_eq!(
-            run.read(&cut),
-            [Event::Ended(End::failed(
-                "agent_failed",
-                "error_during_execution"
-            ))]
-        );
-        let retry = |attempt: u64, status: Value| json!({ "type": "system", "subtype": "api_retry", "attempt": attempt, "error_status": status });
-        assert!(run.read(&retry(1, Value::Null)).is_empty());
-        assert!(run.read(&retry(5, json!(529))).is_empty());
-        assert_eq!(
-            run.read(&retry(3, Value::Null)),
-            [Event::Ended(End::failed("agent_unreachable", ""))]
-        );
-    }
-}
+mod tests;

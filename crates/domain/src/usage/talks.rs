@@ -38,6 +38,12 @@ pub enum Program {
 }
 
 impl Program {
+    /// Whether a task of this program can have been held with it. Older records
+    /// do not say with what.
+    fn is_of_tasks(self) -> bool {
+        matches!(self, Program::Script | Program::Unknown)
+    }
+
     /// By the `entrypoint` of Claude Code.
     pub fn of_claude(entrypoint: &str) -> Self {
         // MATCHED: names that Claude Code writes. Never translate these.
@@ -265,7 +271,7 @@ impl Answers {
 
     /// Adds what is wanted to a report. `owner` names the project.
     pub fn tell(&self, wanted: &Wanted, owner: impl Fn(&Held) -> String, report: &mut TalkReport) {
-        let ours = self.ours(wanted.tasks);
+        let ours = self.ours(wanted.agent, wanted.tasks);
         let owners: Vec<String> = self.held.iter().map(owner).collect();
         for Known {
             answer,
@@ -298,12 +304,18 @@ impl Answers {
 
     /// Where the ledger has what was used: in conversations of tasks, and of
     /// helpers that they have sent out. Somebody can go on with such a
-    /// conversation in a terminal. The next turn of the task reports the sum of
-    /// the whole conversation, that part included (ADR-0065). So all of it is
-    /// left to the ledger, and is missing until then.
-    fn ours(&self, tasks: &BTreeSet<String>) -> Vec<bool> {
+    /// conversation in a terminal (ADR-0076).
+    ///
+    /// With Codex, the next turn of the task reports the sum of the whole
+    /// conversation, that part included. So all of it is left to the ledger, and
+    /// is missing until then. Turns of Claude Code are counted without that
+    /// part, so it belongs to the conversations outside.
+    fn ours(&self, agent: Agent, tasks: &BTreeSet<String>) -> Vec<bool> {
         let helps = self.helps();
-        let is_ours = |held| above(held, &helps).any(|talk| tasks.contains(talk));
+        let is_ours = |held: &Held| {
+            let can_be = agent == Agent::Codex || held.program.is_of_tasks();
+            can_be && above(held, &helps).any(|talk| tasks.contains(talk))
+        };
         self.held.iter().map(is_ours).collect()
     }
 
