@@ -5,7 +5,7 @@ import type { Page } from '@playwright/test';
 import { agentsOf } from './atWork';
 import { check, colourOf, settled } from './checks';
 import { widths } from './phones';
-import { call, expect, open, test, type Repo, type World } from './world';
+import { call, expect, open, openView, test, type Repo, type World } from './world';
 import { desks } from './workshop';
 
 const AGENTS = join(import.meta.dirname, '../../crates/engine/tests/agents');
@@ -205,7 +205,9 @@ test('the desks have the switch as well', async ({ page, world }) => {
   await expect(page.getByText('No agent is connected yet, so nobody asks you.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Connect one in the settings' })).toBeVisible();
   await call(page, 'PUT', '/agents/claude/hold', { on: true });
+  // A project begins with its changes again.
   await page.reload();
+  await openView(page, 'Board');
   await expect(page.getByText('No answer counts as “no”.')).toBeVisible();
   await knob.click();
   await expect(knob).not.toBeChecked();
