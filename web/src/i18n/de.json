@@ -2497,7 +2497,7 @@
   "board_help.without_resting": "Seit drei Tagen tut sich nichts: geplant.",
   "board_help.without_left": "Unter „Noch offen“ oder „Nächste Schritte“ genannt oder von dir verschoben: Ideen.",
   "board_help.talks": "Sehen, was die Gespräche tun",
-  "board_help.talks_ways": "Wechsle oben zu „Gespräche“: wie weit jedes ist, welche Dateien es geändert hat und was im Hintergrund läuft. Als Liste, Kacheln, Beziehungen oder Zeitachse.",
+  "board_help.talks_ways": "Wechsle oben zu „Gespräche“: wie weit jedes ist, welche Dateien es geändert hat und was im Hintergrund läuft. Als Liste, Kacheln, Beziehungen oder Zeitachse. Ganz oben steht, wie viele Tokens das ganze Projekt verbraucht hat.",
   "board_help.talks_desks": "Wechsle zu „Arbeitsplätze“: Wer leitet, sitzt in der Mitte, und wen er geschickt hat, sitzt darum herum. Orange und eine Nummer heißen nur, dass etwas für dich ist. Als Büro in 3D oder flach, wie du magst: In 3D hat jedes Team seinen eigenen Bereich, und du drehst es durch Ziehen. Zieh unten an der Zeit und sieh jeden Moment von heute.",
   "board_help.talks_lamps": "In der Projektliste heißen zwei Lämpchen unter dem Symbol, dass dort ein Agent arbeitet. Ein oranges Fragezeichen wartet auf dich, eine graue Uhr heißt: Das Kontingent ist aufgebraucht. Zeig darauf, und du siehst, wer was macht. Ein Klick führt zu den Arbeitsplätzen.",
   "board_help.talks_clash": "Orange heißt, dass zwei Gespräche im selben Ordner dasselbe ändern. Lass eines warten oder gib ihm einen eigenen Arbeitsordner (Worktree).",

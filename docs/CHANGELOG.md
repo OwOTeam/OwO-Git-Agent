@@ -4,12 +4,20 @@
 
 ### 新增
 
+- **一个项目从头到尾用了多少 token**，在看板 → 对话的最上面：
+  - 终端和桌面版里的对话、从这里派出的任务和“问 AI”加在一起，同一条回答只算一次。
+  - 总数分成新读取、写入缓存、输出和从缓存重读。从缓存重读的往往最多，也最便宜。
+  - 能按月、模型、智能体看，也能点开用得最多的十个对话。
+  - 查得到的写“至少”。更早、已经没有记录的部分，按你有提交的天数另外估算，太少就写“未知”。
+  - 数过的会留下，Claude Code 以后删掉记录也不变小。只留数字，没有对话内容；关掉读取许可时照旧删掉。
+  - 走 API 约多少钱单独一行，用订阅不会这样收费。
 - **给本程序加星以后有一个小惊喜。** 星星从按钮上跳起来，被标志里的猫头鹰接住，它会告诉你是第几颗（查不到就不写）。随时能接着点别的，按 Esc 跳过；关掉动效时直接显示最后的画面。只放一次。
 - 之后立体办公室的墙上挂着你的星星，门上坐着戴星星帽的猫头鹰。不想看到它们，在“设置 → 关于”里收起来。
 - 没登录 GitHub、在网页上加了星的，回来点“已经加过了”也一样。
 
 ### English summary
 
+- See how many tokens a project has used since it began, on top of Board → Conversations: conversations in a terminal or the desktop app, tasks started here and “Ask AI” together, and every answer once. The total stands with its four kinds, because most of it is usually read from the cache again, which is cheap. Look at it by month, model or agent, or open the ten conversations that used most. What was found is “at least”; the time before the first record is an estimate of its own, or unknown. What was counted stays, also after Claude Code has deleted a record. What it would have cost through the API stands apart, because a subscription is not charged like that.
 - After your first star for this program there is a small surprise: the owl of the logo catches it and tells you which star it is, if GitHub knows. It is never in your way, and Escape skips it.
 - From then on your star hangs in the 3D office, and an owl with a star on its cap sits above the door. Settings → About puts them away.
 
