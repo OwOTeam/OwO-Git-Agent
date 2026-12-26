@@ -132,16 +132,26 @@ fn switched_off() -> u64 {
     line.map_or(0, bits)
 }
 
-#[cfg(all(unix, not(target_os = "linux")))]
-fn switched_off() -> u64 {
-    let own = std::process::id().to_string();
-    let mut command = std::process::Command::new("ps");
-    command.args(["-o", "sigignore=", "-p", &own]);
+/// `ps` of macOS cannot tell. But whoever is started by this program ignores the
+/// same signals, so shells send them to themselves, and say which one they
+/// have survived.
+#[cfg(any(all(unix, not(target_os = "linux")), all(test, target_os = "linux")))]
+fn survived() -> u64 {
+    let all = "for one in 1 2 15; do sh -c \"kill -$one \\$\\$\" && echo $one; done";
+    let mut command = std::process::Command::new("sh");
+    command.args(["-c", all]).stdin(std::process::Stdio::null());
     let output = command.output().map(|output| output.stdout);
-    bits(&String::from_utf8_lossy(&output.unwrap_or_default()))
+    let said = String::from_utf8_lossy(&output.unwrap_or_default()).into_owned();
+    let numbers = said.lines().filter_map(|line| line.parse::<u32>().ok());
+    numbers.fold(0, |all, number| all | 1 << (number - 1))
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "linux")))]
+fn switched_off() -> u64 {
+    survived()
+}
+
+#[cfg(target_os = "linux")]
 fn bits(text: &str) -> u64 {
     u64::from_str_radix(text.trim().trim_start_matches("0x"), 16).unwrap_or(0)
 }
@@ -173,5 +183,17 @@ impl Signals {
         };
         let by_all = true;
         Heard { signal, by_all }
+    }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use super::*;
+
+    /// Linux can tell, so it can be compared here.
+    #[test]
+    fn shells_find_out_which_signals_are_off() {
+        let these = 1 | 1 << 1 | 1 << 14;
+        assert_eq!(survived(), switched_off() & these);
     }
 }
