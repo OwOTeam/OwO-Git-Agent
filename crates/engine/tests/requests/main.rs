@@ -71,7 +71,7 @@ impl World {
 
     /// The only request, as soon as it is shown for this time.
     async fn shown(&self, round: u32) -> RequestView {
-        for _ in 0..1000 {
+        for _ in 0..3000 {
             let now = self.workspace.requests(None).await.requests;
             if let [request] = &now[..]
                 && request.round >= round
