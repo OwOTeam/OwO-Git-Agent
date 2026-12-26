@@ -2,17 +2,19 @@
 //! Only the words of the command are read.
 
 mod front;
+mod inline;
 mod lists;
 mod moves;
 mod options;
 mod shell;
+mod written;
 
 use serde::{Deserialize, Serialize};
 
-use crate::hidden::revealed;
 use crate::trial;
 
 pub use front::{brings_nothing, places};
+pub use inline::{Change, Found, InLine, Shell, git_in, reads_input, spelled_out};
 use lists::{ALONE, BRANCH_LISTS, CHANGES, LOOKING, LOOKS, TAG_LISTS, WITH_VALUE};
 pub use moves::{moves, pushes_all, pushes_to, replaces};
 use options::{
@@ -20,10 +22,7 @@ use options::{
     takes_back,
 };
 pub use shell::only_git;
-
-/// Whoever decides has to see all of it. This only keeps a file of a million
-/// letters from getting into the window.
-const SHOWN_LETTERS: usize = 100_000;
+pub use written::{shown, written};
 
 /// Kinds of changes. The user decides for each whether it is rehearsed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -117,24 +116,6 @@ pub fn parts(args: &[String]) -> Option<Parts<'_>> {
         };
     }
     None
-}
-
-/// The command the way people type it, for showing it.
-pub fn written(args: &[String]) -> String {
-    let words = args.iter().map(|word| {
-        let plain = |c: char| c.is_alphanumeric() || "-_./:=@~^+,%".contains(c);
-        if !word.is_empty() && word.chars().all(plain) {
-            word.clone()
-        } else {
-            format!("'{}'", word.replace('\'', r"'\''"))
-        }
-    });
-    let line = format!("git {}", words.collect::<Vec<_>>().join(" "));
-    let mut shown: String = line.chars().take(SHOWN_LETTERS).collect();
-    if shown.len() < line.len() {
-        shown.push_str(" … [cut off]");
-    }
-    revealed(&shown)
 }
 
 pub fn effect(args: &[String]) -> Effect {

@@ -9,7 +9,9 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 use std::time::Duration;
 
-use owo_git_domain::git_command::{Effect, Operation, effect, parts, places};
+use owo_git_domain::git_command::{
+    Effect, Operation, effect, parts, places, reads_input, spelled_out,
+};
 use owo_git_engine::Result;
 use owo_git_engine::git::{CHECKED, is_apart};
 use serde_json::{Value, json};
@@ -244,30 +246,7 @@ fn without_short_names(git: &Path, words: Vec<String>) -> Vec<String> {
     let name = format!("alias.{}", found.name);
     let output = Command::new(git).args(["config", "--get", &name]).output();
     let meaning = output.map(|output| String::from_utf8_lossy(&output.stdout).into_owned());
-    let meaning = meaning.unwrap_or_default();
-    let meaning = meaning.trim();
-    if meaning.is_empty() {
-        return words;
-    }
-    let mut all = found.options.to_vec();
-    if meaning.starts_with('!') {
-        all.push(meaning.to_owned());
-    } else {
-        all.extend(meaning.split_whitespace().map(str::to_owned));
-    }
-    all.extend_from_slice(found.rest);
-    all
-}
-
-/// Whether the command reads a message or a list from its input.
-fn reads_input(words: &[String]) -> bool {
-    let named = parts(words).map(|found| found.name);
-    words.iter().any(|word| {
-        matches!(
-            word.as_str(),
-            "-" | "-F-" | "--stdin" | "--file=-" | "--pathspec-from-file=-"
-        )
-    }) || named == Some("am")
+    spelled_out(&words, &meaning.unwrap_or_default())
 }
 
 /// The next `git` in the path that is not this program.
@@ -325,10 +304,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn knows_when_a_command_reads_its_input() {
-        let words = |line: &str| line.split(' ').map(str::to_owned).collect::<Vec<_>>();
-        assert!(reads_input(&words("commit -F -")) && reads_input(&words("update-ref --stdin")));
-        assert!(!reads_input(&words("commit -m x")));
+    fn knows_which_editor_starts_something() {
         assert!(starts_something("sed -i s/pick/drop/".into()) && !starts_something("true".into()));
     }
 
