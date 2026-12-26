@@ -136,7 +136,7 @@ export function Tools() {
     case 'talk':
       return (
         <Window title={tool.source.title || t('board.untitled')} wide onClose={close}>
-          <Talk project={project} source={tool.source} toWords={tool.toWords} />
+          <Talk project={project} source={tool.source} toWords={tool.toWords} ofHelper={tool.ofHelper} />
         </Window>
       );
   }

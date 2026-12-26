@@ -40,7 +40,7 @@ export type Tool =
   /** What looks like a secret, before a commit or a push. `answer` gets what the user accepts. */
   | { kind: 'secrets'; project: Project; before: Before; first: Screening; answer: (accepted: string[] | null) => void }
   /** With `toWords`, it opens at the words the source quotes, and not at the end. */
-  | { kind: 'talk'; project: Project; source: CardSource; toWords?: boolean }
+  | { kind: 'talk'; project: Project; source: CardSource; toWords?: boolean; ofHelper?: boolean }
   /** Which model answers questions about it. */
   | { kind: 'model'; project: Project }
   /** Whether its agents should get the skill that comes with the program. */

@@ -34,7 +34,7 @@ export function useOutcome() {
       case 'question':
         return about(t('talks.how_question'), said, true);
       case 'halted':
-        return about(t('desks.state_halted'), said, true);
+        return about(t('desks.state_halted'), said || null, Boolean(said));
       case 'failed':
         return about(t('desks.state_failed'), said, true);
       case 'done':

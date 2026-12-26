@@ -4,6 +4,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use owo_git_domain::board::Agent;
 use owo_git_domain::queue::{Run, Ticket};
 use owo_git_domain::task;
 use owo_git_domain::time::seconds;
@@ -261,7 +262,17 @@ pub(super) fn watch_others(seated: &mut [Seated]) {
 /// Those who did something since then or are still at it, and whoever they work
 /// for. Helpers of helpers are only counted.
 pub(super) fn chosen(seated: Vec<Seated>, since: i64) -> Vec<Seated> {
-    let is_nested = |one: &Seated| one.is_helper() && one.chief.is_some_and(|id| id.contains(':'));
+    let helpers: BTreeSet<(Agent, &str)> = seated
+        .iter()
+        .filter(|one| one.is_helper())
+        .map(|one| (one.played.actor.agent, one.id()))
+        .collect();
+    let is_nested = |one: &Seated| {
+        one.is_helper()
+            && one
+                .chief
+                .is_some_and(|id| helpers.contains(&(one.played.actor.agent, id)))
+    };
     let is_new = |one: &Seated| {
         let active = seconds(&one.played.actor.active_at);
         active.is_some_and(|at| at >= since) || one.is_going()

@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import type { Card, WorkActor } from '../src/api/types';
 import { seenOf, wayTo } from '../src/lib/intoView';
-import { branchesOf, byAgent, cardsOf, childrenOf, featuresOf, helpersOf, runningBehind, toSeeFirst, treeOf, type Branch, type Tree } from '../src/lib/actors';
+import { branchesOf, byAgent, cardsOf, childrenOf, featuresOf, helpersOf, isHelper, runningBehind, toSeeFirst, treeOf, type Branch, type Tree } from '../src/lib/actors';
 
 const totals = { files: [], commits: [], steps: null, spent: null, cost: null, unpriced: 0 };
 const actor = (id: string, part: Partial<WorkActor> = {}): WorkActor => ({
@@ -127,4 +127,19 @@ test('the middle is that of the part in the window', () => {
   expect(seenOf({ ...area, top: -200, bottom: 400 }, 800, 160)).toEqual({ ...area, top: 0, bottom: 400 });
   // Only its edge can be seen, or nothing: then it counts as a whole.
   for (const height of [600, 300]) expect(seenOf(area, height, 160)).toEqual(area);
+});
+
+test('a Codex thread is a helper only when its parent is the one that sent it as a helper', () => {
+  const codex = (id: string, parent: WorkActor['parent'] = null) => actor(id, { agent: 'codex', parent });
+  const lead = codex('lead');
+  const child = codex('child', { actor: 'lead', how: 'helper' });
+  const nested = codex('nested', { actor: 'child', how: 'helper' });
+  const copy = codex('copy', { actor: 'lead', how: 'copy' });
+  const instructions = codex('other', { actor: 'lead', how: 'instructions' });
+  const punctuated = codex('stand:alone');
+  const actors = [lead, child, nested, copy, instructions, punctuated];
+  expect(byAgent(actors)[0]?.talks).toEqual([lead, copy, instructions, punctuated]);
+  expect(helpersOf(actors, lead)).toEqual([child, nested]);
+  expect(branchesOf(actors, lead)[0]).toEqual({ actor: child, helpers: [{ actor: nested, helpers: [] }] });
+  expect(isHelper(punctuated)).toBe(false);
 });

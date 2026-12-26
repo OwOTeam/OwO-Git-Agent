@@ -23,7 +23,7 @@ const LOST: i64 = 600_000;
 /// Milliseconds. What is older is only in the records.
 const KEPT: i64 = 24 * 3_600_000;
 /// Seconds. The records round down, and two clocks are read one after the other.
-pub(crate) const SLACK: i64 = 2;
+const SLACK: i64 = 2;
 const MOST_ACTORS: usize = 500;
 const MOST_STEPS: usize = 64;
 
@@ -101,6 +101,9 @@ pub struct Seen {
     pub since: i64,
     /// The last sign of any kind.
     pub heard: i64,
+    /// For ordering against the record, even within the same second.
+    #[serde(skip)]
+    pub heard_ms: i64,
 }
 
 impl Live {
@@ -249,6 +252,7 @@ impl Live {
                     now: state,
                     since: since / 1000,
                     heard: actor.heard / 1000,
+                    heard_ms: actor.heard,
                 }
             })
             .collect();

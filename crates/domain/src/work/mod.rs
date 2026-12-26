@@ -53,6 +53,13 @@ pub struct Actor {
     pub active_at: String,
 }
 
+impl Actor {
+    pub fn helper_parent(&self) -> Option<&str> {
+        let parent = self.parent.as_ref()?;
+        (parent.how == links::How::Helper).then_some(parent.actor.as_str())
+    }
+}
+
 /// One thing an actor did. Times are RFC 3339 in UTC, so they can be compared
 /// as text.
 ///

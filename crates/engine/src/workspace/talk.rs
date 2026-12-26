@@ -127,8 +127,8 @@ impl Workspace {
         Ok(talks)
     }
 
-    /// Messages up to `before`, or the latest ones. A helper is named after its
-    /// conversation, as in `work`.
+    /// Messages up to `before`, or the latest ones. Claude Code nests helper
+    /// files under the conversation, while Codex uses ordinary thread files.
     pub async fn read_talk(
         &self,
         id: &str,
@@ -138,12 +138,12 @@ impl Workspace {
         limit: usize,
     ) -> Result<TalkPage> {
         let library = &self.boards.library;
-        let (own, helper) = match talk.split_once(':') {
-            Some((own, _)) => (own, true),
-            None => (talk, false),
-        };
+        let enclosing = (agent == Agent::Claude)
+            .then(|| talk.split_once(':'))
+            .flatten();
+        let own = enclosing.map_or(talk, |(file, _)| file);
         let mut known = self.find_talk(id, agent, own).await?;
-        let mut messages = if helper {
+        let mut messages = if enclosing.is_some() {
             let (title, said) = library.helper(agent, talk).await?;
             known.title = title;
             if let Some(last) = said.last() {

@@ -66,6 +66,22 @@ pub fn seconds(text: &str) -> Option<i64> {
     (date(days) == (year, month, day)).then_some(at)
 }
 
+/// Milliseconds since 1970, for comparing a record with a hook.
+pub fn milliseconds(text: &str) -> Option<i64> {
+    let at = seconds(text)?;
+    let mut fraction = 0;
+    if let Some(digits) = text.get(19..)?.strip_prefix('.') {
+        for (digit, place) in digits
+            .bytes()
+            .take_while(u8::is_ascii_digit)
+            .zip([100, 10, 1])
+        {
+            fraction += i64::from(digit - b'0') * place;
+        }
+    }
+    Some(at * 1000 + fraction)
+}
+
 /// Year, month and day of a day counted from 1970-01-01, by the usual
 /// calculation with years that start in March and eras of 400 years.
 fn date(days: i64) -> (i64, i64, i64) {

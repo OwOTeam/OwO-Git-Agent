@@ -8,14 +8,12 @@ import { useKit } from '../../parts/kit';
 import { Answer } from '../chats/Answer';
 
 /** A conversation as it was. There is nothing to type into. */
-export function Talk({ project, source, toWords }: { project: Project; source: CardSource; toWords?: boolean }) {
+export function Talk({ project, source, toWords, ofHelper }: { project: Project; source: CardSource; toWords?: boolean; ofHelper?: boolean }) {
   const { t, dateTime } = useI18n();
   const { Button, Loading, Problem, names } = useKit();
   const talk = useTalk(project, source, toWords);
   const { open } = useOpenTalk(project);
   const { latest, messages, before, spot } = talk;
-  // It was asked by its conversation, and not by the user.
-  const ofHelper = source.talk.includes(':');
   const show = useCallback((place: HTMLElement | null) => {
     place?.scrollIntoView({ block: 'start' });
   }, []);

@@ -100,6 +100,7 @@ impl Scene {
             acts: acts.into_iter().map(Arc::new).collect(),
             step: None,
             end: None,
+            helper_root: None,
             endings,
             full: Default::default(),
             unsaid: false,

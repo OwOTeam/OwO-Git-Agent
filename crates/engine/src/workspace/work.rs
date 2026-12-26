@@ -172,8 +172,12 @@ impl Workspace {
         limit: usize,
     ) -> Result<WorkPage> {
         let id = &self.project_id(id);
-        // Helpers are named after their conversation.
-        let wanted = actor.split(':').next().unwrap_or(actor);
+        // Claude Code stores helper files next to the file that contains them.
+        let wanted = if agent == Agent::Claude {
+            actor.split_once(':').map_or(actor, |(file, _)| file)
+        } else {
+            actor
+        };
         let recent = Lately::Week.since();
         let mut found = self.talks_at_work(id, Look::Whole).await?;
         // The others say who started it, and who is meant by a message.
@@ -191,6 +195,7 @@ impl Workspace {
         let mut played = played.into_iter().nth(place).ok_or_else(unknown)?;
         let mut talks = found.talks.iter();
         let own = talks.find(|talk| talk.agent == agent && talk.id == played.actor.id);
+        let own = own.filter(|_| played.actor.helper_parent().is_none());
         let files = changed(&played, &PathBuf::from(self.project(id)?.path));
         let mut jobs = jobs(&played.acts);
         let took = took(&jobs);

@@ -83,7 +83,7 @@ pub struct Log {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Record {
     pub agent: Agent,
-    /// Of a helper: the conversation, `:`, and its own id.
+    /// Claude Code's helper files use the conversation, `:`, and their own id.
     pub id: String,
     pub title: String,
     pub folder: String,
@@ -113,11 +113,10 @@ impl Record {
     /// The part in front of the names of its helpers. The file of a helper stays
     /// where it is, also when its conversation goes on in a new record.
     pub(super) fn talk(&self) -> &str {
-        match (self.id.split_once(':'), &self.helps) {
-            (Some((talk, _)), _) => talk,
-            (None, Some(talk)) => talk,
-            (None, None) => &self.id,
-        }
+        let Some(talk) = &self.helps else {
+            return &self.id;
+        };
+        self.id.split_once(':').map_or(talk, |(file, _)| file)
     }
 }
 
@@ -136,21 +135,34 @@ pub(super) fn apart(records: &[Record]) -> Vec<Record> {
 /// The helpers whose ids stand in the answers to the calls that sent them, and
 /// who called.
 pub(super) fn named_helpers(records: &[Record]) -> BTreeMap<String, &String> {
+    let helpers: BTreeMap<&str, &String> = records
+        .iter()
+        .filter(|record| record.helps.is_some())
+        .flat_map(|record| {
+            record
+                .before
+                .iter()
+                .chain([&record.id])
+                .map(move |id| (id.as_str(), &record.id))
+        })
+        .collect();
     let mut found = BTreeMap::new();
-    for record in records {
+    for record in records
+        .iter()
+        .filter(|record| record.agent == Agent::Claude)
+    {
         let talk = record.talk();
         for act in &record.log.acts {
-            if let What::Started {
+            let What::Started {
                 whom: Some(name), ..
             } = &act.what
-            {
-                let is_whole = name.contains(':');
-                let id = if is_whole {
-                    name.clone()
-                } else {
-                    format!("{talk}:{name}")
-                };
-                found.insert(id, &record.id);
+            else {
+                continue;
+            };
+            let local = format!("{talk}:{name}");
+            let helper = helpers.get(&name[..]).or_else(|| helpers.get(&local[..]));
+            if let Some(helper) = helper {
+                found.insert((*helper).clone(), &record.id);
             }
         }
     }

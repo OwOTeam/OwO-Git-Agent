@@ -195,7 +195,13 @@ impl Reader {
         let is_new = meta["history_mode"].as_str() == Some("paginated");
         self.cells.hears = is_new && records_commands(version);
         let spawned = &meta["source"]["subagent"]["thread_spawn"]["parent_thread_id"];
-        let helps = text(&meta["parent_thread_id"]).or(text(spawned));
+        let helps = |value: &Value| {
+            value
+                .as_str()
+                .filter(|id| !id.is_empty() && *id != self.actor)
+                .map(str::to_owned)
+        };
+        let helps = helps(&meta["parent_thread_id"]).or_else(|| helps(spawned));
         let parent = |how| move |actor| Parent { actor, how };
         let copied = text(&meta["forked_from_id"]).map(parent(How::Copy));
         let parent = helps.map(parent(How::Helper)).or(copied);

@@ -91,7 +91,7 @@ pub fn whole(records: Vec<Record>, files: &Files) -> Vec<Record> {
     }
     let (helpers, others) = others
         .into_iter()
-        .partition(|record| is_claude(record) && record.id.contains(':'));
+        .partition(|record| is_claude(record) && record.helps.is_some());
     let helpers = once(helpers, &talks, &order);
     for talk in talks.iter_mut().filter(|talk| !talk.before.is_empty()) {
         name_helpers(talk, &helpers);
