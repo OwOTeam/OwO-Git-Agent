@@ -6,12 +6,15 @@
 :is(.button--quiet:not(.button--icon), .btn.quiet:not(.icon-btn)):last-child { margin-inline-end: calc(-1 * var(--p-gap)); }
 /* Several of them that can need a second line move together, so that this begins at the edge, too. */
 .quiet-buttons { margin-inline-start: calc(-1 * var(--p-gap)); }
-.quiet-buttons :is(.button--quiet:not(.button--icon), .btn.quiet:not(.icon-btn)) { margin-inline: 0; }
+:is(.quiet-buttons, .quiet-buttons > span) > :is(.button--quiet:not(.button--icon), .btn.quiet:not(.icon-btn)) { margin-inline: 0; }
 
 /* A switch that has a line of its own in a column, a card, a form or a window fills this line, as the fields there do.
    On a page as wide as the window it is as wide as its words. */
 :is(.split__list, .panel, .dialog__body, form) .seg { justify-self: stretch; }
 .split__list > .seg { align-self: stretch; }
+/* Beside a button in a column, both share the line, and each fills its own when there is no room for two. */
+:is(.split__list, .left) .hub-line :is(.seg, .inline, .row, .button, .btn) { flex: 1 1 auto; }
+.hub-line > :empty { display: none; }
 @media (max-width: 760px) { .seg:not(.glass) { justify-self: stretch; } }
 
 /* In a narrow window the buttons at the top of the page and at the foot of a dialog fill their lines instead of leaving one of them alone. */

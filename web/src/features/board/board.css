@@ -89,8 +89,8 @@ li[data-drop='after']::before { top: auto; bottom: calc(var(--p-gap) / -2 - 1.5p
 .card-kept > svg, .card-who > svg { display: inline-block; margin-inline-end: 4px; vertical-align: -2px; }
 .card-who { overflow-wrap: anywhere; }
 .card-workers { display: grid; gap: var(--p-gap); margin: 0; padding: 0; list-style: none; }
-.card-workers > li { display: flex; flex-wrap: wrap; gap: 6px var(--p-gap); align-items: center; justify-content: space-between; }
-.card-workers__text { display: grid; flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
+.card-workers > li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.card-workers__text { display: grid; overflow-wrap: anywhere; }
 /* The cards of one agent, model or conversation */
 .card-group { display: grid; gap: 6px; min-width: 0; width: 100%; }
 .card-group + .card-group { margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--p-line); }

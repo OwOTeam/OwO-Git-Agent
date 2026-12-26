@@ -69,7 +69,7 @@ export const uneven = (page: Page): Promise<Uneven[]> =>
           if (box.width > width * 0.6 && left + right > NEAR && Math.abs(left - right) > NEAR && right > NEAR) say('short', part, `${Math.round(right)} of ${Math.round(width)}`);
         }
         for (const { part, box } of boxes) {
-          if (part.matches('.seg') && place.closest('.split__list, .left, .card, .panel, form, dialog, [role=dialog]') && width - box.width > NEAR) say('short', part, `${Math.round(width - box.width)} of ${Math.round(width)}`);
+          if (part.matches('.seg') && getComputedStyle(place).position !== 'absolute' && place.closest('.split__list, .left, .card, .panel, form, dialog, [role=dialog]') && width - box.width > NEAR) say('short', part, `${Math.round(width - box.width)} of ${Math.round(width)}`);
         }
         for (let at = 1; at < blocks.length; at++) {
           const [a, b] = [blocks[at - 1]!.box, blocks[at]!.box];

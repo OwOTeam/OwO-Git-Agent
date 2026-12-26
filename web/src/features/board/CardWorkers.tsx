@@ -54,34 +54,36 @@ export function CardWorkers({ project, card, state, leave }: CardWorkersProps) {
         <ul className="card-workers">
           {given.map((worker) => (
             <li key={worker.talk ?? worker.task}>
-              <span className="card-workers__text">
-                <strong>{workerName(worker, t)}</strong>
-                <span className={names.muted}>
-                  {t(worker.task ? 'board.who_by_task' : 'board.who_by_user')} · {dateTime(worker.at)}
+              <div className="card-title">
+                <span className="card-workers__text">
+                  <strong>{workerName(worker, t)}</strong>
+                  <span className={names.muted}>
+                    {t(worker.task ? 'board.who_by_task' : 'board.who_by_user')} · {dateTime(worker.at)}
+                  </span>
                 </span>
-              </span>
-              <span className={names.row}>
-                {worker.task ? (
+                <Button kind="quiet" icon={X} disabled={state.busy === 'claim'} onClick={() => void claims.takeBack(card, worker)}>
+                  {t('board.unclaim')}
+                </Button>
+              </div>
+              {worker.task ? (
+                <div className={names.row}>
                   <Button
                     icon={Bot}
                     onClick={() => void leave().then((isSaved) => isSaved && claims.showTask(worker.task!))}
                   >
                     {t('board.who_task')}
                   </Button>
-                ) : (
-                  worker.talk && (
-                    <>
-                      <SeeWork state={state} agent={worker.agent} talk={worker.talk} leave={leave} />
-                      <Button icon={MessageSquare} onClick={() => void talk.open(sourceOf(worker))}>
-                        {t('talk.go_on')}
-                      </Button>
-                    </>
-                  )
-                )}
-                <Button kind="quiet" icon={X} disabled={state.busy === 'claim'} onClick={() => void claims.takeBack(card, worker)}>
-                  {t('board.unclaim')}
-                </Button>
-              </span>
+                </div>
+              ) : (
+                worker.talk && (
+                  <div className={names.row}>
+                    <SeeWork state={state} agent={worker.agent} talk={worker.talk} leave={leave} />
+                    <Button icon={MessageSquare} onClick={() => void talk.open(sourceOf(worker))}>
+                      {t('talk.go_on')}
+                    </Button>
+                  </div>
+                )
+              )}
             </li>
           ))}
         </ul>

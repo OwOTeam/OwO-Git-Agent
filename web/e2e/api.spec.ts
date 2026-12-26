@@ -209,6 +209,9 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   await api.call('get', '/github');
   await api.call('post', '/github/login');
   await api.call('delete', '/github/login');
+  // What the stand-in for gh keeps while somebody is signed in
+  writeFileSync(join(world.folder, 'signed-in'), '');
+  await api.call('delete', '/github');
   await api.call('put', '/github/token', {}, { token: 'never-log-this-token' });
   const keys = await api.call('post', '/github/keys', {}, { fingerprint });
   expect(keys.data).toEqual([{ key_id: outside.keyId, verified_emails: ['ann@example.com'] }]);
