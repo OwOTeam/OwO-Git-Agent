@@ -1,6 +1,7 @@
 // What agents do in a project. See `docs/api/openapi.json`.
 
 import type { Agent } from './boardTypes';
+import type { DeskDoing, DeskState } from './desks';
 
 /** Tokens. Writing to the cache for an hour costs more than for five minutes. */
 export interface Spent {
@@ -81,7 +82,7 @@ export interface WorkActor {
   began_at: string;
   active_at: string;
   going: boolean;
-  /** The step or the command that runs. */
+  /** The step or the command that runs. `null` at rest. */
   doing: string | null;
   /** How a helper came out, as far as its conversation says so. */
   end: WorkEnd | null;
@@ -92,6 +93,16 @@ export interface WorkActor {
   archived: boolean;
   /** What its hook says. `null` if it is not followed right now. */
   hook: 'asks' | 'goes' | null;
+  /** `null` as long as it is at work. */
+  outcome: WorkOutcome | null;
+}
+
+/** How the last turn came out, always the same as at its desk. It is about the last thing that was asked for. */
+export interface WorkOutcome {
+  state: Exclude<DeskState, 'working' | 'in_line'>;
+  doing: DeskDoing;
+  /** The user has something to do about it, and still can. */
+  waits: boolean;
 }
 
 /** What two conversations have in common although no record says so. */

@@ -1,22 +1,53 @@
-import { Loader2 } from 'lucide-react';
 import type { WorkActor } from '../../api/types';
-import { useI18n } from '../../i18n';
+import { useOutcome, type Came } from '../../logic/outcome';
 import { useKit } from '../../parts/kit';
-import { RESULTS } from '../../parts/results';
+import { outcomeLook } from '../../parts/results';
+import { Tip } from './Tip';
+import './talks.css';
 
-/** Whether somebody is at work. Nothing is said about one that has been quiet for long. */
-export function Presence({ actor }: { actor: WorkActor }) {
-  const { t } = useI18n();
+const Label = ({ came: { how, label, waits } }: { came: Came }) => {
   const { Tag } = useKit();
-  const { going, presence } = actor;
-  if (actor.hook === 'asks') return <Tag {...RESULTS.approval}>{t('talks.asked_you')}</Tag>;
-  if (presence === 'asks') return <Tag {...RESULTS.approval}>{t('desks.does_wants_permission')}</Tag>;
-  if (actor.hook === 'goes' || (presence === 'busy' && going)) {
+  return <Tag {...outcomeLook(how, waits)}>{label}</Tag>;
+};
+
+interface Props {
+  actor: WorkActor;
+  /** What the button of its row is described by (`describedBy`). Without one, `Reason` has to explain it. */
+  id?: string;
+  /** The row has a line for the reason, so it is not read aloud twice. */
+  roomy?: boolean;
+}
+
+/** Whether somebody is at work, or how the last turn came out. Its desk says the same. */
+export function Presence({ actor, id, roomy }: Props) {
+  const came = useOutcome()(actor);
+  const label = <Label came={came} />;
+  if (!id) return label;
+  if (!came.why) {
     return (
-      <Tag tone="active" icon={Loader2}>
-        {t('talks.is_busy')}
-      </Tag>
+      <span id={id} className="tip-label">
+        {label}
+      </span>
     );
   }
-  return presence === 'idle' || presence === 'recent' ? <Tag>{t(`talks.is_${presence}`)}</Tag> : null;
+  return (
+    <Tip id={id} text={came.why}>
+      {label}
+      {!(roomy && came.hasNews) && <span className="tip__aloud"> {came.why}</span>}
+    </Tip>
+  );
+}
+
+/** For the button of a row with `Presence` and perhaps `Reason`, which have the same id. */
+export const describedBy = (id: string) => `${id} ${id}why`;
+
+/** The question or what went wrong, where there is room for it. `full` also says what any other label means. */
+export function Reason({ actor, id, full }: { actor: WorkActor; id?: string; full?: boolean }) {
+  const { why, hasNews } = useOutcome()(actor);
+  if (!why || !(full || hasNews)) return null;
+  return (
+    <span className="actor__why" id={id && `${id}why`} data-full={full || undefined}>
+      {why}
+    </span>
+  );
 }

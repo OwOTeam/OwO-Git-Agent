@@ -1,4 +1,5 @@
 import { MessagesSquare } from 'lucide-react';
+import { useId } from 'react';
 import type { Project, WorkActor } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { AGENT_NAMES } from '../../logic/agents';
@@ -23,7 +24,7 @@ import { Conversation } from './Conversation';
 import { Features } from './Features';
 import { BesideLine, Week } from './Background';
 import { MoreOf } from './MoreOf';
-import { Presence } from './Presence';
+import { describedBy, Presence, Reason } from './Presence';
 import { TalkArchive } from './TalkArchive';
 import { TalkTiles } from './TalkTiles';
 import { TrashButton } from './Trash';
@@ -119,15 +120,19 @@ function Line({ actor, talks, menu, onOpen }: { actor: WorkActor; talks: State; 
   const { t } = useI18n();
   const { names } = useKit();
   const line = useActorLine();
+  const id = useId();
   return (
     <li className="actor" onContextMenu={menu.has(actor) ? (event) => menu.show(event, actor) : undefined}>
       <span className="actor__top">
-        <button type="button" className="actor__name" onClick={onOpen}>
+        <button type="button" className="actor__name" aria-describedby={describedBy(id)} onClick={onOpen}>
           {talkName(actor, t)}
         </button>
-        <Presence actor={actor} />
-        <MoreOf actor={actor} menu={menu} />
+        <span className="actor__state">
+          <Presence actor={actor} id={id} roomy />
+          <MoreOf actor={actor} menu={menu} />
+        </span>
       </span>
+      <Reason actor={actor} id={id} />
       {actor.doing && <span className="actor__doing">{t('talks.now', { what: actor.doing })}</span>}
       <ClashLines actor={actor} talks={talks} />
       <Features names={talks.features(actor)} />

@@ -1,5 +1,5 @@
 import { Bot, CircleHelp, Download, FlaskConical, Hammer, Hourglass, Layers, MessageSquare, Server, SquareTerminal, type LucideIcon } from 'lucide-react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { JobCategory, JobTime, WorkActor, WorkEnd, WorkJob, WorkPage } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { isHelper, type ActorId, type Branch } from '../../lib/actors';
@@ -189,12 +189,16 @@ function Job({ job }: { job: WorkJob }) {
 /** Whom a conversation sent out, and below each helper whom that one sent out. */
 export function Branches({ branches, onOpen }: { branches: Branch[]; onOpen: (id: ActorId) => void }) {
   const { t, span } = useI18n();
+  const list = useId();
+  /** The call of a helper knows how it ended. The others say it themselves. */
+  const isTold = (actor: WorkActor) => isHelper(actor) && actor.end !== null;
+  const idOf = (actor: WorkActor) => `${list}${actor.id}`;
   const about = (actor: WorkActor) => {
-    if (!isHelper(actor) || !actor.end) return <Presence actor={actor} />;
+    if (!isTold(actor)) return <Presence actor={actor} id={idOf(actor)} />;
     const seconds = (Date.parse(actor.active_at) - Date.parse(actor.began_at)) / 1000;
     return (
       <>
-        <Outcome end={actor.end} /> {actor.end !== 'running' && seconds >= 1 && span(seconds)}
+        <Outcome end={actor.end!} /> {actor.end !== 'running' && seconds >= 1 && span(seconds)}
       </>
     );
   };
@@ -206,6 +210,7 @@ export function Branches({ branches, onOpen }: { branches: Branch[]; onOpen: (id
           icon={isHelper(actor) ? Bot : MessageSquare}
           onOpen={() => onOpen(actor)}
           note={about(actor)}
+          describedBy={isTold(actor) ? undefined : idOf(actor)}
           below={helpers.length > 0 && <Branches branches={helpers} onOpen={onOpen} />}
         >
           {talkName(actor, t)}

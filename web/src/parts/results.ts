@@ -2,6 +2,7 @@ import {
   Ban,
   Check,
   CircleAlert,
+  CirclePause,
   CircleQuestionMark,
   CircleX,
   Clock,
@@ -19,6 +20,7 @@ import {
 import type { Mood } from '../api/pace';
 import type { RunState, UseOutcome } from '../api/types';
 import type { ItemState, SeatState } from '../lib/desks';
+import type { How } from '../lib/outcome';
 import type { Tone } from './kit';
 
 export interface Look {
@@ -71,6 +73,27 @@ export const DESKS = {
   unclear: { icon: CircleQuestionMark, tone: 'over' },
   absent: { icon: Minus, tone: 'over' },
 } as const satisfies Record<SeatState, Look>;
+
+/** The last turn of a conversation, in a list of many. Orange is for what the user has to do. */
+const OUTCOMES = {
+  working: RESULTS.running,
+  permission: DESKS.your_turn,
+  asked_you: DESKS.your_turn,
+  question: DESKS.your_turn,
+  left: { icon: CirclePause, tone: 'decide' },
+  unfinished: { icon: CirclePause, tone: 'decide' },
+  halted: DESKS.halted,
+  stopped: RESULTS.cancelled,
+  done: DESKS.done,
+  failed: DESKS.failed,
+  unclear: DESKS.unclear,
+} as const satisfies Record<How, Look>;
+
+/** The same words are grey once nothing can be done about them any more, or a list would be full of old things that look urgent. */
+export const outcomeLook = (how: How, waits: boolean): Look => {
+  const look: Look = OUTCOMES[how];
+  return look.tone === 'decide' && !waits ? { ...look, tone: 'over' } : look;
+};
 
 /** What goes on beside a desk. The same pictures, without words. */
 export const DESK_ITEMS = {

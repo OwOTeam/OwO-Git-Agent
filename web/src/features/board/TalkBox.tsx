@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import type { WorkActor } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { keyOf } from '../../lib/bonds';
@@ -15,12 +15,13 @@ export function TalkBox({ actor, map, children }: { actor: WorkActor; map: MapSt
   const { t } = useI18n();
   const { names } = useKit();
   const line = useActorLine();
+  const id = useId();
   return (
     <div className="talk-node" data-box={keyOf(actor)} data-going={actor.going || undefined}>
-      <button type="button" className="actor__name" onClick={() => map.open(actor)}>
+      <button type="button" className="actor__name" aria-describedby={id} onClick={() => map.open(actor)}>
         {talkName(actor, t)}
       </button>
-      <Presence actor={actor} />
+      <Presence actor={actor} id={id} />
       <ClashLines actor={actor} talks={map.talks} />
       <BesideLine actor={actor} />
       <span className={names.muted}>{line(actor)}</span>
