@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import type { Card, WorkActor } from '../src/api/types';
-import { branchesOf, byAgent, cardsOf, childrenOf, featuresOf, helpersOf, runningBehind, treeOf, type Branch, type Tree } from '../src/lib/actors';
+import { seenOf, wayTo } from '../src/lib/intoView';
+import { branchesOf, byAgent, cardsOf, childrenOf, featuresOf, helpersOf, runningBehind, toSeeFirst, treeOf, type Branch, type Tree } from '../src/lib/actors';
 
 const totals = { files: [], commits: [], steps: null, spent: null, cost: null, unpriced: 0 };
 const actor = (id: string, part: Partial<WorkActor> = {}): WorkActor => ({
@@ -84,4 +85,46 @@ test('the features of a conversation are the labels of its cards', () => {
   expect(cardsOf(cards, actor('a'))).toHaveLength(2);
   expect(cardsOf(cards, actor('a', { agent: 'codex' }))).toEqual([]);
   expect(featuresOf(cardsOf(cards, actor('a'))).map((name) => name.toLowerCase())).toEqual(['api', 'docs']);
+});
+
+test('a map opens with whoever is at work, or else with whoever leads', () => {
+  const rests: Partial<WorkActor> = { outcome: { state: 'done', doing: { kind: 'finished' }, waits: false } };
+  const one = (id: string, part: Partial<WorkActor> = {}) => actor(id, { ...rests, ...part });
+  const below = (id: string, parent: string, how: 'helper' | 'instructions' | 'copy') => one(id, { parent: { actor: parent, how } });
+  const works: Partial<WorkActor> = { outcome: null };
+  const first = (actors: WorkActor[]) => toSeeFirst(actors).map(({ id }) => id);
+  const team = [below('b', 'lead', 'instructions'), below('c', 'lead', 'instructions'), one('lead'), one('d'), below('d:1', 'd', 'helper'), one('e')];
+  // The one that started conversations comes before the one with a helper, and the last one leads nobody.
+  expect(first(team)).toEqual(['lead', 'd']);
+  // Work counts more, and of two at work the one that leads.
+  expect(first([...team, one('f', works)])).toEqual(['f', 'lead', 'd']);
+  expect(first([one('f', works), ...team.map((each) => (each.id === 'lead' ? { ...each, ...works } : each))])).toEqual(['lead', 'f', 'd']);
+  // Open, but at rest since a minute ago: that is not work.
+  expect(first([...team, one('g', { going: true })])).toEqual(['lead', 'd']);
+  // Whoever was copied leads nobody, and a helper stands behind its conversation.
+  expect(first([one('a'), below('b', 'a', 'copy')])).toEqual([]);
+  expect(first([one('a', works), { ...below('a:1', 'a', 'helper'), ...works }])).toEqual(['a']);
+  // The same id at another agent is somebody else.
+  expect(first([one('a', { agent: 'codex' }), below('b', 'a', 'instructions')])).toEqual([]);
+});
+
+test('what can be seen already does not move', () => {
+  const area = { left: 100, right: 900, top: 50, bottom: 650 };
+  const box = (left: number, top: number) => ({ left, right: left + 240, top, bottom: top + 80 });
+  expect(wayTo(area, box(100, 50))).toEqual({ left: 0, top: 0 });
+  expect(wayTo(area, box(660, 570))).toEqual({ left: 0, top: 0 });
+  // Far below, and further to the right than there is room.
+  expect(wayTo(area, box(140, 1000))).toEqual({ left: 0, top: 690 });
+  expect(wayTo(area, box(700, 60))).toEqual({ left: 320, top: 0 });
+  // Also if only a part of it can be seen, and to the other side.
+  expect(wayTo(area, box(0, 20))).toEqual({ left: -380, top: -290 });
+});
+
+test('the middle is that of the part in the window', () => {
+  const area = { left: 100, right: 900, top: 500, bottom: 1100 };
+  expect(seenOf(area, 1400, 160)).toEqual(area);
+  expect(seenOf(area, 800, 160)).toEqual({ ...area, bottom: 800 });
+  expect(seenOf({ ...area, top: -200, bottom: 400 }, 800, 160)).toEqual({ ...area, top: 0, bottom: 400 });
+  // Only its edge can be seen, or nothing: then it counts as a whole.
+  for (const height of [600, 300]) expect(seenOf(area, height, 160)).toEqual(area);
 });

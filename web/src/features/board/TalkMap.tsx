@@ -2,6 +2,8 @@ import { Maximize, Minus, Plus } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import type { Project } from '../../api/types';
 import { useI18n } from '../../i18n';
+import { toSeeFirst } from '../../lib/actors';
+import { keyOf } from '../../lib/bonds';
 import type { BoardState } from '../../logic/board';
 import type { Conversations } from '../../logic/conversations';
 import { useSheet } from '../../logic/sheet';
@@ -32,7 +34,7 @@ const MANNERS = { tree: 'tree', shared: 'columns', free: 'free' } as const;
 export default function TalkMap({ project, state, talks }: Props) {
   const { t, percent } = useI18n();
   const { Button, IconButton, Views, names } = useKit();
-  const { area, sheet, scale, smaller, larger, fit, handlers } = useSheet();
+  const { area, sheet, scale, smaller, larger, fit, handlers } = useSheet(() => toSeeFirst(talks.actors).map(keyOf));
   const map = useTalkMap(project, state, talks);
   const { arrangement, lines, bond } = map;
   // The lines are measured, so nothing here may slide. What a click unfolds fades in.

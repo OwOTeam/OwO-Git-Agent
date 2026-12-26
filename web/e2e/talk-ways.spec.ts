@@ -1,6 +1,8 @@
-import { conversations, details, list, LOOKS, rivals, shop } from './atWork';
-import { check, colourOf } from './checks';
-import { call, expect, open, openView, speak, test } from './world';
+import { realpathSync } from 'node:fs';
+import { conversations, details, list, LOOKS, rivals, shop, user, uses } from './atWork';
+import { check, colourOf, settled } from './checks';
+import { says, starts, teller, told } from './workshop';
+import { call, expect, open, openView, speak, test, type Repo, type World } from './world';
 
 test('tiles say a little more, and the choice stays', async ({ page, world }) => {
   await conversations(page, world);
@@ -48,6 +50,54 @@ test('the map shows who sent out whom', async ({ page, world }) => {
 
   await map.getByRole('button', { name: 'Mail service' }).click();
   await expect(details(page, 'Mail service')).toBeVisible();
+});
+
+/** One that leads and is at work, and more conversations of its own than a window can show. All of them have done their part. */
+function team(world: World, repo: Repo, count: number) {
+  const talk = teller(world, realpathSync(repo.path));
+  const parts = Array.from({ length: count }, (_, at) => ({ id: `part-${at}`, title: `Part ${at + 1}`, prompt: `Part ${at + 1} of the shop: build it, test it, and say what is left to do.` }));
+  talk('lead', {
+    title: '[WIP-PM] Build the shop',
+    is: 'busy',
+    lines: [user(50, 'Build the shop'), ...parts.flatMap(({ id, title, prompt }) => starts(49, `s-${id}`, title, prompt)), uses(2, 'l9', 'Read', { file_path: '/x' })],
+  });
+  const add = ({ id, title, prompt }: (typeof parts)[number], at: number) =>
+    talk(id, { title, lines: [user(at, told(prompt)), says(at - 1, `${id}-1`, 'It is done.')] });
+  parts.forEach((part) => add(part, 48));
+}
+
+test('the map opens with the one at work that leads, and does not move after that', async ({ page, world, ui }) => {
+  const repo = await conversations(page, world, (repo) => team(world, repo, 14));
+  const ways = page.getByRole('group', { name: 'How they are shown' });
+  await ways.getByRole('button', { name: 'Map' }).click();
+  const map = page.getByRole('region', { name: 'Map' });
+  const lead = map.locator('.talk-node').filter({ has: page.getByRole('button', { name: 'Build the shop', exact: true }) });
+  const top = () => map.evaluate((element) => element.scrollTop);
+  const isShown = async () => {
+    const [area, box] = [(await map.boundingBox())!, (await lead.boundingBox())!];
+    return box.y >= area.y && box.y + box.height <= area.y + area.height && box.x >= area.x && box.x + box.width <= area.x + area.width;
+  };
+  await expect(lead).toBeAttached();
+  expect(await isShown()).toBe(true);
+  // It stands beside the middle of its conversations, far below the first one.
+  expect(await top()).toBeGreaterThan(100);
+  await settled(page);
+  await check(page, `${ui}-map-opens`);
+
+  // Whatever happens now, the user looks at something else.
+  await map.evaluate((element) => element.scrollTo({ top: 0, behavior: 'instant' }));
+  teller(world, realpathSync(repo.path))('new', { title: 'Somebody new', is: 'busy', lines: [user(1, 'Paint the walls'), says(0, 'n1', 'Which colour?')] });
+  await expect(map.getByRole('button', { name: 'Somebody new' })).toBeAttached({ timeout: 30_000 });
+  expect(await top()).toBe(0);
+  await page.getByRole('button', { name: 'Zoom out' }).click();
+  await expect(page.getByText('80%')).toBeVisible();
+  expect(await top()).toBe(0);
+
+  // Opened again, it begins there again.
+  await ways.getByRole('button', { name: 'List' }).click();
+  await ways.getByRole('button', { name: 'Map' }).click();
+  await expect(lead).toBeAttached();
+  expect(await isShown()).toBe(true);
 });
 
 test('two that change the same file at the same time are marked, and one in a work tree of its own is not', async ({ page, world }) => {
