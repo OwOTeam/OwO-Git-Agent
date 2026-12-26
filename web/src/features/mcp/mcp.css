@@ -3,7 +3,7 @@
 .mcp-link p { flex: 1 1 14rem; margin: 0; }
 .mcp-search { display: grid; gap: 6px; min-width: 0; }
 .mcp-search p { margin: 0; }
-.mcp-filter { display: flex; min-width: 0; }
+.mcp-filter { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; min-width: 0; }
 .mcp-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--p-gap); align-items: center; }
 /* Twice, because the classic interface makes the headings in a card small and pale. This one is what people look for */
 .mcp-row.mcp-row > h3 { margin: 0; padding: 0; color: var(--p-ink); font-size: var(--p-title); font-weight: 600; overflow-wrap: anywhere; }
