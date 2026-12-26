@@ -190,6 +190,7 @@ Git 和服务：
 - 看板卡片的标题和说明只通过 `Card::change`（用户改的）和 `Board::name`（用户同意的 AI 标题）来换。直接写 `card.title`，下次读取对话时会被规则换回去（设计文档 5.57、5.58）。
 - 看板的新内容只加在 `board/beyond.rs` 的 `Beyond`，它存在第三个文件里。给 `Card`、`Board`、`Stage` 加字段或取值，0.1.0 就打不开看板；给 `CardMore`、`BoardMore`、`Trashed` 或 `Cause` 加，1.0.0 就打不开（ADR-0033、ADR-0068）。`tests/board_files.rs` 和 `tests/whole_talks.rs` 用抄下来的旧类型检查。
 - 一个对话可以有几个文件。是不是同一个只用 `domain/work/goes_on.rs` 判断；比较对话的编号用 `Talk::is`，不要直接比 `id`；读一个对话用 `Library::transcript`，它把几个文件连起来（设计文档 5.122）。
+- 用户移到垃圾桶的对话只记在 `board/binned.rs`，文件和卡片都不动，卡片由 `is_covered` 藏起来：直接遍历 `board.cards` 给人看的地方要先问它。归档只用 `Archived` 判断（`board/archived.rs`），归档的不进垃圾桶。Claude 桌面版的文件只由 `talks/app.rs` 读，只取三个字段，从不写（ADR-0069）。
 - 文件里一行的卡片，编号的算法不能改，标记一变编号就变。`Board::recognise` 先认出原来的卡片，要在 `leave` 和 `merge` 之前调用；它配对靠推测，所以**写文件的请求不带卡片编号，带用户看到的那一行**：只用 `SeenLine::find_in`（`lines.rs`）决定是哪一行，界面用 `logic/cardLines.ts`，说不准就不写；只改看板的请求经过 `cards.rs` 的 `find_card` 或 `id_now`，界面用 `logic/cardRequests.ts` 发送并带上看板的 `numbering`；新的内容如果按卡片编号来记，就加进 `Board::renumber`，否则换了标记会丢（设计文档 5.107）。
 - 打开模态弹窗用 `lib/windows.ts` 的 `showWindow`，不要直接调用 `showModal`，否则提示会被挡在后面。
 - 显示浮在最上面的东西用 `lib/windows.ts` 的 `showOnTop`，不要直接调用 `showPopover`：它所在的弹窗可能正好关掉，浏览器会报错，整个窗口跟着出错。弹窗开着时，弹窗以外的都点不到，在最上面也一样：提示和右键菜单用 `useTopWindow` 放进那个弹窗里。

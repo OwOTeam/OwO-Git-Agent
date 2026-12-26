@@ -6149,7 +6149,7 @@
   },
   "/projects/{id}/board/trash/told": {
    "put": {
-    "summary": "The user has heard that these are in the trash",
+    "summary": "The user has heard that these are in the trash, or back from there",
     "operationId": "putProjectsIdBoardTrashTold",
     "parameters": [
      {
@@ -6178,6 +6178,60 @@
            "type": "string"
           },
           "description": "Ids of conversations in the trash"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Board"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/board/trash/move": {
+   "post": {
+    "summary": "Put conversations into the trash. No file changes, and `PUT /board/trash` undoes it",
+    "operationId": "postProjectsIdBoardTrashMove",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "talks"
+        ],
+        "properties": {
+         "talks": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "Ids of conversations. That of any of their files will do"
          }
         }
        }
@@ -6727,6 +6781,100 @@
          "type": "array",
          "items": {
           "$ref": "#/components/schemas/KnownTalk"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/board/archive": {
+   "get": {
+    "summary": "The archived conversations, whoever was active last first",
+    "operationId": "getProjectsIdBoardArchive",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/ArchivedTalk"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "summary": "Put conversations into the archive or take them out. Only this program notes it",
+    "operationId": "putProjectsIdBoardArchive",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "talks",
+         "archived"
+        ],
+        "properties": {
+         "talks": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "Ids of conversations. That of any of their files will do"
+         },
+         "archived": {
+          "type": "boolean",
+          "description": "False takes them out, also if the desktop app has archived them"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/ArchivedTalk"
          }
         }
        }
@@ -11948,7 +12096,8 @@
            "agent",
            "folder",
            "found",
-           "talks"
+           "talks",
+           "app"
           ],
           "properties": {
            "agent": {
@@ -11970,6 +12119,13 @@
            "talks": {
             "type": "integer",
             "minimum": 0
+           },
+           "app": {
+            "type": [
+             "string",
+             "null"
+            ],
+            "description": "The folder in which the desktop app notes which conversations are archived. It is read together with the conversations of Claude"
            }
           }
          }
@@ -20132,6 +20288,7 @@
      "order",
      "trash",
      "trash_news",
+     "returned",
      "away",
      "numbering",
      "moved",
@@ -20292,6 +20449,13 @@
        }
       }
      },
+     "returned": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/CardSource"
+      },
+      "description": "Those that the user had put into the trash, and that are back because somebody went on with them. Empty once the user has heard of it"
+     },
      "away": {
       "type": "array",
       "description": "Cards of lines that are only on other branches: tasks that were written there, and lines whose cards the user changed. They are not on the board now",
@@ -20379,7 +20543,8 @@
        "command",
        "unanswered",
        "copy",
-       "resent"
+       "resent",
+       "moved"
       ]
      },
      "newer": {
@@ -20416,6 +20581,49 @@
         }
        }
       }
+     }
+    }
+   },
+   "ArchivedTalk": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "A conversation in the archive",
+    "required": [
+     "agent",
+     "talk",
+     "title",
+     "opening",
+     "at",
+     "by"
+    ],
+    "properties": {
+     "agent": {
+      "type": "string",
+      "enum": [
+       "claude",
+       "codex"
+      ]
+     },
+     "talk": {
+      "type": "string"
+     },
+     "title": {
+      "type": "string"
+     },
+     "opening": {
+      "type": "string",
+      "description": "How it begins"
+     },
+     "at": {
+      "type": "string"
+     },
+     "by": {
+      "type": "string",
+      "enum": [
+       "app",
+       "user"
+      ],
+      "description": "Archived in the desktop app of Claude, or by the user in this program"
      }
     }
    },
@@ -28202,7 +28410,8 @@
      "end",
      "beside",
      "totals",
-     "hook"
+     "hook",
+     "archived"
     ],
     "properties": {
      "agent": {
@@ -28330,6 +28539,10 @@
        null
       ],
       "description": "What its hook says: it has asked the user and nothing was heard since, or it is at work. `null` if it is not followed right now"
+     },
+     "archived": {
+      "type": "boolean",
+      "description": "It is in the archive. Nobody in the list of those at work is"
      }
     }
    },
@@ -29129,7 +29342,8 @@
      "bonds",
      "week",
      "older",
-     "trashed"
+     "trashed",
+     "archived"
     ],
     "properties": {
      "actors": {
@@ -29161,6 +29375,11 @@
       "type": "integer",
       "minimum": 0,
       "description": "Conversations in the trash. They are never in the list"
+     },
+     "archived": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Conversations in the archive, whenever they were held. They have a list of their own"
      }
     }
    },

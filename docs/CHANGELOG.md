@@ -9,12 +9,17 @@
   - 打开对话能从第一句读到最后一句，换文件的地方有一行小字。查找能找到每个文件里的话。
   - 永久删除时，清单里写明有几个文件、各多大。要么一起删，要么都不删。
 - **改写后重发的旧对话会收进垃圾桶**，能从那里打开新的那份。旧的后来还在用、改过文件或提交过的，留在看板，写着“从这里分出去”。
+- **任何对话都能移到垃圾桶。** 在“对话”的列表或卡片的菜单里点“移到垃圾桶”，文件不动，随时能放回来，标签、位置和内容都和原来一样。还开着的、一小时内有动静的不能移，会说明原因；移过去以后又接着用的，自己回到看板。
+- **垃圾桶分成“你删掉的”和“程序收走的”**，各有自己的“全选”。只有“永久删除”、看过清单并确认以后才真的删。
+- **归档的对话单独放。** 在 Claude 桌面版里归档的，和你在这里归档的，都收在“对话”最下面，平时只显示个数，能打开、能找、能取消归档，不会进垃圾桶。桌面版的归档只读取，不改动；在这里做的只记在本程序里。
 - 垃圾桶里有新的作废对话时，看板上面有一行字说明有几个、占多大，点“看看”或“先留着”就不再提。程序不会自己删除。
 
 ### English summary
 
 - A conversation that Claude Code went on with in another file is one card now, reads from the first word to the last, and is deleted as a whole or not at all. What you did to its older cards is kept.
 - Old conversations that you reworded and sent again go to the trash. Those you still used, or that changed a file, stay and lead to the one that branched off. A line above the board tells you once when something new is in the trash.
+- You can move any conversation to the trash and put it back with its card just as it was. The trash keeps those apart from what the program sorted out. Only “Delete for good” deletes files.
+- Archived conversations have a place of their own below the list, also those archived in the Claude desktop app. That archive is only read.
 
 ### 改进
 
