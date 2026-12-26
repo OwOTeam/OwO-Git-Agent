@@ -1,4 +1,3 @@
-import type { TouchedFile } from '../../../api/taskTypes';
 import type { ChangeKind, FileChange, FileDiff } from '../../../api/types';
 
 /** The invented project of the guide. Code looks the same in every language. */
@@ -7,13 +6,6 @@ export const PROJECT = 'book-shop';
 export const change = (path: string, kind: ChangeKind = 'modified'): FileChange => ({ path, old_path: null, kind });
 
 export const FILES = [change('src/cart.ts'), change('src/cart.css'), change('docs/cart.md', 'untracked')];
-
-/** The same files in the picture of a commit. */
-export const TOUCHED: TouchedFile[] = [
-  { kind: 'M', path: 'src/cart.ts' },
-  { kind: 'M', path: 'src/cart.css' },
-  { kind: 'U', path: 'docs/cart.md' },
-];
 
 export const DIFF: FileDiff = {
   path: 'src/cart.ts',

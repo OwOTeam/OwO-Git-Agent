@@ -1,5 +1,5 @@
 import { ArrowLeft, ArrowRight, ChevronsRight, Pause, Play, X } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../../i18n';
 import { useMotionIsOn } from '../../../lib/appearance';
 import { roughly, sentenceOf, stepCount, stepNumber } from '../../../lib/film';
@@ -11,6 +11,9 @@ import { useGuide, type Showing } from '../../../logic/guide';
 import { useKit } from '../../../parts/kit';
 import { Pointer } from './parts';
 import { SCENES } from './scenes';
+
+/** Milliseconds until a screen reader knows of a new area. */
+const LISTENS = 150;
 
 interface Props {
   showing: Showing;
@@ -63,9 +66,16 @@ export function Player({ showing, onSkip }: Props) {
     draw.current();
   });
 
-  // Where one goes on with the space bar
+  // Where one goes on with the space bar. The window sees to it when it opens
+  // (`data-focus`), and this when the film begins in a window that is open.
   useEffect(() => {
-    controls.current?.querySelector<HTMLElement>('[data-main] button')?.focus({ preventScroll: true });
+    controls.current?.querySelector<HTMLElement>('[data-focus] button')?.focus({ preventScroll: true });
+  }, []);
+  // Only what comes into an area that is there already is read aloud.
+  const [speaks, setSpeaks] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSpeaks(true), LISTENS);
+    return () => clearTimeout(timer);
   }, []);
   const keys = useRef((_: KeyboardEvent) => {});
   keys.current = (event) => {
@@ -101,9 +111,11 @@ export function Player({ showing, onSkip }: Props) {
       <div className="film-main">
         {/* Polite: whoever listens hears the sentence to its end before the next one. */}
         <p className="film-words" aria-live="polite">
-          <span key={`${chapter.id} ${place.step}`} className="film-in">
-            {t(sentenceOf(chapter.id, place.step))}
-          </span>
+          {speaks && (
+            <span key={`${chapter.id} ${place.step}`} className="film-in">
+              {t(sentenceOf(chapter.id, place.step))}
+            </span>
+          )}
         </p>
         {/* A click on the picture stops it and lets it go on, as with every film. The button below does the same. */}
         <div className="film-stage" data-plays={moving || undefined} onClick={player.toggle}>
@@ -111,7 +123,7 @@ export function Player({ showing, onSkip }: Props) {
             <div key={key} className="film-scene__in">
               <Scene step={place.step} beat={beat} still={!moving} />
             </div>
-            {moving && <Pointer beats={chapter.steps[place.step]!} beat={beat} round={`${key} ${place.step}`} />}
+            {moving && <Pointer key={`${key} ${place.step}`} beats={chapter.steps[place.step]!} beat={beat} />}
           </div>
         </div>
         <nav aria-label={t('film.chapters')}>
@@ -141,13 +153,13 @@ export function Player({ showing, onSkip }: Props) {
               {t('film.back')}
             </Button>
             {moving && (
-              <span data-main={auto || undefined}>
+              <span data-focus={auto || undefined}>
                 <Button kind={auto ? 'primary' : undefined} icon={isPlaying ? Pause : Play} onClick={player.toggle}>
                   {t(isPlaying ? 'film.pause' : 'film.play')}
                 </Button>
               </span>
             )}
-            <span data-main={!auto || undefined}>
+            <span data-focus={!auto || undefined}>
               <Button kind={auto ? undefined : 'primary'} icon={ArrowRight} onClick={player.next}>
                 {t('common.next')}
               </Button>

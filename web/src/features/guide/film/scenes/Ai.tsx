@@ -20,7 +20,7 @@ export function AiScene({ step, beat, still }: SceneProps) {
     return (
       <div className="film-moving film-middle">
         <div className="film-card">
-          <h3>{t('models.provider')}</h3>
+          <h3>{t('services.questions')}</h3>
           <ul className="film-sources">
             {SOURCES.map(({ id, icon: Icon }) => (
               <li key={id} data-at={id} aria-current={id === used || undefined}>
@@ -30,7 +30,7 @@ export function AiScene({ step, beat, still }: SceneProps) {
                   <span className={names.muted}>{words[id]}</span>
                 </div>
                 {id === used && (
-                  <Tag tone="current" icon={Check}>
+                  <Tag tone="active" icon={Check}>
                     {t('models.in_use')}
                   </Tag>
                 )}

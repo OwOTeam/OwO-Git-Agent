@@ -13,17 +13,19 @@ html[data-desktop] .film { height: auto; }
 .film-head > :last-child { margin-inline-start: auto; }
 .film-head > :is(img, span, button) { flex: none; }
 .film-head strong { min-width: 48px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.film-main { display: flex; flex: 1 0 auto; flex-direction: column; justify-content: center; gap: 20px; width: min(100%, 1000px); margin-inline: auto; padding: 0 20px 24px; box-sizing: border-box; }
+.film-main { container: main / inline-size; display: flex; flex: 1 0 auto; flex-direction: column; justify-content: center; gap: 20px; width: min(100%, 1000px); margin-inline: auto; padding: 0 20px 24px; box-sizing: border-box; }
 
 /* One sentence. Its place is as high as two lines, so that nothing below moves. */
 .film-words { display: grid; place-items: center; min-height: 2.7em; font-size: 1.5rem; font-weight: 600; line-height: 1.35; text-align: center; text-wrap: balance; }
 
 :lang(zh-CN) .film-words { word-break: keep-all; overflow-wrap: anywhere; }
 
-.film-scene { position: relative; container: film / inline-size; height: clamp(400px, calc(var(--page-height) - 430px), 440px); overflow: hidden; border-radius: var(--p-radius-float); box-shadow: 0 0 0 1px var(--p-line); font-size: .875rem; user-select: none; }
+/* As high as the largest step needs, so that nothing below it moves. In `rem`,
+   and it can grow: with larger text nothing is cut off. */
+.film-scene { position: relative; container: film / inline-size; display: grid; grid-template-columns: minmax(0, 1fr); min-height: clamp(25rem, calc(var(--page-height) - 430px), 27.5rem); overflow: hidden; border-radius: var(--p-radius-float); box-shadow: 0 0 0 1px var(--p-line); font-size: .875rem; user-select: none; }
 /* A click on the picture stops it and lets it go on, as with every film. */
 .film-stage[data-plays] { cursor: pointer; }
-.film-scene__in { height: 100%; animation: film-in .35s ease-out; }
+.film-scene__in { min-width: 0; animation: film-in .35s ease-out; }
 .film-in { animation: film-in .35s ease-out; }
 @keyframes film-in { from { opacity: 0; transform: translateY(10px); } }
 .film-pointer { position: absolute; z-index: 3; top: 0; left: 0; margin: -4px 0 0 -4px; opacity: 0; color: var(--p-ink); filter: drop-shadow(0 2px 4px rgb(0 0 0 / .35)); transform-origin: 4px 4px; will-change: transform; }
@@ -41,6 +43,8 @@ html[data-desktop] .film { height: auto; }
 .film-window__tools { display: flex; flex: 1 1 0; justify-content: flex-end; }
 .film .stage-name { max-width: none; }
 .film-window__body { position: relative; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); flex: 1; min-height: 0; padding: 16px; box-sizing: border-box; overflow: hidden; }
+/* What comes on top, such as a question, lies in the same place. */
+.film-window__body > * { grid-area: 1 / 1; min-width: 0; }
 .film-moving { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-content: start; min-width: 0; min-height: 0; }
 .film-ask, .film-both > section, .film-way > section, .film-copies > section, .film-two > .film-moving { container-type: inline-size; }
 .film-scene h3 { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; min-height: 28px; font-size: .9375rem; font-weight: 600; line-height: 1.35; }
@@ -67,8 +71,8 @@ html[data-desktop] .film { height: auto; }
 .film-both { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .film-both section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; align-content: start; }
 .film-both h4 { font-size: var(--p-small); font-weight: 600; }
-.film-told { display: flex; gap: 8px; align-items: center; justify-self: center; width: max-content; max-width: 100%; padding: 8px 16px; border-radius: var(--p-radius-button); background: var(--p-good-soft); color: var(--p-good-ink); font-weight: 600; box-sizing: border-box; animation: film-in .35s ease-out; }
-.film-window__body > .film-told { position: absolute; right: 16px; bottom: 16px; }
+.film-told { z-index: 1; display: flex; gap: 8px; align-items: center; justify-self: center; width: max-content; max-width: 100%; padding: 8px 16px; border-radius: var(--p-radius-button); background: var(--p-good-soft); color: var(--p-good-ink); font-weight: 600; box-sizing: border-box; animation: film-in .35s ease-out; }
+.film-window__body > .film-told { align-self: end; justify-self: end; }
 .film-told svg { flex: none; }
 
 /* The original and its copy */
@@ -87,8 +91,9 @@ html[data-desktop] .film { height: auto; }
 
 /* Two versions of a line */
 .film-sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.film-sides figure { transition: opacity .3s; }
-.film-sides figure[data-left] { opacity: .62; }
+.film-sides figure { transition: box-shadow .3s; }
+/* The one that is taken stands out. The other one stays as easy to read. */
+.film-sides figure[data-taken] { box-shadow: 0 0 0 2px var(--p-accent); }
 .film-sides figcaption { display: flex; gap: 8px; align-items: start; }
 .film-sides figcaption > :first-child { flex: none; }
 .film-sides small { display: block; font-weight: 400; }
@@ -110,6 +115,7 @@ html[data-desktop] .film { height: auto; }
 .film-side li > svg { margin-top: 2px; color: var(--p-muted); }
 .film-side li > div { display: grid; line-height: 1.4; }
 .film-find__form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+.film-find__end { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; min-height: 36px; }
 .film-found { display: grid; gap: 4px; min-height: 172px; }
 .film-found li { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 40px; padding-inline: 12px; border-radius: 10px; background: var(--p-hover); box-sizing: border-box; }
 .film-found li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -130,8 +136,10 @@ html[data-desktop] .film { height: auto; }
 .film-lanes__card[data-held] { box-shadow: 0 0 0 2px var(--p-accent); }
 .film-lanes__card strong { font-weight: 600; overflow-wrap: anywhere; }
 .film-lanes__card svg { display: inline-block; margin-inline-end: 4px; vertical-align: -2px; }
-.film-question { position: absolute; z-index: 1; right: 16px; bottom: 16px; left: 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; width: min(100% - 32px, 420px); margin-inline: auto; padding: 14px 18px; border-radius: var(--p-radius); background: var(--p-ground); box-shadow: var(--p-shadow), 0 0 0 1px var(--p-line); box-sizing: border-box; }
-.film-question > :last-child { justify-self: end; }
+.film-question { z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-self: end; justify-self: center; width: min(100%, 420px); padding: 14px 18px; border-radius: var(--p-radius); background: var(--p-ground); box-shadow: var(--p-shadow), 0 0 0 1px var(--p-line); box-sizing: border-box; }
+.film-question__foot { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.film-desks { position: relative; }
+.film-desks > .film-question { position: absolute; right: 16px; bottom: 16px; }
 
 /* Words that a model writes, and the models themselves */
 .film-draft { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 10px 10px 10px 14px; border: 1px solid var(--p-control); border-radius: var(--p-radius); background: var(--p-field); }
@@ -148,7 +156,7 @@ html[data-desktop] .film { height: auto; }
 .film-desks { height: 100%; padding: 16px 20px; box-sizing: border-box; align-content: center !important; }
 .film-desks .desk[data-lead] { margin-bottom: 4px; }
 
-@container film (560.02px <= width <= 900px) {
+@container film (35.01rem <= width <= 56.25rem) {
   .film-desks { gap: 12px !important; }
   .film-desks .desks__floor { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 20px; padding-inline-start: 14px; }
   .film-desks .desk { grid-template-columns: 36px minmax(0, 1fr); padding: 10px 12px; }
@@ -202,15 +210,16 @@ html[data-desktop] .film { height: auto; }
 .film-more__end { display: flex; gap: 4px; align-items: center; padding: 0 10px 0 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .film-more footer { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 
-/* A narrow window: the scenes ask how wide they are, everything else how wide the window is */
-@container film (max-width: 760px) {
+/* Little room: the scenes and the controls ask how much text fits beside each other (`rem`), so larger text
+   counts like a narrow window. The pages around them ask how wide the window is. */
+@container film (max-width: 47.5rem) {
   .film-window__views { display: none; }
   .film-two, .film-two[data-wide=even] { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .film-two:not([data-show], [data-wide]) > .film-detail, .film-two[data-show=right] > :first-child { display: none; }
   .film-two[data-show=both] :is(.film-diff, .task__tool) { display: none; }
   .film-window__body { padding: 12px; }
 }
-@container film (max-width: 560px) {
+@container film (max-width: 35rem) {
   /* Nothing in here is touched, so nothing has to be as large as a finger. */
   .film-scene__in { --ctl: 32px; --ctl-s: 26px; --control: 32px; --row: 30px; }
   .film-window__body { padding: 10px; }
@@ -239,9 +248,9 @@ html[data-desktop] .film { height: auto; }
   .film-detail:has(.film-backup) { gap: 10px; }
   .film-detail:has(.film-backup) h2 { display: none; }
   .film-detail:has(.film-backup) > section { padding-block: 10px !important; }
-  .film-found li { grid-template-columns: auto minmax(0, 1fr) auto; min-height: 36px; }
+  .film-found li { grid-template-columns: auto minmax(0, 1fr) auto; min-height: 32px; }
   .film-found li > span { display: none; }
-  .film-found { min-height: 156px; }
+  .film-found { min-height: 140px; }
   .film-origins { gap: 8px; }
   .film-origins > section { padding: 10px; }
   /* One below the other, so that the titles can be read. */
@@ -249,8 +258,9 @@ html[data-desktop] .film { height: auto; }
   .film-lanes > section { gap: 4px; }
   .film-lanes h3 { min-height: 22px; font-size: .8125rem; }
   .film-lanes__card { padding: 5px 10px; }
-  .film-lanes__card > span, .film-question > p { display: none; }
-  .film-question { right: 10px; bottom: 10px; left: 10px; gap: 6px; width: auto; padding: 10px 12px; }
+  .film-lanes__card > span { display: none; }
+  .film-question { gap: 6px; width: 100%; padding: 10px 12px; }
+  .film-desks > .film-question { right: 10px; bottom: 10px; width: calc(100% - 20px); }
   .film-sources li { gap: 8px; padding-inline: 10px; }
   .film-way :is(.stage-name, button) svg { display: none; }
   .film-desks { padding: 10px; gap: 8px !important; }
@@ -276,17 +286,19 @@ html[data-desktop] .film { height: auto; }
 @media (max-width: 760px) {
   .film-more ul { grid-template-columns: minmax(0, 1fr); }
 }
-@media (max-width: 649px) {
-  .film-head { padding-inline: 12px 4px; }
-  .film-main { justify-content: flex-start; gap: 12px; padding: 0 12px 12px; }
+@container main (max-width: 38rem) {
   .film-words { min-height: 4.05em; font-size: 1.1875rem; }
-  .film-scene { height: clamp(340px, calc(var(--page-height) - 360px), 420px); }
+  .film-scene { min-height: clamp(21.25rem, calc(var(--page-height) - 360px), 26.25rem); }
   .film-bar { gap: 4px; }
   .film-bar span { display: none; }
   .film-bar button { min-height: 28px; padding: 11px 0; }
   .film-controls { grid-template-columns: minmax(0, 1fr) auto; }
   .film-buttons { display: grid; grid-column: 1 / -1; grid-row: 1; grid-auto-columns: minmax(max-content, 1fr); grid-auto-flow: column; }
   .film-buttons button { width: 100%; min-width: 0; padding-inline: 6px; white-space: nowrap; }
+}
+@media (max-width: 649px) {
+  .film-head { padding-inline: 12px 4px; }
+  .film-main { justify-content: flex-start; gap: 12px; padding: 0 12px 12px; }
   .film-head > span { display: none; }
   .film-page > div h2 { font-size: var(--p-large); }
   .film-more__head { flex-direction: column; align-items: start; }

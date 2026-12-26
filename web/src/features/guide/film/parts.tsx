@@ -1,6 +1,6 @@
 import { FolderGit2, GitBranch, MousePointer2, type LucideIcon } from 'lucide-react';
 import { Component, createRef, useLayoutEffect, useRef, type ReactNode } from 'react';
-import type { HistoryPicture, TouchedFile } from '../../../api/taskTypes';
+import type { HistoryPicture } from '../../../api/taskTypes';
 import { useI18n } from '../../../i18n';
 import type { Step } from '../../../lib/film';
 import { places, play, type Places } from '../../../lib/flip';
@@ -21,7 +21,7 @@ type Dot = HistoryPicture['dots'][number];
 export const dot = (id: string, subject: string, ...parents: string[]): Dot => ({ id, subject, parents, from: null });
 
 /** `{ main: 'a2', 'origin/main': 'a1' }` as Git would write it. */
-export function picture(branch: string, dots: Dot[], names: Record<string, string>, staged: TouchedFile[] = []): HistoryPicture {
+export function picture(branch: string, dots: Dot[], names: Record<string, string>): HistoryPicture {
   return {
     dots,
     branch,
@@ -30,9 +30,9 @@ export function picture(branch: string, dots: Dot[], names: Record<string, strin
       name: `refs/${name.startsWith('origin/') ? 'remotes' : 'heads'}/${name}`,
       commit,
     })),
-    staged,
+    staged: [],
     unstaged: [],
-    staged_total: staged.length,
+    staged_total: 0,
     unstaged_total: 0,
   };
 }
@@ -112,15 +112,42 @@ export function Told({ icon: Icon, children }: { icon: LucideIcon; children: Rea
   );
 }
 
-/** Shows where to click. It is a picture: what it presses is `inert`. */
-export function Pointer({ beats, beat, round }: { beats: Step; beat: number; round: string }) {
+interface AskedProps {
+  title: string;
+  line?: string;
+  /** The word on the button. It has to be the one that the program uses. */
+  confirm: string;
+  children?: ReactNode;
+}
+
+/** The program asks before it does something, and so does the guide. */
+export function Asked({ title, line, confirm, children }: AskedProps) {
+  const { t } = useI18n();
+  const { Button, names } = useKit();
+  return (
+    <div className="film-question film-in">
+      <h3>{title}</h3>
+      {line && <p className={names.muted}>{line}</p>}
+      {children}
+      <div className="film-question__foot">
+        <Button>{t('common.cancel')}</Button>
+        <span data-at="agree">
+          <Button kind="primary">{confirm}</Button>
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Shows where to click. It is a picture: what it presses is `inert`. Every step
+ * has a pointer of its own (`key`), so none is left over from the one before.
+ */
+export function Pointer({ beats, beat }: { beats: Step; beat: number }) {
   const arrow = useRef<HTMLSpanElement>(null);
   const at = useRef<{ x: number; y: number } | null>(null);
   const point = beats[beat]?.point;
   const isWanted = beats.some(({ point }) => point);
-  useLayoutEffect(() => {
-    at.current = null;
-  }, [round]);
   useLayoutEffect(() => {
     const element = arrow.current;
     const box = element?.parentElement;
@@ -146,7 +173,7 @@ export function Pointer({ beats, beat, round }: { beats: Step; beat: number; rou
     const pressed = { filter: 'brightness(.86)', offset: 0.86 };
     target.animate([{ filter: 'none' }, { filter: 'none', offset: 0.78 }, pressed, { filter: 'none' }], { duration: time });
     at.current = to;
-  }, [point, beat, round]);
+  }, [point, beat]);
   useLayoutEffect(() => {
     // It leaves when there is nothing more to click in this step.
     const element = arrow.current;

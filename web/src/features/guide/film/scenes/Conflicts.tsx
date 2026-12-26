@@ -32,7 +32,7 @@ export function ConflictsScene({ beat }: SceneProps) {
               <figure
                 key={letter}
                 className={glass ? `version ${letter}` : `version version--${letter}`}
-                data-left={(isDecided && letter === 'b') || undefined}
+                data-taken={(isDecided && letter === 'a') || undefined}
               >
                 <figcaption>
                   <span className={glass ? `letter ${letter}` : `side side--${letter}`}>{letter.toUpperCase()}</span>

@@ -55,9 +55,9 @@ export function SyncScene({ step, beat, still }: SceneProps) {
           )}
           <footer>
             <span className={names.muted}>{isPush ? t('rehearse.private') : t('rehearse.files', { count: 2 })}</span>
-            <Button>{t('rehearse.leave')}</Button>
+            <Button>{t('common.cancel')}</Button>
             <span data-at="go">
-              <Button kind="primary">{t('rehearse.go')}</Button>
+              <Button kind="primary">{t(`sync.${name}`)}</Button>
             </span>
           </footer>
         </Moving>

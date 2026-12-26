@@ -2,20 +2,21 @@ import { Bot, Check, FileText } from 'lucide-react';
 import { useI18n } from '../../../../i18n';
 import { AGENT_NAMES } from '../../../../logic/agents';
 import { useKit } from '../../../../parts/kit';
-import { Frame, Moving, Told, type SceneProps } from '../parts';
+import { Asked, Frame, Moving, Told, type SceneProps } from '../parts';
 
 const FILE = 'docs/TODO.md';
 const LANES = ['planned', 'doing', 'done'] as const;
 type Lane = (typeof LANES)[number];
 
 /** Lines of a file and a conversation become cards. Then one of them is finished. */
-export function BoardScene({ step, beat, still }: SceneProps) {
+export function BoardScene({ step, beat }: SceneProps) {
   const { t } = useI18n();
-  const { Button, names } = useKit();
+  const { names } = useKit();
   const isBoard = step > 0 || beat > 0;
-  const isAsked = step > 0 && beat > 1 && beat < 4 && !still;
-  const isDone = step > 0 && beat > 1;
-  const isTicked = step > 0 && beat > 3;
+  /** It is dragged, and stays where it was until the question is answered. */
+  const isHeld = step > 0 && beat > 1 && beat < 5;
+  const isAsked = isHeld && beat > 2;
+  const isDone = step > 0 && beat > 4;
   const lines = [
     { id: 'covers', title: t('film.card_covers'), lane: (isDone ? 'done' : 'planned') as Lane, ticked: false },
     { id: 'search', title: t('film.made_search'), lane: 'planned' as Lane, ticked: false },
@@ -31,7 +32,7 @@ export function BoardScene({ step, beat, still }: SceneProps) {
             {LANES.map((lane) => {
               const here = cards.filter((card) => card.lane === lane);
               return (
-                <section key={lane}>
+                <section key={lane} data-at={lane}>
                   <h3>
                     {t(`board.stage_${lane}`)} <span className={names.muted}>{here.length}</span>
                   </h3>
@@ -40,7 +41,7 @@ export function BoardScene({ step, beat, still }: SceneProps) {
                       key={id}
                       className="film-lanes__card"
                       data-key={`card ${id}`}
-                      data-held={(isAsked && id === 'covers') || undefined}
+                      data-held={(isHeld && id === 'covers') || undefined}
                       data-at={id === 'covers' ? 'card' : undefined}
                     >
                       <strong>{title}</strong>
@@ -82,21 +83,16 @@ export function BoardScene({ step, beat, still }: SceneProps) {
         )}
       </Moving>
       {isAsked && (
-        <div className="film-question film-in">
-          <h3>{t('board.tick_title')}</h3>
-          <p className={names.muted}>{t('board.tick_text', { file: FILE, line: 12 })}</p>
+        <Asked title={t('board.tick_title')} line={t('board.tick_text', { file: FILE, line: 12 })} confirm={t('board.tick_confirm')}>
           {(['tick', 'move'] as const).map((id) => (
             <label key={id} className={names.check}>
               <input type="radio" name="film-tick" checked={id === 'tick'} readOnly tabIndex={-1} />
               <span>{t(`board.tick_${id}`)}</span>
             </label>
           ))}
-          <span data-at="tick">
-            <Button kind="primary">{t('board.tick_confirm')}</Button>
-          </span>
-        </div>
+        </Asked>
       )}
-      {isTicked && <Told icon={Check}>{t('board.ticked', { file: FILE })}</Told>}
+      {isDone && <Told icon={Check}>{t('board.ticked', { file: FILE })}</Told>}
     </Frame>
   );
 }

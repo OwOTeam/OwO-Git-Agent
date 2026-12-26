@@ -64,11 +64,16 @@ export function ProjectsScene({ step, beat, still }: SceneProps) {
                 </li>
               ))}
           </ul>
-          {isFound && (
-            <p className={names.muted} data-fade>
-              {t('add.found', { count: PROJECTS.length })}
-            </p>
-          )}
+          <div className="film-find__end">
+            {isFound && (
+              <>
+                <p className={names.muted}>{t('add.found', { count: PROJECTS.length })}</p>
+                <span data-at="add">
+                  <Button kind="primary">{t('add.confirm', { count: PROJECTS.length })}</Button>
+                </span>
+              </>
+            )}
+          </div>
         </div>
       ) : (
         <div className="film-card film-side">
