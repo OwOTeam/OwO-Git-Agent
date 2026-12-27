@@ -232,7 +232,7 @@ export function Account({ state }: { state: State }) {
       </Button>
     ),
     token: (
-      <Button kind="quiet" busy={busy === 'forget'} onClick={state.forgetToken}>
+      <Button kind="quiet" busy={busy === 'forget'} onClick={() => void state.forgetToken()}>
         {t('github.sign_out')}
       </Button>
     ),

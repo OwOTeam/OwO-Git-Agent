@@ -55,7 +55,7 @@
 @media (hover: none) { .archived-talk { min-height: 44px; } }
 .actor-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(var(--p-gap) * 1.5); min-width: 0; }
 .actor-steps, .actor-things { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.actor-steps li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; overflow-wrap: anywhere; }
+.actor-steps > li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; overflow-wrap: anywhere; }
 .actor-steps svg { margin-top: 3px; color: var(--p-muted); }
 .actor-things > li { min-width: 0; }
 .actor-thing__line { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; min-width: 0; overflow-wrap: anywhere; }

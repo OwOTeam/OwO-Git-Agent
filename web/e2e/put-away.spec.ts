@@ -48,7 +48,7 @@ test('a card goes to the trash and comes back, and each group is selected by its
   const { repo, files } = shop(world);
   await open(page, world, [repo]);
   await openView(page, 'Board');
-  await page.getByRole('button', { name: 'Keep for now' }).click();
+  await page.getByRole('button', { name: 'Not now' }).click();
   await card(page, 'Export the invoices').click({ button: 'right' });
   await entry(page, 'Move to the trash').click();
   await expect(page.getByText('“Export the invoices” is in the trash')).toBeVisible();
@@ -92,7 +92,7 @@ test('one that somebody goes on with is back on the board, and one that is open 
   const { repo } = shop(world);
   await open(page, world, [repo]);
   await openView(page, 'Board');
-  await page.getByRole('button', { name: 'Keep for now' }).click();
+  await page.getByRole('button', { name: 'Not now' }).click();
   await card(page, 'Import the customers').click({ button: 'right' });
   await entry(page, 'Move to the trash').click();
   await expect(page.getByText('This conversation is open, or somebody worked in it within the last hour.')).toBeVisible();
@@ -161,10 +161,10 @@ test('archived conversations have a place of their own, and nothing there can be
 });
 
 const LOOKS = [
-  { language: 'en', scheme: 'light', width: 1360, tab: 'Board', part: 'Conversations', move: 'Move to the trash', keep: 'Keep for now', trash: 'Trash 2' },
-  { language: 'zh-CN', scheme: 'dark', width: 860, tab: '看板', part: '对话', move: '移到垃圾桶', keep: '先留着', trash: '垃圾桶 2' },
-  { language: 'de', scheme: 'light', width: 320, tab: 'Board', part: 'Gespräche', move: 'In den Papierkorb', keep: 'Vorerst behalten', trash: 'Papierkorb 2' },
-  { language: 'zh-CN', scheme: 'light', width: 320, tab: '看板', part: '对话', move: '移到垃圾桶', keep: '先留着', trash: '垃圾桶 2' },
+  { language: 'en', scheme: 'light', width: 1360, tab: 'Board', part: 'Conversations', move: 'Move to the trash', keep: 'Not now', trash: 'Trash 2' },
+  { language: 'zh-CN', scheme: 'dark', width: 860, tab: '看板', part: '对话', move: '移到垃圾桶', keep: '先不管', trash: '垃圾桶 2' },
+  { language: 'de', scheme: 'light', width: 320, tab: 'Board', part: 'Gespräche', move: 'In den Papierkorb', keep: 'Nicht jetzt', trash: 'Papierkorb 2' },
+  { language: 'zh-CN', scheme: 'light', width: 320, tab: '看板', part: '对话', move: '移到垃圾桶', keep: '先不管', trash: '垃圾桶 2' },
 ] as const;
 
 for (const look of LOOKS) {

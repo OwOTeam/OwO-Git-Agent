@@ -15,7 +15,7 @@ test('a long list of models can be scrolled to its end', async ({ page, world, m
   await page.getByRole('button', { name: 'Add a provider' }).click();
   await dialog(page).getByLabel('Provider').selectOption({ label: 'Custom gateway' });
   await dialog(page).getByLabel('Address').fill(model.url);
-  await dialog(page).getByRole('button', { name: 'Load list' }).click();
+  await dialog(page).getByRole('button', { name: 'Save and load models' }).click();
   await expect(dialog(page).getByText('90 models available')).toBeVisible();
 
   const field = dialog(page).getByRole('combobox', { name: 'Model' });

@@ -119,7 +119,7 @@ test('a check without a command is not left out in silence', async ({ page, worl
 
 test('works in a worktree, asks for consent first, and leaves a branch', async ({ page, world }) => {
   const repo = await start(page, world, false);
-  await page.getByRole('checkbox', { name: 'Work in a new worktree' }).check();
+  await page.getByRole('checkbox', { name: 'Work in a separate folder' }).check();
   await begin(page, 'make something', 'Codex', 'Automatic');
   // Nobody has decided yet whether an agent may read the files.
   await page.getByRole('dialog').getByRole('button', { name: 'Allow for this project' }).click();
@@ -171,7 +171,7 @@ test('an agent that asks for nothing is chosen anew for every task', async ({ pa
   const permission = (name: string) => page.getByRole('group', { name: 'Permissions' }).getByRole('button', { name });
   await expect(permission('Automatic')).toHaveAttribute('aria-pressed', 'true');
   // The other choices are still there.
-  await expect(page.getByRole('checkbox', { name: 'Work in a new worktree' })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: 'Work in a separate folder' })).toBeChecked();
   await page.getByRole('checkbox', { name: 'May push' }).check();
   await begin(page, 'make something', 'Codex', 'Everything');
   await expect(page.getByText('Ready to review').first()).toBeVisible();
@@ -242,7 +242,7 @@ test('a permission that another window took back stays taken back', async ({ pag
 
 test('a result with a password in it is shown before it becomes a branch', async ({ page, world }) => {
   const repo = await start(page, world);
-  await page.getByRole('checkbox', { name: 'Work in a new worktree' }).check();
+  await page.getByRole('checkbox', { name: 'Work in a separate folder' }).check();
   await begin(page, 'make something', 'Codex', 'Automatic');
   await expect(page.getByText('Ready to review').first()).toBeVisible();
   const { projects } = await call(page, 'GET', '/projects');
@@ -282,11 +282,11 @@ test('what was written for an agent is still there after looking elsewhere', asy
 
 test('a new task is shown at once, and a list that failed is not an empty one', async ({ page, world }) => {
   await start(page, world);
-  await page.getByRole('checkbox', { name: 'Work in a new worktree' }).check();
+  await page.getByRole('checkbox', { name: 'Work in a separate folder' }).check();
   await begin(page, 'Please greet people', 'Claude Code', 'Ask me');
   await expect(page.getByRole('alert')).toBeVisible();
   await page.getByRole('button', { name: 'New task' }).click();
-  await page.getByRole('checkbox', { name: 'Work in a new worktree' }).check();
+  await page.getByRole('checkbox', { name: 'Work in a separate folder' }).check();
   await begin(page, 'Please say goodbye', 'Claude Code', 'Ask me');
   const shown = page.getByRole('heading', { level: 2, name: /^Please/ });
   await expect(shown).toHaveText('Please say goodbye');

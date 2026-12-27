@@ -95,8 +95,8 @@ test('previews merge and rebase, then resolves the conflict by hand', async ({ p
   await save.click();
 
   await expect(page.getByText('All conflicts are resolved')).toBeVisible();
-  await page.getByRole('button', { name: 'Continue' }).click();
-  await agree(page, 'Continue');
+  await page.getByRole('button', { name: 'Finish the merge' }).click();
+  await agree(page, 'Finish the merge');
   await expect(page.getByText('Finished')).toBeVisible();
   expect(repo.read('greeting.txt')).toBe('title\nhello from both\nend\n');
   expect(repo.git('rev-list', '--count', '--merges', 'HEAD')).toBe('0');
@@ -201,7 +201,7 @@ test('sets up a model and asks before code leaves the computer', async ({ page, 
   await expect(dialog.getByLabel('Address')).toBeFocused();
   await dialog.getByLabel(/^Name/).fill('Work gateway');
   await dialog.getByLabel('Address').fill(model.url);
-  await dialog.getByRole('button', { name: 'Load list' }).click();
+  await dialog.getByRole('button', { name: 'Save and load models' }).click();
   await expect(dialog.getByText('2 models available')).toBeVisible();
   await dialog.getByRole('button', { name: 'Save and test' }).click();
   await expect(page.getByText('Work gateway answers: ok')).toBeVisible();

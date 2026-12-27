@@ -37,8 +37,8 @@ input.switch.switch:checked::before { background: var(--p-on-accent); transform:
 input.switch.switch:is(:disabled, [aria-disabled='true']) { opacity: 0.55; cursor: not-allowed; }
 
 .keys, .skills, .audits { display: grid; gap: var(--p-gap); min-width: 0; margin: 0; padding: 0; list-style: none; }
-.keys li, .audits li { display: flex; flex-wrap: wrap; gap: 4px var(--p-gap); align-items: center; min-width: 0; }
-.audits li { flex-wrap: nowrap; align-items: start; }
+.keys > li, .audits > li { display: flex; flex-wrap: wrap; gap: 4px var(--p-gap); align-items: center; min-width: 0; }
+.audits > li { flex-wrap: nowrap; align-items: start; }
 .keys label { flex: 1 1 240px; min-width: 0; }
 .keys__text { display: grid; min-width: 0; overflow-wrap: anywhere; }
 .skill-head { display: flex; flex-wrap: wrap; gap: 4px var(--p-gap); align-items: center; min-width: 0; }

@@ -45,7 +45,7 @@ export function BranchesPane(props: Props) {
         options={[
           { id: 'branches', label: t('branch.title') },
           { id: 'tags', label: t('tag.title') },
-          { id: 'stashes', label: t('stash.short') },
+          { id: 'stashes', label: t('stash.title') },
           { id: 'backups', label: t('backup.title') },
         ]}
         onChange={setPart}
@@ -186,7 +186,7 @@ function Branches({ project, status, refresh, source, onSource, head }: PartProp
             {!chosen.current && !chosen.elsewhere && (
               <div className="row">
                 <Btn busy={busy === chosen.name} onClick={() => state.switchTo(chosen)}>
-                  {t('branch.switch_to')}
+                  {t('branch.switch')}
                 </Btn>
                 {!chosen.remote && (
                   <Btn kind="remove" icon={Trash2} onClick={() => state.remove(chosen)}>

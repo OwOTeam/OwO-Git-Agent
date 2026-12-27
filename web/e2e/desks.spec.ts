@@ -106,7 +106,7 @@ test('looking back shows how it was, and it plays by itself', async ({ page, wor
   // Soon after midnight, it was yesterday.
   await expect(slider).toHaveAttribute('aria-valuetext', /^(yesterday )?\d\d:\d\d/);
 
-  await times(page).getByRole('button', { name: 'Go on' }).click();
+  await times(page).getByRole('button', { name: 'Go on playing' }).click();
   await expect.poll(async () => Number(await slider.inputValue())).toBeGreaterThan(value + 300);
   await times(page).getByRole('button', { name: 'Pause' }).click();
   await times(page).getByRole('button', { name: 'Back to now' }).click();

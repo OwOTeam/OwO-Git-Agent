@@ -174,6 +174,9 @@ export function useOperation(project: Project, status: Status, refresh: () => Pr
   const { busy, run } = useAction();
   const operation = status.operation!;
   const left = status.conflicts.length;
+  const more = operation.kind === 'rebase' && operation.step !== null && operation.total !== null && operation.step < operation.total;
+  /** What the button does: it saves a commit, and a rebase may have more of them. */
+  const finish = t(more ? 'operation.next_commit' : `operation.finish_${operation.kind}`);
   const step = (name: OperationStep) =>
     run(name, async () => {
       try {
@@ -182,7 +185,7 @@ export function useOperation(project: Project, status: Status, refresh: () => Pr
           question: {
             title: t(`operation.${name}_title`),
             lines: [t(`operation.${name}_text`)],
-            confirm: t(`operation.${name}`),
+            confirm: name === 'continue' ? finish : t(`operation.${name}`),
             easy: name === 'continue',
             danger: name !== 'continue',
           },
@@ -201,6 +204,7 @@ export function useOperation(project: Project, status: Status, refresh: () => Pr
   return {
     busy,
     left,
+    finish,
     canSkip: operation.kind !== 'merge',
     title: t(`operation.${operation.kind}`),
     progress:

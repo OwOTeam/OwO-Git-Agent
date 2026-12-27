@@ -104,9 +104,9 @@ test('says what is lost before a submodule is removed', async ({ page, world, ui
   inside.write('icon.txt', 'mine\n');
   inside.write('.gitignore', '*.log\n');
   inside.write('build.log', 'x\n');
-  const remove = dialog(page).getByRole('button', { name: `Remove ${PLACE}` });
+  const remove = dialog(page).getByRole('button', { name: `Delete ${PLACE}` });
   await remove.click();
-  await expect(dialog(page)).toContainText(`Remove the submodule ${PLACE}?`);
+  await expect(dialog(page)).toContainText(`Delete the submodule ${PLACE}?`);
   await expect(dialog(page)).toContainText('icon.txt');
   await expect(dialog(page)).toContainText('build.log');
   await expect(dialog(page).getByRole('button', { name: 'Cancel' })).toBeFocused();
@@ -124,8 +124,8 @@ test('says what is lost before a submodule is removed', async ({ page, world, ui
   inside.git('clean', '-q', '-ffd', 'tools');
 
   await remove.click();
-  await agree(page, 'Remove');
-  await expect(page.getByText(`${PLACE} removed`)).toBeVisible();
+  await agree(page, 'Delete submodule');
+  await expect(page.getByText(`${PLACE} deleted`)).toBeVisible();
   await expect(dialog(page)).toContainText('This project has no submodules');
   await expect(dialog(page).getByRole('button', { name: 'Add a submodule' })).toBeVisible();
   await check(page, `submodule-none-${ui}`);

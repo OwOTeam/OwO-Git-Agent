@@ -139,7 +139,7 @@ function CommitForm({ project, status, refresh }: PaneProps) {
             disabled={!form.canAmend}
             onChange={(event) => form.setAmend(event.target.checked)}
           />
-          <span title={t('commit.amend')}>{t('commit.amend_short')}</span>
+          <span>{t('commit.amend')}</span>
         </label>
         <span className="row">
           <Btn

@@ -278,7 +278,7 @@ test('a Codex subagent belongs under its parent and its question is grey', async
   await expect(helper).toContainText(question);
   await helper.getByRole('button', { name: 'Read its conversation' }).click();
   await expect(page.getByText('The conversation that started it', { exact: true })).toBeVisible();
-  await expect(page.getByRole('dialog').last().getByRole('button', { name: 'Conversation…', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('dialog').last().getByRole('button', { name: 'Go on talking…', exact: true })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
 

@@ -124,7 +124,7 @@ test('a model tidies up and can be undone', async ({ page, world, model }) => {
   await expect.poll(async () => Math.round((await above.evaluate(width)) - (await page.locator('.finder').evaluate(width)))).toBe(0);
   await expect(card(page, 'Planned', 'Finish the user list')).toContainText('AI, please check');
   expect(model.requests.at(-1)).toContain('Sort the user list by last login');
-  await page.getByRole('button', { name: 'Undo AI changes' }).click();
+  await page.getByRole('button', { name: 'Clear AI changes' }).click();
   await expect(page.getByText('Finish the user list')).toBeHidden();
   await expect(page.locator('.board').getByRole('listitem')).toHaveCount(5);
 });
@@ -290,7 +290,7 @@ test('the question waits for the introduction, and comes back for a card that st
   await page.reload();
   await openBoard(page);
   await opener(page, 'Done', 'My user list').click({ button: 'right' });
-  await page.getByRole('menuitem', { name: /Conversation|User list/ }).first().click();
+  await page.getByRole('menuitem', { name: /Go on talking|User list/ }).first().click();
   await page.getByText('Read it here').click();
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(question).toBeVisible();

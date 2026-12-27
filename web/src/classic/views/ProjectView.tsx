@@ -242,7 +242,7 @@ function OperationBar({ project, status, refresh }: { project: Project; status: 
           busy={operation.busy === 'continue'}
           onClick={operation.proceed}
         >
-          {t('operation.continue')}
+          {operation.finish}
         </Button>
       </div>
     </div>

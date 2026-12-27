@@ -80,11 +80,8 @@ export function Notices() {
           onClose={() => consent.answer(null)}
           footer={
             <>
-              {consent.agent ? (
-                <Button onClick={() => consent.answer(null)}>{t('common.cancel')}</Button>
-              ) : (
-                <Button onClick={() => consent.answer('local_only')}>{t('consent.local_only')}</Button>
-              )}
+              <Button onClick={() => consent.answer(null)}>{t('common.cancel')}</Button>
+              {!consent.agent && <Button onClick={() => consent.answer('local_only')}>{t('consent.local_only')}</Button>}
               <Button tone="primary" onClick={() => consent.answer('allow')}>
                 {t('consent.allow')}
               </Button>

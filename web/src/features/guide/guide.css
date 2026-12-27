@@ -6,7 +6,7 @@
 .guide-scan > button { margin-top: 1.5rem; }
 .guide-found { display: grid; grid-auto-rows: max-content; max-height: 240px; margin: 0; padding: 0; overflow: auto; list-style: none; }
 .guide-checks { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
-.guide-checks li { display: flex; flex-wrap: wrap; gap: var(--p-gap) 12px; align-items: center; }
+.guide-checks > li { display: flex; flex-wrap: wrap; gap: var(--p-gap) 12px; align-items: center; }
 .guide-checks__text { display: grid; flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
 .tour { position: fixed; inset: 0; width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; border: 0; background: none; color: var(--p-ink); overflow: hidden; }
 .tour::backdrop { background: none; }

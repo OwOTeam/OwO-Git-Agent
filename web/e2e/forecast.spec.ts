@@ -160,9 +160,9 @@ test('a whole version of a file is taken only after a question', async ({ page, 
   await page.getByRole('button', { name: /^Keep the version from/ }).click();
   await agree(page, 'Use this version');
   await expect(page.getByText('greeting.txt is resolved')).toBeVisible();
-  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: 'Finish the merge' }).click();
   await expect(dialog(page)).toContainText('What you resolved is saved as a commit.');
-  await agree(page, 'Continue');
+  await agree(page, 'Finish the merge');
   await expect.poll(() => repo.git('rev-list', '--count', '--merges', 'HEAD')).toBe('1');
 });
 
@@ -205,7 +205,7 @@ for (const { language, scheme, width } of LOOKS) {
     await page.reload();
     await openView(page, { en: 'Branches and backups', de: 'Branches und Sicherungen', 'zh-CN': '分支与备份' }[language]);
     const put = { en: 'Put aside', de: 'Beiseitelegen', 'zh-CN': '收起' }[language];
-    if (ui === 'glass') await page.getByRole('button', { name: put === '收起' ? '已收起' : /^(Put aside|Beiseitegelegt)$/ }).first().click();
+    if (ui === 'glass') await page.getByRole('button', { name: put === '收起' ? '临时收起' : /^(Put aside|Beiseitegelegt)$/ }).first().click();
     await page.locator('form').getByRole('button', { name: put, exact: true }).click();
     await played(page);
     await check(page, `forecast-${ui}-${language}-${scheme}-${width}`);

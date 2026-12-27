@@ -23,7 +23,7 @@ for (const language of ['en', 'zh-CN', 'de'] as const) {
     await page.locator('[data-tour~="view-branches"]:visible').first().click();
     const branch = page.getByRole('listitem').filter({ hasText: 'old' }).first();
     if (ui === 'glass') await branch.getByRole('button').first().click();
-    const go = page.getByRole('button', { name: words[ui === 'glass' ? 'branch.switch_to' : 'branch.switch'], exact: true });
+    const go = page.getByRole('button', { name: words['branch.switch'], exact: true });
     await go.last().click();
     const why = words['error.git_would_replace_ignored']!.replace('{{detail}}', '.env');
     await expect(page.getByText(why).first()).toBeVisible();

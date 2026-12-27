@@ -124,7 +124,15 @@ export function useSigning() {
     /** Just now. GitHub still knows the permission. */
     signedOut: signedOut && !github.data?.source,
     saveToken: (token: string) => run('token', () => api.put('/github/token', { token }).then(github.reload)),
-    forgetToken: () => run('forget', () => api.remove('/github/token').then(github.reload)),
+    forgetToken: () =>
+      run('forget', async () => {
+        const agreed = await confirm({
+          title: t('github.forget_title'),
+          lines: [t('github.forget_text'), t('github.log_out_keeps')],
+          confirm: t('github.sign_out'),
+        });
+        if (agreed) await api.remove('/github/token').then(github.reload);
+      }),
     sendKey: () =>
       run('send', async () => {
         const account = github.data?.account?.login ?? '';

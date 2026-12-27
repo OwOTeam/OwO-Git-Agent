@@ -71,7 +71,7 @@ test('a submodule can be opened like a project, below the one it belongs to', as
   // It is not deleted from its project as long as it is on the list.
   await list(page).getByRole('button', { name: /^shop/ }).first().click();
   await page.getByRole('button', { name: 'Submodules, show all' }).click();
-  await dialog(page).getByRole('button', { name: `Remove ${PLACE}` }).click();
+  await dialog(page).getByRole('button', { name: `Delete ${PLACE}` }).click();
   await expect(page.getByText('This folder is also in the project list by itself.')).toBeVisible();
   expect(existsSync(join(repo.path, PLACE, 'icon.txt'))).toBe(true);
   await dialog(page).getByRole('button', { name: 'Close' }).click();

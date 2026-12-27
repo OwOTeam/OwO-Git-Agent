@@ -1,4 +1,4 @@
-import { FilePlus2, FolderGit2, RefreshCw } from 'lucide-react';
+import { ArrowUpDown, FilePlus2, FolderGit2 } from 'lucide-react';
 import type { WikiPlace } from '../../api/types';
 import { useI18n } from '../../i18n';
 import type { WikiState } from '../../logic/wiki';
@@ -28,7 +28,7 @@ export function Toolbar({ state }: { state: WikiState }) {
         {data?.here && (
           <span className="wiki-bar__do">
             {hosted && (
-              <IconButton icon={RefreshCw} label={t('wiki.sync')} busy={state.busy === 'sync'} onClick={() => void state.sync()} />
+              <IconButton icon={ArrowUpDown} label={t('wiki.sync')} busy={state.busy === 'sync'} onClick={() => void state.sync()} />
             )}
             {hosted && data.url && <GitHubLink href={data.url} label={t('hub.open_page')} />}
             <IconButton

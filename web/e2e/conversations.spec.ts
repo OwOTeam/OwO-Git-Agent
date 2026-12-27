@@ -134,7 +134,7 @@ test('subagents stand below the one that sent them, and can be read', async ({ p
   const talk = page.getByRole('list', { name: 'Count them' });
   await expect(talk).toContainText('The conversation that started it');
   await expect(talk).toContainText(COUNT);
-  await expect(page.getByRole('button', { name: 'Conversation…' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Go on talking…' })).toHaveCount(0);
 });
 
 test('a card says what still runs behind it', async ({ page, world }) => {

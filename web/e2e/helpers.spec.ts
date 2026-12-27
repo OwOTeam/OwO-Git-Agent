@@ -132,11 +132,11 @@ test('a server of the user is added, tested, asked about once, and taken back', 
   const dialog = page.getByRole('dialog').last();
   await dialog.getByLabel('Name').fill('Weather');
   await dialog.getByLabel('Command').fill('no-such-program-here');
-  await dialog.getByRole('button', { name: 'Save and test' }).click();
+  await dialog.getByRole('button', { name: 'Save and connect' }).click();
   await expect(dialog.getByText('This program was not found.')).toBeVisible();
   await dialog.getByLabel('Command').fill(`python3 '${join(AGENTS, 'mcp')}' new`);
   await dialog.getByLabel('Environment variables').fill('SECRET_WORD=please');
-  await dialog.getByRole('button', { name: 'Save and test' }).click();
+  await dialog.getByRole('button', { name: 'Save and connect' }).click();
   await expect(dialog.getByText('Connected, 2 tools')).toBeVisible();
   await checkBoth(page, `${ui}-server`);
   await dialog.getByRole('button', { name: 'Close' }).last().click();
@@ -168,7 +168,7 @@ test('a server of the user is added, tested, asked about once, and taken back', 
   await openServers(page);
   await page.getByRole('button', { name: 'Set up Weather' }).click();
   await page.getByRole('button', { name: 'Ask about weather.now again' }).click();
-  await page.getByRole('dialog').last().getByRole('button', { name: 'Save and test' }).click();
+  await page.getByRole('dialog').last().getByRole('button', { name: 'Save and connect' }).click();
   await expect(page.getByText('Connected, 2 tools')).toBeVisible();
   expect((await call(page, 'GET', '/mcp-servers'))[0].allowed).toEqual([]);
   await page.getByRole('dialog').last().getByRole('button', { name: 'Remove', exact: true }).click();

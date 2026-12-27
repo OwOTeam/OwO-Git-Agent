@@ -10,10 +10,10 @@
 .leak > header { display: flex; flex-wrap: wrap; gap: 4px var(--p-gap); align-items: center; min-width: 0; }
 .leak > header h4 { min-width: 0; font-size: inherit; font-weight: 600; overflow-wrap: anywhere; }
 .leak__places { gap: 2px; font-size: var(--p-small); }
-.leak__places li, .leak__places li > :last-child { display: flex; flex-wrap: wrap; gap: 0 12px; align-items: baseline; min-width: 0; }
-.leak__places li > * { min-width: 0; overflow-wrap: anywhere; }
+.leak__places > li, .leak__places > li > :last-child { display: flex; flex-wrap: wrap; gap: 0 12px; align-items: baseline; min-width: 0; }
+.leak__places > li > * { min-width: 0; overflow-wrap: anywhere; }
 .leaks__guard { gap: 6px; }
-.leaks__guard li { display: flex; flex-wrap: wrap; gap: 4px var(--p-gap); align-items: center; }
+.leaks__guard > li { display: flex; flex-wrap: wrap; gap: 4px var(--p-gap); align-items: center; }
 .leaks__end { display: flex; flex-wrap: wrap; gap: 4px var(--p-gap); align-items: center; justify-content: space-between; }
 
 /* Above the project, until the user has dealt with it */

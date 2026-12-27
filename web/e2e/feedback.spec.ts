@@ -52,7 +52,7 @@ test.describe('terminal', () => {
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await page.keyboard.press('Control+`');
     await expect(screen).toContainText('projects/shop');
-    await page.getByRole('button', { name: 'End', exact: true }).click();
+    await page.getByRole('button', { name: 'Close terminal', exact: true }).click();
     await expect(screen).toBeHidden();
     await page.waitForTimeout(500);
     await expect(page.getByRole('alert')).toHaveCount(0);
@@ -158,7 +158,7 @@ test('a conversation can be read here or opened in Claude', async ({ page, world
   await page.getByRole('tab', { name: 'Board' }).click();
   const card = page.locator('.board').getByRole('button', { name: /^User list/ });
   await card.click();
-  await dialog(page).getByRole('button', { name: 'Conversation…' }).click();
+  await dialog(page).getByRole('button', { name: 'Go on talking…' }).click();
   await dialog(page).last().getByText('Read it here').click();
   await dialog(page).last().getByRole('button', { name: 'Next' }).click();
   const talkWindow = dialog(page).last();
@@ -172,7 +172,7 @@ test('a conversation can be read here or opened in Claude', async ({ page, world
   await check(page, `${ui}-talk`);
 
   test.skip(process.platform === 'win32', 'the stand-in is a shell script');
-  await talkWindow.getByRole('button', { name: 'Conversation…' }).click();
+  await talkWindow.getByRole('button', { name: 'Go on talking…' }).click();
   await dialog(page).last().getByText('Go on in the Claude app').click();
   await dialog(page).last().getByRole('button', { name: 'Next' }).click();
   await expect

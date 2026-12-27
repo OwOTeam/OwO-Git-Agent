@@ -19,7 +19,7 @@ export function Waiting({ project, status, refresh }: PaneProps) {
         <div className="row">
           {operation.left === 0 && (
             <Btn kind="primary" busy={operation.busy === 'continue'} onClick={operation.proceed}>
-              {t('operation.continue')}
+              {operation.finish}
             </Btn>
           )}
           {operation.canSkip && (

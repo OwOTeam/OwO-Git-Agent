@@ -111,6 +111,21 @@ export function AgentWindow({ plan, onClose }: { plan: Plan; onClose: () => void
         </>
       }
     >
+      {showTools && (
+        /* Counts at once, so it stands apart from what is saved below. */
+        <Choice label={t('plan.tools', { name: plan.name })} hint={toolsHint}>
+          <Tick
+            type="checkbox"
+            role="switch"
+            className="switch"
+            aria-label={t('plan.tools', { name: plan.name })}
+            checked={tool?.connected ?? false}
+            busy={tools.busy !== null}
+            disabled={!tool}
+            onChange={(event) => void tools.set(plan.agent, event.target.checked)}
+          />
+        </Choice>
+      )}
       {!plan.signed_in && !plan.gateway && !plan.error && (
         <>
           <p>{t('plan.sign_in')}</p>
@@ -163,21 +178,6 @@ export function AgentWindow({ plan, onClose }: { plan: Plan; onClose: () => void
           onChange={(event) => form.setKeepWeek(event.target.value)}
         />
       </Field>
-      {showTools && (
-        /* Counts at once, unlike what is saved below. */
-        <Choice label={t('plan.tools', { name: plan.name })} hint={toolsHint}>
-          <Tick
-            type="checkbox"
-            role="switch"
-            className="switch"
-            aria-label={t('plan.tools', { name: plan.name })}
-            checked={tool?.connected ?? false}
-            busy={tools.busy !== null}
-            disabled={!tool}
-            onChange={(event) => void tools.set(plan.agent, event.target.checked)}
-          />
-        </Choice>
-      )}
     </Window>
   );
 }

@@ -48,7 +48,7 @@ export function Stashes({ project, status, refresh, head }: PartProps) {
           </form>
           {!canPush && <p className="missing">{t('stash.nothing')}</p>}
           {stashes.error && <Problem error={stashes.error} onRetry={stashes.reload} />}
-          <Gliding className="rows" aria-label={t('stash.short')} hidden={!all.length}>
+          <Gliding className="rows" aria-label={t('stash.title')} hidden={!all.length}>
             {all.map((stash) => (
               <li key={all.length - stash.index} onContextMenu={(event) => menu.open(event, stash.message, entries(stash))}>
                 <button
@@ -71,7 +71,7 @@ export function Stashes({ project, status, refresh, head }: PartProps) {
         </>
       }
       rightKey={String(chosen?.index)}
-      rightLabel={t('stash.short')}
+      rightLabel={t('stash.title')}
       right={
         chosen ? (
           <>

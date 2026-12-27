@@ -74,14 +74,14 @@ test('a pushed key stays in sight until it is replaced', async ({ page, world, o
 
   await page.locator('[data-tour=project]').click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Secrets in the history' }).click();
-  await urgent.getByRole('button', { name: 'Replaced' }).click();
+  await urgent.getByRole('button', { name: 'Mark as replaced' }).click();
   await expect(urgent).toHaveCount(0);
   await expect(mark).toHaveCount(0);
   // The one for the reminder may still be there.
   await page.getByRole('button', { name: 'Undo' }).last().click();
   await expect(urgent).toBeVisible();
-  await urgent.getByRole('button', { name: 'Replaced' }).click();
-  await part(page, 'Please check these').getByRole('button', { name: 'Not a secret' }).click();
+  await urgent.getByRole('button', { name: 'Mark as replaced' }).click();
+  await part(page, 'Please check these').getByRole('button', { name: 'Mark as not a secret' }).click();
   await dialog(page).getByText('Dealt with (2)').click();
   await expect(dialog(page).getByRole('button', { name: 'Put back on the list' })).toHaveCount(2);
   await check(page, `leaks-done-${ui}`);

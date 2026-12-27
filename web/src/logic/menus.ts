@@ -115,7 +115,7 @@ export function useBranchMenu({ project, status, branches, onSwitch, onDelete, o
     if (elsewhere) return [{ label: t('trees.go'), icon: FolderInput, run: () => void family.go(elsewhere) }];
     return [
       {
-        label: t('branch.switch_to'),
+        label: t('branch.switch'),
         icon: Waypoints,
         disabled: branch.current || !ready,
         run: () => onSwitch(branch),

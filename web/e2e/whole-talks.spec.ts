@@ -61,7 +61,7 @@ test('a conversation in two files is one card and one text', async ({ page, worl
   await openView(page, 'Board');
   await expect(titles(page).filter({ hasText: 'Import customers' })).toHaveCount(1);
   await opener(page, 'Import customers').click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Conversation…' }).first().click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Go on talking…' }).first().click();
   // Whoever goes on with it gets the newest file.
   await expect(page.getByText('claude --resume customers-2')).toBeVisible();
   await page.getByText('Read it here').click();
@@ -94,7 +94,7 @@ test('whoever deletes one hears first which other one loses its beginning, and a
   const { repo, old } = shop(world);
   await open(page, world, [repo]);
   await openView(page, 'Board');
-  await news(page).getByRole('button', { name: 'Keep for now' }).click();
+  await news(page).getByRole('button', { name: 'Not now' }).click();
   await opener(page, 'Prices').click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Move to the trash' }).click();
   await expect(opener(page, 'Prices')).toHaveCount(0);
@@ -143,7 +143,7 @@ test('the board says once what is new in the trash, and it leads to the newer on
   // The next one is said again, and only until the user answers.
   talk(world, repo, 'silent', { request: 'Is anybody there', day: '2026-12-02', rested: true });
   await page.getByRole('button', { name: 'Read again' }).click();
-  await news(page).getByRole('button', { name: 'Keep for now' }).click();
+  await news(page).getByRole('button', { name: 'Not now' }).click();
   await expect(news(page)).toHaveCount(0);
   await page.reload();
   await openView(page, 'Board');
@@ -152,9 +152,9 @@ test('the board says once what is new in the trash, and it leads to the newer on
 });
 
 const LOOKS = [
-  { language: 'en', scheme: 'light', width: 1360, tab: 'Board', trash: 'Trash', open: 'Conversation…', read: 'Read it here', next: 'Next' },
-  { language: 'zh-CN', scheme: 'dark', width: 860, tab: '看板', trash: '垃圾桶', open: '打开对话……', read: '在这里阅读', next: '下一步' },
-  { language: 'de', scheme: 'dark', width: 1000, tab: 'Board', trash: 'Papierkorb', open: 'Gespräch …', read: 'Hier lesen', next: 'Weiter' },
+  { language: 'en', scheme: 'light', width: 1360, tab: 'Board', trash: 'Trash', open: 'Go on talking…', read: 'Read it here', next: 'Next' },
+  { language: 'zh-CN', scheme: 'dark', width: 860, tab: '看板', trash: '垃圾桶', open: '接着说…', read: '在这里阅读', next: '下一步' },
+  { language: 'de', scheme: 'dark', width: 1000, tab: 'Board', trash: 'Papierkorb', open: 'Weiterreden …', read: 'Hier lesen', next: 'Weiter' },
 ] as const;
 
 for (const look of LOOKS) {

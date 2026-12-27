@@ -72,7 +72,7 @@ export function LeakItem({ project, leak, busy, onAnswer }: Props) {
             )}
             {group !== 'local' && (
               <Button icon={Check} busy={busy} onClick={() => onAnswer('replaced')}>
-                {t('leaks.replaced')}
+                {t('leaks.mark_replaced')}
               </Button>
             )}
             {group === 'urgent' && answer !== 'later' && (
@@ -81,7 +81,7 @@ export function LeakItem({ project, leak, busy, onAnswer }: Props) {
               </Button>
             )}
             <Button kind="quiet" busy={busy} onClick={() => onAnswer('not_secret')}>
-              {t('secrets.not_secret')}
+              {t('leaks.mark_not_secret')}
             </Button>
             <Button icon={Copy} kind="quiet" onClick={() => void copyNote(leak)}>
               {t('leaks.copy')}

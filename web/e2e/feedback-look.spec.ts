@@ -164,7 +164,7 @@ for (const look of LOOKS) {
     expect(await wide(page, '.origins > li > div, .board__sources li > div')).toBeGreaterThan(180);
     await check(page, `${ui}-${prefix}-o-card`);
     await window(page)
-      .getByRole('button', { name: /^(Conversation|打开对话|Gespräch)/ })
+      .getByRole('button', { name: /^(Go on talking|接着说|Weiterreden)/ })
       .click();
     await check(page, `${ui}-${prefix}-p-where`);
     await window(page)

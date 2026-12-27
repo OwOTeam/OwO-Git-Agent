@@ -118,10 +118,10 @@ html[data-desktop] .film { height: auto; }
 .film-find__form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
 .film-find__end { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; min-height: 36px; }
 .film-found { display: grid; gap: 4px; min-height: 172px; }
-.film-found li { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 40px; padding-inline: 12px; border-radius: 10px; background: var(--p-hover); box-sizing: border-box; }
-.film-found li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.film-found li > svg { color: var(--p-muted); }
-.film-found li > svg:last-child { color: var(--p-good-ink); }
+.film-found > li { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 40px; padding-inline: 12px; border-radius: 10px; background: var(--p-hover); box-sizing: border-box; }
+.film-found > li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.film-found > li > svg { color: var(--p-muted); }
+.film-found > li > svg:last-child { color: var(--p-good-ink); }
 
 /* A file and a conversation, and the cards that they become */
 .film-origins { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
@@ -149,10 +149,10 @@ html[data-desktop] .film { height: auto; }
 .film-draft__foot { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 .film-wish { min-height: 4.5em; padding: 12px 14px; border: 1px solid var(--p-control); border-radius: var(--p-radius); background: var(--p-field); line-height: 1.5; }
 .film-sources { display: grid; gap: 8px; }
-.film-sources li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 52px; padding: 6px 14px; border-radius: 12px; background: var(--p-hover); box-sizing: border-box; }
-.film-sources li[aria-current] { background: var(--p-pick); }
-.film-sources li > svg { color: var(--p-muted); }
-.film-sources li > div { display: grid; line-height: 1.4; }
+.film-sources > li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 52px; padding: 6px 14px; border-radius: 12px; background: var(--p-hover); box-sizing: border-box; }
+.film-sources > li[aria-current] { background: var(--p-pick); }
+.film-sources > li > svg { color: var(--p-muted); }
+.film-sources > li > div { display: grid; line-height: 1.4; }
 
 .film-desks { height: 100%; padding: 16px 20px; box-sizing: border-box; align-content: center !important; }
 .film-desks .desk[data-lead] { margin-bottom: 4px; }
@@ -249,8 +249,8 @@ html[data-desktop] .film { height: auto; }
   .film-detail:has(.film-backup) { gap: 10px; }
   .film-detail:has(.film-backup) h2 { display: none; }
   .film-detail:has(.film-backup) > section { padding-block: 10px !important; }
-  .film-found li { grid-template-columns: auto minmax(0, 1fr) auto; min-height: 32px; }
-  .film-found li > span { display: none; }
+  .film-found > li { grid-template-columns: auto minmax(0, 1fr) auto; min-height: 32px; }
+  .film-found > li > span { display: none; }
   .film-found { min-height: 140px; }
   .film-origins { gap: 8px; }
   .film-origins > section { padding: 10px; }
@@ -262,7 +262,7 @@ html[data-desktop] .film { height: auto; }
   .film-lanes__card > span { display: none; }
   .film-question { gap: 6px; width: 100%; padding: 10px 12px; }
   .film-desks > .film-question { right: 10px; bottom: 10px; width: calc(100% - 20px); }
-  .film-sources li { gap: 8px; padding-inline: 10px; }
+  .film-sources > li { gap: 8px; padding-inline: 10px; }
   .film-way :is(.stage-name, button) svg { display: none; }
   .film-desks { padding: 10px; gap: 8px !important; }
   .film-desks .desks__floor { grid-template-columns: minmax(0, 1fr); gap: 6px; }
