@@ -1,3 +1,4 @@
+import { check } from './checks';
 import { agree, call, diverged, expect, open, openView, sync, test, useModel } from './world';
 
 /** What was typed or decided is not lost, and no view shows an old state. */
@@ -52,6 +53,95 @@ test('the AI gives back the message it replaced', async ({ page, world, model })
   await page.getByRole('button', { name: 'Write with AI' }).click();
   await expect(page.locator('[role=alert]').first()).toBeVisible();
   await expect(message).toHaveValue('my own words');
+});
+
+test('a message goes on being written while another project is open, and can be stopped', async ({ page, world, model }, info) => {
+  const ui = info.project.name;
+  const shop = world.repo('shop');
+  shop.write('a.txt', '1\n');
+  shop.write('b.txt', '1\n');
+  shop.git('add', 'a.txt');
+  const other = world.repo('other');
+  other.write('c.txt', '1\n');
+  other.commit('feat: start');
+  await open(page, world, [shop, other]);
+  await page.getByRole('button', { name: /^shop/ }).first().click();
+  await useModel(page, model);
+  const message = page.getByLabel('Commit message');
+  const write = page.getByRole('button', { name: 'Write with AI' });
+  const stop = page.getByRole('button', { name: 'Stop writing' });
+  const commit = page.getByRole('button', { name: 'Commit 1 file' });
+  await message.fill('my own words');
+  await expect(commit).toBeEnabled();
+
+  // A double click starts it, and does not stop it again.
+  model.reply = 'feat: add the first file';
+  let release = model.hold();
+  await write.dblclick();
+  await expect(message).toHaveValue('feat: add th');
+  await expect(message).not.toBeEditable();
+  // It describes what is staged, so that stays as it is.
+  await expect(commit).toBeDisabled();
+  await expect(commit).toHaveAttribute('title', 'The AI is writing the message. Wait for it, or stop it.');
+  for (const name of ['Unstage all', 'Stage all', 'Unstage a.txt', 'Stage b.txt']) {
+    await expect(page.getByRole('button', { name, exact: true }), name).toBeDisabled();
+  }
+  await message.press('ControlOrMeta+Enter');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await check(page, `${ui}-commit-writing`);
+
+  // Another view, another project, and back: it is still at it.
+  await openView(page, 'History');
+  await openView(page, 'Changes');
+  await expect(message).toHaveValue('feat: add th');
+  await page.getByRole('button', { name: /^other/ }).first().click();
+  await expect(message).toHaveCount(0);
+  await page.getByRole('button', { name: /^shop/ }).first().click();
+  await expect(message).toHaveValue('feat: add th');
+  await stop.click();
+  await expect(message).toHaveValue('my own words');
+  await expect(message).toBeEditable();
+  await expect(commit).toBeEnabled();
+  // Nothing goes on where it would cost something.
+  await expect.poll(() => model.left).toBe(1);
+  release();
+
+  // It ends while nobody looks: it says so, and the message is there.
+  release = model.hold();
+  await write.click();
+  await expect(message).toHaveValue('feat: add th');
+  await page.getByRole('button', { name: /^other/ }).first().click();
+  await expect(message).toHaveCount(0);
+  release();
+  await expect(page.getByText('The commit message for shop is ready')).toBeVisible();
+  await page.getByRole('button', { name: /^shop/ }).first().click();
+  await expect(message).toHaveValue('feat: add the first file');
+  await expect(commit).toBeEnabled();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(message).toHaveValue('my own words');
+  expect(shop.git('log', '--oneline', '--all')).not.toContain('first file');
+});
+
+test('a question that was not answered yet is still there after another project was open', async ({ page, world, model }) => {
+  const shop = world.repo('shop');
+  shop.write('a.txt', '1\n');
+  const other = world.repo('other');
+  other.write('c.txt', '1\n');
+  await open(page, world, [shop, other]);
+  await page.getByRole('button', { name: /^shop/ }).first().click();
+  await useModel(page, model);
+  const release = model.hold();
+  model.reply = 'There is one new file.';
+  await page.getByRole('button', { name: 'Ask AI' }).click();
+  await page.getByLabel('Your question').fill('What is new?');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('There is one')).toBeVisible();
+  await page.getByRole('button', { name: /^other/ }).first().click();
+  await expect.poll(() => model.left).toBe(1);
+  release();
+  await page.getByRole('button', { name: /^shop/ }).first().click();
+  if (!(await page.getByLabel('Your question').isVisible())) await page.getByRole('button', { name: 'Ask AI' }).click();
+  await expect(page.getByLabel('Your question')).toHaveValue('What is new?');
 });
 
 test('leaving a changed line asks first', async ({ page, world }) => {

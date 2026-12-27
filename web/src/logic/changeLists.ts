@@ -13,12 +13,12 @@ type PartId = 'unstaged' | 'staged';
 /** One of the two lists: what it holds, how much of it is shown, and what can be done with it. */
 function usePart(project: Project, status: Status, changes: Changes, id: PartId, query: string) {
   const files = usePathMatches(status[id], query);
-  const { selection, stage, unstage, discard } = changes;
+  const { selection, stage, unstage, discard, fixed } = changes;
   const isStaged = id === 'staged';
   const selected = selection && selection.staged === isStaged ? selection.path : null;
   const folds = useSearchFolds(query, useFolds(`owo-changes-folders:${project.id}:${id}`));
   const folders = useFolders(files, selected, folds);
-  const menu = useFileMenu(isStaged ? { project, onUnstage: unstage } : { project, onStage: stage, onDiscard: discard });
+  const menu = useFileMenu(isStaged ? { project, onUnstage: unstage, fixed } : { project, onStage: stage, onDiscard: discard, fixed });
   // Files in conflict are changes that cannot be staged yet. They have a view of their own.
   const conflicts = isStaged ? [] : status.conflicts.map((entry) => entry.path);
   const movable = useMemo(() => isStaged ? files : files.filter(canStage), [files, isStaged]);
@@ -38,6 +38,8 @@ function usePart(project: Project, status: Status, changes: Changes, id: PartId,
     /** Takes files, or all of a folder, to the other list. */
     move: isStaged ? unstage : stage,
     discard: isStaged ? undefined : (file: FileChange) => discard([file]),
+    /** Why nothing can go to the other list now. */
+    fixed,
     busy: changes.busy === (isStaged ? 'unstage' : 'stage'),
   };
 }

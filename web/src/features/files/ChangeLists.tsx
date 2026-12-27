@@ -116,7 +116,7 @@ interface ActionsProps {
 }
 
 /** At the end of a row. Discarding a whole folder is one step further away, in its menu. */
-function Actions({ part: { id, move, discard, movable }, path, file, canMove, matches, tabIndex }: ActionsProps) {
+function Actions({ part: { id, move, discard, movable, fixed }, path, file, canMove, matches, tabIndex }: ActionsProps) {
   const { t } = useI18n();
   const { IconButton } = useKit();
   const what = file ? 'file' : 'folder';
@@ -128,7 +128,7 @@ function Actions({ part: { id, move, discard, movable }, path, file, canMove, ma
         <IconButton icon={Undo2} label={t('changes.discard_file', { path })} tabIndex={tabIndex} onClick={() => void discard(file)} />
       )}
       {canMove && (
-        <IconButton icon={id === 'staged' ? Minus : Plus} label={label} tabIndex={tabIndex} onClick={() => void move(file ? [file] : filesIn(path, movable))} />
+        <IconButton icon={id === 'staged' ? Minus : Plus} label={label} title={fixed ?? label} disabled={Boolean(fixed)} tabIndex={tabIndex} onClick={() => void move(file ? [file] : filesIn(path, movable))} />
       )}
     </>
   );

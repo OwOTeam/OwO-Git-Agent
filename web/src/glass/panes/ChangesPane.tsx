@@ -1,8 +1,9 @@
 import { CheckCheck, PenLine, TriangleAlert } from 'lucide-react';
 import { useRef, type ReactNode } from 'react';
+import { WriteWithAi } from '../../features/WriteWithAi';
 import { WritingField } from '../../features/WritingField';
 import { useI18n } from '../../i18n';
-import { hasCommandKey, shortcut } from '../../lib/platform';
+import { hasCommandKey } from '../../lib/platform';
 import { useChanges, useCommit } from '../../logic/changes';
 import { useFindable } from '../../logic/find';
 import { ChangeLists } from '../../features/files/ChangeLists';
@@ -53,8 +54,8 @@ export function ChangesPane({ project, status, refresh, banner }: PaneProps & { 
             status={status}
             changes={changes}
             onSelect={select}
-            all={({ id, movable, move, busy }, searching) => (
-              <Btn small kind="quiet" busy={busy} disabled={searching && movable.length === 0} onClick={() => move(movable)}>
+            all={({ id, movable, move, busy, fixed }, searching) => (
+              <Btn small kind="quiet" busy={busy} title={fixed} disabled={Boolean(fixed) || (searching && movable.length === 0)} onClick={() => move(movable)}>
                 {searching
                   ? t(id === 'staged' ? 'changes.unstage_matches' : 'changes.stage_matches', { count: movable.length })
                   : t(id === 'staged' ? 'changes.unstage_all' : 'changes.stage_all')}
@@ -90,6 +91,7 @@ export function ChangesPane({ project, status, refresh, banner }: PaneProps & { 
                         ? {
                             label: t(selection?.staged ? 'changes.unstage_hunk' : 'changes.stage_hunk'),
                             busy,
+                            fixed: changes.fixed,
                             run: changes.moveHunk,
                           }
                         : undefined
@@ -125,7 +127,9 @@ function CommitForm({ project, status, refresh }: PaneProps) {
         id="commit-message"
         rows={2}
         value={form.message}
-        placeholder={t('commit.placeholder')}
+        readOnly={form.writing}
+        aria-busy={form.writing || undefined}
+        placeholder={t(form.writing ? 'commit.writing' : 'commit.placeholder')}
         onChange={(event) => form.setMessage(event.target.value)}
         onKeyDown={(event) => {
           if (event.key === 'Enter' && hasCommandKey(event)) void form.commit();
@@ -145,21 +149,22 @@ function CommitForm({ project, status, refresh }: PaneProps) {
           <span>{t('commit.amend')}</span>
         </label>
         <span className="row">
-          <Btn
-            kind="quiet"
+          <WriteWithAi
+            label={t('commit.suggest')}
+            stopLabel={t('commit.stop_writing')}
             icon={PenLine}
-            busy={form.busy === 'suggest'}
+            kind="quiet"
             disabled={!form.canSuggest}
-            onClick={form.suggest}
-          >
-            {t('commit.suggest')}
-          </Btn>
+            writing={form.writing}
+            onStart={form.suggest}
+            onStop={form.stopWriting}
+          />
           <Btn
             type="submit"
             kind="primary"
             busy={form.busy === 'commit'}
             disabled={!form.ready}
-            title={form.canSuggest ? shortcut('Enter') : t('commit.needs_staged')}
+            title={form.hint}
           >
             {form.label}
           </Btn>

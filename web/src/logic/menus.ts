@@ -203,11 +203,13 @@ interface FileMenuProps {
   onStage?: (files: FileChange[]) => void;
   onUnstage?: (files: FileChange[]) => void;
   onDiscard?: (files: FileChange[]) => void;
+  /** Set while nothing can be staged or unstaged. */
+  fixed?: string;
   /** Where the file is looked at, if not in the folder. */
   commit?: string;
 }
 
-export function useFileMenu({ project, onStage, onUnstage, onDiscard, commit }: FileMenuProps) {
+export function useFileMenu({ project, onStage, onUnstage, onDiscard, fixed, commit }: FileMenuProps) {
   const { t } = useI18n();
   const git = useGit(project);
   const tools = useTools();
@@ -221,11 +223,11 @@ export function useFileMenu({ project, onStage, onUnstage, onDiscard, commit }: 
     return [
       ...(onStage ? [{
         label: searching ? t('changes.stage_matches', { count: stageable }) : t('changes.stage'),
-        icon: Plus, disabled: stageable === 0, run: () => onStage(files),
+        icon: Plus, disabled: stageable === 0 || Boolean(fixed), run: () => onStage(files),
       }] : []),
       ...(onUnstage ? [{
         label: searching ? t('changes.unstage_matches', { count: files.length }) : t('changes.unstage'),
-        icon: Minus, run: () => onUnstage(files),
+        icon: Minus, disabled: Boolean(fixed), run: () => onUnstage(files),
       }] : []),
     ];
   };

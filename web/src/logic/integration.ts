@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api, toApiError } from '../api/client';
 import { rehearsed } from '../api/forecast';
 import type { RulesAfter } from '../api/branchRules';
@@ -8,6 +8,7 @@ import { laterPush } from '../lib/ruleWords';
 import { useResource } from '../lib/useResource';
 import { useSlow } from '../lib/useSlow';
 import { useAction, useShell } from './shell';
+import { useWriter } from './writer';
 
 /** What a merge and a rebase of `source` would do, and carrying one out. */
 export function useIntegration(project: Project, source: string, onDone: () => Promise<void>) {
@@ -16,6 +17,10 @@ export function useIntegration(project: Project, source: string, onDone: () => P
   const { busy, run } = useAction();
   const [autostash, setAutostash] = useState(false);
   const [explanation, setExplanation] = useState('');
+  const writer = useWriter(`explanation:${project.id}:${source}`);
+  // Nobody reads it once the plan is closed, and it would go on to cost something.
+  const { stop } = writer;
+  useEffect(() => stop, [stop]);
   const url = `/projects/${project.id}/integrate`;
   const preview = useResource(`${project.id}:${source}`, () => api.get<Preview>(url, { source }));
   const data = preview.data;
@@ -42,8 +47,10 @@ export function useIntegration(project: Project, source: string, onDone: () => P
     });
   const explain = () =>
     run('explain', async () => {
-      const text = await assist<string>(project, 'integration', { source, language }, setExplanation);
-      if (text) setExplanation(text);
+      await writer.start(async (show, signal) => {
+        const text = await assist<string>(project, 'integration', { source, language }, show, signal);
+        if (text) setExplanation(text);
+      });
     });
   return {
     preview,
@@ -59,7 +66,9 @@ export function useIntegration(project: Project, source: string, onDone: () => P
     setAutostash,
     start,
     explain,
-    explanation,
+    explaining: writer.writing,
+    stopExplaining: stop,
+    explanation: writer.text || explanation,
     busy,
   };
 }

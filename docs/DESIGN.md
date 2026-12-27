@@ -193,6 +193,7 @@
 | FR-183 | 命令都带颜色：申请和拦住 Git 时的弹窗、预演、任务、对话里读到的后台命令、排队、MCP 服务器、可复制的命令，以及回答和 README 里的命令 | `lib/commandColours.ts`、`features/code.tsx` 的 `Command`、`lib/codeBlocks.ts` | `commandColours.test`、`code.spec`、`requests.spec` |
 | FR-184 | 长文件清单统一为列表或文件夹视图，可按路径搜索；搜索时批量停止跟踪、暂存和取消暂存只处理匹配项，并标明数量 | `features/files/PathList.tsx`、`PathSearch.tsx`、`ChangeLists.tsx`、`features/ignore/Rules.tsx`、`logic/changedTree.ts` | `pathLists.test`、`path-lists.spec` |
 | FR-185 | 两套界面的文本框、对话正文和摘录显示代码与命令的颜色，保留原生输入行为 | `features/WritingField.tsx`、`features/code.tsx`、`lib/textCode.ts`、`lib/codeBlocks.ts`、`domain/board/leftover.rs` | `textCode.test`、`writing-colours.spec`、`ask.spec`、`board.spec` |
+| FR-186 | 让 AI 写的内容切换页面或项目后接着写，随时能停；写提交说明时不能提交，也不能改动已暂存的内容 | `logic/writer.ts`、`features/WriteWithAi.tsx`、`logic/changes.ts`、`logic/conflicts.ts`、`logic/integration.ts` | `kept.spec` |
 
 编号 FR-39 和章节 5.18、5.19 没有使用过，不补。
 
@@ -2712,6 +2713,13 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 - **原生输入**：可编辑内容、滚动、折行、光标、选择、撤销、拼写检查和拖动改高仍由原生控件处理。覆盖层共用输入框的排版，跟随它滚动，读屏只读控件。组字期间、禁用和系统高对比度模式显示原生文字。原有草稿登记随控件保留。
 - **对话**：Markdown 正文的围栏和行内代码共用语言判断。终端记录有 `$` 提示符时只给命令和续行上色；输出用原色。卡片原话、对话目标和悬停提示的代码版式随正文一起出现；关系图、时间线和截断摘录行内显示代码，去掉成对的反引号。看板提取未完成事项时，引文保留原来的代码标记，卡片匹配仍用纯文本。
 - **开销和不可信内容**：打字沿用 `WHILE_TYPING` 上限；单纯文字不加载语言库。语言库到达前显示普通字色；之后只从原文生成带类名的 `<span>` 和文本节点。
+
+### 5.134 AI 正在写的内容（FR-186）
+
+- **切走不丢**：正在写的内容属于整个页面，不属于某个视图（`logic/writer.ts` 的 `useWriter`，按用途取名，同一个名字同时只有一份）。切到别的视图或项目时接着写，回来看到写到哪了。写提交说明时人不在，写完就存成这个项目的草稿，并提示“……的提交说明写好了”。刷新和自动更新会等它写完。
+- **能停**：开始之后，同一个按钮变成“停止”（`features/WriteWithAi.tsx`），从哪儿回来都能按；双击的第二下不算。停止会断开请求，不再计费。没写完的不留，恢复成原来的内容。
+- **写提交说明期间**：输入框只读，因为后面的文字会盖掉这时打的字。提交、暂存、取消暂存（全部、文件夹、单个文件、一段、右键菜单）和直接修改已暂存的内容都不能用，指上去写明原因：它描述的正是已暂存的内容，变了就对不上。放弃未暂存的改动不受影响。
+- **同样处理的**：冲突的建议也接着写、能停。集成预演里的解释属于那个窗口，关掉就停。“问 AI”离开项目时仍会停下，但问题留在输入框里。
 
 ## 6. 数据
 

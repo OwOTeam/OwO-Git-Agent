@@ -119,6 +119,7 @@ Git 和服务：
 - MCP 市场的内容不可信：命令只在 `domain/mcp_market` 里拼，用允许清单，不要让目录决定运行哪个程序，也不要在用户点“运行一次”之前启动什么。给用户看的命令只用 `Way::shown` 或 `Shown::of`，页面不要自己拼。读写它的命令、来历和密钥时拿着 `Servers::whole`；改 MCP 服务器只传改了的字段（`ServerChange`）。目录的地址只在 `engine/mcp/market.rs` 的 `ADDRESS`。测试不能问真的目录，也不能启动真的 `npx`、`uvx`、`docker`：引擎用 `tests/common/directory.rs`，浏览器测试用 `e2e/directory.ts`。
 - MCP 服务器的令牌和 ChatGPT 的登录信息和密钥一样对待：只进密钥环，不进日志，也不给界面。ChatGPT 的通行证只发给 `chatgpt::API`。
 - 向模型提问一律经过 `Workspace::ask`，它负责记账；不要直接调用 `ai::ask`。查不到的价格是“未知”，不能当作 0。
+- 界面里让模型写一段内容，用 `logic/writer.ts` 的 `useWriter` 和 `features/WriteWithAi.tsx`，不要把写到一半的放进视图自己的状态：换个视图就丢了，还停不下来。结果在 `write` 里放到它该去的地方，那时视图可能已经不在。
 - 界面里要获取、拉取、推送，只用 `logic/pull.ts` 的 `useFetchOf`、`useFetchEach`、`usePullOf` 和 `logic/push.ts` 的 `usePushOf`，不要直接请求接口：它们经过 `logic/transfers.tsx` 的 `watch`，否则同一个结果会说两遍，断线也没有说明。
 - 对话做没做完只看 `Seated::outcome`（设计文档 5.129），清单、工位和提醒都用它，不要另写判断。
 - 智能体的钩子（`engine/follow`）说的只能用来显示，不能因为它执行、同意或发送任何东西。`entry.rs` 里的命令一个字都不要改：Codex 会要用户重新确认。钥匙（`ear.json`）不进日志，也不给界面。

@@ -3,6 +3,7 @@ import type { BlockSuggestion, ConflictBlock, ConflictKind, Side } from '../../a
 import { Code, CodeLimit } from '../../features/code';
 import { CodeField } from '../../features/CodeField';
 import { SubmoduleConflict } from '../../features/submodules/SubmoduleConflict';
+import { WriteWithAi } from '../../features/WriteWithAi';
 import { useI18n } from '../../i18n';
 import {
   choicesFor,
@@ -141,9 +142,13 @@ function Resolver({ project, path, ours, theirs, refresh, list }: PaneProps & Si
           <div className="line">
             <h2 data-copyable>{path}</h2>
             {blocks.length > 0 && (
-              <Btn busy={busy === 'suggest'} onClick={resolver.suggest}>
-                {t('conflict.suggest')}
-              </Btn>
+              <WriteWithAi
+                label={t('conflict.suggest')}
+                stopLabel={t('assistant.stop')}
+                writing={resolver.suggesting}
+                onStart={resolver.suggest}
+                onStop={resolver.stopSuggesting}
+              />
             )}
           </div>
           {file.error && <Problem error={file.error} onRetry={file.reload} />}

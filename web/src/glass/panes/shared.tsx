@@ -38,8 +38,8 @@ const SIGNS: Record<DiffLine['kind'], string> = { context: ' ', added: '+', remo
 
 interface DiffProps {
   diff: FileDiff;
-  /** Label and action of the button on every part. */
-  part?: { label: string; busy: string | null; run: (hunk: Hunk) => void };
+  /** Label and action of the button on every part. `fixed` says why it cannot be pressed now. */
+  part?: { label: string; busy: string | null; fixed?: string; run: (hunk: Hunk) => void };
   /** Set where the lines can be changed right here. */
   editing?: Editing;
   /** Stands for a file that is too large. */
@@ -72,7 +72,7 @@ export function Diff({ diff, part, editing, large, onRemark }: DiffProps) {
                     </Btn>
                   )}
                   {part && (
-                    <Btn small busy={part.busy === hunk.fingerprint} onClick={() => part.run(hunk)}>
+                    <Btn small busy={part.busy === hunk.fingerprint} title={part.fixed} disabled={Boolean(part.fixed)} onClick={() => part.run(hunk)}>
                       {part.label}
                     </Btn>
                   )}

@@ -3,6 +3,7 @@ import type { BlockSuggestion, ConflictBlock, ConflictKind, Project, Side, Statu
 import { Code, CodeLimit } from '../../features/code';
 import { CodeField } from '../../features/CodeField';
 import { SubmoduleConflict } from '../../features/submodules/SubmoduleConflict';
+import { WriteWithAi } from '../../features/WriteWithAi';
 import { useI18n } from '../../i18n';
 import {
   choicesFor,
@@ -107,9 +108,14 @@ function Resolver({ project, path, ours, theirs, refresh }: Sides & { project: P
       <header className="resolver__header">
         <h2 className="detail-title mono">{path}</h2>
         {!opaque && blocks.length > 0 && (
-          <Button icon={Lightbulb} busy={busy === 'suggest'} onClick={resolver.suggest}>
-            {t('conflict.suggest')}
-          </Button>
+          <WriteWithAi
+            label={t('conflict.suggest')}
+            stopLabel={t('assistant.stop')}
+            icon={Lightbulb}
+            writing={resolver.suggesting}
+            onStart={resolver.suggest}
+            onStop={resolver.stopSuggesting}
+          />
         )}
       </header>
       {resolver.progress && (

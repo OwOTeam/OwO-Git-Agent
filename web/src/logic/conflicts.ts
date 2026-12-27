@@ -15,6 +15,7 @@ import { useKept } from '../lib/kept';
 import { sameContent, useResource } from '../lib/useResource';
 import { useAgree } from './agree';
 import { useAction, useShell } from './shell';
+import { useWriter } from './writer';
 
 /** The conflicted files and what the two sides are. */
 export function useConflicts(project: Project, status: Status) {
@@ -47,7 +48,6 @@ export function useResolver(project: Project, path: string, refresh: () => Promi
   const { assist, confirm, notify, fail } = useShell();
   const agree = useAgree();
   const { busy, run } = useAction();
-  const [writing, setWriting] = useState(false);
   const base = `/projects/${project.id}/conflicts`;
   const file = useResource(
     `${project.id}:${path}`,
@@ -58,6 +58,7 @@ export function useResolver(project: Project, path: string, refresh: () => Promi
   // They stay when another file or view is opened, as long as the file is the same.
   const place = `${project.id}:${path}:${file.data?.version}`;
   const [texts, setTexts] = useKept<Record<number, string>>(`conflict:${place}`, {});
+  const writer = useWriter(`suggestion:${place}`);
   const [suggestion, setSuggestion] = useKept<ConflictSuggestion | null>(`suggestion:${place}`, null);
 
   const blocks = (file.data?.segments ?? []).filter((segment) => segment.type === 'conflict');
@@ -78,12 +79,13 @@ export function useResolver(project: Project, path: string, refresh: () => Promi
     });
   const suggest = () =>
     run('suggest', async () => {
-      setWriting(false);
-      const result = await assist<ConflictSuggestion>(project, 'conflict', { path, language }, () => setWriting(true));
-      if (!result) return;
-      setSuggestion(result);
-      // Decisions the user already made stay.
-      setTexts((old) => ({ ...Object.fromEntries(result.blocks.map((block) => [block.index, block.text])), ...old }));
+      await writer.start(async (show, signal) => {
+        const result = await assist<ConflictSuggestion>(project, 'conflict', { path, language }, show, signal);
+        if (!result) return;
+        setSuggestion(result);
+        // Decisions the user already made stay.
+        setTexts((old) => ({ ...Object.fromEntries(result.blocks.map((block) => [block.index, block.text])), ...old }));
+      });
     });
   return {
     file,
@@ -117,7 +119,9 @@ export function useResolver(project: Project, path: string, refresh: () => Promi
     suggest,
     suggestion,
     suggestionFor: (index: number) => suggestion?.blocks.find((block) => block.index === index),
-    progress: busy === 'suggest' ? t(writing ? 'ai.writing' : 'ai.thinking') : null,
+    suggesting: writer.writing,
+    stopSuggesting: writer.stop,
+    progress: writer.writing ? t(writer.text ? 'ai.writing' : 'ai.thinking') : null,
     busy,
   };
 }

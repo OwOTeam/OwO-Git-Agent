@@ -3,6 +3,7 @@ import { api } from '../api/client';
 import type { Answered, AssistEvent, Chat, ChatMessage, ChatQuestion, ChatSummary, Consent, Project, Used } from '../api/types';
 import { useI18n } from '../i18n';
 import { announce } from '../lib/changed';
+import { useKept } from '../lib/kept';
 import { useResource } from '../lib/useResource';
 import { useAction, useShell } from './shell';
 
@@ -25,7 +26,8 @@ export function useAssistant(project: Project) {
   /** The conversation that goes on. `null` until the first answer. */
   const [current, setCurrent] = useState<ChatSummary | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [question, setQuestion] = useState('');
+  // Leaving the project stops the answer. The question is still there when somebody comes back.
+  const [question, setQuestion] = useKept(`question:${project.id}`, '');
   /** Text of the answer that is being written, or `null`. */
   const [answer, setAnswer] = useState<string | null>(null);
   const [live, setLive] = useState<Live>(NOTHING);

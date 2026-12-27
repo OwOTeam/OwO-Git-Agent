@@ -1,9 +1,10 @@
 import { Check, Minus, PartyPopper, PenLine, Plus, TriangleAlert } from 'lucide-react';
 import { useRef } from 'react';
+import { WriteWithAi } from '../../features/WriteWithAi';
 import { WritingField } from '../../features/WritingField';
 import type { Project, Status } from '../../api/types';
 import { useI18n } from '../../i18n';
-import { hasCommandKey, shortcut } from '../../lib/platform';
+import { hasCommandKey } from '../../lib/platform';
 import { useChanges, useCommit } from '../../logic/changes';
 import { useFindable } from '../../logic/find';
 import { ChangeLists } from '../../features/files/ChangeLists';
@@ -44,8 +45,8 @@ export function ChangesView({ project, status, refresh }: Props) {
             status={status}
             changes={changes}
             onSelect={select}
-            all={({ id, movable, move, busy }, searching) => (
-              <Button icon={id === 'staged' ? Minus : Plus} busy={busy} disabled={searching && movable.length === 0} onClick={() => move(movable)}>
+            all={({ id, movable, move, busy, fixed }, searching) => (
+              <Button icon={id === 'staged' ? Minus : Plus} busy={busy} title={fixed} disabled={Boolean(fixed) || (searching && movable.length === 0)} onClick={() => move(movable)}>
                 {searching
                   ? t(id === 'staged' ? 'changes.unstage_matches' : 'changes.stage_matches', { count: movable.length })
                   : t(id === 'staged' ? 'changes.unstage_all' : 'changes.stage_all')}
@@ -78,6 +79,7 @@ export function ChangesView({ project, status, refresh }: Props) {
                       ? {
                           label: t(selection?.staged ? 'changes.unstage_hunk' : 'changes.stage_hunk'),
                           busy,
+                          fixed: changes.fixed,
                           run: changes.moveHunk,
                         }
                       : undefined
@@ -112,7 +114,9 @@ function CommitBox({ project, status, refresh }: Props) {
         className="input"
         rows={4}
         value={form.message}
-        placeholder={t('commit.placeholder')}
+        readOnly={form.writing}
+        aria-busy={form.writing || undefined}
+        placeholder={t(form.writing ? 'commit.writing' : 'commit.placeholder')}
         onChange={(event) => form.setMessage(event.target.value)}
         onKeyDown={(event) => {
           if (event.key === 'Enter' && hasCommandKey(event)) void form.commit();
@@ -131,9 +135,15 @@ function CommitBox({ project, status, refresh }: Props) {
       {form.blocked && <p className="warning-text">{form.blocked}</p>}
       <UnsignedHint project={project} />
       <div className="inline">
-        <Button icon={PenLine} busy={form.busy === 'suggest'} disabled={!form.canSuggest} onClick={form.suggest}>
-          {t('commit.suggest')}
-        </Button>
+        <WriteWithAi
+          label={t('commit.suggest')}
+          stopLabel={t('commit.stop_writing')}
+          icon={PenLine}
+          disabled={!form.canSuggest}
+          writing={form.writing}
+          onStart={form.suggest}
+          onStop={form.stopWriting}
+        />
         <Button
           type="submit"
           tone="primary"
@@ -141,7 +151,7 @@ function CommitBox({ project, status, refresh }: Props) {
           className="grow"
           busy={form.busy === 'commit'}
           disabled={!form.ready}
-          title={form.canSuggest ? shortcut('Enter') : t('commit.needs_staged')}
+          title={form.hint}
         >
           {form.label}
         </Button>

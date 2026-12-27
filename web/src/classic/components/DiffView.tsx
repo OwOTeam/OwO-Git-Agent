@@ -11,8 +11,8 @@ import { Button, Empty } from './ui';
 
 interface Props {
   diff: FileDiff;
-  /** Label and action of the button on every hunk. */
-  hunkAction?: { label: string; busy: string | null; run: (hunk: Hunk) => void };
+  /** Label and action of the button on every hunk. `fixed` says why it cannot be pressed now. */
+  hunkAction?: { label: string; busy: string | null; fixed?: string; run: (hunk: Hunk) => void };
   /** Set where the lines can be changed right here. */
   editing?: Editing;
   /** Stands for a file that is too large. */
@@ -47,7 +47,7 @@ export function DiffView({ diff, hunkAction, editing, large, onRemark }: Props) 
                     </Button>
                   )}
                   {hunkAction && (
-                    <Button busy={hunkAction.busy === hunk.fingerprint} onClick={() => hunkAction.run(hunk)}>
+                    <Button busy={hunkAction.busy === hunk.fingerprint} title={hunkAction.fixed} disabled={Boolean(hunkAction.fixed)} onClick={() => hunkAction.run(hunk)}>
                       {hunkAction.label}
                     </Button>
                   )}

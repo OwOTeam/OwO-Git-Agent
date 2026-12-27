@@ -4,6 +4,7 @@ import type { Preview, Project, Strategy } from '../../api/types';
 import { LaterPush } from '../../features/rehearsal/LaterPush';
 import { useI18n } from '../../i18n';
 import { MovedSubmodules } from '../../features/rehearsal/SubmoduleFacts';
+import { WriteWithAi } from '../../features/WriteWithAi';
 import { stopText, useIntegration } from '../../logic/integration';
 import { useKit } from '../../parts/kit';
 import { Badge, Button, Claim, Dialog, Loading, Problem } from './ui';
@@ -107,9 +108,14 @@ export function IntegrateDialog({ project, source, onClose, onDone }: Props) {
                 </Disclose>
               )}
               <div className="explain">
-                <Button icon={MessageCircleQuestion} busy={busy === 'explain'} onClick={plan.explain}>
-                  {t('integrate.explain')}
-                </Button>
+                <WriteWithAi
+                  label={t('integrate.explain')}
+                  stopLabel={t('assistant.stop')}
+                  icon={MessageCircleQuestion}
+                  writing={plan.explaining}
+                  onStart={plan.explain}
+                  onStop={plan.stopExplaining}
+                />
                 {plan.explanation && (
                   <Claim>
                     <p className="prose">{plan.explanation}</p>

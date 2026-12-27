@@ -4,6 +4,7 @@ import type { Project } from '../../api/types';
 import { LaterPush } from '../../features/rehearsal/LaterPush';
 import { useI18n } from '../../i18n';
 import { MovedSubmodules } from '../../features/rehearsal/SubmoduleFacts';
+import { WriteWithAi } from '../../features/WriteWithAi';
 import { stopText, useIntegration } from '../../logic/integration';
 import { Btn, Disclose, Icon, Loading, Problem, Statement } from '../kit';
 
@@ -93,15 +94,21 @@ export function Plan({ project, source, onDone }: Props) {
               <Stopped lines={plan.later.rebase} />
             </Way>
           </div>
-          {plan.explanation ? (
+          {plan.explanation && (
             <Statement from="inf">
               <p className="prose">{plan.explanation}</p>
             </Statement>
-          ) : (
+          )}
+          {(plan.explaining || !plan.explanation) && (
             <div className="row">
-              <Btn kind="quiet" busy={busy === 'explain'} onClick={plan.explain}>
-                {t('integrate.explain')}
-              </Btn>
+              <WriteWithAi
+                label={t('integrate.explain')}
+                stopLabel={t('assistant.stop')}
+                kind="quiet"
+                writing={plan.explaining}
+                onStart={plan.explain}
+                onStop={plan.stopExplaining}
+              />
             </div>
           )}
           {data.changed_on_both.length > 0 && (

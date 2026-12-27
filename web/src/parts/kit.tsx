@@ -55,6 +55,8 @@ export interface Kit {
   IconButton: ComponentType<{
     icon: LucideIcon;
     label: string;
+    /** Shown on hover instead of the label, such as why it cannot be pressed. */
+    title?: string;
     busy?: boolean;
     disabled?: boolean;
     pressed?: boolean;

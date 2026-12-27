@@ -11,9 +11,22 @@ export class Model {
   /** The same account in dollars. `null` for one that has only yuan. */
   dollars: string | null = null;
   readonly requests: string[] = [];
+  /** Answers that nobody waited for until their end. */
+  left = 0;
+  private held: Promise<void> | null = null;
   /** Models it offers. */
   names = ['small', 'large'];
   private constructor(private readonly server: Server) {}
+
+  /** Stops after the first words of every answer, until what this returns is called. */
+  hold(): () => void {
+    let go = () => {};
+    this.held = new Promise((resolve) => (go = resolve));
+    return () => {
+      this.held = null;
+      go();
+    };
+  }
 
   static async start() {
     const server = createServer();
@@ -50,12 +63,18 @@ export class Model {
           response.end(`data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: 'tool_calls' }] })}\n\n`);
           return;
         }
-        for (const part of model.reply.match(/[\s\S]{1,12}/g) ?? []) {
-          response.write(`data: ${JSON.stringify({ choices: [{ delta: { content: part } }] })}\n\n`);
-        }
+        const [first, ...others] = model.reply.match(/[\s\S]{1,12}/g) ?? [];
+        const say = (content?: string) => content && response.write(`data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`);
+        response.on('close', () => (model.left += response.writableFinished ? 0 : 1));
+        say(first);
         const usage = { prompt_tokens: 1200, completion_tokens: 10, prompt_tokens_details: { cached_tokens: 200 } };
         const last = { choices: [{ delta: {}, finish_reason: 'stop' }], usage };
-        response.end(`data: ${JSON.stringify(last)}\n\ndata: [DONE]\n\n`);
+        const finish = () => {
+          others.forEach(say);
+          response.end(`data: ${JSON.stringify(last)}\n\ndata: [DONE]\n\n`);
+        };
+        if (model.held) void model.held.then(finish);
+        else finish();
       });
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
