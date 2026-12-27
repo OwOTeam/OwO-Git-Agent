@@ -184,7 +184,9 @@ test('quitting ends the service with the window, and asks if something would be 
   await open(page, world, [shared(world).repo]);
   const question = page.getByRole('dialog').or(page.getByRole('alertdialog')).filter({ hasText: 'Quit now?' });
   await tell(page, { type: 'quit' });
-  await expect(question.getByRole('listitem')).toHaveCount(5);
+  for (const lost of ['Git is at work', 'the AI is writing', 'an agent is working on', 'in a terminal', 'not saved']) {
+    await expect(question.getByText(lost)).toBeVisible();
+  }
   await check(page, `${ui}-window-quitting`);
   // From the tray nobody would see it.
   expect(await told(page, 'heard')).toHaveLength(1);

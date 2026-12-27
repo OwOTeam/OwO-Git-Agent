@@ -43,8 +43,7 @@ export function useLeave() {
         desktop?.show();
         const agreed = await confirm({
           title: t('leave.title'),
-          lines: [t('leave.text_before')],
-          items: lost,
+          lines: [t('leave.text_before'), ...lost],
           confirm: t('desktop.quit'),
           danger: true,
         });

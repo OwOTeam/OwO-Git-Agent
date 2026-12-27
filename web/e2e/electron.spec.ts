@@ -54,7 +54,7 @@ test('the window shows only the service and gives the page nothing else', async 
     Array(3).fill('undefined'),
   );
   expect(await page.evaluate(() => Object.keys(window.owoDesktop!).sort())).toEqual(
-    ['chooseFolder', 'close', 'onAsked', 'platform', 'setClosing', 'setColours', 'setTray', 'show'].sort(),
+    ['chooseFolder', 'close', 'heard', 'onAsked', 'platform', 'setClosing', 'setColours', 'setTray', 'show'].sort(),
   );
   // Whatever would be opened outside is only noted here.
   await app.evaluate(({ shell }) => {
