@@ -20,19 +20,24 @@
 .plate[data-need] { box-shadow: 0 0 0 2px var(--p-alarm-strong), 0 1px 3px rgb(0 0 0 / .16); }
 .plate[data-absent] { color: var(--p-muted); }
 .plate > .desk-number { position: absolute; top: -10px; left: -10px; box-shadow: 0 0 0 2px var(--p-ground); }
-.plate__top { display: flex; gap: 6px; align-items: center; min-width: 0; }
-.plate__top::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 3px; background: var(--desk-tint); }
-.plate h3 { flex: 0 1 auto; min-width: 48px; font-size: inherit; line-height: inherit; }
+/* A name gives way down to 48px, a label never does. How wide it is depends on the font, so the grid has to know both */
+.plate__top { display: grid; grid-template-columns: 8px minmax(48px, max-content) max-content; gap: 6px; align-items: center; min-width: 0; }
+.plate__top::before { content: ''; width: 8px; height: 8px; border-radius: 3px; background: var(--desk-tint); }
+.plate h3 { min-width: 0; font-size: inherit; line-height: inherit; }
 .plate button { display: block; max-width: 100%; min-height: 24px; padding: 0; border: 0; overflow: hidden; background: none; color: inherit; font: inherit; font-weight: 600; text-align: start; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 .plate button::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
 .plate button:focus-visible { outline: 0; }
 .plate__doing { min-width: 0; padding-bottom: 3px; overflow: hidden; color: var(--p-muted); font-size: var(--p-tiny); text-overflow: ellipsis; white-space: nowrap; }
+/* Pointed at, it lies on top and may be wider */
+.plate:not(.plate--sign):is(:hover, :focus-within, [data-open]) { max-width: 240px; }
 /* From afar only who it is and how it is. Pointing at it tells the rest */
 .solid:not([data-near]) .plate:not(.plate--sign, :hover, :focus-within, [data-open]) { max-width: 184px; padding-inline: 6px; font-size: var(--p-tiny); }
 .solid:not([data-near]) .plate:not(:hover, :focus-within, [data-open]) .plate__top { gap: 5px; }
 .solid:not([data-near]) .plate:not(:hover, :focus-within, [data-open]) > .plate__doing { display: none; }
+.solid:not([data-near]) .plate:not(.plate--sign, [data-small], :hover, :focus-within, [data-open]) { min-width: min-content; }
 @container desks (max-width: 999.98px) {
   .solid[data-near='all'] .plate:not(:hover, :focus-within, [data-open]) > .plate__doing { display: none; }
+  .solid[data-near='all'] .plate:not(.plate--sign, [data-small], :hover, :focus-within, [data-open]) { min-width: min-content; }
   /* A screen reader still says how they are */
   .plate__states { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
