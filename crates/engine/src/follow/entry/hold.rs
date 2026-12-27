@@ -145,6 +145,11 @@ mod tests {
             // The events can come in another order: Codex remembers its yes by
             // the name of the event and the place within it.
             assert_eq!(content(), before);
+            // The first one leaves a gap for Codex. With the second, it goes.
+            set(hold(agent), place, Some(program)).unwrap();
+            set(step, place, None).unwrap();
+            set(hold(agent), place, None).unwrap();
+            assert_eq!(content().get("hooks"), None);
         }
     }
 

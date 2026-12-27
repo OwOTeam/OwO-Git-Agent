@@ -346,6 +346,11 @@ fn settle(groups: &mut Vec<Value>, hook: Hook, mut wanted: Option<Value>) -> boo
             }
         }
     }
+    // A gap that an earlier one of ours has left keeps no place for anybody
+    // once nothing follows it.
+    while has_removed && groups.last() == Some(&empty) {
+        groups.pop();
+    }
     if let Some(wanted) = wanted {
         let group = hook.group(wanted);
         let gap = groups.iter().position(|group| *group == empty);
