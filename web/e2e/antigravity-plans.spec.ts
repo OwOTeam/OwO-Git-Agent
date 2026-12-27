@@ -104,9 +104,10 @@ test('Antigravity subscription window omits task controls and saves only changed
 
   const settings = await call(page, 'GET', '/settings');
   await call(page, 'PUT', '/settings', { ...settings, language: 'de' });
-  await page.setViewportSize({ width: 860, height: 860 });
   await page.reload();
+  // In a narrow window, one of the interfaces keeps this button in a drawer.
   await page.getByRole('button', { name: 'Einstellungen' }).first().click();
+  await page.setViewportSize({ width: 860, height: 860 });
   await page.getByRole('tab', { name: 'KI-Dienste' }).click();
   await page
     .getByRole('list', { name: 'Abos' })

@@ -141,7 +141,7 @@ test('a server of the user is added, tested, asked about once, and taken back', 
   await checkBoth(page, `${ui}-server`);
   await dialog.getByRole('button', { name: 'Close' }).last().click();
   await expect(page.getByRole('list', { name: 'MCP servers' }).getByRole('listitem')).toHaveCount(1);
-  await page.getByRole('heading', { name: 'MCP servers' }).scrollIntoViewIfNeeded();
+  await page.getByRole('heading', { name: 'MCP servers', exact: true }).scrollIntoViewIfNeeded();
   // The knob is round. The sign of a ticked box must not get into it.
   const knob = await page.getByRole('switch', { name: 'Use Weather' }).evaluate((element) => getComputedStyle(element, '::before').height);
   expect(knob).toBe('16px');

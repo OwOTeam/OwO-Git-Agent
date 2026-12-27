@@ -101,6 +101,7 @@ test('finds text in Markdown previews, diffs across spans, images, dialogs, and 
 
   // Image file shows an info message instead of opening an empty find bar.
   await tree.getByRole('treeitem', { name: 'pic.png' }).click();
+  await expect(page.getByRole('img', { name: /pic\.png/ })).toBeVisible();
   await page.keyboard.press('Control+f');
   await expect(page.getByText('There is no text to search here')).toBeVisible();
   await expect(bar).toBeHidden();

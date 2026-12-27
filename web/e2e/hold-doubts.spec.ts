@@ -73,8 +73,10 @@ test('says that nobody knows the folder, and why there is no preview', async ({ 
   expect(decision).toBe('deny');
   expect(reason).toContain('backup');
   await expect(page.getByText('You agreed, but no backup could be made, so nothing was done in shop: Reset')).toBeVisible();
+  // Git is not asked: it does not look again at a file of the same size that is
+  // older than the index.
+  expect(readFileSync(join(repo.path, 'a.txt'), 'utf8')).toBe('b\n');
   writeFileSync(index, good);
-  expect(repo.git('status', '--short').trim()).toBe('M a.txt');
 });
 
 for (const [language, theme] of [
