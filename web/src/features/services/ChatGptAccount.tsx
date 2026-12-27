@@ -5,6 +5,7 @@ import { CHATGPT_USAGE, useChatGpt, useChatGptUse, type ChatGptState } from '../
 import { useKindName, usePlans, useWindowName } from '../../logic/plans';
 import { useKit } from '../../parts/kit';
 import { OutLink } from '../../parts/OutLink';
+import { AccountMark } from '../usage/AccountMark';
 
 /** One line in the list of subscriptions. `asking` while the limits are looked up. */
 export function ChatGptAccount({ onChanged, asking }: { onChanged: () => Promise<unknown>; asking: boolean }) {
@@ -30,6 +31,7 @@ export function ChatGptAccount({ onChanged, asking }: { onChanged: () => Promise
   const left = asking ? [] : (codex?.windows ?? []).map((window) => t('plan.left_in', { name: nameOf(window), left: window.left }));
   return (
     <li>
+      <AccountMark of="chatgpt" name="ChatGPT" />
       <span className="usage-list__text">
         <span className="usage-list__name">
           <strong>ChatGPT</strong>

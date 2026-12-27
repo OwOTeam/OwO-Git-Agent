@@ -15,6 +15,7 @@ import { HookCard } from '../follow/HookCard';
 import { HoldCard } from '../holding/HoldCard';
 import { ServersLine } from '../mcp/ServersLine';
 import { ProviderKeys } from '../ProviderKeys';
+import { AccountMark } from '../usage/AccountMark';
 import { VisitsCard } from '../visits/VisitsCard';
 import { Subscriptions } from './Subscriptions';
 import '../usage/usage.css';
@@ -133,6 +134,7 @@ function Keys({ all, shown, state }: { all: Provider[]; shown: Provider[]; state
           const credit = left(item.id);
           return (
             <li key={item.id}>
+              <AccountMark of={item.id} name={item.name} />
               <span className="usage-list__text">
                 <span className="usage-list__name">
                   <strong>{item.name}</strong>
@@ -195,8 +197,9 @@ function ProviderWindow({ all, first, state, onClose }: { all: Provider[]; first
           </span>
         </Field>
       )}
-      <ProviderForm key={id} provider={provider} onSaved={state.providers.reload} />
+      {/* First, because changing the key is what people come back for. */}
       {provider.keys.some((key) => key.place !== 'environment') && <ProviderKeys provider={provider} onSaved={state.providers.reload} />}
+      <ProviderForm key={id} provider={provider} onSaved={state.providers.reload} />
     </Window>
   );
 }

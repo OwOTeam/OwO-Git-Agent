@@ -1,12 +1,13 @@
-import type { Agent } from '../../api/types';
+import type { Program } from '../../api/types';
+import './face.css';
 
-const EYES: Record<Agent, [number, number, number]> = { claude: [25, 39, 20], codex: [26, 38, 23] };
+const EYES: Record<Program, [number, number, number]> = { claude: [25, 39, 20], codex: [26, 38, 23], antigravity: [25, 39, 22] };
 
 /**
  * One figure for each program, drawn for this one: a speech bubble with legs,
- * and somebody in a box. They are no logos. The band has the colour of the desk.
+ * somebody in a box, and a balloon with a basket. They are no logos. The band has the colour of the desk.
  */
-export function Face({ agent, asleep }: { agent: Agent; asleep: boolean }) {
+export function Face({ agent, asleep }: { agent: Program; asleep?: boolean }) {
   const [left, right, y] = EYES[agent];
   return (
     <svg className="desk-face" viewBox="0 0 64 64" aria-hidden>
@@ -16,6 +17,14 @@ export function Face({ agent, asleep }: { agent: Agent; asleep: boolean }) {
           <path data-of="body" d="M17 5h30a11 11 0 0 1 11 11v11a11 11 0 0 1-11 11H24.5L13.5 46.500 15 38A11 11 0 0 1 6 27V16A11 11 0 0 1 17 5z" />
           <path data-of="line" d="M28.500 27.500c2 2 5 2 7 0" />
           <rect data-of="band" x="19" y="42" width="26" height="6.500" rx="3" />
+        </>
+      ) : agent === 'antigravity' ? (
+        <>
+          <path data-of="string" d="M21 40l3.500 9M43 40l-3.500 9" />
+          <path data-of="body" d="M32 4c14 0 22 9 22 19.500C54 35 43 43 32 43S10 35 10 23.500C10 13 18 4 32 4z" />
+          <path data-of="line" d="M28.500 29.500c2 2 5 2 7 0" />
+          <rect data-of="box" x="22" y="48.500" width="20" height="12" rx="3" />
+          <rect data-of="band" x="22" y="52" width="20" height="5" />
         </>
       ) : (
         <>

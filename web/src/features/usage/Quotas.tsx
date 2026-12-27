@@ -3,35 +3,70 @@ import { useState } from 'react';
 import type { Quota } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { share, tier } from '../../lib/quota';
-import { useQuotaForm, useQuotaName, useQuotas, useRefreshQuotas } from '../../logic/quota';
+import { useFolds } from '../../lib/folds';
+import { usePurseName, useQuotaForm, useQuotaName, useQuotas, useRefreshQuotas } from '../../logic/quota';
 import { Gliding } from '../../parts/Gliding';
 import { useKit } from '../../parts/kit';
+import { AccountGroup } from './AccountGroup';
+import { AccountMark } from './AccountMark';
+import { LevelTag } from './LevelTag';
 
 /** What is left with every provider that costs something. */
 export function Quotas() {
-  const { t } = useI18n();
+  const { t, money } = useI18n();
   const { Button, Card, Problem, names } = useKit();
   const quotas = useQuotas();
+  const folds = useFolds('owo-quota-folds');
   const { refresh, busy } = useRefreshQuotas();
   const nameOf = useQuotaName();
+  const keyOf = usePurseName();
   const [editing, edit] = useState<Quota | null>(null);
   if (quotas.error && !quotas.data) return <Problem error={quotas.error} onRetry={quotas.reload} />;
   const all = quotas.data ?? [];
   if (!all.length) return null;
+  // The keys and currencies of one provider belong together.
+  const providers = [...new Set(all.map((quota) => quota.provider))].map((id) => {
+    const purses = all.filter((quota) => quota.provider === id);
+    return { id, name: purses[0]!.name, purses };
+  });
+  // Two amounts of one account look alike without it.
+  const hasTwo = (quota: Quota) => all.some((other) => other !== quota && other.provider === quota.provider && other.key === quota.key);
+  const worst = (purses: Quota[]) => (['empty', 'low'] as const).find((level) => purses.some((quota) => quota.watched && quota.level === level));
+  const brief = (quota: Quota) => {
+    const key = keyOf(all, quota);
+    if (quota.error || quota.left === null) return `${key}: ${t('talks.unknown')}`;
+    return t('quota.brief', { name: key, left: money(Math.max(quota.left, 0), quota.currency) });
+  };
+  const row = (quota: Quota, marked: boolean) => (
+    <Row
+      key={[quota.provider, quota.key, quota.currency].join(' ')}
+      quota={quota}
+      name={nameOf(all, quota)}
+      marked={marked}
+      showCurrency={hasTwo(quota)}
+      onEdit={() => edit(quota)}
+    />
+  );
   return (
     <Card title={t('quota.title')}>
       <p className={names.muted}>{t('quota.text')}</p>
       <Gliding className="usage-list" aria-label={t('quota.title')}>
-        {all.map((quota) => (
-          <Row
-            key={[quota.provider, quota.key, quota.currency].join(' ')}
-            quota={quota}
-            name={nameOf(all, quota)}
-            // Two amounts of one account look alike without it.
-            showCurrency={all.some((other) => other !== quota && other.provider === quota.provider && other.key === quota.key)}
-            onEdit={() => edit(quota)}
-          />
-        ))}
+        {providers.map(({ id, name, purses }) =>
+          providers.length > 1 && purses.length > 1 ? (
+            <AccountGroup
+              key={id}
+              id={id}
+              name={name}
+              tags={worst(purses) && <LevelTag level={worst(purses)!} />}
+              summary={purses.map(brief).join(' · ')}
+              state={folds}
+            >
+              {purses.map((quota) => row(quota, false))}
+            </AccountGroup>
+          ) : (
+            purses.map((quota) => row(quota, providers.length > 1))
+          ),
+        )}
       </Gliding>
       {all.some((quota) => quota.reported || quota.error) && (
         <div className={names.row}>
@@ -48,11 +83,13 @@ export function Quotas() {
 interface RowProps {
   quota: Quota;
   name: string;
+  /** With the two letters of the provider in front. */
+  marked: boolean;
   showCurrency: boolean;
   onEdit: () => void;
 }
 
-function Row({ quota, name, showCurrency, onEdit }: RowProps) {
+function Row({ quota, name, marked, showCurrency, onEdit }: RowProps) {
   const { t, money, dateTime } = useI18n();
   const { Button, IconButton, Tag, names } = useKit();
   const { reported, watched, currency, start, threshold, left, level, since, unpriced, error } = quota;
@@ -62,15 +99,12 @@ function Row({ quota, name, showCurrency, onEdit }: RowProps) {
   const label = showCurrency ? `${name} ${currency}` : name;
   return (
     <li>
+      {marked && <AccountMark of={quota.provider} name={quota.name} />}
       <span className="usage-list__text">
         <span className="usage-list__name">
           <strong>{name}</strong>
           {showCurrency && <Tag>{currency}</Tag>}
-          {bad && (
-            <Tag tone={level === 'empty' ? 'problem' : 'warning'} icon={CircleAlert}>
-              {t(`quota.${level}`)}
-            </Tag>
-          )}
+          {bad && <LevelTag level={level} />}
           {!watched && <Tag tone="open">{t('quota.off')}</Tag>}
         </span>
         {unused && <span className={names.muted}>{t('quota.unused')}</span>}

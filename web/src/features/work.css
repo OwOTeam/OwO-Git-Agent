@@ -122,10 +122,9 @@
 
 /* Keys of a provider: which one is used on the left, what can be done with it on the right */
 .provider-keys { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; padding: 0; list-style: none; }
-.provider-keys > li { display: flex; gap: 8px; align-items: center; justify-content: space-between; min-width: 0; padding-block: 6px; border-top: 1px solid var(--p-line); }
+.provider-keys > li { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; justify-content: space-between; min-width: 0; padding-block: 6px; border-top: 1px solid var(--p-line); }
 .provider-keys > li:first-child { border-top: 0; }
-.provider-keys label { flex: 1; min-width: 0; }
-.provider-keys__text { display: grid; min-width: 0; }
+.provider-keys__text { display: grid; flex: 1 1 10rem; min-width: 0; }
 .provider-keys__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .provider-keys__actions { display: flex; flex: none; }
 

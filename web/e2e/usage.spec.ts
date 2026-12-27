@@ -250,7 +250,7 @@ test('keeps several keys apart, with a name and credit for each', async ({ page,
   const keys = page.getByRole('list', { name: 'Keys', exact: true });
   // With only one there is nothing to choose, and the form asks for no other.
   await expect(keys.getByText('Default key')).toBeVisible();
-  await expect(keys.getByRole('radio')).toHaveCount(0);
+  await expect(keys.getByRole('button', { name: /^Use “/ })).toHaveCount(0);
   await expect(page.getByLabel('API key', { exact: true })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Add key' }).click();
@@ -260,10 +260,15 @@ test('keeps several keys apart, with a name and credit for each', async ({ page,
   await top.getByLabel('API key').fill('second-test-key');
   await check(page, `${ui}-key-window`);
   await top.getByRole('button', { name: 'Save' }).click();
-  await expect(keys.getByRole('radio', { name: /Default key/ })).toBeChecked();
-  await keys.getByRole('radio', { name: /Work/ }).check();
+  const key = (name: string) => keys.getByRole('listitem').filter({ hasText: name });
+  await expect(key('Default key')).toContainText('in use');
+  // They stand first in the window, and one click changes to another one.
+  const model_ = dialog(page).getByLabel('Model', { exact: true }).first();
+  expect((await keys.boundingBox())!.y).toBeLessThan((await model_.boundingBox())!.y);
+  await keys.getByRole('button', { name: 'Use “Work”' }).click();
   await expect(page.getByText('Now using “Work”')).toBeVisible();
-  await expect(keys.getByRole('radio', { name: /Work/ })).toBeChecked();
+  await expect(key('Work')).toContainText('in use');
+  await expect(key('Default key').getByRole('button', { name: 'Use “Default key”' })).toBeVisible();
   await keys.getByRole('button', { name: 'Change “Default key”' }).click();
   await dialog(page).getByLabel('Name').fill('A private account with a rather long name');
   await dialog(page).getByRole('button', { name: 'Save' }).click();
@@ -290,7 +295,7 @@ test('keeps several keys apart, with a name and credit for each', async ({ page,
   await keys.getByRole('button', { name: 'Delete “Work”' }).click();
   await page.getByRole('button', { name: 'Forget key' }).last().click();
   await expect(keys.getByRole('listitem')).toHaveCount(1);
-  await expect(keys.getByRole('radio')).toHaveCount(0);
+  await expect(keys.getByRole('button', { name: /^Use “/ })).toHaveCount(0);
 });
 
 test('warns before the credit is gone', async ({ page, world, model, ui }) => {

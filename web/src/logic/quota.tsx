@@ -33,18 +33,24 @@ export function QuotaProvider({ children }: { children: ReactNode }) {
 type Purse = Pick<Quota, 'provider' | 'name' | 'key' | 'alias'>;
 
 export function useQuotaName() {
-  const keyName = useKeyName();
+  const purseName = usePurseName();
   return useCallback(
-    (quotas: Purse[], { provider, name, key }: Purse) => {
-      const keys = quotas
-        .filter((other) => other.provider === provider)
-        .map((other) => ({ id: other.key, alias: other.alias }))
-        .filter((other, at, all) => all.findIndex((same) => same.id === other.id) === at);
-      return keys.length > 1 ? `${name} · ${keyName(keys, key)}` : name;
-    },
-    [keyName],
+    (quotas: Purse[], purse: Purse) => (keysOf(quotas, purse).length > 1 ? `${purse.name} · ${purseName(quotas, purse)}` : purse.name),
+    [purseName],
   );
 }
+
+/** Only the key: `Work`, where the provider stands above it. */
+export function usePurseName() {
+  const keyName = useKeyName();
+  return useCallback((quotas: Purse[], purse: Purse) => keyName(keysOf(quotas, purse), purse.key), [keyName]);
+}
+
+const keysOf = (quotas: Purse[], { provider }: Purse) =>
+  quotas
+    .filter((other) => other.provider === provider)
+    .map((other) => ({ id: other.key, alias: other.alias }))
+    .filter((other, at, all) => all.findIndex((same) => same.id === other.id) === at);
 
 /** Once a day for each key and currency, and at once when it gets worse. */
 function useWarnings(quotas: Quota[] | undefined) {

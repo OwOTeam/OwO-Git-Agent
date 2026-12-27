@@ -11,6 +11,7 @@ import { useKit } from '../../parts/kit';
 import { Tick } from '../../parts/Tick';
 import { ModelFields } from '../tasks/ModelFields';
 import '../tasks/tasks.css';
+import { AccountMark } from '../usage/AccountMark';
 import { ChatGptAccount } from './ChatGptAccount';
 
 /** The accounts with a subscription, and what is left of each. */
@@ -43,6 +44,7 @@ export function Subscriptions({ onAccount }: { onAccount: () => Promise<unknown>
           const left = plan.windows.map((window) => t('plan.left_in', { name: nameOf(window), left: window.left }));
           return (
             <li key={plan.agent}>
+              <AccountMark of={plan.agent} name={plan.name} />
               <span className="usage-list__text">
                 <span className="usage-list__name">
                   <strong>{plan.name}</strong>

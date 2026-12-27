@@ -42,12 +42,6 @@
 .desk[data-absent] .desk__face { opacity: .5; }
 .desk__face { position: relative; grid-row: 1 / span 3; align-self: start; }
 .desk__face .desk-number { position: absolute; top: -6px; left: -8px; box-shadow: 0 0 0 2px var(--p-ground); }
-.desk-face { display: block; width: 56px; height: 56px; overflow: visible; }
-.desk-face [data-of=body] { fill: var(--p-ground); stroke: var(--p-control); stroke-width: 1.5; stroke-linejoin: round; }
-.desk-face [data-of=box] { fill: var(--p-fill); stroke: var(--p-control); stroke-width: 1.5; stroke-linejoin: round; }
-.desk-face [data-of=band] { fill: var(--desk-tint); }
-.desk-face [data-of=eye] { fill: var(--p-ink); }
-.desk-face [data-of=line] { fill: none; stroke: var(--p-ink); stroke-width: 2.2; stroke-linecap: round; }
 .desk__top { display: flex; flex-wrap: wrap; gap: 2px var(--p-gap); align-items: start; justify-content: space-between; min-width: 0; }
 .desk h3 { flex: 1 1 8rem; min-width: 0; font-size: .9375rem; line-height: 1.4; }
 .desk h3 button { display: -webkit-box; max-width: 100%; min-height: 24px; padding: 0; border: 0; overflow: hidden; background: none; color: inherit; font: inherit; font-weight: 600; text-align: start; overflow-wrap: anywhere; cursor: pointer; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }

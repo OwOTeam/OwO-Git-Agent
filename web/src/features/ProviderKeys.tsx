@@ -1,11 +1,10 @@
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { Check, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import type { Provider, ProviderKey } from '../api/types';
 import { useI18n } from '../i18n';
 import { useKeyForm, useKeys } from '../logic/keys';
 import { Gliding } from '../parts/Gliding';
 import { useKit } from '../parts/kit';
-import { Tick } from '../parts/Tick';
 import './work.css';
 
 interface Props {
@@ -16,7 +15,7 @@ interface Props {
 /** The keys that are stored for a provider, and which one is used. */
 export function ProviderKeys({ provider, onSaved }: Props) {
   const { t } = useI18n();
-  const { Button, Card, IconButton, names } = useKit();
+  const { Button, Card, IconButton, Tag, names } = useKit();
   const { busy, name, isUsed, use, remove } = useKeys(provider, onSaved);
   const [editing, edit] = useState<ProviderKey | 'new' | null>(null);
   const several = provider.keys.length > 1;
@@ -32,20 +31,15 @@ export function ProviderKeys({ provider, onSaved }: Props) {
       <Gliding className="provider-keys" aria-label={t('models.keys')}>
         {provider.keys.map((key) => (
           <li key={key.id}>
-            {several ? (
-              <label className={names.check}>
-                <Tick
-                  type="radio"
-                  name="provider-key"
-                  checked={isUsed(key)}
-                  busy={busy !== null}
-                  onChange={() => void use(key)}
-                />
-                {describe(key)}
-              </label>
-            ) : (
-              describe(key)
-            )}
+            {describe(key)}
+            {several &&
+              (isUsed(key) ? (
+                <Tag tone="active" icon={Check}>{t('models.in_use')}</Tag>
+              ) : (
+                <Button label={t('models.key_use_one', { name: name(key) })} busy={busy !== null} onClick={() => void use(key)}>
+                  {t('models.key_use')}
+                </Button>
+              ))}
             {key.place !== 'environment' && (
               <span className="provider-keys__actions">
                 <IconButton icon={Pencil} label={t('models.key_change', { name: name(key) })} onClick={() => edit(key)} />
