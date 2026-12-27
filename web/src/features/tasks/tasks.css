@@ -31,3 +31,9 @@
 /* The model and its level: names can be long, so they stand below each other where there is little room */
 .model-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); gap: 12px 16px; align-items: start; }
 .model-fields > p { grid-column: 1 / -1; margin: 0; }
+
+/* A new task: a card for each part. The measure is the page and not the window, because other columns take room, too */
+.new-task { container: new-task / inline-size; max-width: 75rem; }
+.new-task__parts, .new-task__parts > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; min-width: 0; }
+@container new-task (min-width: 820px) { .new-task__parts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.new-task__foot { display: flex; flex-wrap: wrap; gap: var(--p-gap); align-items: center; justify-content: flex-end; }

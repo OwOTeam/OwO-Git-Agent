@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { check, colourOf } from './checks';
-import { call, expect, open, openView, test as base, type World } from './world';
+import { call, expect, open, openView, speak, test as base, type World } from './world';
 
 const AGENTS = join(import.meta.dirname, '../../crates/engine/tests/agents');
 
@@ -110,7 +110,7 @@ test('a check without a command is not left out in silence', async ({ page, worl
   await page.getByRole('textbox', { name: 'What should be done?' }).fill('Please greet people');
   const begins = page.getByRole('button', { name: 'Start', exact: true });
   await expect(begins).toBeEnabled();
-  await page.getByRole('checkbox', { name: 'Run a check afterwards' }).check();
+  await page.getByRole('checkbox', { name: 'Run a check' }).check();
   await expect(begins).toBeDisabled();
   await expect(page.getByText('The check needs a command')).toBeVisible();
   await page.getByRole('textbox', { name: /^Command/ }).fill('true');
@@ -142,7 +142,7 @@ test('agents are asked about separately, in words that are true for them', async
   await page.reload();
   await openView(page, 'Tasks');
   await expect(page.getByText('Codex opens files by itself, .env and keys included. Nothing is masked.')).toBeVisible();
-  await page.getByRole('checkbox', { name: 'Run a check afterwards' }).check();
+  await page.getByRole('checkbox', { name: 'Run a check' }).check();
   await page.getByRole('textbox', { name: /^Command/ }).fill('true');
   await begin(page, 'make something', 'Codex', 'Automatic');
   const asked = page.getByRole('dialog');
@@ -180,7 +180,28 @@ test('an agent that asks for nothing is chosen anew for every task', async ({ pa
   await expect(permission('Automatic')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('checkbox', { name: 'May push' })).not.toBeChecked();
   await permission('Everything').click();
-  await expect(page.getByText(/only for this task/)).toBeVisible();
+  await expect(page.getByText(/can change anything on this computer/)).toBeVisible();
+});
+
+test('a new task has a part for each question, and uses the room', async ({ page, world, ui }) => {
+  await start(page, world);
+  for (const [language, theme, width, columns] of [
+    ['en', 'light', 1920, 2],
+    ['zh-CN', 'dark', 1920, 2],
+    ['de', 'light', 1920, 2],
+    ['de', 'dark', 1360, 1],
+    ['zh-CN', 'light', 860, 1],
+  ] as const) {
+    await page.setViewportSize({ width, height: 1000 });
+    await page.emulateMedia({ colorScheme: theme });
+    await speak(page, language);
+    const parts = page.locator('.new-task__parts > div');
+    const [first, second] = [await parts.first().boundingBox(), await parts.last().boundingBox()];
+    expect(second!.y === first!.y ? 2 : 1).toBe(columns);
+    await expect(page.locator('.new-task h3')).toHaveCount(4);
+    await page.locator('.new-task').getByRole('checkbox').last().check();
+    await check(page, `${ui}-task-parts-${language}-${width}`);
+  }
 });
 
 test('both permissions can be changed in the settings of the project', async ({ page, world, ui }) => {

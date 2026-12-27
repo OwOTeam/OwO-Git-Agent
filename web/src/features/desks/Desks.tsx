@@ -42,7 +42,7 @@ const LEAD = 'var(--p-ink)';
 /** Everybody who works in the project now or did today, as if they sat in one room. */
 export default function Desks({ project, state: board }: { project: Project; state: BoardState }) {
   const { t } = useI18n();
-  const { Empty, Loading, Problem, Views, names } = useKit();
+  const { Card, Empty, Loading, Problem, Views, names } = useKit();
   const { read } = board.sources;
   const state = useDesks(project, read);
   const { found, view, lead, leads, seats, others, at, opened, open } = state;
@@ -91,10 +91,16 @@ export default function Desks({ project, state: board }: { project: Project; sta
       />
     );
   };
+  const switches = view && (
+    <>
+      {read.length > 0 && <ProjectFollow project={project} isFollowed={view.followed} onDone={found.reload} />}
+      <ProjectHold project={project} />
+    </>
+  );
   return (
     <div className="desks" ref={page} data-moving={state.replay.at === null || state.replay.isPlaying || undefined}>
       <div className="desks__head">
-        <p className={names.muted}>{t('desks.text')}</p>
+        {rows.length > 0 && <p className={names.muted}>{t('desks.text')}</p>}
         {rows.length > 0 && <DeskViews ref={views} state={shown} />}
         {leads.length > 1 && shown.view === 'flat' && (
           <div className="desks__team">
@@ -109,16 +115,14 @@ export default function Desks({ project, state: board }: { project: Project; sta
       {found.error && <Problem error={found.error} onRetry={found.reload} />}
       {!found.error && !view && <Loading />}
       {view && rows.length === 0 && (
-        <Empty icon={Armchair} title={t(read.length ? 'desks.none' : 'desks.unread')}>
-          <p>{t(read.length ? 'desks.none_text' : 'desks.unread_text')}</p>
-        </Empty>
-      )}
-      {view && (
-        <div className="desks__switches">
-          {read.length > 0 && <ProjectFollow project={project} isFollowed={view.followed} onDone={found.reload} />}
-          <ProjectHold project={project} />
+        <div className="desks__start">
+          <Empty icon={Armchair} title={t(read.length ? 'desks.none' : 'desks.unread')}>
+            <p>{t(read.length ? 'desks.none_text' : 'desks.unread_text')}</p>
+          </Empty>
+          <Card>{switches}</Card>
         </div>
       )}
+      {rows.length > 0 && <div className="desks__switches">{switches}</div>}
       {rows.length > 0 && <Needs state={state} words={words} />}
       {rows.length > 0 && shown.view === 'solid' && <Solid state={state} words={words} isMoving={shown.isMoving} onGiveUp={shown.giveUp} onFocusLost={() => views.current?.focus()} />}
       {rows.length > 0 && shown.view === 'flat' && (

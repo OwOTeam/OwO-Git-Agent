@@ -306,7 +306,7 @@ test.describe('the form for a new task', () => {
 
   test('more to fill in pushes the button below down', async ({ page, ui }) => {
     const begin = page.getByRole('button', { name: 'Start', exact: true });
-    const more = page.getByRole('checkbox', { name: 'Run a check afterwards' });
+    const more = page.getByRole('checkbox', { name: 'Run a check' });
     const command = page.getByRole('textbox', { name: 'Command' });
     await page.getByRole('group', { name: 'Permissions' }).getByRole('button', { name: 'Ask me' }).click();
     const watched = { begin: await named(begin, 'begin'), above: await named(page.getByRole('group', { name: 'Permissions' }), 'above') };

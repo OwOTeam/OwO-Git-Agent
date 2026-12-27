@@ -77,7 +77,7 @@ test('the small card says all about a desk, and the keyboard gets in and out', a
   await expect(items).toHaveCount(2);
   for (const item of await items.all()) expect(await item.evaluate((one) => getComputedStyle(one).display)).toBe('list-item');
   await expect(lead).toContainText('Merged · Share a note');
-  await page.getByText('Who does what today.').click();
+  await page.getByText('Open a desk for details').click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 

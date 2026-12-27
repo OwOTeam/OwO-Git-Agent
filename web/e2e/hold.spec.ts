@@ -159,7 +159,7 @@ test('the desks have the switch as well', async ({ page, world }) => {
   await page.getByRole('button', { name: 'Ask me' }).click();
   await expect(knob).toBeChecked();
   // Nobody would ask yet, and the page says so.
-  await expect(page.getByText('No agent is connected yet, so nobody asks you.')).toBeVisible();
+  await expect(page.getByText('No agent is connected, so nobody asks you.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Connect one in the settings' })).toBeVisible();
   await call(page, 'PUT', '/agents/claude/hold', { on: true });
   // A project begins with its changes again.

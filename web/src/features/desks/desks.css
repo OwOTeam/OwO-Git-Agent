@@ -235,3 +235,6 @@
 /* Side by side where there is room for both. */
 .desks__switches { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: var(--p-gap) calc(3 * var(--p-gap)); align-items: start; min-width: 0; }
 .desks__follow { display: grid; gap: var(--p-gap); min-width: 0; }
+/* Nobody is here yet: what to do and both switches are one block in the middle, one below the other */
+.desks__start { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(var(--p-gap) * 2); justify-self: center; width: min(100%, 36rem); padding-block: calc(var(--p-gap) * 3); }
+.desks__start .desks__follow + .desks__follow { padding-top: calc(var(--p-gap) * 1.5); border-top: 1px solid var(--p-line); }

@@ -313,7 +313,7 @@ test('a card goes to an agent, and the check sends it back until it passes', asy
   await page.getByRole('menuitem', { name: 'Give to an agent' }).click();
   await expect(page.getByLabel('What should be done?')).toHaveValue('Greet in the evening\n\nAfter six');
   await page.getByRole('group', { name: 'Permissions' }).getByRole('button', { name: 'Automatic' }).click();
-  await page.getByRole('checkbox', { name: 'Run a check afterwards' }).check();
+  await page.getByRole('checkbox', { name: 'Run a check' }).check();
   await page.getByRole('textbox', { name: /^Command/ }).fill('test -e fixed.txt');
   await page.getByLabel('If it fails').selectOption('1');
   await checkBoth(page, `${ui}-task-with-check`);
