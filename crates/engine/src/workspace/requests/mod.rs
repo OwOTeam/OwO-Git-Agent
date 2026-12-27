@@ -11,7 +11,9 @@ use std::time::Duration;
 
 use owo_git_domain::git_command::Operation;
 use owo_git_domain::git_folder::leads_there;
+use owo_git_domain::hidden::revealed;
 use owo_git_domain::model::RepoEntry;
+use owo_git_domain::redact::Masked;
 use owo_git_domain::rehearsal::Rehearsal;
 use owo_git_domain::requests::Warning;
 use owo_git_domain::visits::Visitor;
@@ -22,6 +24,7 @@ use tokio::time::{Instant, timeout};
 pub(super) use self::deciding::{Question, Settled};
 use self::queue::Decision;
 pub(super) use self::queue::Requests;
+pub(super) use self::words::CLOSING;
 use self::words::{DONE, FAILED};
 use super::proposals::{Hand, Proposal};
 use super::tools::{Tool, list, text};
@@ -84,11 +87,18 @@ pub struct RequestView {
     pub held: bool,
     /// The line starts other programs, too. Nobody knows what they do.
     pub others: bool,
+    /// Only the shell knows in which folder a part of it runs. What is shown is
+    /// about the place where the agent is.
+    pub lost: bool,
     /// Commands of Git that come after what the rehearsal shows.
     pub unseen: Vec<String>,
     pub warnings: Vec<Warning>,
     /// `None` if the user does not want to see it.
     pub rehearsal: Option<Box<Rehearsal>>,
+    pub trouble: Option<Trouble>,
+    /// What the same line does in other projects or work trees. Whoever agrees,
+    /// agrees to all of it.
+    pub also: Vec<PartView>,
     /// Counts how often it was shown, from 1. An answer names what it is about.
     pub round: u32,
     /// The project changed after the user agreed, so this is another question.
@@ -96,6 +106,43 @@ pub struct RequestView {
     /// The user agreed, and it is being carried out.
     pub working: bool,
     pub ends: String,
+}
+
+/// Why there is no preview although there should be one. The user is asked all the
+/// same.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Trouble {
+    /// Name of the error.
+    pub code: &'static str,
+    /// In its own words.
+    pub detail: String,
+}
+
+impl From<EngineError> for Trouble {
+    fn from(error: EngineError) -> Self {
+        // Git can repeat an address with a password in it.
+        let detail = Masked::default().mask(&error.detail);
+        Trouble {
+            code: error.code,
+            detail: revealed(&detail),
+        }
+    }
+}
+
+/// The same as in `RequestView`, for a further project.
+#[derive(Debug, Clone, Serialize)]
+pub struct PartView {
+    pub project: String,
+    pub project_name: String,
+    pub branch: Option<String>,
+    pub tree: Option<String>,
+    pub folder: Option<String>,
+    pub operation: Operation,
+    /// Only its own commands, each on a line.
+    pub command: String,
+    pub unseen: Vec<String>,
+    pub rehearsal: Option<Box<Rehearsal>>,
+    pub trouble: Option<Trouble>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -221,11 +268,11 @@ impl Workspace {
         let limit = self.patience_with(visitor).await;
         let question = Question {
             visitor,
-            repo,
-            proposal: &proposal,
+            parts: &[(repo.clone(), proposal)],
             hand: Hand::This,
             line: None,
             others: false,
+            lost: false,
             limit,
         };
         Ok(match self.settle(&question).await? {

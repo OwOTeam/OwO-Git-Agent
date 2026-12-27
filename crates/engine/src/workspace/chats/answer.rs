@@ -226,7 +226,10 @@ impl Turn<'_> {
                 Err(why) => return Ok((Ending::Refused, why)),
             };
         let project = self.repo.id.clone();
-        let seen = self.workspace.show_proposal(&project, &proposal).await?;
+        let seen = self
+            .workspace
+            .show_proposal(&project, &proposal, Hand::This)
+            .await?;
         let question = Question::Git {
             operation: proposal.operation,
             command: proposal.written(),

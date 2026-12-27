@@ -82,7 +82,7 @@ pub use submodule_conflict::SubmoduleSides;
 pub use sync::PushMode;
 pub use tag::NewTag;
 pub use worktree::Start;
-pub(crate) use worktree::{branch_in, further_folders, shared_storage};
+pub(crate) use worktree::{branch_in, further_folders, shared_by, shared_storage, straight};
 
 use owo_git_domain::transfer::Step;
 

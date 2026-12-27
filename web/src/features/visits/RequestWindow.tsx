@@ -1,5 +1,5 @@
 import { Check, TriangleAlert } from 'lucide-react';
-import type { GitRequest } from '../../api/requests';
+import type { GitRequest, RequestPart } from '../../api/requests';
 import { useI18n } from '../../i18n';
 import { useRequest, useRequestWords } from '../../logic/requests';
 import { useKit } from '../../parts/kit';
@@ -50,12 +50,7 @@ export function RequestWindow({ id, onClose }: { id: string; onClose: () => void
         )
       }
     >
-      <p className="request__where">
-        <strong>{request.project_name}</strong>
-        {request.branch && <span className={names.mono}>{request.branch}</span>}
-        {request.tree && <span className={names.muted}>{t('request.tree', { tree: request.tree })}</span>}
-        {request.folder && <span className={names.muted}>{t('request.folder', { folder: request.folder })}</span>}
-      </p>
+      <Where part={request} />
       {request.changed && !working && <Note>{t('request.changed')}</Note>}
       {working ? (
         <Loading label={t('request.working')} />
@@ -65,13 +60,18 @@ export function RequestWindow({ id, onClose }: { id: string; onClose: () => void
         </p>
       )}
       <pre className={`${names.raw} request__command`}>{request.command}</pre>
-      {(warnings.length > 0 || request.others) && (
+      {(warnings.length > 0 || request.others || request.lost) && (
         <ul className="request__warnings">
           {warnings.map((warning) => (
             <li key={warning} data-final={isFinal(warning) || undefined}>
               <TriangleAlert size={16} aria-hidden /> {t(`request.warn_${warning}`)}
             </li>
           ))}
+          {request.lost && (
+            <li>
+              <TriangleAlert size={16} aria-hidden /> {t('request.lost')}
+            </li>
+          )}
           {request.others && (
             <li>
               <TriangleAlert size={16} aria-hidden /> {t('request.others')}
@@ -79,13 +79,15 @@ export function RequestWindow({ id, onClose }: { id: string; onClose: () => void
           )}
         </ul>
       )}
-      <WhatItDoes rehearsal={request.rehearsal} operation={request.operation} live={!working} />
-      {request.unseen.length > 0 && (
-        <section aria-label={t('request.unseen')}>
-          <p>{t('request.unseen')}</p>
-          <pre className={`${names.raw} request__command`}>{request.unseen.join('\n')}</pre>
+      <Shown part={request} live={!working} />
+      {request.also.map((part, index) => (
+        <section key={index} className="request__also" aria-label={t('request.also', { project: part.project_name })}>
+          <p>{t('request.also', { project: part.project_name })}</p>
+          <Where part={part} />
+          <pre className={`${names.raw} request__command`}>{part.command}</pre>
+          <Shown part={part} live={!working} />
         </section>
-      )}
+      ))}
       {!working && (
         <Field label={t('request.reason')} hint={t('request.reason_hint')}>
           <input className={names.input} maxLength={500} value={state.reason} onChange={(event) => state.setReason(event.target.value)} />
@@ -93,6 +95,43 @@ export function RequestWindow({ id, onClose }: { id: string; onClose: () => void
       )}
       <p className={names.muted}>{t(request.held ? 'request.scope_held' : 'request.scope')}</p>
     </Window>
+  );
+}
+
+function Where({ part }: { part: RequestPart }) {
+  const { t } = useI18n();
+  const { names } = useKit();
+  return (
+    <p className="request__where">
+      <strong>{part.project_name}</strong>
+      {part.branch && <span className={names.mono}>{part.branch}</span>}
+      {part.tree && <span className={names.muted}>{t('request.tree', { tree: part.tree })}</span>}
+      {part.folder && <span className={names.muted}>{t('request.folder', { folder: part.folder })}</span>}
+    </p>
+  );
+}
+
+/** What it does there, why nobody can say that, and what comes afterwards. */
+function Shown({ part, live }: { part: RequestPart; live: boolean }) {
+  const { t } = useI18n();
+  const { names } = useKit();
+  const { rehearsal, trouble, unseen, operation } = part;
+  return (
+    <>
+      <WhatItDoes rehearsal={rehearsal} operation={operation} live={live} />
+      {trouble && (
+        <div>
+          <p>{t('request.trouble', { why: t(`error.${trouble.code}`) })}</p>
+          {trouble.detail && <pre className={names.raw}>{trouble.detail}</pre>}
+        </div>
+      )}
+      {unseen.length > 0 && (
+        <section aria-label={t('request.unseen')}>
+          <p>{t('request.unseen')}</p>
+          <pre className={`${names.raw} request__command`}>{unseen.join('\n')}</pre>
+        </section>
+      )}
+    </>
   );
 }
 

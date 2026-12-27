@@ -9,7 +9,7 @@ use axum::routing::{get, post, put};
 use owo_git_domain::board::Agent;
 use owo_git_domain::hold::Held;
 use owo_git_engine::EngineError;
-use owo_git_engine::hold::{Answer, Seen};
+use owo_git_engine::hold::{Answer, Proof, Seen};
 use owo_git_engine::workspace::MissedView;
 use serde::Deserialize;
 
@@ -24,7 +24,7 @@ const MOST: usize = 4 * 1024 * 1024;
 /// Checks a key of its own, which opens nothing else.
 pub fn holds() -> Router<App> {
     Router::new()
-        .route("/agents/holds", post(hold_line))
+        .route("/agents/holds", get(prove).post(hold_line))
         .layer(DefaultBodyLimit::max(MOST))
 }
 
@@ -34,6 +34,12 @@ pub fn routes() -> Router<App> {
         .route("/agents/missed/seen", post(forget))
         .route("/agents/{agent}/hold", put(set_hook))
         .route("/projects/{id}/hold", put(hold))
+}
+
+/// Before a hook says anything, it wants to know that this is the service.
+async fn prove(State(app): State<App>, headers: HeaderMap) -> Reply<Proof> {
+    let key = bearer(&headers).unwrap_or_default();
+    reply(app.workspace.prove(key)?)
 }
 
 async fn hold_line(

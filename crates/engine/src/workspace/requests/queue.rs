@@ -4,7 +4,6 @@
 
 use std::collections::VecDeque;
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use tokio::sync::{oneshot, watch};
@@ -33,7 +32,7 @@ pub(in crate::workspace) struct Requests {
     /// The last ones that were agreed to, for a window that was too late.
     agreed: Mutex<VecDeque<String>>,
     /// The service ends.
-    is_closed: AtomicBool,
+    is_closed: watch::Sender<bool>,
 }
 
 impl Default for Requests {
@@ -43,7 +42,7 @@ impl Default for Requests {
             news: watch::Sender::new(1),
             looked: Mutex::default(),
             agreed: Mutex::default(),
-            is_closed: AtomicBool::new(false),
+            is_closed: watch::Sender::new(false),
         }
     }
 }
@@ -138,11 +137,18 @@ impl Requests {
     }
 
     pub(super) fn is_closed(&self) -> bool {
-        self.is_closed.load(Ordering::Relaxed)
+        *self.is_closed.borrow()
+    }
+
+    /// Comes back as soon as the service ends.
+    pub(super) async fn closed(&self) {
+        let mut closed = self.is_closed.subscribe();
+        // It fails only if nobody can close it any more.
+        let _ = closed.wait_for(|closed| *closed).await;
     }
 
     pub(super) fn close(&self) {
-        self.is_closed.store(true, Ordering::Relaxed);
+        self.is_closed.send_replace(true);
         self.withdraw(|_| true);
     }
 
@@ -202,15 +208,23 @@ impl Drop for Waiting<'_> {
 
 impl Waiting<'_> {
     /// `None` if nobody answered in time.
-    pub async fn ask(&self, seen: &Seen, changed: bool) -> Option<Decision> {
+    pub async fn ask(&self, seen: &[Seen], changed: bool) -> Option<Decision> {
         let (sender, mut answer) = oneshot::channel();
         self.requests.change(|open| {
             let request = open.iter_mut().find(|request| request.view.id == self.id)?;
             request.answer = Some(sender);
-            request.view.rehearsal.clone_from(&seen.rehearsal);
-            request.view.unseen.clone_from(&seen.unseen);
+            let (first, others) = seen.split_first()?;
+            request.view.rehearsal.clone_from(&first.rehearsal);
+            request.view.trouble.clone_from(&first.trouble);
+            request.view.unseen.clone_from(&first.unseen);
+            request.view.branch.clone_from(&first.branch);
+            for (part, seen) in request.view.also.iter_mut().zip(others) {
+                part.rehearsal.clone_from(&seen.rehearsal);
+                part.trouble.clone_from(&seen.trouble);
+                part.unseen.clone_from(&seen.unseen);
+                part.branch.clone_from(&seen.branch);
+            }
             request.view.round += 1;
-            request.view.branch.clone_from(&seen.branch);
             request.view.changed = changed;
             request.view.working = false;
             Some(())

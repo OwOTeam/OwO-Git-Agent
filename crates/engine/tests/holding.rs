@@ -5,144 +5,16 @@
 
 mod common;
 
-use std::path::Path;
-use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use common::TestRepo;
+use common::held::{COMMIT, Told, ended, verdict, world, world_with};
 use owo_git_domain::board::Agent;
 use owo_git_domain::follow::Who;
 use owo_git_domain::git_command::{Operation, Shell};
 use owo_git_domain::hold::{Held, Verdict};
 use owo_git_domain::requests::{Ending, Warning};
-use owo_git_engine::EngineError;
-use owo_git_engine::hold::{Answer, Gate};
-use owo_git_engine::store::Home;
-use owo_git_engine::workspace::{Decided, RequestAnswer, RequestView, VisitsChange, Workspace};
-use tokio::task::JoinHandle;
-
-type Told = JoinHandle<Result<Answer, EngineError>>;
-
-/// For previews on a busy computer. Without it, a line waits for ten minutes.
-const PATIENCE: Duration = Duration::from_secs(20);
-
-struct World {
-    repo: TestRepo,
-    workspace: Arc<Workspace>,
-    id: String,
-    home: tempfile::TempDir,
-}
-
-/// A project that is held, with one change that is not staged.
-async fn world_with(change: impl FnOnce(Workspace) -> Workspace) -> World {
-    let repo = TestRepo::new();
-    repo.write("file.txt", "a\nb\nchanged\n");
-    let home = tempfile::tempdir().unwrap();
-    let workspace = Workspace::open(Home::isolated_in(home.path())).unwrap();
-    let workspace = Arc::new(change(workspace));
-    let id = workspace.add(&repo.path).await.unwrap().id;
-    workspace.open_gate(7).unwrap();
-    workspace.hold(&id, true).unwrap();
-    World {
-        repo,
-        workspace,
-        id,
-        home,
-    }
-}
-
-async fn world() -> World {
-    world_with(|workspace| workspace).await
-}
-
-impl World {
-    fn gate(&self) -> Option<Gate> {
-        Gate::find(&Home::isolated_in(self.home.path()))
-    }
-
-    fn runs_in(&self, folder: &Path, line: &str) -> Told {
-        let held = Held {
-            who: Who {
-                agent: Agent::Claude,
-                talk: "a".to_owned(),
-                helper: None,
-            },
-            folder: folder.to_string_lossy().into_owned(),
-            line: line.to_owned(),
-            shell: Shell::Posix,
-        };
-        let (workspace, key) = (Arc::clone(&self.workspace), self.gate().unwrap().key);
-        tokio::spawn(async move { workspace.hold_line(&key, held).await })
-    }
-
-    fn runs(&self, line: &str) -> Told {
-        self.runs_in(&self.repo.path, line)
-    }
-
-    /// The questions, as soon as they are like this. `missing` is said if that never happens.
-    async fn until(
-        &self,
-        missing: &str,
-        wanted: impl Fn(&[RequestView]) -> bool,
-    ) -> Vec<RequestView> {
-        let start = Instant::now();
-        loop {
-            let now = self.workspace.requests(None).await.requests;
-            if wanted(&now) {
-                return now;
-            }
-            assert!(start.elapsed() < PATIENCE, "{missing}");
-            tokio::time::sleep(Duration::from_millis(20)).await;
-        }
-    }
-
-    /// The only question, as soon as it is shown for this time.
-    async fn shown(&self, round: u32) -> RequestView {
-        let is_it = |request: &RequestView| request.round >= round && !request.working;
-        let only = |now: &[RequestView]| matches!(now, [request] if is_it(request));
-        self.until("no question", only).await.remove(0)
-    }
-
-    fn decide(&self, about: &RequestView, decision: Decided, reason: &str) -> &'static str {
-        let answer = RequestAnswer {
-            decision,
-            round: about.round,
-            reason: reason.to_owned(),
-        };
-        let result = self.workspace.answer_request(&about.id, &answer);
-        result.map_or_else(|error| error.code, |()| "ok")
-    }
-
-    /// Shows the question about a line, and says no.
-    async fn question(&self, line: &str) -> RequestView {
-        let told = self.runs(line);
-        let request = self.shown(1).await;
-        assert_eq!(self.decide(&request, Decided::No, ""), "ok");
-        assert!(matches!(verdict(told).await, Verdict::No { .. }), "{line}");
-        request
-    }
-
-    fn ended(&self) -> Option<Ending> {
-        self.workspace.visits().visits[0].ended
-    }
-
-    fn commits(&self) -> String {
-        self.repo.git(&["log", "--format=%s"])
-    }
-}
-
-async fn ended(told: Told) -> Result<Answer, EngineError> {
-    match tokio::time::timeout(PATIENCE, told).await {
-        Ok(told) => told.unwrap(),
-        Err(_) => panic!("the line still waits"),
-    }
-}
-
-async fn verdict(told: Told) -> Verdict {
-    ended(told).await.unwrap().verdict
-}
-
-const COMMIT: &str = "git add -A && git commit -m 'fix: x'";
+use owo_git_engine::workspace::{Decided, RequestView, VisitsChange};
 
 #[tokio::test]
 async fn the_agent_goes_on_only_after_a_yes() {
@@ -357,7 +229,7 @@ async fn the_gate_is_open_only_while_somebody_can_be_asked() {
 }
 
 #[tokio::test]
-async fn the_end_of_the_program_is_no_answer() {
+async fn the_end_of_the_program_is_a_no() {
     let world = world().await;
     let told = world.runs(COMMIT);
     let request = world.shown(1).await;
@@ -370,13 +242,17 @@ async fn the_end_of_the_program_is_no_answer() {
     world.workspace.change_visits(pause).unwrap();
     tokio::time::sleep(Duration::from_millis(100)).await;
     assert!(!told.is_finished());
-    // The hook lets the line run then, and says so the next time.
     world.workspace.close_requests();
-    let error = ended(told).await.err().unwrap();
-    assert_ne!(error.code, "signed_out");
-    assert_eq!(world.ended(), Some(Ending::Missed));
+    let Verdict::No { reason } = verdict(told).await else {
+        panic!("it runs");
+    };
+    assert!(reason.contains("is being closed"), "{reason}");
+    assert_eq!(world.ended(), Some(Ending::Withdrawn));
     assert_eq!(world.decide(&request, Decided::Agree, ""), "request_over");
     assert!(!world.workspace.holds_a_line());
+    // Whoever comes now is not asked about either.
+    let told = verdict(world.runs(COMMIT)).await;
+    assert!(matches!(told, Verdict::No { .. }), "{told:?}");
 }
 
 #[tokio::test]

@@ -88,6 +88,8 @@ pub struct Visit {
     running: u32,
     /// Only for a request.
     pub ended: Option<Ending>,
+    /// Why it ended like that, if the user has to do something about it.
+    pub why: Option<String>,
     pub first: i64,
     pub last: i64,
 }
@@ -138,6 +140,7 @@ impl Visits {
             failed: 0,
             running,
             ended: None,
+            why: None,
             first: now,
             last: now,
         });
@@ -170,6 +173,12 @@ impl Visits {
             line.ended = Some(ending);
             line.running = 0;
             line.last = now;
+        }
+    }
+
+    pub fn explain(&mut self, id: u64, why: String) {
+        if let Some(line) = self.lines.iter_mut().find(|line| line.id == id) {
+            line.why = Some(why);
         }
     }
 

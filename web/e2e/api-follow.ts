@@ -33,6 +33,7 @@ export async function useFollowing(api: Client, on: On) {
   await api.call('put', '/agents/{agent}/hold', { agent: 'codex' }, { on: true });
   await api.call('put', '/agents/{agent}/hold', { agent: 'codex' }, { on: false });
   const line = { who: { agent: 'codex', talk: 'a', helper: null }, folder: '/', line: 'git push', shell: 'posix' };
+  expect((await api.call('get', '/agents/holds')).data.code).toMatch(/_signed_out$/);
   expect((await api.call('post', '/agents/holds', {}, line)).data.code).toMatch(/_signed_out$/);
   expect((await api.call('get', '/agents/missed')).data).toEqual([]);
   await api.call('post', '/agents/missed/seen', {}, { until: 0 });

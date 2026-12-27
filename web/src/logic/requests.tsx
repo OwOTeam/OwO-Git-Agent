@@ -23,6 +23,12 @@ const Context = createContext<{ requests: GitRequest[]; look: () => Promise<GitR
 
 export const useRequests = () => useContext(Context).requests;
 
+/** How many commands stand still in the terminals of agents, asked at this moment. */
+export function useHeldNow() {
+  const { requests, look } = useContext(Context);
+  return async () => (await look().catch(() => requests)).filter(({ held, working }) => held && !working).length;
+}
+
 const isHidden = () => document.visibilityState === 'hidden';
 
 /** Ends early if the window is shown or hidden. */
@@ -137,13 +143,13 @@ export function RequestOffer() {
   const tellEndings = async (gone: GitRequest[]) => {
     const { visits } = await api.get<Visits>('/agents/visits').catch((): Pick<Visits, 'visits'> => ({ visits: [] }));
     for (const request of gone) {
-      const ended = visits.find((visit) => visit.id === request.visit)?.ended;
-      const isTheirs = ended === 'allowed' || ended === 'missed';
-      if (isTheirs) setTimeout(() => tellAll(request.project), THEIR_TIME);
+      const visit = visits.find((visit) => visit.id === request.visit);
+      const ended = visit?.ended;
+      if (ended === 'allowed') setTimeout(() => [request, ...request.also].forEach(({ project }) => tellAll(project)), THEIR_TIME);
       else if (ended === 'done' || ended === 'failed') tellAll(request.project);
       const tone = ended && TONES[ended];
       const what = { operation: t(`operation_kind.${request.operation}`), project: request.project_name };
-      if (tone) notify({ tone, title: t(`request.ended_${ended}`, what), stays: ended === 'expired' || ended === 'missed' });
+      if (tone) notify({ tone, title: t(`request.ended_${ended}`, what), detail: visit?.why ?? undefined, stays: ended === 'expired' || ended === 'unsaved' });
     }
   };
 
@@ -184,7 +190,7 @@ const TONES: Partial<Record<RequestEnding, 'ok' | 'info' | 'problem'>> = {
   expired: 'info',
   withdrawn: 'info',
   allowed: 'info',
-  missed: 'problem',
+  unsaved: 'problem',
 };
 
 /** One request, how long it still waits, and the answer to it. */

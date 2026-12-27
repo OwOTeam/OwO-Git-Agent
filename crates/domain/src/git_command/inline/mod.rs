@@ -8,13 +8,16 @@
 //! locks nothing.
 
 mod pieces;
+mod quotes;
 mod reader;
+mod runs;
 mod words;
 
 use serde::{Deserialize, Serialize};
 
 use super::{Effect, Operation, effect, parts};
-use reader::Reader;
+use reader::{Manner, Reader};
+use words::keeps_home;
 
 /// A line can start a shell that gets another line.
 const DEPTH: usize = 4;
@@ -27,6 +30,8 @@ pub enum Shell {
     Posix,
     /// It has other rules, so no word is certain.
     PowerShell,
+    /// The message of the agent could not be read. The line is all of it.
+    Unknown,
 }
 
 /// One command of Git in a line.
@@ -41,6 +46,24 @@ pub struct InLine {
     /// The shell makes exactly these words of it, and it runs unless something
     /// before it has failed.
     pub certain: bool,
+    /// Only the shell knows in which folder it runs, or about which repository
+    /// it is.
+    pub lost: bool,
+}
+
+/// Stands for a command that nobody could read.
+const UNREAD: &str = "…";
+
+impl InLine {
+    fn unread() -> Self {
+        InLine {
+            args: vec![UNREAD.to_owned()],
+            input: None,
+            folders: Vec::new(),
+            certain: false,
+            lost: true,
+        }
+    }
 }
 
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -58,8 +81,21 @@ pub struct Change {
     pub operation: Operation,
 }
 
+/// Without knowing the folder of the user, so `~` leads somewhere unknown.
 pub fn git_in(line: &str, shell: Shell) -> Found {
-    let mut found = read(line, DEPTH);
+    git_from(line, shell, None)
+}
+
+/// `home` is the folder of the user, which `~` and `$HOME` stand for.
+pub fn git_from(line: &str, shell: Shell, home: Option<&str>) -> Found {
+    if shell == Shell::Unknown {
+        return Found {
+            commands: vec![InLine::unread()],
+            alone: false,
+        };
+    }
+    let home = home.filter(|_| keeps_home(line));
+    let mut found = read(line, Manner { shell, home }, DEPTH);
     if shell == Shell::PowerShell {
         found.alone = false;
         for command in &mut found.commands {
@@ -69,8 +105,8 @@ pub fn git_in(line: &str, shell: Shell) -> Found {
     found
 }
 
-fn read(line: &str, depth: usize) -> Found {
-    let mut reader = Reader::new(line, depth);
+fn read(line: &str, manner: Manner<'_>, depth: usize) -> Found {
+    let mut reader = Reader::new(line, manner, depth);
     reader.commands(None);
     let mut found = reader.found();
     for command in &mut found.commands {
@@ -127,5 +163,7 @@ pub fn reads_input(args: &[String]) -> bool {
         || parts(args).is_some_and(|found| found.name == "am")
 }
 
+#[cfg(test)]
+mod place_tests;
 #[cfg(test)]
 mod tests;

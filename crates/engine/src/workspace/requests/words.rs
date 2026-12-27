@@ -5,6 +5,18 @@ pub const FAILED: &str = "The user agreed, but Git could not do it.";
 pub const NOBODY: &str = "Nobody answered in time. Nothing was done, and the request is over. \
                       Tell the user what you wanted to do, and ask again only when they are there.";
 
+/// For a line that a hook holds. The next time, nobody is there to ask.
+pub const CLOSING: &str = "OwO! Git Agent is being closed, so the user cannot decide about this any more. \
+                           Nothing was done. You may run the same command again.";
+
+/// The user agreed to something of which nothing would be left.
+pub fn unsaved(why: &str) -> String {
+    format!(
+        "Nothing was done. The user agreed, but this program makes a backup first, and that did not work: \
+         {why}. Tell them, and do not try it in another way."
+    )
+}
+
 pub fn refusal(reason: &str, never: bool) -> String {
     let next = match (never, reason.is_empty()) {
         (true, _) => {

@@ -21,5 +21,7 @@
 .request__warnings > li { display: flex; gap: 8px; align-items: start; }
 .request__warnings svg { flex: none; margin-top: 3px; color: var(--p-alarm); }
 .request__warnings > li[data-final] { font-weight: 600; }
+.request__also { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding-top: 12px; border-top: 1px solid var(--p-line); }
+.request__also > p { margin: 0; }
 /* All of it at once, and never a small window of its own: this is what somebody agrees to. */
 pre.request__command { max-height: none; overflow: visible; }

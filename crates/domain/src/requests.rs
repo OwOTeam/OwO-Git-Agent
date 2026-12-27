@@ -124,8 +124,9 @@ pub enum Ending {
     /// The user agreed, and the agent carries it out in its own terminal. How
     /// that ends is not known here.
     Allowed,
-    /// It ran without a question, because something here did not work.
-    Missed,
+    /// The user agreed, but there would have been no backup. The agent was told
+    /// not to run it.
+    Unsaved,
     /// The user agreed, but Git could not do it.
     Failed,
     Refused,

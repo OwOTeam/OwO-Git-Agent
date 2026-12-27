@@ -108,7 +108,7 @@ const ENDINGS: Record<RequestEnding, Look> = {
   withdrawn: RESULTS.cancelled,
   not_possible: RESULTS.cancelled,
   allowed: RESULTS.passed,
-  missed: STEPS.failed,
+  unsaved: STEPS.failed,
 };
 
 function Line({ visit }: { visit: Visit }) {
@@ -116,7 +116,7 @@ function Line({ visit }: { visit: Visit }) {
   const { Tag, names } = useKit();
   const { name, did, why } = useVisitWords();
   const { count, failed, first, last } = visit;
-  const more = [did(visit), count > 1 && t('visits.times', { count: number(count) }), why(visit)];
+  const more = [did(visit), count > 1 && t('visits.times', { count: number(count) }), why(visit), visit.why];
   return (
     <li>
       <span className="visits__text">

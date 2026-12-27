@@ -64,7 +64,7 @@ fn says_when_a_word_is_not_certain() {
         ("if true; then git push; fi", &["?push"]),
         ("echo \"$(git push)\"", &["push"]),
         ("echo `git push`", &["push"]),
-        ("git tag $(git describe)", &["describe", "?tag|"]),
+        ("git tag $(git describe)", &["describe", "?tag|$()"]),
         ("sudo -u me git push", &["?push"]),
         ("ls | xargs git add", &["?add"]),
         ("owo-git-agent queue -- git push", &["?push"]),
@@ -73,6 +73,11 @@ fn says_when_a_word_is_not_certain() {
         ("echo x | git commit -F -", &["?commit|-F|-"]),
         ("git commit -m 'open", &["?commit|-m|open"]),
         ("cd $X && git push", &["?push"]),
+        // A quoted number is a word, and one with more digits is for some.
+        ("git reset \"1234567\">&1", &["reset|1234567"]),
+        ("git reset \\2>&1", &["reset|2"]),
+        ("git reset 2>&1", &["reset"]),
+        ("git reset 1234567>&1", &["?reset|1234567"]),
     ] {
         assert_eq!(read(line), expected, "{line}");
     }
@@ -94,7 +99,7 @@ fn reads_a_long_message_as_the_shell_does() {
     assert_eq!(read(line), ["commit|-m|fix: x", "push"]);
     // Here the shell puts something else in.
     let line = "git commit -m \"$(cat <<EOF\nfix: $X\nEOF\n)\" && git push";
-    assert_eq!(read(line), ["?commit|-m|", "push"]);
+    assert_eq!(read(line), ["?commit|-m|$()", "push"]);
     assert!(!is_alone(line));
 
     let line = format!("git commit -F - <<'EOF'\n{message}\nEOF\ngit push");
@@ -134,6 +139,10 @@ fn a_line_with_something_else_is_not_alone() {
         "rm x; git push",
         "git push | sh",
         "git push > a.txt",
+        "git push >&1\\",
+        "git push >&1${x}",
+        "git push >/dev/null$x",
+        "git push >&''",
         "git push & rm x",
         "git commit -m \"$(rm x)\"",
         "git commit -m `rm x`",

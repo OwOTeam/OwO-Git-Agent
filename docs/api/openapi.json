@@ -15349,10 +15349,30 @@
    }
   },
   "/agents/holds": {
+   "get": {
+    "summary": "Shows the hook of an agent that this is the service",
+    "operationId": "getAgentsHolds",
+    "description": "The hook asks this first, over the same connection, and only sends the line afterwards. The key from `gate.json` is the bearer token, as for the line itself",
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HeldProof"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
    "post": {
     "summary": "A line with Git that the hook of an agent holds until the user has decided",
     "operationId": "postAgentsHolds",
-    "description": "Only the program of the hook calls this, with the key from `gate.json` as the bearer token. The token of the interface is not accepted, and the key opens nothing else. The answer comes after the user has decided, or after ten minutes. Nothing runs here: after a `go`, the agent runs the line itself. If the connection ends, nobody waits any more",
+    "description": "Only the program of the hook calls this, with the key from `gate.json` as the bearer token. The token of the interface is not accepted, and the key opens nothing else. The answer comes after the user has decided, or after ten minutes. Nothing runs here: after a yes, the agent runs the line itself. If the connection ends, nobody waits any more. If the program is being closed, the answer is `no`",
     "requestBody": {
      "required": true,
      "content": {
@@ -25936,6 +25956,7 @@
        "out_of_sight",
        "elsewhere",
        "line",
+       "failed",
        null
       ],
       "description": "Why there is no preview"
@@ -28570,6 +28591,7 @@
      "refused",
      "operation",
      "ended",
+     "why",
      "count",
      "failed",
      "now",
@@ -28636,10 +28658,17 @@
        "withdrawn",
        "not_possible",
        "allowed",
-       "missed",
+       "unsaved",
        null
       ],
-      "description": "How a request stands"
+      "description": "How a request stands. `unsaved`: the user agreed, but no backup could be made, so the agent was told not to run it"
+     },
+     "why": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Why it ended like that, if the user has to do something about it. In the words of the error"
      },
      "count": {
       "type": "integer"
@@ -28678,9 +28707,12 @@
      "command",
      "held",
      "others",
+     "lost",
      "unseen",
      "warnings",
      "rehearsal",
+     "trouble",
+     "also",
      "round",
      "changed",
      "working",
@@ -28742,6 +28774,10 @@
       "type": "boolean",
       "description": "The line starts other programs, too"
      },
+     "lost": {
+      "type": "boolean",
+      "description": "Only the shell knows in which folder a part of the line runs. What is shown is about the place where the agent is"
+     },
      "unseen": {
       "type": "array",
       "items": {
@@ -28773,6 +28809,24 @@
       ],
       "description": "Null if the user does not want to see it"
      },
+     "trouble": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PreviewTrouble"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Why there is no preview although there should be one"
+     },
+     "also": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/GitRequestPart"
+      },
+      "description": "What the same line does in other projects or work trees. The answer is about all of it"
+     },
      "round": {
       "type": "integer",
       "description": "Counts how often it was shown"
@@ -28788,6 +28842,105 @@
      "ends": {
       "type": "string",
       "format": "date-time"
+     }
+    }
+   },
+   "GitRequestPart": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "The same as in `GitRequest`, for a further project",
+    "required": [
+     "project",
+     "project_name",
+     "branch",
+     "tree",
+     "folder",
+     "operation",
+     "command",
+     "unseen",
+     "rehearsal",
+     "trouble"
+    ],
+    "properties": {
+     "project": {
+      "type": "string"
+     },
+     "project_name": {
+      "type": "string"
+     },
+     "branch": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "tree": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Name of the work tree, if it is not the main folder"
+     },
+     "folder": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Where in it the command runs, if not at the top"
+     },
+     "operation": {
+      "$ref": "#/components/schemas/GitOperation"
+     },
+     "command": {
+      "type": "string",
+      "description": "Only its own commands, each on a line"
+     },
+     "unseen": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Commands of Git that come after what the rehearsal shows"
+     },
+     "rehearsal": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Rehearsal"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Null if the user does not want to see it"
+     },
+     "trouble": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PreviewTrouble"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Why there is no preview although there should be one"
+     }
+    }
+   },
+   "PreviewTrouble": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "code",
+     "detail"
+    ],
+    "properties": {
+     "code": {
+      "type": "string",
+      "description": "Name of the error"
+     },
+     "detail": {
+      "type": "string",
+      "description": "In its own words, such as what Git said"
      }
     }
    },
@@ -33253,10 +33406,19 @@
       "type": "object",
       "additionalProperties": false,
       "description": "One-based position in a submodule update",
-      "required": ["number", "count"],
+      "required": [
+       "number",
+       "count"
+      ],
       "properties": {
-       "number": { "type": "integer", "minimum": 1 },
-       "count": { "type": "integer", "minimum": 1 }
+       "number": {
+        "type": "integer",
+        "minimum": 1
+       },
+       "count": {
+        "type": "integer",
+        "minimum": 1
+       }
       }
      },
      "running": {
@@ -35021,14 +35183,30 @@
       "description": "Where the line begins"
      },
      "line": {
-      "type": "string"
+      "type": "string",
+      "description": "All of it"
      },
      "shell": {
       "type": "string",
       "enum": [
        "posix",
-       "power_shell"
-      ]
+       "power_shell",
+       "unknown"
+      ],
+      "description": "`unknown`: the message of the agent could not be read, and the line is what it said"
+     }
+    }
+   },
+   "HeldProof": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "proof"
+    ],
+    "properties": {
+     "proof": {
+      "type": "string",
+      "description": "The second key from `gate.json`. Without it, the hook does not believe the answer"
      }
     }
    },
@@ -35044,10 +35222,11 @@
       "type": "string",
       "enum": [
        "go",
+       "partly",
        "no",
        "free"
       ],
-      "description": "`free`: it is about no project in which the user wants to be asked"
+      "description": "`go`: the user has seen all of it. `partly`: they agreed, but the line does more than they could see, so the agent still asks by its own rules. `free`: it is about no project in which the user wants to be asked"
      },
      "reason": {
       "type": "string",
@@ -35068,7 +35247,8 @@
      "agent",
      "project",
      "project_name",
-     "operations"
+     "operations",
+     "full"
     ],
     "properties": {
      "at": {
@@ -35087,16 +35267,27 @@
       ]
      },
      "project": {
-      "type": "string"
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Null if nobody knows where it ran"
      },
      "project_name": {
-      "type": "string"
+      "type": [
+       "string",
+       "null"
+      ]
      },
      "operations": {
       "type": "array",
       "items": {
        "$ref": "#/components/schemas/GitOperation"
       }
+     },
+     "full": {
+      "type": "boolean",
+      "description": "The list was full then. This is no line, but stands for all that came after it"
      }
     }
    },

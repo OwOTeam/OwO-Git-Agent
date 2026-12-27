@@ -4,12 +4,15 @@
 //!
 //! Every program of the user can send a line. That only makes a question
 //! appear: the answer goes back to whoever asked, and nothing runs here.
+//!
+//! The service is there, so a doubt means that the user is asked. Only what is
+//! certainly about something else runs without that.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use owo_git_domain::board::Agent;
-use owo_git_domain::git_command::{Change, shown};
+use owo_git_domain::git_command::{Change, InLine, Operation, shown};
 use owo_git_domain::hold::{Held, Verdict};
 use owo_git_domain::model::RepoEntry;
 use owo_git_domain::requests::HELD;
@@ -19,12 +22,13 @@ use serde::Serialize;
 
 use super::consents::Consents;
 use super::proposals::{Hand, Proposal, Step};
-use super::requests::{Question, Settled};
+use super::requests::{CLOSING, Question, Settled};
 use super::{Workspace, lock};
 use crate::error::{EngineError, Result};
 use crate::git::{About, Git, Wish};
-use crate::hold::{self, Answer, Gate, Seen, changes, folder};
+use crate::hold::{self, Answer, Gate, Proof, Seen, Spot, around, changes, folder, spot};
 use crate::store::Home;
+use crate::true_path::true_path;
 
 /// For the agent.
 const TOO_MANY: &str = "Nothing was done. Too many commands wait for the user already. \
@@ -51,9 +55,12 @@ pub struct MissedView {
     /// For saying which ones the user has seen. Seconds since 1970.
     pub seconds: i64,
     pub agent: Agent,
-    pub project: String,
-    pub project_name: String,
-    pub operations: Vec<owo_git_domain::git_command::Operation>,
+    /// `None` if nobody knows where it ran.
+    pub project: Option<String>,
+    pub project_name: Option<String>,
+    pub operations: Vec<Operation>,
+    /// The list was full then, so this stands for all that came after it.
+    pub full: bool,
 }
 
 /// The commands of a line that are about one folder of a project.
@@ -61,8 +68,24 @@ struct Lot {
     repo: RepoEntry,
     git: Git,
     steps: Vec<Step>,
-    /// Something in the line is about another one.
+}
+
+/// What a line is about.
+#[derive(Default)]
+struct Lots {
+    held: Vec<Lot>,
+    /// Something is certainly about nothing that is held.
     others: bool,
+    /// Commands of which only the shell knows where they run.
+    lost: Vec<Operation>,
+    /// One is taken for a command where the agent is, which is only a guess.
+    guessed: bool,
+}
+
+enum Aim {
+    /// This folder of a project in which the user wants to be asked.
+    Held(RepoEntry, Git),
+    Other,
 }
 
 impl Holding {
@@ -124,100 +147,121 @@ impl Workspace {
         Ok(())
     }
 
-    /// Waits for the user. An error means that something here did not work, and
-    /// then the line runs. Nothing of it gets into the log.
+    /// The first word to a hook, before it says anything about a line.
+    pub fn prove(&self, key: &str) -> Result<Proof> {
+        let proof = self.gate_of(key)?.answer;
+        Ok(Proof { proof })
+    }
+
+    /// Waits for the user. Only a wrong key is an error: whatever else does not
+    /// work here, the line does not run without an answer.
     pub async fn hold_line(self: &Arc<Self>, key: &str, held: Held) -> Result<Answer> {
-        let gate = lock(&self.holding.gate).gate.clone();
-        let gate = gate.filter(|gate| gate.accepts(key));
-        let gate = gate.ok_or_else(|| EngineError::code("signed_out"))?;
-        let verdict = self.verdict_on(held).await?;
-        let proof = gate.answer;
+        let proof = self.gate_of(key)?.answer;
+        let verdict = self.verdict_on(held).await;
         Ok(Answer { verdict, proof })
     }
 
-    async fn verdict_on(self: &Arc<Self>, held: Held) -> Result<Verdict> {
-        let line = shown(&held.line);
+    fn gate_of(&self, key: &str) -> Result<Gate> {
+        let gate = lock(&self.holding.gate).gate.clone();
+        let gate = gate.filter(|gate| gate.accepts(key));
+        gate.ok_or_else(|| EngineError::code("signed_out"))
+    }
+
+    async fn verdict_on(self: &Arc<Self>, held: Held) -> Verdict {
+        let (line, agent) = (shown(&held.line), held.who.agent);
         let start = PathBuf::from(&held.folder);
-        let visitor = Visitor::new(&held.who.talk, named(held.who.agent), "");
+        let visitor = Visitor::new(&held.who.talk, named(agent), "");
+        let unread = Held::unread(held.who.clone(), held.folder.clone(), &held.line);
         // It asks Git about short names, and waits for that.
         let found = tokio::task::spawn_blocking(move || changes(&held)).await;
-        let (changes, is_plain) = found.map_err(|_| EngineError::code("cancelled"))?;
-        let Some(lot) = self.lot_of(&start, changes).await else {
-            return Ok(Verdict::Free);
-        };
-        let proposal = Proposal::of(lot.git, lot.steps);
+        // It has crashed over the line, so nobody knows what is in there.
+        let (changes, is_plain) = found.unwrap_or_else(|_| (changes(&unread).0, false));
+        let lots = self.lots_of(&start, changes).await;
+        if lots.held.is_empty() {
+            if !lots.lost.is_empty() {
+                hold::note_lost(&self.home, agent, lots.lost);
+            }
+            return Verdict::Free;
+        }
+        let is_lost = lots.guessed || !lots.lost.is_empty();
+        let is_whole = is_plain && !lots.others && !is_lost;
+        let parts = lots.held.into_iter();
+        let parts: Vec<(RepoEntry, Proposal)> = parts
+            .map(|lot| (lot.repo, Proposal::of(lot.git, lot.steps)))
+            .collect();
         let question = Question {
             visitor: &visitor,
-            repo: &lot.repo,
-            proposal: &proposal,
+            parts: &parts,
             hand: Hand::Agent,
             line: Some(line),
-            others: lot.others || !is_plain,
+            others: lots.others || !is_plain,
+            lost: is_lost,
             limit: self.holding.limit,
         };
         match self.settle(&question).await {
-            Ok(Settled::No(reason)) => Ok(Verdict::No { reason }),
-            Ok(Settled::Ready | Settled::Ended { .. }) => Ok(Verdict::Go),
-            Err(error) if error.code == "too_many_requests" => Ok(Verdict::No {
-                reason: TOO_MANY.to_owned(),
-            }),
-            Err(error) => Err(error),
+            Ok(Settled::No(reason)) => Verdict::No { reason },
+            Ok(Settled::Ready | Settled::Ended { .. }) if is_whole => Verdict::Go,
+            Ok(Settled::Ready | Settled::Ended { .. }) => Verdict::Partly,
+            Err(error) => Verdict::No {
+                reason: match error.code {
+                    "too_many_requests" => TOO_MANY.to_owned(),
+                    "cancelled" => CLOSING.to_owned(),
+                    code => format!(
+                        "Nothing was done, because the user could not be asked: {code}. Tell them."
+                    ),
+                },
+            },
         }
     }
 
-    /// `None` if nothing in the line is about a project that is held.
-    async fn lot_of(&self, start: &Path, changes: Vec<Change>) -> Option<Lot> {
-        let mut lot: Option<Lot> = None;
+    async fn lots_of(&self, start: &Path, changes: Vec<Change>) -> Lots {
+        let repos = self.repos().into_iter();
+        let repos: Vec<RepoEntry> = repos.filter(|repo| self.is_held(&repo.id)).collect();
+        let mut lots = Lots::default();
         for Change { command, operation } in changes {
-            // It would fail there, unless something else in the line makes it.
-            let (mut place, mut certain) = (folder(start, &command), command.certain);
-            if !place.is_dir() {
-                (place, certain) = (start.to_path_buf(), false);
+            let spot = spot(start, &command);
+            // If nobody knows the place, it can be where the agent is.
+            let is_unsure = matches!(spot, Spot::Missing | Spot::Unknown);
+            let place = match is_unsure {
+                true => start.to_path_buf(),
+                false => folder(start, &command),
+            };
+            if matches!(spot, Spot::Unknown) {
+                lots.lost.push(operation);
             }
+            let InLine { args, input, .. } = command;
             let wish = Wish {
-                args: command.args,
+                args,
                 folder: place,
-                input: command.input.unwrap_or_default().into_bytes(),
+                input: input.unwrap_or_default().into_bytes(),
                 editor: false,
             };
-            let Some((repo, git)) = self.held_project(&wish).await else {
+            let aim = match is_unsure {
+                true => aim_at(&around(start), &repos),
+                false => aim_of(&spot, &repos, &wish).await,
+            };
+            let Aim::Held(repo, git) = aim else {
+                lots.others |= !matches!(spot, Spot::Unknown);
                 continue;
             };
-            let operation = git.operation_of(&wish.args, operation).await;
+            lots.guessed |= is_unsure;
             let step = Step {
-                operation,
+                operation: git.operation_of(&wish.args, operation).await,
                 wish,
-                certain,
+                certain: command.certain && !is_unsure,
             };
-            match &mut lot {
-                None => {
-                    lot = Some(Lot {
-                        repo,
-                        git,
-                        steps: vec![step],
-                        others: false,
-                    });
-                }
-                Some(lot) if lot.git.path() == git.path() => lot.steps.push(step),
-                Some(lot) => lot.others = true,
+            let is_same =
+                |lot: &&mut Lot| true_path(lot.git.path()).ok() == true_path(git.path()).ok();
+            match lots.held.iter_mut().find(is_same) {
+                Some(lot) => lot.steps.push(step),
+                None => lots.held.push(Lot {
+                    repo,
+                    git,
+                    steps: vec![step],
+                }),
             }
         }
-        lot
-    }
-
-    /// The project a command is about, and the folder of it.
-    async fn held_project(&self, wish: &Wish) -> Option<(RepoEntry, Git)> {
-        let repos = self.repos().into_iter();
-        for repo in repos.filter(|repo| self.is_held(&repo.id)) {
-            let git = Git::new(&repo.path);
-            match git.about(wish).await {
-                // Its storage alone: nobody can show that, so it is asked about.
-                About::Here(_) | About::Storage => return Some((repo, git)),
-                About::Beside(other) => return Some((repo, other)),
-                About::Elsewhere => {}
-            }
-        }
-        None
+        lots
     }
 
     /// Nobody waits ten minutes for a test.
@@ -237,14 +281,18 @@ impl Workspace {
         let repos = self.repos();
         let missed = hold::missed(&self.home).into_iter().filter_map(|missed| {
             // Of a project that was removed from the list, nobody wants to hear.
-            let repo = repos.iter().find(|repo| repo.id == missed.project)?;
+            let name = match &missed.project {
+                Some(id) => Some(repos.iter().find(|repo| repo.id == *id)?.name.clone()),
+                None => None,
+            };
             Some(MissedView {
                 at: rfc3339(missed.at),
                 seconds: missed.at,
                 agent: missed.agent,
                 project: missed.project,
-                project_name: repo.name.clone(),
+                project_name: name,
                 operations: missed.operations,
+                full: missed.full,
             })
         });
         missed.collect()
@@ -252,6 +300,31 @@ impl Workspace {
 
     pub fn forget_missed(&self, seen: Seen) -> Result<()> {
         hold::forget(&self.home, seen)
+    }
+}
+
+fn aim_at(spot: &Spot, held: &[RepoEntry]) -> Aim {
+    let project = spot.project(held);
+    project.map_or(Aim::Other, |(repo, git)| Aim::Held(repo, git))
+}
+
+/// Asks Git, which knows more than its files say. If it does not answer, they
+/// decide.
+async fn aim_of(spot: &Spot, held: &[RepoEntry], wish: &Wish) -> Aim {
+    let mut is_known = true;
+    for repo in held {
+        let git = Git::new(&repo.path);
+        match git.about(wish).await {
+            // Its storage alone: nobody can show that, so it is asked about.
+            About::Here(_) | About::Storage => return Aim::Held(repo.clone(), git),
+            About::Beside(other) => return Aim::Held(repo.clone(), other),
+            About::Elsewhere => {}
+            About::Unknown => is_known = false,
+        }
+    }
+    match is_known {
+        true => Aim::Other,
+        false => aim_at(spot, held),
     }
 }
 

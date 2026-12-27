@@ -5,48 +5,72 @@
 mod gate;
 mod missed;
 mod program;
+mod service;
+mod spot;
 
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
-use owo_git_domain::git_command::{Change, InLine, git_in, parts, places};
+use owo_git_domain::git_command::{Change, InLine, git_from, parts, places};
 use owo_git_domain::hold::Held;
 
 pub use gate::Gate;
+pub(crate) use missed::note_lost;
 pub use missed::{Seen, forget, missed};
-pub use program::{Answer, answer_hold};
+pub use program::answer_hold;
+pub use service::{Answer, Proof};
+pub(crate) use spot::{Spot, around, spot};
 
-use crate::git::{shared_storage, short_name};
+use crate::git::{short_name, straight};
 
 /// In which projects, and in which files the hook is.
 pub(crate) const HELD: &str = "held.json";
+/// For asking Git about all short names in a line. One without an answer is
+/// taken for a command that changes something.
+const SHORT_NAMES: Duration = Duration::from_secs(3);
 
 /// Everything in a line that changes something, and whether there is nothing
 /// but certain commands of Git in it. Waits for Git if there is a short name.
 pub(crate) fn changes(held: &Held) -> (Vec<Change>, bool) {
-    let found = git_in(&held.line, held.shell);
+    let home = folder_of_user();
+    let found = git_from(&held.line, held.shell, home.as_deref());
     let is_certain = found.alone && found.commands.iter().all(|command| command.certain);
-    let start = Path::new(&held.folder);
+    let (start, until) = (Path::new(&held.folder), Instant::now() + SHORT_NAMES);
     let meaning = |command: &InLine, name: &str| {
+        let is_name = |byte: u8| byte.is_ascii_alphanumeric() || byte == b'-';
+        if !name.bytes().all(is_name) {
+            return None;
+        }
+        let place = folder(start, command);
+        if command.lost || !place.is_dir() {
+            // Most of them are the same everywhere.
+            return short_name(start, &[], name, until);
+        }
         let options = parts(&command.args).map_or(&[][..], |parts| parts.options);
-        short_name(&folder(start, command), &places(options), name)
+        short_name(&place, &places(options), name, until)
     };
     let changes = found.changes(meaning);
     let is_plain = is_certain && changes.iter().all(|change| change.command.certain);
     (changes, is_plain)
 }
 
-/// Where a command begins, after every `cd` before it.
-pub(crate) fn folder(start: &Path, command: &InLine) -> PathBuf {
-    let mut place = start.to_path_buf();
-    for folder in &command.folders {
-        place.push(native(folder));
-    }
-    place
+/// What `~` stands for in the shell of an agent.
+fn folder_of_user() -> Option<String> {
+    let own = std::env::var("HOME").ok();
+    let own = own.filter(|home| Path::new(home).is_absolute());
+    own.or_else(|| {
+        let folders = directories::BaseDirs::new()?;
+        folders.home_dir().to_str().map(str::to_owned)
+    })
 }
 
-/// The repository that a folder belongs to. Only small files are read.
-fn storage_around(folder: &Path) -> Option<PathBuf> {
-    folder.ancestors().find_map(shared_storage)
+/// Where a command begins, after every `cd` before it. A shell takes `..` back
+/// by the words, also behind a link.
+pub(crate) fn folder(start: &Path, command: &InLine) -> PathBuf {
+    let folders = command.folders.iter().map(|folder| native(folder));
+    folders.fold(start.to_path_buf(), |place, folder| {
+        straight(&place.join(folder))
+    })
 }
 
 /// On Windows, the shell of Git writes `/c/Users` for `C:\Users`.

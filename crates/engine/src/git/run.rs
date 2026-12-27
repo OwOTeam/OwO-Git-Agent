@@ -277,15 +277,35 @@ pub(super) fn base_command(path: Option<&Path>) -> Command {
 }
 
 /// What a short name stands for that the user has defined. `places` are options
-/// that say where. Waits, because the program of a hook has no runtime.
-pub(crate) fn short_name(folder: &Path, places: &[&str], name: &str) -> Option<String> {
+/// that say where. Waits, because the program of a hook has no runtime, but only
+/// up to `until`. `None` if there is no answer, too.
+pub(crate) fn short_name(
+    folder: &Path,
+    places: &[&str],
+    name: &str,
+    until: Instant,
+) -> Option<String> {
+    if Instant::now() >= until {
+        return None;
+    }
     let mut command = base_command(Some(folder));
     let command = command.as_std_mut();
     let name = format!("alias.{name}");
-    let output = command.args(places).args(["config", "--get", &name]);
-    let output = output.output().ok()?;
-    let meaning = String::from_utf8_lossy(&output.stdout).trim().to_owned();
-    (!meaning.is_empty()).then_some(meaning)
+    let command = command.args(places).args(["config", "--get", &name]);
+    let mut child = command.spawn().ok()?;
+    // What it says fits into the pipe, or it would not end.
+    while child.try_wait().ok()?.is_none() {
+        if Instant::now() >= until {
+            let _ = child.kill();
+            let _ = child.wait();
+            return None;
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    let mut meaning = String::new();
+    std::io::Read::read_to_string(&mut child.stdout.take()?, &mut meaning).ok()?;
+    let meaning = meaning.trim();
+    (!meaning.is_empty()).then(|| meaning.to_owned())
 }
 
 /// Version of the installed Git, such as `2.56.1`.

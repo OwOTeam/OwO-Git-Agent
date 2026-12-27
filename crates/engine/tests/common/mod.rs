@@ -7,6 +7,8 @@ pub mod directory;
 pub mod follow;
 #[cfg(unix)]
 pub mod guarded;
+#[cfg(unix)]
+pub mod held;
 pub mod hosted;
 pub mod hub;
 pub mod ignored;

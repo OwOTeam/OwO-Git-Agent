@@ -118,6 +118,9 @@ pub struct VisitView {
     /// Only for a request to change something with Git, and how it stands.
     pub operation: Option<Operation>,
     pub ended: Option<Ending>,
+    /// Why it ended like that, in the words of the error. Only if the user has to
+    /// do something about it.
+    pub why: Option<String>,
     pub count: u32,
     pub failed: u32,
     /// It is happening, or was a moment ago.
@@ -170,6 +173,7 @@ impl Workspace {
             refused: visit.what.refused,
             operation: visit.what.operation,
             ended: visit.ended,
+            why: visit.why.clone(),
             count: visit.count,
             failed: visit.failed,
             now: visit.is_now(now),
@@ -250,6 +254,11 @@ impl Workspace {
 
     pub(super) fn settle_request(&self, line: u64, ending: Ending) {
         lock(&self.outside.visits).settle(line, ending, now_seconds());
+    }
+
+    /// Before it is settled.
+    pub(super) fn explain_request(&self, line: u64, why: String) {
+        lock(&self.outside.visits).explain(line, why);
     }
 
     pub(super) fn visits_paused(&self) -> bool {

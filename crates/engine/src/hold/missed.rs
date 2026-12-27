@@ -7,12 +7,13 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use owo_git_domain::board::Agent;
+use owo_git_domain::git_command::Operation;
 use owo_git_domain::hold::{Held, Missed};
 use serde::Deserialize;
 
-use super::{HELD, changes, folder, storage_around};
+use super::{HELD, Spot, around, changes, spot};
 use crate::error::{EngineError, Result};
-use crate::git::shared_storage;
 use crate::store::{Home, Registry, read_json};
 
 const FILE: &str = "missed-commands.jsonl";
@@ -34,45 +35,76 @@ struct Consent {
 }
 
 /// Whether the user wants to be asked anywhere. Read at each command, so it
-/// comes before everything else.
+/// comes before everything else. If the file is there and nobody can read it,
+/// the service still knows.
 pub(super) fn is_wanted(home: &Home) -> bool {
-    !consent(home).projects.is_empty()
+    consent(home).is_none_or(|consent| !consent.projects.is_empty())
 }
 
-fn consent(home: &Home) -> Consent {
-    let consent = read_json(&home.config.join(HELD)).ok().flatten();
-    consent.unwrap_or_default()
+/// `None` if it cannot be read.
+fn consent(home: &Home) -> Option<Consent> {
+    let consent = read_json(&home.config.join(HELD)).ok()?;
+    Some(consent.unwrap_or_default())
 }
 
-/// Notes a line that runs now, if it is about a project in which the user wants
-/// to be asked. Nothing depends on whether that works.
-pub(super) fn note(home: &Home, held: &Held) -> Option<()> {
-    let wanted = consent(home).projects;
-    let repos = Registry::load(home.data.join("projects.json")).ok()?;
+/// Notes a line that runs now, for each project in it in which the user wants to
+/// be asked. Nothing depends on whether that works.
+pub(super) fn note(home: &Home, held: &Held) {
+    let consent = consent(home);
+    let registry = Registry::load(home.data.join("projects.json")).ok();
+    let mut repos = registry
+        .as_ref()
+        .map_or(Vec::new(), |all| all.all().to_vec());
+    // Rather one too many than one that nobody hears of.
+    repos.retain(|repo| {
+        consent
+            .as_ref()
+            .is_none_or(|all| all.projects.contains(&repo.id))
+    });
     let start = Path::new(&held.folder);
-    let mut found: Option<Missed> = None;
+    let mut found: Vec<Missed> = Vec::new();
     for change in changes(held).0 {
-        let place = change.command.args.iter().skip_while(|word| *word != "-C");
-        let place = place.take(2).nth(1).map_or("", String::as_str);
-        let Some(storage) = storage_around(&folder(start, &change.command).join(place)) else {
-            continue;
+        let spot = spot(start, &change.command);
+        let project = match &spot {
+            Spot::Missing | Spot::Unknown => around(start).project(&repos),
+            spot => spot.project(&repos),
         };
-        let is_it = |path: &str| shared_storage(Path::new(path)).as_ref() == Some(&storage);
-        let mut projects = repos.all().iter().filter(|repo| wanted.contains(&repo.id));
-        let Some(repo) = projects.find(|repo| is_it(&repo.path)) else {
+        let project = project.map(|(repo, _)| repo.id);
+        let is_known = registry.is_some() && !matches!(spot, Spot::Unknown);
+        if project.is_none() && is_known {
             continue;
-        };
-        let missed = found.get_or_insert_with(|| Missed {
-            at: now(),
-            agent: held.who.agent,
-            project: repo.id.clone(),
-            operations: Vec::new(),
+        }
+        let known = found.iter().position(|missed| missed.project == project);
+        let at = known.unwrap_or_else(|| {
+            found.push(new(held.who.agent, project));
+            found.len() - 1
         });
-        if missed.project == repo.id && !missed.operations.contains(&change.operation) {
-            missed.operations.push(change.operation);
+        if !found[at].operations.contains(&change.operation) {
+            found[at].operations.push(change.operation);
         }
     }
-    add(&file(home), &found?).ok()
+    for missed in &found {
+        let _ = add(&file(home), missed);
+    }
+}
+
+/// Notes commands of which nobody knows where they ran.
+pub(crate) fn note_lost(home: &Home, agent: Agent, operations: Vec<Operation>) {
+    let missed = Missed {
+        operations,
+        ..new(agent, None)
+    };
+    let _ = add(&file(home), &missed);
+}
+
+fn new(agent: Agent, project: Option<String>) -> Missed {
+    Missed {
+        at: now(),
+        agent,
+        project,
+        operations: Vec::new(),
+        full: false,
+    }
 }
 
 fn file(home: &Home) -> PathBuf {
@@ -86,10 +118,20 @@ fn add(file: &Path, missed: &Missed) -> std::io::Result<()> {
     #[cfg(unix)]
     std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
     let mut open = options.open(file)?;
+    let mut line = serde_json::to_string(missed)?;
     if open.metadata()?.len() > MOST {
-        return Ok(());
+        let text = std::fs::read_to_string(file)?;
+        if read(&text).last().is_some_and(|last| last.full) {
+            return Ok(());
+        }
+        let last = Missed {
+            full: true,
+            operations: Vec::new(),
+            project: None,
+            ..missed.clone()
+        };
+        line = serde_json::to_string(&last)?;
     }
-    let line = serde_json::to_string(missed)?;
     open.write_all(format!("{line}\n").as_bytes())
 }
 
@@ -145,9 +187,8 @@ mod tests {
         for at in 1..=3 {
             let missed = Missed {
                 at,
-                agent: Agent::Claude,
-                project: "shop".to_owned(),
                 operations: vec![Operation::Push],
+                ..new(Agent::Claude, Some("shop".to_owned()))
             };
             add(&file(&home), &missed).unwrap();
         }
@@ -165,17 +206,33 @@ mod tests {
     }
 
     #[test]
-    fn the_file_does_not_grow_for_ever() {
+    fn a_full_list_says_so_once() {
         let folder = tempfile::tempdir().unwrap();
-        let file = folder.path().join(FILE);
-        std::fs::write(&file, vec![b'\n'; MOST as usize + 1]).unwrap();
-        let missed = Missed {
-            at: 1,
-            agent: Agent::Codex,
-            project: "shop".to_owned(),
-            operations: Vec::new(),
-        };
-        add(&file, &missed).unwrap();
-        assert_eq!(std::fs::metadata(&file).unwrap().len(), MOST + 1);
+        let home = Home::isolated_in(folder.path());
+        let missed_one = || new(Agent::Codex, Some("shop".to_owned()));
+        add(&file(&home), &missed_one()).unwrap();
+        let mut text = std::fs::read(file(&home)).unwrap();
+        text.resize(MOST as usize + 1, b'\n');
+        std::fs::write(file(&home), text).unwrap();
+        for _ in 0..3 {
+            add(&file(&home), &missed_one()).unwrap();
+        }
+        let all = missed(&home);
+        let full: Vec<bool> = all.iter().map(|one| one.full).collect();
+        assert_eq!(full, [true, false]);
+        assert!(all[0].project.is_none());
+        // The next ones have room again.
+        forget(&home, Seen { until: now() + 1 }).unwrap();
+        add(&file(&home), &missed_one()).unwrap();
+        assert!(missed(&home).iter().all(|one| !one.full));
+    }
+
+    #[test]
+    fn consents_that_nobody_can_read_count_as_some() {
+        let folder = tempfile::tempdir().unwrap();
+        let home = Home::isolated_in(folder.path());
+        assert!(!is_wanted(&home));
+        std::fs::write(home.config.join(HELD), "{").unwrap();
+        assert!(is_wanted(&home));
     }
 }
