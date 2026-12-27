@@ -18,6 +18,7 @@ use self::shape::check_call;
 pub(super) use self::shape::{Input, PATH, flag, list, number, text};
 use super::assistant::facts;
 use super::lookups::{COMMITS, DISK_USAGE, LINE_HISTORY, SHOW_COMMIT};
+use super::quotas::QUOTAS;
 use super::requests::REQUEST;
 use super::tasks::Task;
 use super::{Workspace, lock};
@@ -26,7 +27,7 @@ use crate::error::{EngineError, Result};
 use crate::git::Git;
 
 /// Those an agent may use without asking, because they change nothing.
-pub(super) const FREE_TOOLS: [&str; 10] = [
+pub(super) const FREE_TOOLS: [&str; 11] = [
     "project_status",
     "preview_integration",
     "conflicts",
@@ -37,6 +38,7 @@ pub(super) const FREE_TOOLS: [&str; 10] = [
     "show_commit",
     "line_history",
     "disk_usage",
+    "quotas",
 ];
 
 pub const TOOLS: &[Tool] = &[
@@ -78,6 +80,7 @@ pub const TOOLS: &[Tool] = &[
     SHOW_COMMIT,
     LINE_HISTORY,
     DISK_USAGE,
+    QUOTAS,
 ];
 
 /// Who uses a tool.
@@ -185,6 +188,7 @@ impl Workspace {
                 Value::Array(cards.collect())
             }
             "ci_runs" => self.ci_runs(&repo.id).await?,
+            "quotas" => self.agent_quotas().await,
             "ci_log" => {
                 let job = input.whole("job");
                 let job = job.ok_or_else(|| EngineError::new("bad_request", "job"))? as u64;

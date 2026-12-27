@@ -41,6 +41,7 @@ asking.
 | `ci_runs`, `ci_log` | when CI failed: the latest runs, and the end of the log of a job |
 | `line_history`, `commits`, `show_commit` | before changing code whose reason is not clear: who changed it last, in which commit, and why |
 | `disk_usage` | when the disk is full: what takes up space, and what can be built or downloaded again |
+| `quotas` | before handing out work and after each piece: left of each agent's subscription, reset time, pace, and reserve line |
 | `request_git` | to merge, rebase, push or reset: the user sees what it will do and decides, then the program does it |
 
 - `disk_usage` only tells. Before you delete anything, list it with its size and wait for a yes.
@@ -103,6 +104,7 @@ Never edit the files in which the program keeps the board. Tick a box only when 
 ## Several agents in one project
 
 - First see who else is there: `git worktree list`, `git status`, and the cards in progress.
+- Check `quotas` before handing out work and after each piece so shared accounts do not run dry halfway. Rules: [references/quota.md](references/quota.md).
 - Changes you did not make belong to somebody. Do not edit, commit, stash, format or delete them.
 - For work at the same time, use a work tree and branch of your own. Say in the plan which files you will touch. Two
   conversations that change the same file in one folder are shown to the user in orange, because they overwrite each

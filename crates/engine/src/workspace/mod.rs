@@ -44,6 +44,7 @@ mod plans;
 mod proposals;
 mod providers;
 mod quota;
+mod quotas;
 mod requests;
 mod rewrite;
 mod rule_changes;

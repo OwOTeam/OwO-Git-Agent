@@ -167,11 +167,21 @@ export interface Plan {
   /** Percent. */
   threshold: number;
   own_threshold: boolean;
+  /** Percent kept back for the user, for five hours and for a week. */
+  keep_session: number;
+  keep_week: number;
   windows: PlanWindow[];
   /** Null: there are none, or nobody says so. */
   credits: Credits | null;
   checked_at: string | null;
   error: string | null;
+}
+
+export interface PlanChange {
+  watched?: boolean;
+  threshold?: number | null;
+  keep_session?: number;
+  keep_week?: number;
 }
 
 export interface PlanWindow {

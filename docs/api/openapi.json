@@ -15041,9 +15041,6 @@
        "schema": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-         "watched"
-        ],
         "properties": {
          "watched": {
           "type": "boolean"
@@ -15055,7 +15052,25 @@
           ],
           "minimum": 0,
           "maximum": 99,
-          "description": "Percent that is left. Null goes back to a fifth"
+          "description": "Percent that is left. Null goes back to a fifth when watched is sent"
+         },
+         "keep_session": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "minimum": 0,
+          "maximum": 90,
+          "description": "Percent kept back for the user on the 5-hour limit. Omitted leaves it unchanged"
+         },
+         "keep_week": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "minimum": 0,
+          "maximum": 90,
+          "description": "Percent kept back for the user on the weekly limit. Omitted leaves it unchanged"
          }
         }
        }
@@ -15869,7 +15884,7 @@
    "post": {
     "summary": "Tools for agents, over the Model Context Protocol",
     "operationId": "postMcp",
-    "description": "One JSON-RPC message. Takes the token of a running task, or the usual one",
+    "description": "One JSON-RPC message. Takes the token of a running task, or the usual one. Read-only tools: project_status, preview_integration, conflicts, board, ci_runs, ci_log, commits, show_commit, line_history, disk_usage, quotas. Outside agents also have request_git.",
     "parameters": [
      {
       "$ref": "#/components/parameters/IdempotencyKey"
@@ -25514,6 +25529,8 @@
      "watched",
      "threshold",
      "own_threshold",
+     "keep_session",
+     "keep_week",
      "windows",
      "credits",
      "checked_at",
@@ -25565,6 +25582,18 @@
      },
      "own_threshold": {
       "type": "boolean"
+     },
+     "keep_session": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 90,
+      "description": "Percent kept back for the user on the 5-hour limit"
+     },
+     "keep_week": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 90,
+      "description": "Percent kept back for the user on the weekly limit"
      },
      "windows": {
       "type": "array",

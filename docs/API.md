@@ -324,7 +324,7 @@
 | `GET …/{task}/submodules` | 任务自己的文件夹里，子模块有哪些内容别处没有：`[{ path, commits, files, backups, ignored, more_ignored, state }]`，也就是没推送的提交、没提交的文件、备份和忽略的文件。`state` 是看到的状态，同意丢掉时原样带回。没有就是空的 |
 | `GET …/{task}/ignored` | 任务自己的文件夹里被 Git 忽略的文件：`{ paths, total, state }`，`paths` 是前 20 个。它们不进提交，也不在备份里。不含链接，也不含名称表明能重新生成的文件夹，例如 `node_modules`、`target` |
 | `POST …/{task}/accept`、`…/discard` | 采用，`message` 只用于 worktree；全部撤回。文件夹里有别的仓库时两个都返回 `task_holds_repositories`，什么都不改，`details` 里是文件夹的名称。子模块里有别处没有的内容时返回 `task_holds_submodules`。撤回可以在 `repositories` 和 `submodules` 里带上用户同意丢掉的，多出来的仍然拒绝。采用只能带上 `submodules` 里只剩忽略的文件的那些。有被忽略的文件时，两个都要在 `ignored` 里带上看过的 `state`，没带或者又多出来就返回 `task_holds_ignored` |
-| `GET /plans?refresh`、`PUT /plans/{agent}` | 订阅还剩多少；什么时候提醒。`kind` 是订阅的种类；`with_chatgpt` 表示它和登录的 ChatGPT 是同一个账号，额度也是同一份。`windows[].pace` 说撑不撑得到重置：`mood` 是哪一档，`readings` 是这一期的读数，`at_reset` 是重置时约百分之几，`runs_out_at` 是几点用完；看不出来时 `why` 写原因。`runs_out_at` 已过又没有新读数时，下一次请求会多读一次，同一期只有一次。读不全时 `error` 是 `agent_failed`，`windows` 留着上次的。`credits` 是套餐用完后付费的：Codex 给个数 `left`，Claude Code 给最小货币单位的 `spent` 和 `cap`；没有或不清楚时是 `null` |
+| `GET /plans?refresh`、`PUT /plans/{agent}` | 订阅还剩多少；什么时候提醒、给自己留多少。`keep_session` 和 `keep_week` 是 5 小时和每周额度留给用户的百分比（0 到 90，默认 10 和 5，存在 `plans.more.json`），`PUT` 只传改了的字段。`kind` 是订阅的种类；`with_chatgpt` 表示它和登录的 ChatGPT 是同一个账号，额度也是同一份。`windows[].pace` 说撑不撑得到重置：`mood` 是哪一档，`readings` 是这一期的读数，`at_reset` 是重置时约百分之几，`runs_out_at` 是几点用完；看不出来时 `why` 写原因。`runs_out_at` 已过又没有新读数时，下一次请求会多读一次，同一期只有一次。读不全时 `error` 是 `agent_failed`，`windows` 留着上次的。`credits` 是套餐用完后付费的：Codex 给个数 `left`，Claude Code 给最小货币单位的 `spent` 和 `cap`；没有或不清楚时是 `null` |
 | `GET /agents/tools`、`PUT`、`DELETE /agents/{agent}/tools` | 用户自己的智能体装了没有（`installed`）、有没有接上本程序的工具；接上；断开。`waits` 是它等用户回答的秒数，`is_hasty` 表示时限太短、可以延长 |
 | `PUT /agents/{agent}/tools/limit` | 让智能体等到用户回答：在它的设置里，只给我们自己的那一条写明时限。写完读不出来时恢复原样 |
 | `GET /agents/hooks` | 跟随外部智能体（设计文档 5.104）：`{ agents, projects, holds, held }`。每个智能体有 `state`（`off`、`on`、`outdated`）、`silenced`（用户关掉了全部钩子）和 `file`。`projects` 是正在跟随的项目。`holds` 和 `held` 是拦 Git 的那个钩子和要先问的项目（5.126）。只读文件，马上回答 |
@@ -343,7 +343,7 @@
 | `POST /agents/visits/allow` | `{ project, name }`：让这个智能体在这个项目里再申请 |
 | `GET /agents/requests?after=` | 正在等用户决定的 Git 操作，附预演。`held` 表示是钩子拦下的，同意后由智能体自己运行，`command` 是整行；`others` 表示这一行还会启动别的程序，`unseen` 是预演里没有的后续命令。带上次的 `version` 时，有变化才回答，最长 25 秒 |
 | `POST /agents/requests/{id}` | `{ decision, round, reason? }`，`decision` 是 `agree`、`no` 或 `never`（钩子拦下的不能用）。`round` 是看到的那一次；内容已经换了得到 `git_outdated_view`，智能体已经不等了得到 `request_over`，另一个窗口先同意了得到 `request_agreed`。回答后马上返回，结局看 `/agents/visits` |
-| `POST /mcp` | 给智能体的工具，一条 JSON-RPC 消息换一条回答。谁在调用写在 `params._meta`：`io.modelcontextprotocol/clientInfo` 和 `owo-git-agent/connection`，由 `owo-git-agent mcp` 填写。暂停时用工具一律得到 `isError` 和原因。`request_git` 会等用户决定，最多 10 分钟；断开连接就收回申请 |
+| `POST /mcp` | 给智能体的工具，一条 JSON-RPC 消息换一条回答。只读工具有 `project_status`、`preview_integration`、`conflicts`、`board`、`ci_runs`、`ci_log`、`commits`、`show_commit`、`line_history`、`disk_usage`、`quotas`；外部智能体另有 `request_git`。谁在调用写在 `params._meta`：`io.modelcontextprotocol/clientInfo` 和 `owo-git-agent/connection`，由 `owo-git-agent mcp` 填写。暂停时用工具一律得到 `isError` 和原因。`request_git` 会等用户决定，最多 10 分钟；断开连接就收回申请 |
 | `POST /git-wishes` | 智能体想改动 Git，只接受运行中的任务的令牌。最多等 100 秒，回答 `go`、`no` 或 `wait`；`wait` 时用同样的内容再问一次 |
 
 `GET /usage` 加上 `agents=true` 时统计任务，否则统计模型。在别处进行的对话两边都不算，见 `GET /usage/talks`。

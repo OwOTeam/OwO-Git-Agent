@@ -17,7 +17,7 @@ use owo_git_domain::board::Agent;
 use owo_git_domain::model::{AgentPolicy, Theme};
 use owo_git_domain::task::Permission;
 use owo_git_engine::store::Home;
-use owo_git_engine::workspace::{Agreed, NewTask, Workspace};
+use owo_git_engine::workspace::{Agreed, NewTask, PlanChange, Workspace};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
@@ -214,6 +214,12 @@ async fn somebody_can_go_back_to_the_old_version_and_forth_again() {
     workspace.save_settings(settings).unwrap();
     std::fs::write(home.join("credits-codex"), "85").unwrap();
     workspace.plans(true).await.unwrap();
+    let keep = PlanChange {
+        keep_session: Some(20),
+        keep_week: Some(12),
+        ..PlanChange::default()
+    };
+    workspace.change_plan(Agent::Codex, &keep).await.unwrap();
     let new = NewTask {
         agent: Agent::Codex,
         permission: Permission::Full,
@@ -269,6 +275,7 @@ async fn somebody_can_go_back_to_the_old_version_and_forth_again() {
     let codex = views.iter().find(|plan| plan.agent == Agent::Codex);
     let codex = codex.unwrap();
     assert_eq!(codex.threshold, 50);
+    assert_eq!((codex.keep_session, codex.keep_week), (20, 12));
     assert_eq!(
         codex.credits.as_ref().unwrap().left.as_deref(),
         Some("1240")

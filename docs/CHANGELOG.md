@@ -9,6 +9,18 @@
 
 ### 新增
 
+- **智能体可以自己查各家订阅还剩多少了。** 外部智能体、从本程序派出的任务和“问 AI”都能调用只读的 `quotas` 工具，看到每个已安装智能体的剩余百分比、重置时间（带时区）、按当前速度撑不撑得到，以及你留给自己的那条线。不含账号、邮箱、金额和读数历史；读不到、没登录、不是订阅会写明原因，不写成 0。
+  - 在“设置 → AI 服务”里点开 Claude Code 或 Codex 的设置窗口，可以分别为 5 小时额度（默认 10%）和每周额度（默认 5%）设定“给自己留多少”（0 到 90，0 表示不留）。它和提醒线分开，是给智能体看的约定，不是锁。
+  - 通用技能包新增了额度的配合规则：带队的派活前和每做完一块看一次，快到线时停在完整的一步。
+
+### English summary
+
+- Agents and “Ask AI” can now call the read-only `quotas` tool to see what is left of each installed agent's subscription, when it resets (with timezone), whether it lasts at the current speed, and the share you keep back for yourself. It leaves out accounts, emails, money and reading history, and states plainly when limits cannot be read, are signed out, or come from an API key instead of writing 0.
+- Under Settings → AI services, each agent window lets you set how much to keep for yourself on the 5-hour limit (default 10%) and the weekly limit (default 5%), from 0 to 90. This is an agreement read by agents, not a lock, and stays separate from the warning threshold.
+- The built-in skill pack adds quota rules: the lead checks `quotas` before handing out work and after each piece, and stops at a complete step near the reserve.
+
+### 新增
+
 - **技能页认得 Antigravity 了。** 只装了 Antigravity 的电脑不再被误认成 Gemini CLI；两者同时安装时会分开列出。
   - 关掉技能会写进它自己的 `~/.gemini/config/skills.json`（只改 `exclude`，其他内容一字不动）。按项目关时写进项目的 `.agents/skills.json`，界面会提醒它进入 Git 并影响其他人。
   - 自带的通用技能包通过 `.agents/skills` 直接共用同一个链接，不另放一份。

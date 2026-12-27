@@ -187,6 +187,7 @@
 | FR-177 | 用量算得准：任务的对话在终端里接着说过以后，每一轮仍然只算自己的，终端里的那部分算在“外面的对话”。每一天按当天的时差分，夏天的不会因为冬天查看就差一天。看板上的对话和“外面的对话”对同一条回答给出同样的金额，不知道速度的都是“未知” | `agents/claude/count.rs`、`agents/claude/turn.rs`、`domain/usage/talks.rs`、`domain/zone.rs`、`engine/zone.rs`、`lib/calendar.ts` 的 `clock`、`domain/work/spent.rs`、`talks/thread.rs` | `count.rs`、`usage/talks/tests.rs`、`usage/project/tests.rs`、`tests/usage_agents.rs`、`tests/talk_usage.rs`、`zone.rs`（两处）、`tests/project_tokens.rs`、`calendar.test`、`talk-usage.spec`、`work/totals.rs`、`thread.rs`、`conversations.spec` |
 | FR-172 | 点了以后不硬切：展开、收起、增删、换位置和切换都有平滑的过渡，下面的内容跟着移；打字、按键移动、拖动和自己刷新的不动；关掉动效时马上到位，内容一样 | `lib/byHand.ts`、`lib/unfold.ts`、`lib/flip.ts`、`lib/arrive.ts`、`parts/Unfold.tsx`、`parts/Gliding.tsx`、`parts/useBrings.ts` | `smooth.test`、`smooth.spec` |
 | FR-176 | 看得出一个对话做没做完：不写标记也从记录里看出最后一轮是做完了、等你回答、还差几步、被停下还是失败，和工位说的一样；橙色只给现在轮到你的，关了或一天没动静的收起来；看不出来的照实写 | `domain/work/desks/mark.rs`、`outcome.rs`、`workspace/desks/seated.rs`、`workspace/work.rs`、`lib/outcome.ts`、`logic/outcome.ts`、`features/board/Presence.tsx`、`Tip.tsx`、`parts/useCard.ts` | `desks/tests/marks.rs`、`desks/tests/outcome.rs`、`tests/talk_outcome.rs`、`outcome.test`、`talk-outcome.spec` |
+| FR-181 | 让智能体集中看到并管好几家的额度：只读工具 `quotas` 返回各家剩余、重置时刻、预测和保留线；设置里可为 5 小时和每周分别设留给自己的百分比；技能包新增 `references/quota.md` | `domain/plan.rs`、`domain/pace/outlook.rs`、`store/more.rs`、`workspace/plans.rs`、`workspace/quotas.rs`、`logic/plans.tsx`、`features/services/Subscriptions.tsx`、`skills/work-with-owo-git-agent/references/quota.md` | `plan.rs`、`more.rs`、`older_files.rs`、`quotas_tool.rs`、`skill_pack.rs`、`skill_words.rs`、`plan-keep.spec` |
 
 编号 FR-39 和章节 5.18、5.19 没有使用过，不补。
 
@@ -787,7 +788,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 
 取舍见 [ADR-0024](adr/0024-tools-over-mcp.md) 和 [ADR-0042](adr/0042-agents-ask-for-git.md)。
 
-- 工具只读，只有给外部智能体的 `request_git` 例外：它提出申请，由用户决定（5.77）。只读的有：状态、预演、冲突、看板、CI，以及历史和占用空间（5.75）。任务的令牌只在它运行时有效，只能看自己的项目；界面的令牌从不交给智能体，因为它能打开终端。
+- 工具只读，只有给外部智能体的 `request_git` 例外：它提出申请，由用户决定（5.77）。只读的有：状态、预演、冲突、看板、CI，历史和占用空间（5.75），以及各家订阅额度（5.130）。任务的令牌只在它运行时有效，只能看自己的项目；界面的令牌从不交给智能体，因为它能打开终端。
 - 用户自己开的智能体启动 `owo-git-agent mcp`，由它转发到服务，并告诉服务自己是谁、在哪个文件夹（5.74）。它们的设置里没有密钥和端口，由它们自己的命令修改。
 - 不允许云端的项目，工具一律拒绝：看板里有对话原文。
 - 外部的智能体在项目的某个工作目录里工作时，看到的是那个目录的分支和文件，不是主文件夹的（`place_around`，认得 5.65 的全部工作目录）。看板、许可和“别再问”按项目算。
@@ -957,7 +958,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - 写入前先核对全部文件夹，有一个不行就都不写：文件夹必须是列出过的，解析链接后仍在项目里。新内容先写在旁边再改名，不会出现写了一半的副本。
 - 换掉改过的内容或移除改过的副本时，先复制到数据文件夹的 `replaced/`，并显示位置。移除链接不会丢东西，所以不问。
 - 询问不会盖在别的弹窗上面：等它们关闭才出现，选择 logo 的询问也反过来等它。
-- 技能包里写到的内容由测试和程序比对：看板标记（`title.rs`）、工具的名称和提示的原文（`skill_words.rs`）、文件有没有漏（`pack.rs`）。
+- 技能包里写到的内容由测试和程序比对：看板标记（`title.rs`）、工具的名称和提示的原文（`skill_words.rs`）、文件有没有漏（`pack.rs`）；派活前查额度的约定写在 `references/quota.md`（5.130）。
 - Claude Code 和 Codex 的文档写明会跟随链接。2026-12-24 用 `codex debug prompt-input` 离线核对过：被 Git 忽略的链接，在项目、worktree 和用户文件夹里都能读到。其他智能体的文档没有写。
 
 ### 5.50 忽略规则（FR-85）
@@ -2647,6 +2648,17 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 - **说完了话、命令还在跑的 Codex 也算“正在工作”**（5.62）：以前那条命令被当成已经跑完，写成“做完了”。它什么时候结束，新版另写一行；没有写的，和 Claude Code 没写忙闲时同一个上限（`STILL_GOING`）：一小时没有动静就不再算在工作，命令写“不清楚”，对话按最后一句话算。
 - **已知的出入**：Claude Code 自己写着“忙”、但记录里最后一轮已经结束时（例如正在压缩对话），按记录写“做完了”，和工位一样。
 
+### 5.130 让智能体集中看到并管好几家的额度（FR-181）
+
+- **只读工具 `quotas`**（`workspace/quotas.rs`），没有参数，加入 `TOOLS` 和 `FREE_TOOLS`，外部智能体、本程序派出的任务和“问 AI”共用现有门槛（暂停时、项目不允许云端时照旧拒绝）。
+  - 每个装在这台电脑上的智能体一条：`name`、`state`、`read_at` 和 `limits`（每项含 `length`、`scope`、`left_percent`、`resets_at`（RFC 3339 带时区 `Z`）、`lasts`）。不给账号、邮箱、金额、credits 和读数历史。
+  - `lasts` 由 `Outlook::lasts` 翻译成 `enough`、`tight`、`runs_out_early`、`used_up`、`unclear`。读不到、没登录、不是订阅、走网关、没有上报、没查过时写明 `state`（`unreadable`、`signed_out`、`not_subscription`、`gateway`、`no_limits`、`unclear`），不写成 0，也不漏掉。
+  - 复用 `Workspace::plans(false)` 的缓存与锁，不另起程序；同时请求只查一次。`Plans::tried` 记下上次尝试时间，失败或超时后不会连续重查。工具最多等 20 秒（电脑忙时启动那两个程序要很久），超时或失败时返回旧读数，标明 `state: "stale"`、`why` 和 `read_at`。从没查过的写 `unclear` 和 `never_read`，不替用户启动它；在“设置 → AI 服务”里点一次“重新查询”就有了。
+- **给自己留多少**（`domain/plan.rs`、`store/more.rs`）：Claude Code 和 Codex 各设两项，5 小时（默认 10%）和每周（默认 5%），整数 0 到 90，0 表示不留。和只管提醒的 `threshold` 分开，文案写明它是约定、不是锁，不会替用户停掉在别处运行的智能体。
+  - 存在 `plans.more.json`（ADR-0059），`plans.json` 结构不变；等于默认值时不存，读取时回到默认值。`PUT /plans/{agent}` 只传改了的字段，越界用 `bad_request` 拒绝。
+  - `quotas` 的 5 小时和每周条目带上 `keep` 和 `reached`（`left <= keep`）；其他长度不带。
+- **技能包**新增 `references/quota.md`（英文，不超过 3,500 字节），`SKILL.md` 只补工具表一行和指向它的一句：带队的派活前和每做完一块看一次 `quotas`、把保留线写进任务、看 `lasts`、快到线时停在完整一步（5 小时的等重置，每周的停下来问），超过订阅转 credits 前先问，Antigravity 用 `agy usage --json`。
+
 ## 6. 数据
 
 JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临时文件再改名。文件损坏、版本更新或含有不认识的字段时报错并保持原样，不会用默认值覆盖。以后改结构时提高版本号，读取时把旧版本转换成新版本。
@@ -2654,7 +2666,7 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 | 文件 | 内容 |
 | --- | --- |
 | `projects.json` | 项目：id（路径的指纹）、路径、名称、分组、置顶、AI 许可、智能体的许可、logo 的选择、wiki 的文件夹、“问 AI”用的模型、任务后的检查、要不要通用技能包 |
-| `settings.json`、`projects.json`、`plans.json`、`tasks/` 旁边的 `*.more.json` 和 `tasks.more/` | 0.1.0 之后多出来的内容，见 [ADR-0059](adr/0059-keep-new-content-in-second-files.md)：智能体的模型（全局的和每个项目的）、订阅以外的 credits、任务的思考档位和实际用的模型。少了它们，第一个文件照样能读。权限和保留同第一个 |
+| `settings.json`、`projects.json`、`plans.json`、`tasks/` 旁边的 `*.more.json` 和 `tasks.more/` | 0.1.0 之后多出来的内容，见 [ADR-0059](adr/0059-keep-new-content-in-second-files.md)：智能体的模型（全局的和每个项目的）、订阅以外的 credits、5 小时和每周额度留给用户的百分比、任务的思考档位和实际用的模型。少了它们，第一个文件照样能读。权限和保留同第一个 |
 | `settings.json` | 界面、主题、动效、语言、提交说明语言、获取间隔、默认提供商、默认智能体、哪些 Git 操作要预演、改动是否先确认、引导是否看过、允许读取谁的对话、关闭窗口的方式、四种系统通知、是否在后台查历史里的密钥、有新版本时怎么做、要不要按项目询问技能包 |
 | `providers.json` | 每个提供商的地址和模型、自定义网关的名字、各个密钥的别名、正在使用哪一个 |
 | `mcp.json` | 用户添加的 MCP 服务器：名称、命令或地址、是否使用、不再询问的工具 |
