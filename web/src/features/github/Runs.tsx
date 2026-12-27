@@ -10,7 +10,7 @@ import { isOver, useRun, useRuns, type RunsState } from '../../logic/runs';
 import { useKit } from '../../parts/kit';
 import { GitHubLink } from '../../parts/OutLink';
 import { Unfold } from '../../parts/Unfold';
-import { FindBar } from '../find/FindBar';
+import { FindBar, FindLoading } from '../find/FindBar';
 import type { SectionProps } from './GitHubView';
 import { PagedList, StateTag, useDuration } from './parts';
 
@@ -196,16 +196,16 @@ function JobRow({ job, open, time, onToggle }: { job: RunJob; open: boolean; tim
 /** The end of the log, because that is where it says what went wrong. */
 function Log({ jobId, log }: { jobId: number; log: Resource<JobLog> }) {
   const { t } = useI18n();
-  const { Button, Loading, Problem, names } = useKit();
+  const { Button, Problem, names } = useKit();
   const box = useRef<HTMLDivElement>(null);
-  useFindable(box, { slot: 'ci-log', fileKey: String(jobId), priority: 5 });
+  const waiting = useFindable(box, { slot: 'ci-log', fileKey: String(jobId), priority: 5 });
   const { data } = log;
   const toError = () => {
     const first = box.current?.querySelector<HTMLElement>('[data-kind-of=error]');
     if (first && box.current) box.current.scrollTop = first.offsetTop - box.current.clientHeight / 3;
   };
   useEffect(toError, [data]);
-  if (!data) return log.error ? <Problem error={log.error} onRetry={log.reload} /> : <Loading />;
+  if (!data) return log.error ? <Problem error={log.error} onRetry={log.reload} /> : <FindLoading target={waiting} />;
   const errors = data.lines.filter((line) => line.kind === 'error').length;
   return (
     <>

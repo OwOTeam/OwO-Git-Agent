@@ -10,7 +10,7 @@ import { useOpenFile } from '../../logic/openFile';
 import { useWikiPart, useWikiText, type WikiState } from '../../logic/wiki';
 import { useKit } from '../../parts/kit';
 import { EditActions, Editor, Refused } from '../files/TextPane';
-import { FindBar } from '../find/FindBar';
+import { FindBar, FindLoading } from '../find/FindBar';
 import { Prose } from '../preview/Prose';
 
 interface Props {
@@ -22,14 +22,14 @@ interface Props {
 /** A page as it is meant to be read. While editing, both are visible. */
 export function PageView({ project, state, page }: Props) {
   const { t } = useI18n();
-  const { Button, Loading, Problem, Tag, Views, names } = useKit();
+  const { Button, Problem, Tag, Views, names } = useKit();
   const text = useWikiText(project, state, page);
   const footer = useWikiPart(project, state, page.kind === 'footer' ? undefined : state.footer);
   const [renaming, setRenaming] = useState(false);
   /** Where only one of the two fits. */
   const [side, setSide] = useState('write');
   const area = useRef<HTMLDivElement>(null);
-  useFindable(area, { slot: 'wiki', fileKey: `${state.place}:${page.path}` });
+  const waiting = useFindable(area, { slot: 'wiki', fileKey: `${project.id}:${state.place}:${page.path}` });
   const online = useOnlinePictures();
   const openFile = useOpenFile();
   const { picture } = state;
@@ -44,7 +44,7 @@ export function PageView({ project, state, page }: Props) {
   const kind = page.format === 'html' ? 'html' : 'wiki';
   const { data, error } = text.file;
   if (error && !data) return <Problem error={error} onRetry={text.file.reload} />;
-  if (!data) return <Loading />;
+  if (!data) return <FindLoading target={waiting} />;
   const reading = (
     <div className="wiki-page__text" ref={text.editing ? area : undefined}>
       <Prose text={text.text ?? ''} kind={kind} load={load} online={online} figures link={link} onLink={follow} />

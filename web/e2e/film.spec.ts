@@ -328,8 +328,20 @@ test('on a phone the tour goes back to a view behind "More"', async ({ page, wor
   await page.keyboard.press('Control+,');
   await page.locator('.guide-again').getByRole('button', { name: 'Show me around' }).click();
   const tour = page.getByRole('dialog', { name: 'Tour' });
-  // It opens other views on its way.
-  while ((await current.getAttribute('data-current')) !== null) await tour.getByRole('button', { name: 'Next' }).click();
+  const heading = tour.getByRole('heading', { level: 2 });
+  const next = tour.getByRole('button', { name: 'Next' });
+  await expect(heading).toBeVisible();
+  for (let title = await heading.innerText(); title !== 'Changes'; title = await heading.innerText()) {
+    await next.click();
+    await expect(heading).not.toHaveText(title);
+  }
+  await expect(current).not.toHaveAttribute('data-current', 'board');
+  for (const name of ['History', 'Branches and backups', 'Board']) {
+    await next.click();
+    await expect(heading).toHaveText(name);
+  }
+  await tour.getByRole('button', { name: 'Back' }).click();
+  await expect(current).not.toHaveAttribute('data-current', 'board');
   await tour.getByRole('button', { name: 'Skip the tour' }).click();
   await expect(current).toHaveAttribute('data-current', 'board');
 });

@@ -7,7 +7,7 @@ import { useResource } from '../../lib/useResource';
 import { useFindable } from '../../logic/find';
 import { useKit } from '../../parts/kit';
 import { Pieces, PlainNote, useCodeLines } from '../code';
-import { FindBar } from '../find/FindBar';
+import { FindBar, FindLoading } from '../find/FindBar';
 import { Difference } from '../submodules/StepView';
 
 interface Props {
@@ -46,14 +46,27 @@ export function FileStory({ project, path, commit, view: start }: Props) {
 
 function Past({ project, path }: { project: Project; path: string }) {
   const { t, ago, dateTime } = useI18n();
-  const { Empty, Loading, Problem, names } = useKit();
+  const { Empty, Problem, names } = useKit();
   const [chosen, setChosen] = useState<string | null>(null);
-  const page = useResource(path, () => api.get<CommitPage>(`/projects/${project.id}/commits`, { path, limit: 200 }));
+  const page = useResource(`${project.id}:${path}`, () => api.get<CommitPage>(`/projects/${project.id}/commits`, { path, limit: 200 }));
+  const commits = page.data?.commits;
+  const current = commits?.find((commit) => commit.id === chosen) ?? commits?.[0];
+  const area = useRef<HTMLDivElement>(null);
+  const waiting = useFindable(area, {
+    slot: 'file-story',
+    fileKey: `${current?.id ?? ''}:${path}`,
+    requestKey: `${project.id}:${path}:${chosen ?? ''}`,
+  });
+  const diff = useResource(current ? `${project.id}:${current.id}:${path}` : null, async () => {
+    // The file can have had another name in this commit.
+    const base = `/projects/${project.id}/commits/${current!.id}`;
+    const detail = await api.get<CommitDetail>(base);
+    const file = detail.files.find((item) => item.path === path);
+    return api.get<FileDiff>(`${base}/diff`, { path, old_path: file?.old_path });
+  });
   if (page.error) return <Problem error={page.error} onRetry={page.reload} />;
-  if (!page.data) return <Loading />;
-  const { commits } = page.data;
-  if (!commits.length) return <Empty icon={FileClock} title={t('file.no_history')} />;
-  const current = commits.find((commit) => commit.id === chosen) ?? commits[0]!;
+  if (!commits) return <FindLoading target={waiting} />;
+  if (!current) return <Empty icon={FileClock} title={t('file.no_history')} />;
   return (
     <>
       <ul className="plain-list plain-list--pick" aria-label={t('file.history')}>
@@ -69,44 +82,31 @@ function Past({ project, path }: { project: Project; path: string }) {
           </li>
         ))}
       </ul>
-      <Change key={current.id} project={project} commit={current.id} path={path} />
+      {diff.error ? (
+        <Problem error={diff.error} onRetry={diff.reload} />
+      ) : diff.data ? (
+        <div className="find-scope" ref={area}>
+          <Difference project={project} diff={diff.data} />
+        </div>
+      ) : (
+        <FindLoading target={waiting} />
+      )}
     </>
-  );
-}
-
-function Change({ project, commit, path }: { project: Project; commit: string; path: string }) {
-  const { Loading, Problem } = useKit();
-  const area = useRef<HTMLDivElement>(null);
-  useFindable(area, { slot: 'file-story', fileKey: `${commit}:${path}` });
-  const base = `/projects/${project.id}/commits/${commit}`;
-  const diff = useResource(commit, async () => {
-    // The file can have had another name in this commit.
-    const detail = await api.get<CommitDetail>(base);
-    const file = detail.files.find((item) => item.path === path);
-    return api.get<FileDiff>(`${base}/diff`, { path, old_path: file?.old_path });
-  });
-  if (diff.error) return <Problem error={diff.error} onRetry={diff.reload} />;
-  return diff.data ? (
-    <div className="find-scope" ref={area}>
-      <Difference project={project} diff={diff.data} />
-    </div>
-  ) : (
-    <Loading />
   );
 }
 
 function Lines({ project, path, commit }: { project: Project; path: string; commit?: string }) {
   const { t, ago, dateTime } = useI18n();
-  const { Loading, Problem, names } = useKit();
+  const { Problem, names } = useKit();
   const area = useRef<HTMLDivElement>(null);
-  useFindable(area, { slot: 'file-story', fileKey: `blame:${path}:${commit ?? ''}` });
+  const waiting = useFindable(area, { slot: 'file-story', fileKey: `blame:${project.id}:${path}:${commit ?? ''}` });
   const found = useResource(`${path}:${commit}`, () =>
     api.get<Blame>(`/projects/${project.id}/blame`, { path, commit }),
   );
   const text = useMemo(() => found.data?.blocks.flatMap((block) => block.lines).join('\n') ?? '', [found.data]);
   const { lines, plain } = useCodeLines(text, path);
   if (found.error) return <Problem error={found.error} onRetry={found.reload} />;
-  if (!found.data) return <Loading />;
+  if (!found.data) return <FindLoading target={waiting} />;
   const start = found.data.blocks[0]?.first ?? 1;
   return (
     <div className="origins-table" ref={area} role="region" aria-label={t('file.lines')} tabIndex={0}>

@@ -1,5 +1,60 @@
 import { describe, expect, it } from 'vitest';
 import { findInBlocks, findInText, locateSpan, MOST_HITS, splitLines, type TextPiece } from '../src/lib/textFind';
+import type { FindEntry } from '../src/logic/find';
+import { PendingFind } from '../src/logic/findShortcut';
+
+describe('a find shortcut pressed while content loads', () => {
+  const entry: FindEntry = {
+    id: 1,
+    slot: 'history',
+    kind: 'text',
+    priority: 0,
+    fileKey: '',
+    requestKey: 'first commit',
+    waiting: { current: null },
+    getElement: () => null,
+    getDialog: () => null,
+    open: () => false,
+  };
+
+  it('keeps only the latest shortcut, for up to ten seconds', () => {
+    const pending = new PendingFind();
+    const latest = { ...entry, slot: 'wiki' };
+    pending.remember(entry, null, 0);
+    pending.remember(latest, null, 500);
+    expect(pending.resolve(null, 10_000, (slot) => (slot === 'wiki' ? latest : entry))).toBe(latest);
+    expect(pending.resolve(null, 10_500, () => latest)).toBeNull();
+    expect(pending.active).toBe(false);
+  });
+
+  it('ignores modifier keys and cancels on another key or click', () => {
+    const pending = new PendingFind();
+    pending.remember(entry, null, 0);
+    pending.cancelForKey('Shift');
+    pending.cancelForKey('Control');
+    expect(pending.resolve(null, 1, () => entry)).toBe(entry);
+    pending.cancelForKey('ArrowDown');
+    expect(pending.resolve(null, 2, () => entry)).toBeNull();
+    pending.remember(entry, null, 3);
+    pending.cancel();
+    expect(pending.resolve(null, 4, () => entry)).toBeNull();
+  });
+
+  it('keeps waiting through content registration, and cancels when its view or dialog changes', () => {
+    const pending = new PendingFind();
+    const registered = { ...entry, id: 2, fileKey: 'first commit:app.ts' };
+    const otherDialog = {} as HTMLDialogElement;
+    pending.remember(entry, null, 0);
+    expect(pending.resolve(null, 1, () => registered)).toBe(registered);
+    expect(pending.resolve(otherDialog, 2, () => registered)).toBeNull();
+    pending.remember(entry, otherDialog, 3);
+    expect(pending.resolve(null, 4, () => registered)).toBeNull();
+    pending.remember(entry, null, 5);
+    expect(pending.resolve(null, 6, () => ({ ...registered, requestKey: 'other commit' }))).toBeNull();
+    pending.remember(entry, null, 7);
+    expect(pending.resolve(null, 8, () => ({ ...registered, waiting: { current: null } }))).toBeNull();
+  });
+});
 
 const node = (data: string) => ({ data });
 

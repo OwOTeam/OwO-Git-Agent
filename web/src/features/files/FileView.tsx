@@ -8,7 +8,7 @@ import { useProjectFile } from '../../logic/files';
 import { NoFind, useFindable } from '../../logic/find';
 import { FileIcon } from '../../parts/FileIcon';
 import { useKit } from '../../parts/kit';
-import { FindBar, FindButton } from '../find/FindBar';
+import { FindBar, FindButton, FindLoading } from '../find/FindBar';
 import { Reason } from '../ignore/Reason';
 import { FileContent } from '../preview/FileContent';
 import { EditActions, Editor, Refused } from './TextPane';
@@ -25,11 +25,11 @@ interface Props {
 /** One file of the project: to read, and to change if it is text. */
 export function FileView({ project, path, heading, onClose }: Props) {
   const { t, size } = useI18n();
-  const { Button, Empty, Loading, Page, Tag, names } = useKit();
+  const { Button, Empty, Page, Tag, names } = useKit();
   const state = useProjectFile(project, path);
   const { data, error } = state.file;
   const body = useRef<HTMLDivElement>(null);
-  useFindable(body, { slot: 'file', fileKey: `${project.id}:${path}` });
+  const waiting = useFindable(body, { slot: 'file', fileKey: `${project.id}:${path}` });
   const cut = path.lastIndexOf('/') + 1;
   // Pictures, tables and so on are shown as what they are, not as bytes.
   const shown = useMemo<ChangedFile>(
@@ -62,7 +62,7 @@ export function FileView({ project, path, heading, onClose }: Props) {
         </header>
         <Refused state={state} />
         {error && !data && <FileProblem {...{ project, error }} file={shown} onRetry={state.file.reload} />}
-        {state.file.loading && <Loading />}
+        {state.file.loading && <FindLoading target={waiting} />}
         {data && (
           <>
             <FindBar slot="file" />

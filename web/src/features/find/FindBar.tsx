@@ -1,5 +1,5 @@
 import { CaseSensitive, ChevronDown, ChevronUp, Search, X } from 'lucide-react';
-import { useEffect, useRef, type KeyboardEvent } from 'react';
+import { useEffect, useRef, type KeyboardEvent, type RefObject } from 'react';
 import { useI18n } from '../../i18n';
 import { shortcut } from '../../lib/platform';
 import { useOpenFind } from '../../logic/find';
@@ -12,6 +12,17 @@ interface FindBarProps {
   slot: string;
   /** Sticks to the top of its scroll container when placed inline above a long diff or page. */
   sticky?: boolean;
+}
+
+/** Marks the loading state of a registered find target without changing its layout. */
+export function FindLoading({ target }: { target: RefObject<HTMLSpanElement | null> }) {
+  const { Loading } = useKit();
+  return (
+    <>
+      <span ref={target} hidden />
+      <Loading />
+    </>
+  );
 }
 
 /** Shared find bar for previews, diffs, wiki pages, READMEs, and CI logs. */

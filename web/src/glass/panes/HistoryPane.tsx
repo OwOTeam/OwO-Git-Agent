@@ -14,7 +14,7 @@ import { Graph } from '../../parts/Graph';
 import { Labels, readLabels } from '../../parts/Labels';
 import { CommitFacts } from '../../features/commit/CommitFacts';
 import { ChangedFiles } from '../../features/files/ChangedFiles';
-import { FindBar, FindButton } from '../../features/find/FindBar';
+import { FindBar, FindButton, FindLoading } from '../../features/find/FindBar';
 import { HistorySwitch } from '../../features/history/HistorySwitch';
 import { FileContent } from '../../features/preview/FileContent';
 import { SignatureMark } from '../../features/SignatureMark';
@@ -184,9 +184,13 @@ function CommitDetails({ project, status, id, checked, onFollow }: DetailProps) 
   const { detail, file, changed, setPath, diff, subject, body } = useCommitDetail(project, id);
   const menu = useFileMenu({ project, commit: id });
   const diffArea = useRef<HTMLDivElement>(null);
-  useFindable(diffArea, { slot: 'history', fileKey: `${id}:${changed?.path ?? ''}` });
+  const waiting = useFindable(diffArea, {
+    slot: 'history',
+    fileKey: `${id}:${changed?.path ?? ''}`,
+    requestKey: `${project.id}:${id}`,
+  });
   if (detail.error) return <Problem error={detail.error} onRetry={detail.reload} />;
-  if (!detail.data) return <Loading />;
+  if (!detail.data) return <FindLoading target={waiting} />;
   const { files } = detail.data;
   const title = (
     <>
@@ -214,7 +218,7 @@ function CommitDetails({ project, status, id, checked, onFollow }: DetailProps) 
         )}
       </section>
       {diff.error && <Problem error={diff.error} onRetry={diff.reload} />}
-      {diff.loading && file && <Loading />}
+      {diff.loading && file && <FindLoading target={waiting} />}
       {diff.data && changed && (
         <>
           <div className="diff-head">

@@ -8,12 +8,12 @@ import { hasCommandKey } from '../../lib/platform';
 import { useChanges, useCommit } from '../../logic/changes';
 import { useFindable } from '../../logic/find';
 import { ChangeLists } from '../../features/files/ChangeLists';
-import { FindBar, FindButton } from '../../features/find/FindBar';
+import { FindBar, FindButton, FindLoading } from '../../features/find/FindBar';
 import { TooLarge } from '../../features/files/TooLarge';
 import { FileContent } from '../../features/preview/FileContent';
 import { UnsignedHint } from '../../features/TagParts';
 import { DiffView } from '../components/DiffView';
-import { Button, Empty, Loading, Problem } from '../components/ui';
+import { Button, Empty, Problem } from '../components/ui';
 import { Tick } from '../../parts/Tick';
 import { Unfold } from '../../parts/Unfold';
 
@@ -28,7 +28,7 @@ export function ChangesView({ project, status, refresh }: Props) {
   const changes = useChanges(project, status, refresh);
   const { selection, select, diff, busy } = changes;
   const diffArea = useRef<HTMLDivElement>(null);
-  useFindable(diffArea, { slot: 'changes', fileKey: selection ? `${selection.staged}:${selection.path}` : '' });
+  const waiting = useFindable(diffArea, { slot: 'changes', fileKey: selection ? `${selection.staged}:${selection.path}` : '' });
   if (changes.empty) {
     return (
       <Empty icon={changes.empty.left ? TriangleAlert : PartyPopper} title={changes.empty.title}>
@@ -64,7 +64,7 @@ export function ChangesView({ project, status, refresh }: Props) {
           </div>
         )}
         {diff.error && <Problem error={diff.error} onRetry={diff.reload} />}
-        {diff.loading && <Loading />}
+        {diff.loading && <FindLoading target={waiting} />}
         {diff.data && changes.file && (
           <>
             <FindBar slot="changes" sticky />

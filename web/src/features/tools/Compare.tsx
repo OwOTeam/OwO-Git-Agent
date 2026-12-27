@@ -7,7 +7,7 @@ import { useResource } from '../../lib/useResource';
 import { useFindable } from '../../logic/find';
 import { useKit } from '../../parts/kit';
 import { ChangedFiles } from '../files/ChangedFiles';
-import { FindBar } from '../find/FindBar';
+import { FindBar, FindLoading } from '../find/FindBar';
 import { Difference } from '../submodules/StepView';
 
 const short = (name: string) => (/^[0-9a-f]{40,64}$/.test(name) ? name.slice(0, 8) : name);
@@ -18,7 +18,7 @@ const short = (name: string) => (/^[0-9a-f]{40,64}$/.test(name) ? name.slice(0, 
  */
 export function Compare({ project, from, to }: { project: Project; from: string; to: string }) {
   const { t, ago } = useI18n();
-  const { Card, Empty, Loading, Problem, names } = useKit();
+  const { Card, Empty, Problem, names } = useKit();
   const [path, setPath] = useState<string | null>(null);
   const diffArea = useRef<HTMLDivElement>(null);
   const base = `/projects/${project.id}/compare`;
@@ -28,13 +28,17 @@ export function Compare({ project, from, to }: { project: Project; from: string;
   const shown = turned ? back : found;
   const sides = turned ? { from: to, to: from } : { from, to };
   const file = shown.data?.files.find((item) => item.path === path) ?? shown.data?.files[0];
-  useFindable(diffArea, { slot: 'compare', fileKey: `${sides.from}:${sides.to}:${file?.path ?? ''}` });
+  const waiting = useFindable(diffArea, {
+    slot: 'compare',
+    fileKey: `${sides.from}:${sides.to}:${file?.path ?? ''}`,
+    requestKey: `${project.id}:${from}:${to}:${path ?? ''}`,
+  });
   const diff = useResource(file ? `${sides.from}:${sides.to}:${file.path}` : null, () =>
     api.get<FileDiff>(`${base}/diff`, { ...sides, path: file!.path, old_path: file!.old_path }),
   );
   const failed = found.error ? found : shown;
   if (failed.error) return <Problem error={failed.error} onRetry={failed.reload} />;
-  if (!found.data || !shown.data) return <Loading />;
+  if (!found.data || !shown.data) return <FindLoading target={waiting} />;
   if (!found.data.ahead && !found.data.behind) return <Empty icon={Equal} title={t('compare.same')} />;
   const { ahead, commits, files } = shown.data;
   return (
@@ -70,6 +74,7 @@ export function Compare({ project, from, to }: { project: Project; from: string;
         </Card>
       )}
       {diff.error && <Problem error={diff.error} onRetry={diff.reload} />}
+      {diff.loading && <FindLoading target={waiting} />}
       {diff.data && (
         <>
           <FindBar slot="compare" sticky />

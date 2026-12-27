@@ -1,8 +1,151 @@
+import type { Page } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { check } from './checks';
+import { hosted, signedIn } from './hub';
+import { test as withOutside } from './outside';
 import { png } from './samples';
-import { expect, open, speak, test } from './world';
+import { expect, open, openView, speak, test } from './world';
+
+async function hold(page: Page, match: RegExp | ((url: URL) => boolean)) {
+  let release!: () => void;
+  let began!: () => void;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  const requested = new Promise<void>((resolve) => (began = resolve));
+  await page.route(match, async (route) => {
+    began();
+    await gate;
+    await route.continue();
+  }, { times: 1 });
+  return { requested, release };
+}
+
+const findText = (page: Page) => page.getByRole('searchbox', { name: 'Find text' });
+const findOpened = (page: Page) => expect(findText(page)).toBeFocused();
+
+async function openFileHistory(page: Page) {
+  await page.getByRole('treeitem', { name: 'app.ts' }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'History of this file' }).click();
+  return page.getByRole('dialog');
+}
+
+test('remembers Ctrl+F through both loads in file history', async ({ page, world }) => {
+  const repo = world.repo('history');
+  repo.write('app.ts', 'export const needle = 1;\n');
+  repo.commit('first');
+  await open(page, world, [repo]);
+  const commits = await hold(page, (url) => url.pathname.endsWith('/commits') && url.searchParams.get('path') === 'app.ts');
+  const diff = await hold(page, /\/commits\/[a-f0-9]+\/diff\?/);
+  const dialog = await openFileHistory(page);
+  await commits.requested;
+  await page.keyboard.press('Control+f');
+  await page.keyboard.press('Shift');
+  await expect(findText(page)).toBeHidden();
+  commits.release();
+  await diff.requested;
+  await expect(findText(page)).toBeHidden();
+  diff.release();
+  await findOpened(page);
+  await findText(page).fill('const needle');
+  await expect(dialog.getByRole('search', { name: 'Find' })).toContainText('1 of 1');
+});
+
+for (const cancel of ['typing another key', 'clicking elsewhere', 'closing the dialog'] as const) {
+  test(`drops early Ctrl+F after ${cancel}`, async ({ page, world }) => {
+    const repo = world.repo('history');
+    repo.write('app.ts', 'export const needle = 1;\n');
+    repo.commit('first');
+    await open(page, world, [repo]);
+    const diff = await hold(page, /\/commits\/[a-f0-9]+\/diff\?/);
+    const dialog = await openFileHistory(page);
+    await diff.requested;
+    await page.keyboard.press('Control+f');
+    if (cancel === 'typing another key') await page.keyboard.press('ArrowDown');
+    if (cancel === 'clicking elsewhere') await dialog.getByText('app.ts', { exact: true }).click();
+    if (cancel === 'closing the dialog') await dialog.locator('[data-close]').click();
+    diff.release();
+    if (cancel === 'closing the dialog') {
+      await expect(dialog).toBeHidden();
+      await openFileHistory(page);
+    }
+    await expect(dialog.getByRole('cell', { name: /const needle/ }).first()).toBeVisible();
+    await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+    await expect(findText(page)).toBeHidden();
+    await page.keyboard.press('Control+f');
+    await findOpened(page);
+  });
+}
+
+test('passes Ctrl+F through before there is a find target and opens editor search after loading a file', async ({ page, world }) => {
+  const repo = world.repo('file');
+  repo.write('app.ts', 'export const needle = 1;\n');
+  repo.commit('first');
+  await open(page, world, [repo]);
+  const passedThrough = await page.evaluate(() =>
+    document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', {
+      key: 'f', ctrlKey: true, bubbles: true, cancelable: true,
+    })),
+  );
+  expect(passedThrough).toBe(true);
+
+  const content = await hold(page, /\/content\?.*path=app\.ts/);
+  await page.getByRole('treeitem', { name: 'app.ts' }).click();
+  await content.requested;
+  await page.keyboard.press('Control+f');
+  content.release();
+  await expect(page.locator('.code-editor .cm-search input[name="search"]')).toBeFocused();
+});
+
+test('opens find when a wiki page arrives', async ({ page, world }) => {
+  const repo = world.repo('wiki');
+  repo.write('wiki/Home.md', '# Home\n\nWiki needle.\n');
+  repo.commit('first');
+  await open(page, world, [repo]);
+  const content = await hold(page, /\/wiki\/file\?/);
+  await openView(page, 'Wiki');
+  await content.requested;
+  await page.keyboard.press('Control+f');
+  content.release();
+  await findOpened(page);
+});
+
+test('opens find when a branch comparison arrives', async ({ page, world }) => {
+  const repo = world.repo('compare');
+  repo.write('app.ts', 'export const needle = 1;\n');
+  repo.commit('first');
+  repo.git('branch', 'old');
+  repo.write('app.ts', 'export const needle = 2;\n');
+  repo.commit('second');
+  await open(page, world, [repo]);
+  await openView(page, 'Branches and backups');
+  const comparison = await hold(page, /\/compare\?/);
+  await page.getByRole('listitem').filter({ hasText: /^old/ }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Compare with main' }).click();
+  await comparison.requested;
+  await page.keyboard.press('Control+f');
+  comparison.release();
+  await findOpened(page);
+});
+
+withOutside('opens find when a CI log arrives', async ({ page, world, outside }) => {
+  signedIn(world);
+  const bare = hosted(world, 'shop');
+  const repo = world.repo('shop');
+  repo.write('.github/workflows/ci.yml', 'on: push\n');
+  repo.commit('first');
+  repo.git('remote', 'add', 'origin', 'git@github.com:ann/shop.git');
+  repo.git('push', '-q', bare.path, 'main');
+  repo.git('fetch', '-q', bare.path, 'main:refs/remotes/origin/main');
+  await open(page, world, [repo]);
+  const log = await hold(page, /\/github\/jobs\/\d+\/log$/);
+  await openView(page, 'GitHub');
+  await page.getByRole('group', { name: 'Parts of GitHub' }).getByRole('button', { name: 'CI' }).click();
+  await log.requested;
+  await page.keyboard.press('Control+f');
+  log.release();
+  await findOpened(page);
+  expect(outside.hub.calls.some((call) => call.startsWith('GET /repos/ann/shop/actions/jobs/1/logs'))).toBe(true);
+});
 
 test('opens the editor search panel without focusing the code, with no replace when read-only', async ({ page, world }) => {
   const repo = world.repo('code');

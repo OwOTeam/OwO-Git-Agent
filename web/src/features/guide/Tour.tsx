@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Project } from '../../api/types';
 import { useI18n } from '../../i18n';
-import { pageTop } from '../../lib/windows';
+import { pageTop, showWindow } from '../../lib/windows';
 import { openTab } from '../../logic/openTab';
 import type { Tab } from '../../logic/project';
 import { useKit } from '../../parts/kit';
@@ -57,20 +57,20 @@ const ROOM = 6;
 export function Tour({ projects, onLeave }: { projects: Project[]; onLeave: () => void }) {
   const { t } = useI18n();
   const { Button, names } = useKit();
-  // What is not on the screen, such as the sidebar on a phone, is left out.
-  const [stops] = useState(() => STOPS.filter((stop) => visible(stop.target)));
+  const [route, setRoute] = useState<{ stops: Stop[]; before: Tab } | null>(null);
   const [at, setAt] = useState(0);
-  const [before] = useState(() => openView() ?? 'changes');
   const [light, setLight] = useState<DOMRect | null>(null);
   const [place, setPlace] = useState({ left: GAP, top: GAP });
   const dialog = useRef<HTMLDialogElement>(null);
   const card = useRef<HTMLDivElement>(null);
   const next = useRef<HTMLDivElement>(null);
-  const stop = stops[at];
-  const last = at === stops.length - 1;
+  const stop = route?.stops[at];
+  const last = at === (route?.stops.length ?? 0) - 1;
   /** Whoever was shown around finds what was open before, and not the last view that was lit up. */
   const leave = () => {
     onLeave();
+    const before = route?.before;
+    if (!before) return;
     if (before === openView()) return;
     const tab = visible(`view-${before}`);
     if (tab?.getAttribute('role') === 'tab') return tab.click();
@@ -78,11 +78,15 @@ export function Tour({ projects, onLeave }: { projects: Project[]; onLeave: () =
     for (const project of projects) openTab(project, before);
   };
 
-  useEffect(() => {
-    dialog.current!.showModal();
-    return () => dialog.current?.close();
+  useLayoutEffect(() => {
+    // Measure after settings have closed and the phone's view tabs are visible again.
+    setRoute({ stops: STOPS.filter((stop) => visible(stop.target)), before: openView() ?? 'changes' });
   }, []);
   useEffect(() => {
+    if (route?.stops.length && dialog.current) return showWindow(dialog.current);
+  }, [route]);
+  useEffect(() => {
+    if (!route) return;
     if (!stop) {
       leave();
       return;
@@ -102,7 +106,7 @@ export function Tour({ projects, onLeave }: { projects: Project[]; onLeave: () =
       clearInterval(timer);
       removeEventListener('resize', measure);
     };
-  }, [stop]);
+  }, [route, stop]);
   useLayoutEffect(() => {
     if (!light || !card.current) return;
     const { offsetWidth: width, offsetHeight: height } = card.current;
@@ -119,7 +123,7 @@ export function Tour({ projects, onLeave }: { projects: Project[]; onLeave: () =
     }
   }, [light?.left, light?.top, light?.width, light?.height, at]);
 
-  if (!stop) return null;
+  if (!route || !stop) return null;
   return (
     <dialog
       ref={dialog}
@@ -149,7 +153,7 @@ export function Tour({ projects, onLeave }: { projects: Project[]; onLeave: () =
         <h2>{t(`tour.${stop.id}`)}</h2>
         <p>{t(`tour.${stop.id}_text`)}</p>
         <div ref={next} className="tour__foot">
-          <span className={names.muted}>{t('guide.place', { at: at + 1, of: stops.length })}</span>
+          <span className={names.muted}>{t('guide.place', { at: at + 1, of: route.stops.length })}</span>
           <Button kind="quiet" onClick={leave}>
             {t('guide.skip_tour')}
           </Button>

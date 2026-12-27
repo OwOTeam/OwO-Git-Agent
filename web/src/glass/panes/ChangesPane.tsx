@@ -7,13 +7,13 @@ import { hasCommandKey } from '../../lib/platform';
 import { useChanges, useCommit } from '../../logic/changes';
 import { useFindable } from '../../logic/find';
 import { ChangeLists } from '../../features/files/ChangeLists';
-import { FindBar, FindButton } from '../../features/find/FindBar';
+import { FindBar, FindButton, FindLoading } from '../../features/find/FindBar';
 import { TooLarge } from '../../features/files/TooLarge';
 import { FileContent } from '../../features/preview/FileContent';
 import { UnsignedHint } from '../../features/TagParts';
 import { Columns } from '../Columns';
 import { useFrame } from '../frame';
-import { Btn, Empty, Loading, Problem } from '../kit';
+import { Btn, Empty, Problem } from '../kit';
 import { Tick } from '../../parts/Tick';
 import { Unfold } from '../../parts/Unfold';
 import { Diff, type PaneProps } from './shared';
@@ -24,7 +24,7 @@ export function ChangesPane({ project, status, refresh, banner }: PaneProps & { 
   const changes = useChanges(project, status, refresh);
   const { selection, diff, busy } = changes;
   const diffArea = useRef<HTMLDivElement>(null);
-  useFindable(diffArea, { slot: 'changes', fileKey: selection ? `${selection.staged}:${selection.path}` : '' });
+  const waiting = useFindable(diffArea, { slot: 'changes', fileKey: selection ? `${selection.staged}:${selection.path}` : '' });
   const select = (path: string, staged: boolean) => {
     changes.select(path, staged);
     showRight();
@@ -76,7 +76,7 @@ export function ChangesPane({ project, status, refresh, banner }: PaneProps & { 
             </div>
           )}
           {diff.error && <Problem error={diff.error} onRetry={diff.reload} />}
-          {diff.loading && <Loading />}
+          {diff.loading && <FindLoading target={waiting} />}
           {diff.data && changes.file && (
             <>
               <FindBar slot="changes" sticky />

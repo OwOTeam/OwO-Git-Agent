@@ -89,7 +89,7 @@ export function Field({ label, hint, children }: { label: string; hint?: ReactNo
 export function Loading({ label }: { label?: string }) {
   const { t } = useI18n();
   return (
-    <p ref={useReplaced<HTMLParagraphElement>()} className="state" role="status">
+    <p ref={useReplaced<HTMLParagraphElement>()} className="state" role="status" data-find-loading>
       <Loader2 className="spin" size={18} aria-hidden /> {label ?? t('common.loading')}
     </p>
   );

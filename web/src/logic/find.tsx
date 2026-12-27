@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { useI18n } from '../i18n';
-import { hasCommandKey } from '../lib/platform';
 import { listIsOpen, windowInPage } from '../lib/windows';
+import { hasCoveringSheet, listenForFind } from './findShortcut';
 import { useShell } from './shell';
 
 export type FindKind = 'text' | 'editor' | 'none';
@@ -11,6 +11,8 @@ export interface FindOptions {
   slot: string;
   /** Changes when a different file or commit is shown; keeps the bar and query alive. */
   fileKey?: string;
+  /** Stable while several requests load the same content. Defaults to fileKey. */
+  requestKey?: string;
   kind?: FindKind;
   /** Higher wins within the same scope (editors and non-text media override wrappers). */
   priority?: number;
@@ -24,6 +26,8 @@ export interface FindEntry {
   kind: FindKind;
   priority: number;
   fileKey: string;
+  requestKey?: string;
+  waiting?: RefObject<HTMLElement | null>;
   getElement: () => HTMLElement | null;
   getDialog: () => HTMLDialogElement | null;
   open: () => boolean;
@@ -58,17 +62,14 @@ const newSession = (): FindSession => ({
   anchor: null,
 });
 
-function isVisible(entry: FindEntry): boolean {
-  const el = entry.getElement();
+function isVisible(entry: FindEntry, includeWaiting = false): boolean {
+  const found = entry.getElement();
+  const el = found ?? (includeWaiting ? entry.waiting?.current : null);
   if (!el || !el.isConnected) return false;
-  const shown = entry.marker ? el.parentElement : el;
-  if (!shown) return false;
+  const shown = !found || entry.marker ? el.parentElement : el;
+  if (!shown || shown.closest('[inert]')) return false;
   const checker = shown as { checkVisibility?: (options?: { visibilityProperty?: boolean }) => boolean };
   return typeof checker.checkVisibility === 'function' ? checker.checkVisibility({ visibilityProperty: true }) : true;
-}
-
-function hasCoveringSheet(): boolean {
-  return !windowInPage() && document.querySelector('[aria-modal="true"]:not([hidden])') !== null;
 }
 
 function selectedQueryIn(root: HTMLElement | null): string | null {
@@ -179,12 +180,12 @@ export class FindStore {
   }
 
   /** Picks the highest-priority visible entry in the given dialog (or main page when null). */
-  winner(dialog: HTMLDialogElement | null, slot?: string): FindEntry | null {
+  winner(dialog: HTMLDialogElement | null, slot?: string, includeWaiting = false): FindEntry | null {
     let best: FindEntry | null = null;
     for (const entry of this.entries.values()) {
       if (entry.getDialog() !== dialog) continue;
       if (slot !== undefined && entry.slot !== slot) continue;
-      if (!isVisible(entry)) continue;
+      if (!isVisible(entry, includeWaiting)) continue;
       if (!best || entry.priority > best.priority || (entry.priority === best.priority && entry.id > best.id)) {
         best = entry;
       }
@@ -283,45 +284,7 @@ export function FindProvider({ children }: { children: ReactNode }) {
     };
   }, [store]);
 
-  // Bubble phase so CodeMirror handles Mod-f inside its shadow root first without firing twice.
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.isComposing) return;
-      const target = event.target instanceof Element ? event.target : null;
-      if (target?.closest('.xterm')) return;
-
-      if (event.key === 'F3' && !event.ctrlKey && !event.metaKey && !event.altKey) {
-        if (target?.closest('.code-editor, .cm-editor')) return;
-        const top = windowInPage();
-        if (hasCoveringSheet()) return;
-        const active = store.activeOpen(top);
-        if (!active) return;
-        event.preventDefault();
-        store.getHooks(top, active.entry.slot)?.step(event.shiftKey ? -1 : 1);
-        return;
-      }
-
-      if (event.key.toLowerCase() !== 'f' || !hasCommandKey(event) || event.shiftKey || event.altKey) return;
-      if (listIsOpen()) return;
-      const top = windowInPage();
-      if (hasCoveringSheet()) {
-        event.preventDefault();
-        return;
-      }
-      const winner = store.winner(top);
-      if (!winner) {
-        // Inside an unregistered dialog, swallow Ctrl+F so the browser does not search behind it.
-        if (top) event.preventDefault();
-        return;
-      }
-      event.preventDefault();
-      trigger(winner);
-    };
-    addEventListener('keydown', onKey);
-    return () => {
-      removeEventListener('keydown', onKey);
-    };
-  }, [store, trigger]);
+  useEffect(() => listenForFind(store, trigger), [store, trigger]);
 
   return <Context value={{ store, trigger }}>{children}</Context>;
 }
@@ -335,7 +298,8 @@ export function useFindContext() {
 /** Registers a content element, editor, or non-text preview for Ctrl+F / ⌘F. */
 export function useFindable(ref: RefObject<HTMLElement | null>, options: FindOptions) {
   const { store } = useFindContext();
-  const { slot, fileKey = '', kind = 'text', priority = 0, open } = options;
+  const { slot, fileKey = '', requestKey = fileKey, kind = 'text', priority = 0, open } = options;
+  const waiting = useRef<HTMLSpanElement>(null);
   const openRef = useRef(open);
   openRef.current = open;
 
@@ -345,14 +309,18 @@ export function useFindable(ref: RefObject<HTMLElement | null>, options: FindOpt
       kind,
       priority,
       fileKey,
+      requestKey,
+      waiting,
       getElement: () => ref.current,
-      getDialog: () => ref.current?.closest('dialog') ?? null,
+      getDialog: () => (ref.current ?? waiting.current)?.closest('dialog') ?? null,
       open: () => openRef.current?.() ?? false,
     });
     return () => {
       store.unregister(id);
     };
-  }, [store, ref, slot, kind, priority, fileKey]);
+  }, [store, ref, slot, kind, priority, fileKey, requestKey]);
+
+  return waiting;
 }
 
 /** Marks the active view as having no searchable text (image, PDF, audio, video). */
