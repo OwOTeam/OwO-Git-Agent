@@ -226,7 +226,7 @@ powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
 
 点“终端”或按 ``Ctrl+` ``，在项目文件夹里打开一个终端。隐藏面板后它继续运行，停止服务时才结束。
 
-在“设置 → 常规 → 终端”里选择默认程序，或保留“跟随系统”。新建按钮旁的箭头可以为这一次另选一个，标签会显示实际使用的程序。Windows 会列出已安装的 PowerShell、cmd、Git Bash 等 shell，Linux 和 macOS 也会列出本机可用的 shell。保存的程序后来卸载了，新建终端会跟随系统并提示。
+在“设置 → 通用 → 终端”里选择默认程序，或保留“跟随系统”。新建按钮旁的箭头可以为这一次另选一个，标签会显示实际使用的程序。Windows 会列出已安装的 PowerShell、cmd、Git Bash 等 shell，Linux 和 macOS 也会列出本机可用的 shell。保存的程序后来卸载了，新建终端会跟随系统并提示。
 
 ### 执行之前先看结果
 
