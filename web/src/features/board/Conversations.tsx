@@ -19,6 +19,7 @@ import {
 import { useTalkMenu, type TalkMenu } from '../../logic/talkMenu';
 import { useKit } from '../../parts/kit';
 import { part } from '../../parts/part';
+import { AccountMark } from '../usage/AccountMark';
 import { ProjectTokens } from '../usage/ProjectTokens';
 import { ClashLines } from './Bonds';
 import { Conversation } from './Conversation';
@@ -59,59 +60,72 @@ export function Conversations({ project, state }: { project: Project; state: Boa
   const { found, view, groups, all } = talks;
   const menu = useTalkMenu(project, state, talks);
   const { opened, open } = state.parts;
+  const count = groups.reduce((sum, group) => sum + group.talks.length, 0);
   return (
     <div className="actors">
-      <p className={`actors__text ${names.muted}`}>{t(all ? 'talks.text_all' : 'talks.text')}</p>
-      <ProjectTokens project={project} sources={state.sources} onOpen={open} />
-      {view && <Week times={view.week} />}
-      {groups.length > 0 && (
-        <div className="actors__ways">
-          <Views
-            label={t('talks.ways')}
-            value={way}
-            options={WAYS.map((id) => ({ id, label: t(`talks.way_${id}`) }))}
-            onChange={(id) => choose(id as Way)}
-          />
-        </div>
-      )}
-      {found.error && !view && <Problem error={found.error} onRetry={found.reload} />}
-      {!found.error && !view && <Loading />}
-      {view && groups.length === 0 && (
-        <Empty icon={MessagesSquare} title={t(all ? 'talks.none' : 'talks.none_lately')}>
-          <p>{t('talks.none_text')}</p>
-        </Empty>
-      )}
-      {way === 'map' && groups.length > 0 && <TalkMap project={project} state={state} talks={talks} />}
-      {way === 'time' && groups.length > 0 && <TalkTimeline project={project} state={state} onOpen={open} />}
-      <div className={`actors__groups actors__groups--${way}`}>
-        {(way === 'list' || way === 'tiles') && groups.map(({ agent, talks: members }) => (
-          <section key={agent} className="actors__group" aria-label={AGENT_NAMES[agent]}>
-            <h2>
-              {AGENT_NAMES[agent]} <span className={names.muted}>{members.length}</span>
-            </h2>
-            {way === 'tiles' ? (
-              <TalkTiles actors={members} talks={talks} menu={menu} onOpen={open} />
-            ) : (
-              <ul>
-                {members.map((actor) => (
-                  <Line key={actor.id} actor={actor} talks={talks} menu={menu} onOpen={() => open(actor)} />
-                ))}
-              </ul>
-            )}
-          </section>
-        ))}
+      <div className="facts-row">
+        <ProjectTokens project={project} sources={state.sources} onOpen={open} />
+        {view && <Week times={view.week} />}
       </div>
-      {view && (
-        <div className="actors__rest">
-          {!all && view.older > 0 && (
-            <Button busy={found.loading} onClick={talks.showAll}>
-              {t('talks.older', { count: view.older })}
-            </Button>
+      <section className="actors__part" aria-label={t('talks.part_talks')}>
+        <header className="actors__head">
+          <div>
+            <h2>
+              {t('talks.part_talks')} {count > 0 && <span className={names.muted}>{count}</span>}
+            </h2>
+            <p className={names.muted}>{t(all ? 'talks.text_all' : 'talks.text')}</p>
+          </div>
+          {groups.length > 0 && (
+            <div className="actors__ways">
+              <Views
+                label={t('talks.ways')}
+                value={way}
+                options={WAYS.map((id) => ({ id, label: t(`talks.way_${id}`) }))}
+                onChange={(id) => choose(id as Way)}
+              />
+            </div>
           )}
-          <TrashButton state={state} />
+        </header>
+        {found.error && !view && <Problem error={found.error} onRetry={found.reload} />}
+        {!found.error && !view && <Loading />}
+        {view && groups.length === 0 && (
+          <Empty icon={MessagesSquare} title={t(all ? 'talks.none' : 'talks.none_lately')}>
+            <p>{t('talks.none_text')}</p>
+          </Empty>
+        )}
+        {way === 'map' && groups.length > 0 && <TalkMap project={project} state={state} talks={talks} />}
+        {way === 'time' && groups.length > 0 && <TalkTimeline project={project} state={state} onOpen={open} />}
+        <div className={`actors__groups actors__groups--${way}`}>
+          {(way === 'list' || way === 'tiles') && groups.map(({ agent, talks: members }) => (
+            <section key={agent} className="actors__group" aria-label={AGENT_NAMES[agent]}>
+              <h3>
+                <AccountMark of={agent} name={AGENT_NAMES[agent]} />
+                {AGENT_NAMES[agent]} <span className={names.muted}>{members.length}</span>
+              </h3>
+              {way === 'tiles' ? (
+                <TalkTiles actors={members} talks={talks} menu={menu} onOpen={open} />
+              ) : (
+                <ul>
+                  {members.map((actor) => (
+                    <Line key={actor.id} actor={actor} talks={talks} menu={menu} onOpen={() => open(actor)} />
+                  ))}
+                </ul>
+              )}
+            </section>
+          ))}
         </div>
-      )}
-      <TalkArchive state={state} talks={talks} />
+        {view && (
+          <div className="actors__rest">
+            {!all && view.older > 0 && (
+              <Button busy={found.loading} onClick={talks.showAll}>
+                {t('talks.older', { count: view.older })}
+              </Button>
+            )}
+            <TrashButton state={state} />
+          </div>
+        )}
+        <TalkArchive state={state} talks={talks} />
+      </section>
       {opened && <Conversation key={`${opened.agent} ${opened.id}`} id={opened} project={project} state={state} talks={talks} menu={menu} />}
     </div>
   );

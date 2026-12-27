@@ -1,17 +1,22 @@
 /* The conversations behind the cards. Both interfaces share it */
 .board-parts { justify-self: start; width: fit-content; max-width: 100%; min-width: 0; }
 .actors { display: grid; gap: calc(var(--p-gap) * 2); align-content: start; min-width: 0; }
-.actors__text { margin: 0; }
+/* The conversations are one part of the page, with its own head. What is put away stands at its end */
+.actors__part { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(var(--p-gap) * 2); min-width: 0; padding: 16px; border: 1px solid var(--p-line); border-radius: var(--p-radius); }
+.actors__head { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; min-width: 0; }
+.actors__head > div:first-child { flex: 1 1 20rem; min-width: 0; }
+.actors__head h2, .actors__head p { margin: 0; }
+.actors__head h2 { font-size: var(--p-title); }
 .actors__groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: calc(var(--p-gap) * 3) calc(var(--p-gap) * 3); align-items: start; }
 .actors__groups:empty { display: none; }
 .actors__group { display: grid; gap: var(--p-gap); min-width: 0; }
-.actors__group > h2 { margin: 0; }
+.actors__group > h3 { display: flex; gap: 8px; align-items: center; margin: 0; font-size: 1rem; }
 .actors__groups--tiles { grid-template-columns: minmax(0, 1fr); }
 .actors__ways { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; min-width: 0; }
 .actors__week { display: grid; gap: var(--p-gap); padding-block: var(--p-gap); }
 .actors__week > p { margin: 0; }
 .actors__group > ul:not(.actor-tiles) { display: grid; gap: 0; margin: 0; padding: 0; border: 1px solid var(--p-line); border-radius: var(--p-radius); background: var(--p-ground); list-style: none; }
-.actors__rest { display: flex; flex-wrap: wrap; gap: var(--p-gap); align-items: center; }
+.actors__rest { display: flex; flex-wrap: wrap; gap: var(--p-gap); align-items: center; padding-top: calc(var(--p-gap) * 2); border-top: 1px solid var(--p-line); }
 .actors__rest:empty { display: none; }
 /* The whole line opens it */
 .actor { position: relative; display: grid; gap: 4px; min-width: 0; padding: 12px 14px; font-size: var(--p-small); overflow-wrap: anywhere; }

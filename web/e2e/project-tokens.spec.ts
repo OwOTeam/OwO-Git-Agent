@@ -46,7 +46,7 @@ function committed(repo: Repo, daysAgo: number[]) {
 }
 
 const card = (page: Page) => page.locator('.tokens');
-const line = (page: Page) => page.locator('.actors > .disclose > summary').first();
+const line = (page: Page) => page.locator('.fact > summary').first();
 const rows = (page: Page) => page.locator('.tokens__list > li');
 
 async function openCard(page: Page, board = 'Board') {
@@ -91,7 +91,7 @@ test('a project says what it has used, in its four kinds', async ({ page, world,
   const { id, file } = await shop(page, world);
   await openCard(page);
   // 35,000 in the two conversations, 115 in the task that is gone, and 2000 for the question.
-  await expect(line(page)).toHaveText('Tokens this project has used: at least 37.1K');
+  await expect(line(page)).toHaveText('Tokens this project has used At least 37.1K');
   await expect(card(page).locator('.tokens__total')).toContainText('At least 37.1K');
   await expect(card(page).getByTitle('37,115', { exact: true })).toBeVisible();
   // The kinds add up to the total, and the cheapest is named as such.
@@ -177,7 +177,7 @@ test('without permission it says what is missing, and where to allow it', async 
   await call(page, 'PUT', '/settings', { ...(await call(page, 'GET', '/settings')), read_claude: false });
   await page.reload();
   await openCard(page);
-  await expect(line(page)).toHaveText('Tokens this project has used: no record so far');
+  await expect(line(page)).toHaveText('Tokens this project has used No record so far');
   await expect(card(page)).toContainText('No record of any tokens so far.');
   await expect(card(page)).toContainText('Conversations of Claude Code, Codex are missing');
   await expect(card(page).locator('.tokens__total')).toHaveCount(0);

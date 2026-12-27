@@ -11,6 +11,7 @@ import { DIVISIONS, useProjectTokens, type Division } from '../../logic/projectT
 import { useShell } from '../../logic/shell';
 import type { TalkSources } from '../../logic/talkSources';
 import { useKit } from '../../parts/kit';
+import { Fact } from '../Fact';
 import { Key, Strip } from '../../parts/Strip';
 import './projectTokens.css';
 
@@ -35,7 +36,7 @@ export function ProjectTokens({ project, sources, onOpen }: Props) {
   const all = some ? allTokens(data.total.tokens) : 0;
   const said = all ? 'least' : some ? 'unknown' : found.error && !data ? 'failed' : complete ? 'none' : 'loading';
   return (
-    <Disclose summary={t(`tokens.line_${said}`, { number: compact(all) })}>
+    <Fact label={t('tokens.line')} value={t(`tokens.line_${said}`, { number: compact(all) })}>
       <div className="tokens">
         {found.error && !data && <Problem error={found.error} onRetry={found.reload} />}
         {found.loading && <Loading label={t('tokens.loading')} />}
@@ -60,7 +61,7 @@ export function ProjectTokens({ project, sources, onOpen }: Props) {
         )}
         {!some && data && <p className={names.muted}>{t('tokens.kept')}</p>}
       </div>
-    </Disclose>
+    </Fact>
   );
 }
 

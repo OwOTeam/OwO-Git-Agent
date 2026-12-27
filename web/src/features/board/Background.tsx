@@ -6,6 +6,7 @@ import { isHelper, type ActorId, type Branch } from '../../lib/actors';
 import { talkName } from '../../logic/cardWords';
 import { useBesideLine, useClock } from '../../logic/conversations';
 import { useKit } from '../../parts/kit';
+import { Fact } from '../Fact';
 import { STEPS, type Look } from '../../parts/results';
 import { CodeText, Command } from '../code';
 import { Presence } from './Presence';
@@ -110,17 +111,17 @@ function Kinds({ times }: { times: JobTime[] }) {
 /** One line above all conversations: how much time went into tests, builds and waiting. */
 export function Week({ times }: { times: JobTime[] }) {
   const { t, span } = useI18n();
-  const { Disclose, names } = useKit();
+  const { names } = useKit();
   const told = times.filter(({ seconds }) => seconds > 0).sort((one, other) => other.seconds - one.seconds);
   if (!told.length) return null;
-  const words = told.map(({ category, seconds }) => `${t(`talks.job_${category}`)} ${span(seconds)}`);
+  const [most, ...others] = told.map(({ category, seconds }) => `${t(`talks.job_${category}`)} ${span(seconds)}`);
   return (
-    <Disclose summary={t('talks.week', { what: words.join(' · ') })}>
+    <Fact label={t('talks.week')} value={most!} more={others.join(' · ')}>
       <div className="actors__week">
         <Kinds times={times} />
         <p className={names.muted}>{t('talks.week_note')}</p>
       </div>
-    </Disclose>
+    </Fact>
   );
 }
 
