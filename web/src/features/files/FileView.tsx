@@ -1,12 +1,14 @@
 import { FileQuestion, X } from 'lucide-react';
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import type { Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { formatOf, hasSource } from '../../lib/formats';
 import type { ChangedFile } from '../../logic/content';
 import { useProjectFile } from '../../logic/files';
+import { NoFind, useFindable } from '../../logic/find';
 import { FileIcon } from '../../parts/FileIcon';
 import { useKit } from '../../parts/kit';
+import { FindBar, FindButton } from '../find/FindBar';
 import { Reason } from '../ignore/Reason';
 import { FileContent } from '../preview/FileContent';
 import { EditActions, Editor, Refused } from './TextPane';
@@ -26,6 +28,8 @@ export function FileView({ project, path, heading, onClose }: Props) {
   const { Button, Empty, Loading, Page, Tag, names } = useKit();
   const state = useProjectFile(project, path);
   const { data, error } = state.file;
+  const body = useRef<HTMLDivElement>(null);
+  useFindable(body, { slot: 'file', fileKey: `${project.id}:${path}` });
   const cut = path.lastIndexOf('/') + 1;
   // Pictures, tables and so on are shown as what they are, not as bytes.
   const shown = useMemo<ChangedFile>(
@@ -49,6 +53,7 @@ export function FileView({ project, path, heading, onClose }: Props) {
           {state.changed && <Tag tone="warning">{t('file.unsaved')}</Tag>}
           <div className="file-page__do">
             {text && <EditActions {...{ state, project, path }} />}
+            {data && (format || text) && <FindButton slot="file" />}
             <Button kind="quiet" icon={X} label={t('file.close', { path })} onClick={onClose}>
               {t('common.close')}
             </Button>
@@ -59,21 +64,25 @@ export function FileView({ project, path, heading, onClose }: Props) {
         {error && !data && <FileProblem {...{ project, error }} file={shown} onRetry={state.file.reload} />}
         {state.file.loading && <Loading />}
         {data && (
-          <div className="file-page__body">
-            {format && !(state.editing && hasSource(path)) ? (
-              <FileContent project={project} file={shown} heading={heading}>
-                {editor}
-              </FileContent>
-            ) : text ? (
-              editor
-            ) : data.tooLarge ? (
-              <TooLarge project={project} file={shown} />
-            ) : (
-              <Empty icon={FileQuestion} title={t('file.binary')}>
-                <p className={names.muted}>{size(data.size)}</p>
-              </Empty>
-            )}
-          </div>
+          <>
+            <FindBar slot="file" />
+            <div className="file-page__body" ref={body}>
+              {format && !(state.editing && hasSource(path)) ? (
+                <FileContent project={project} file={shown} heading={heading}>
+                  {editor}
+                </FileContent>
+              ) : text ? (
+                editor
+              ) : data.tooLarge ? (
+                <TooLarge project={project} file={shown} />
+              ) : (
+                <Empty icon={FileQuestion} title={t('file.binary')}>
+                  <NoFind slot="file" />
+                  <p className={names.muted}>{size(data.size)}</p>
+                </Empty>
+              )}
+            </div>
+          </>
         )}
       </div>
     </Page>

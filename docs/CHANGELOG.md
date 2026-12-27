@@ -13,6 +13,7 @@
 - 侧边栏管理所有项目：分组、置顶、筛选、图标，`Ctrl+K` 快速切换，每个项目标出待处理状态以及公开/私有和归属。支持选择或扫描文件夹、拖入窗口、导入 Sublime Merge 列表；已在列表里的会提醒并可直接打开，移除需确认且可撤销，不删磁盘文件。
 - 接管没有 Git 的文件夹：先说明影响，同意后才执行 `git init`，不改动原有文件。接着建议忽略规则，检查密钥后由你提交。
 - 文件树标出改动并可显示被忽略的文件，点开即可带语法高亮查看和编辑，也能在项目文件夹里打开终端。
+- 查看文件（含 Markdown、Word、PowerPoint、表格和压缩包）、差异、比较、文件历史、Wiki、GitHub 首页 README 和 CI 日志时，按 `Ctrl+F`（macOS `⌘F`）或点放大镜按钮就能查找并高亮全部匹配；代码编辑器直接打开自己的查找栏，看板和终端快捷键不变。
 - 占用空间：查看项目和各文件夹占多少磁盘、哪些能重新生成，同时列出同一仓库的其他工作目录。
 - 依赖包：只读清单和锁文件，不联网也不运行包管理器，分开列出直接依赖和间接依赖、版本、许可与安装脚本提示。支持 npm、pnpm、Yarn、Cargo、Go 和 Dart / Flutter。
 
@@ -140,7 +141,7 @@
 
 “Big Bang”, the first public release. OwO! Git Agent is a Git client that runs on your own computer, in English, Chinese and German.
 
-- **Projects and files**: All projects in one sidebar with groups, quick switch, take-over (`git init`), file tree with editing, terminal, disk usage and offline package lists (npm, pnpm, Yarn, Cargo, Go, Dart/Flutter).
+- **Projects and files**: All projects in one sidebar with groups, quick switch, take-over (`git init`), file tree with editing, `Ctrl+F` / `⌘F` find across files, previews, diffs, Wiki, README and CI logs, terminal, disk usage and offline package lists (npm, pnpm, Yarn, Cargo, Go, Dart/Flutter).
 - **Everyday Git**: Stage (by hunk or folder), commit, history graph, blame, contributors, branches, tags with server sync, remotes, work trees, submodules, GPG signing, ignore rules, and transfer progress cards (including initial repo pushes, tags, wikis and submodules).
 - **See it before it happens**: Operations run on a copy first with before/after graphs and conflict explanations without “ours” and “theirs”. Merge and rebase are both rehearsed with a recommendation; risky actions are backed up, and ignored files that would be overwritten stop the action.
 - **Secret checks**: Local secret scanning before commit and push (with an optional Git hook) and across full history in the background, plus redaction for AI requests.

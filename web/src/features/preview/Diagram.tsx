@@ -5,6 +5,7 @@ import { comparePages, nameOf, pairPages, type Change, type PagePair } from '../
 import { NotADiagram, readPages, xmlInPng, type Page } from '../../lib/drawio/read';
 import { drawPage } from '../../lib/drawio/render';
 import { useAddress, useFrom } from '../../logic/content';
+import { NoFind } from '../../logic/find';
 import { useKit } from '../../parts/kit';
 import { Compare, type Sight } from './Compare';
 import type { PreviewProps } from './FileContent';
@@ -89,6 +90,7 @@ function Pages({ file, pairs, before, after }: PreviewProps & { pairs: PagePair[
     address && source ? { address, source, width: drawn.frame.width, height: drawn.frame.height } : null;
   return (
     <>
+      {!both && <NoFind />}
       <Compare name={file.path} paper before={sight(addresses.before, drawn.before)} after={sight(addresses.after, drawn.after)}>
         {pairs.length > 1 && (
           <label className="preview-pick">

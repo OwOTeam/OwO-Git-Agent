@@ -4,11 +4,13 @@ import type { Project, WikiPage } from '../../api/types';
 import { useI18n } from '../../i18n';
 import type { PageLink } from '../../lib/markdown';
 import { showHeading } from '../../lib/wiki';
+import { useFindable } from '../../logic/find';
 import { useOnlinePictures } from '../../logic/onlinePictures';
 import { useOpenFile } from '../../logic/openFile';
 import { useWikiPart, useWikiText, type WikiState } from '../../logic/wiki';
 import { useKit } from '../../parts/kit';
 import { EditActions, Editor, Refused } from '../files/TextPane';
+import { FindBar } from '../find/FindBar';
 import { Prose } from '../preview/Prose';
 
 interface Props {
@@ -27,6 +29,7 @@ export function PageView({ project, state, page }: Props) {
   /** Where only one of the two fits. */
   const [side, setSide] = useState('write');
   const area = useRef<HTMLDivElement>(null);
+  useFindable(area, { slot: 'wiki', fileKey: `${state.place}:${page.path}` });
   const online = useOnlinePictures();
   const openFile = useOpenFile();
   const { picture } = state;
@@ -43,7 +46,7 @@ export function PageView({ project, state, page }: Props) {
   if (error && !data) return <Problem error={error} onRetry={text.file.reload} />;
   if (!data) return <Loading />;
   const reading = (
-    <div className="wiki-page__text" ref={area}>
+    <div className="wiki-page__text" ref={text.editing ? area : undefined}>
       <Prose text={text.text ?? ''} kind={kind} load={load} online={online} figures link={link} onLink={follow} />
     </div>
   );
@@ -86,19 +89,22 @@ export function PageView({ project, state, page }: Props) {
         </>
       ) : (
         <>
-          {reading}
-          {footer.data && (
-            <footer className="wiki-page__foot">
-              <Prose
-                text={footer.data}
-                kind={state.footer!.format === 'html' ? 'html' : 'wiki'}
-                online={online}
-                figures
-                link={state.link(state.footer!.path)}
-                onLink={follow}
-              />
-            </footer>
-          )}
+          <FindBar slot="wiki" sticky />
+          <div className="find-scope" ref={area}>
+            {reading}
+            {footer.data && (
+              <footer className="wiki-page__foot">
+                <Prose
+                  text={footer.data}
+                  kind={state.footer!.format === 'html' ? 'html' : 'wiki'}
+                  online={online}
+                  figures
+                  link={state.link(state.footer!.path)}
+                  onLink={follow}
+                />
+              </footer>
+            )}
+          </div>
         </>
       )}
     </article>

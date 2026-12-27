@@ -4,11 +4,13 @@ import type { JobLog, RunJob, Workflow } from '../../api/types';
 import { useI18n } from '../../i18n';
 import type { Resource } from '../../lib/useResource';
 import { useWork } from '../../logic/handover';
+import { useFindable } from '../../logic/find';
 import type { HubProps } from '../../logic/hosting';
 import { isOver, useRun, useRuns, type RunsState } from '../../logic/runs';
 import { useKit } from '../../parts/kit';
 import { GitHubLink } from '../../parts/OutLink';
 import { Unfold } from '../../parts/Unfold';
+import { FindBar } from '../find/FindBar';
 import type { SectionProps } from './GitHubView';
 import { PagedList, StateTag, useDuration } from './parts';
 
@@ -167,7 +169,7 @@ export function RunView({ hub, id, onChanged }: { hub: HubProps; id: number; onC
                       </li>
                     ))}
                   </ol>
-                  {state.log ? <Log log={state.log} /> : <p className={names.muted}>{t('run.log_later')}</p>}
+                  {state.log ? <Log jobId={job.id} log={state.log} /> : <p className={names.muted}>{t('run.log_later')}</p>}
                 </div>
               )}
             </Unfold>
@@ -192,10 +194,11 @@ function JobRow({ job, open, time, onToggle }: { job: RunJob; open: boolean; tim
 }
 
 /** The end of the log, because that is where it says what went wrong. */
-function Log({ log }: { log: Resource<JobLog> }) {
+function Log({ jobId, log }: { jobId: number; log: Resource<JobLog> }) {
   const { t } = useI18n();
   const { Button, Loading, Problem, names } = useKit();
   const box = useRef<HTMLDivElement>(null);
+  useFindable(box, { slot: 'ci-log', fileKey: String(jobId), priority: 5 });
   const { data } = log;
   const toError = () => {
     const first = box.current?.querySelector<HTMLElement>('[data-kind-of=error]');
@@ -214,6 +217,7 @@ function Log({ log }: { log: Resource<JobLog> }) {
           </Button>
         )}
       </div>
+      <FindBar slot="ci-log" />
       <div className="log" ref={box} tabIndex={0} role="region" aria-label={t('run.log')}>
         {data.lines.map((line, at) => (
           <div key={at} data-kind-of={line.kind === 'text' ? undefined : line.kind}>

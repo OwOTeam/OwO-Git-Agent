@@ -13,6 +13,8 @@
 .side-files .inp{min-height:var(--ctl-s);padding-block:0;border-radius:var(--pill);font-size:var(--f2)} .side-files .icon-btn{width:var(--ctl-s);height:var(--ctl-s)} .side-files .tree-row{font-size:var(--f2)} .tree-row .icon-btn{width:var(--ctl-s);height:var(--ctl-s)} /* 列表里的行向左多出一点，树的行也对齐 */ .change-part .changed-tree{margin-inline:calc(var(--s2) * -1)} .change-part__head>.btn{margin-inline-end:calc(var(--s2) * -1)} @media (pointer:coarse){.side-files,.changed-tree,.change-part__fold{--v-tree-row:44px}}
 /* 卡片会裁掉直角，所以最后一段的编辑框用和卡片一样的圆角 */
 .diff .part:last-child>.editor:last-child{border-radius:0 0 var(--r2) var(--r2)}
+.right .pane{--find-sticky-top:calc(var(--top) + 4px)}
+.body:has(>.over-both) .right .pane,.window-b{--find-sticky-top:0px}
 .part-do{display:flex;flex:none;gap:var(--s1);align-items:center}
 /* 大图：内容占满窗口，标题、关闭和缩放是浮在上面的玻璃 */
 .large-view{--large-ground:color-mix(in srgb,var(--group) 97%,transparent)}

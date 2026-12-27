@@ -6,6 +6,7 @@ import { useI18n } from '../../i18n';
 import { align, type Row } from '../../lib/align';
 import { MOST_COMPARED, drawPdfPage, fingerprints, openPdf } from '../../lib/pdf';
 import { useAddress } from '../../logic/content';
+import { NoFind } from '../../logic/find';
 import { useKit } from '../../parts/kit';
 import { Compare, type Sight } from './Compare';
 import type { PreviewProps } from './FileContent';
@@ -30,6 +31,7 @@ export default function Pdf({ file, before, after }: PreviewProps) {
   const both = Boolean(before && after);
   return (
     <>
+      <NoFind />
       <div className="preview-bar">
         <Button icon={ChevronLeft} disabled={shown <= 0} onClick={() => setAt(shown - 1)}>
           {t('pdf.previous')}

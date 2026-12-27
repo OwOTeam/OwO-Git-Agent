@@ -26,7 +26,7 @@ export const kit: Kit = {
   Button: ({ kind, label, first, ...rest }) => (
     <Button tone={kind ?? 'plain'} aria-label={label} data-focus={first || undefined} {...rest} />
   ),
-  IconButton,
+  IconButton: ({ pressed, ...rest }) => <IconButton aria-pressed={pressed} {...rest} />,
   Window: ({ wide, ...rest }) => <Dialog size={wide ? 'large' : 'medium'} {...rest} />,
   Empty,
   Files: FileList,

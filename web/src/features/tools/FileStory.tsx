@@ -1,11 +1,13 @@
 import { FileClock } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { api } from '../../api/client';
 import type { Blame, CommitDetail, CommitPage, FileDiff, Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { useResource } from '../../lib/useResource';
+import { useFindable } from '../../logic/find';
 import { useKit } from '../../parts/kit';
 import { Pieces, PlainNote, useCodeLines } from '../code';
+import { FindBar } from '../find/FindBar';
 import { Difference } from '../submodules/StepView';
 
 interface Props {
@@ -32,6 +34,7 @@ export function FileStory({ project, path, commit, view: start }: Props) {
         ]}
         onChange={setView}
       />
+      <FindBar slot="file-story" sticky />
       {view === 'history' ? (
         <Past project={project} path={path} />
       ) : (
@@ -73,6 +76,8 @@ function Past({ project, path }: { project: Project; path: string }) {
 
 function Change({ project, commit, path }: { project: Project; commit: string; path: string }) {
   const { Loading, Problem } = useKit();
+  const area = useRef<HTMLDivElement>(null);
+  useFindable(area, { slot: 'file-story', fileKey: `${commit}:${path}` });
   const base = `/projects/${project.id}/commits/${commit}`;
   const diff = useResource(commit, async () => {
     // The file can have had another name in this commit.
@@ -81,12 +86,20 @@ function Change({ project, commit, path }: { project: Project; commit: string; p
     return api.get<FileDiff>(`${base}/diff`, { path, old_path: file?.old_path });
   });
   if (diff.error) return <Problem error={diff.error} onRetry={diff.reload} />;
-  return diff.data ? <Difference project={project} diff={diff.data} /> : <Loading />;
+  return diff.data ? (
+    <div className="find-scope" ref={area}>
+      <Difference project={project} diff={diff.data} />
+    </div>
+  ) : (
+    <Loading />
+  );
 }
 
 function Lines({ project, path, commit }: { project: Project; path: string; commit?: string }) {
   const { t, ago, dateTime } = useI18n();
   const { Loading, Problem, names } = useKit();
+  const area = useRef<HTMLDivElement>(null);
+  useFindable(area, { slot: 'file-story', fileKey: `blame:${path}:${commit ?? ''}` });
   const found = useResource(`${path}:${commit}`, () =>
     api.get<Blame>(`/projects/${project.id}/blame`, { path, commit }),
   );
@@ -96,7 +109,7 @@ function Lines({ project, path, commit }: { project: Project; path: string; comm
   if (!found.data) return <Loading />;
   const start = found.data.blocks[0]?.first ?? 1;
   return (
-    <div className="origins-table" role="region" aria-label={t('file.lines')} tabIndex={0}>
+    <div className="origins-table" ref={area} role="region" aria-label={t('file.lines')} tabIndex={0}>
       {plain && <PlainNote />}
       <table>
         <tbody>

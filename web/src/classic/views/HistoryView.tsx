@@ -4,6 +4,7 @@ import type { Commit, Label, Project, Status } from '../../api/types';
 import { useI18n } from '../../i18n';
 import type { GraphRow } from '../../lib/graph';
 import { useCommitDetail, useHistory } from '../../logic/history';
+import { useFindable } from '../../logic/find';
 import { useHistoryParts, type HistoryParts } from '../../logic/historyParts';
 import { useMenu } from '../../logic/menu';
 import { useCommitMenu, useFileMenu } from '../../logic/menus';
@@ -13,6 +14,7 @@ import { Graph } from '../../parts/Graph';
 import { Labels, readLabels } from '../../parts/Labels';
 import { CommitFacts } from '../../features/commit/CommitFacts';
 import { ChangedFiles } from '../../features/files/ChangedFiles';
+import { FindBar, FindButton } from '../../features/find/FindBar';
 import { HistorySwitch } from '../../features/history/HistorySwitch';
 import { FileContent } from '../../features/preview/FileContent';
 import { SignatureMark } from '../../features/SignatureMark';
@@ -169,6 +171,8 @@ function CommitView({ project, status, id, checked, onFollow }: DetailProps) {
   const { t } = useI18n();
   const { detail, file, changed, setPath, diff, subject, body } = useCommitDetail(project, id);
   const menu = useFileMenu({ project, commit: id });
+  const diffArea = useRef<HTMLDivElement>(null);
+  useFindable(diffArea, { slot: 'history', fileKey: `${id}:${changed?.path ?? ''}` });
   if (detail.error) return <Problem error={detail.error} onRetry={detail.reload} />;
   if (!detail.data) return <Loading />;
   const { files } = detail.data;
@@ -200,10 +204,19 @@ function CommitView({ project, status, id, checked, onFollow }: DetailProps) {
       {diff.error && <Problem error={diff.error} onRetry={diff.reload} />}
       {diff.loading && file && <Loading />}
       {diff.data && changed && (
-        <div className="commit__diff">
-          <FileContent project={project} file={changed} diff={diff.data}>
-            <DiffView diff={diff.data} />
-          </FileContent>
+        <div className="commit__diff find-scope">
+          <div className="diff-head">
+            <h3 className="mono" data-copyable>
+              {changed.path}
+            </h3>
+            <FindButton slot="history" />
+          </div>
+          <FindBar slot="history" sticky />
+          <div className="find-scope" ref={diffArea}>
+            <FileContent project={project} file={changed} diff={diff.data}>
+              <DiffView diff={diff.data} />
+            </FileContent>
+          </div>
         </div>
       )}
     </article>

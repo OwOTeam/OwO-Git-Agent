@@ -1,9 +1,11 @@
 import { CheckCheck, PenLine, TriangleAlert } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { useI18n } from '../../i18n';
 import { hasCommandKey, shortcut } from '../../lib/platform';
 import { useChanges, useCommit } from '../../logic/changes';
+import { useFindable } from '../../logic/find';
 import { ChangeLists } from '../../features/files/ChangeLists';
+import { FindBar, FindButton } from '../../features/find/FindBar';
 import { TooLarge } from '../../features/files/TooLarge';
 import { FileContent } from '../../features/preview/FileContent';
 import { UnsignedHint } from '../../features/TagParts';
@@ -19,6 +21,8 @@ export function ChangesPane({ project, status, refresh, banner }: PaneProps & { 
   const { showRight } = useFrame();
   const changes = useChanges(project, status, refresh);
   const { selection, diff, busy } = changes;
+  const diffArea = useRef<HTMLDivElement>(null);
+  useFindable(diffArea, { slot: 'changes', fileKey: selection ? `${selection.staged}:${selection.path}` : '' });
   const select = (path: string, staged: boolean) => {
     changes.select(path, staged);
     showRight();
@@ -61,26 +65,36 @@ export function ChangesPane({ project, status, refresh, banner }: PaneProps & { 
       rightLabel={selection?.path}
       right={
         <>
-          {selection && <h2 data-copyable>{selection.path}</h2>}
+          {selection && (
+            <div className="diff-head">
+              <h2 data-copyable>{selection.path}</h2>
+              {diff.data && <FindButton slot="changes" />}
+            </div>
+          )}
           {diff.error && <Problem error={diff.error} onRetry={diff.reload} />}
           {diff.loading && <Loading />}
           {diff.data && changes.file && (
-            <FileContent project={project} file={changes.file} diff={diff.data}>
-              <Diff
-                diff={diff.data}
-                large={<TooLarge project={project} file={changes.file} />}
-                editing={changes.editing}
-                part={
-                  changes.canSplit
-                    ? {
-                        label: t(selection?.staged ? 'changes.unstage_hunk' : 'changes.stage_hunk'),
-                        busy,
-                        run: changes.moveHunk,
-                      }
-                    : undefined
-                }
-              />
-            </FileContent>
+            <>
+              <FindBar slot="changes" sticky />
+              <div className="find-scope" ref={diffArea}>
+                <FileContent project={project} file={changes.file} diff={diff.data}>
+                  <Diff
+                    diff={diff.data}
+                    large={<TooLarge project={project} file={changes.file} />}
+                    editing={changes.editing}
+                    part={
+                      changes.canSplit
+                        ? {
+                            label: t(selection?.staged ? 'changes.unstage_hunk' : 'changes.stage_hunk'),
+                            busy,
+                            run: changes.moveHunk,
+                          }
+                        : undefined
+                    }
+                  />
+                </FileContent>
+              </div>
+            </>
           )}
         </>
       }

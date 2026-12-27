@@ -42,6 +42,7 @@ export interface Kit {
     label: string;
     busy?: boolean;
     disabled?: boolean;
+    pressed?: boolean;
     /** -1 where the arrow keys lead to it instead of Tab. */
     tabIndex?: number;
     onClick: (event: MouseEvent<HTMLButtonElement>) => void;
