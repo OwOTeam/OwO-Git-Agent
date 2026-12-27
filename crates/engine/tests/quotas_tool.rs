@@ -364,6 +364,7 @@ async fn answers_in_every_folder_unless_paused() {
     let claude = fake_claude(home.path());
     signed_in_claude(home.path(), 10, 10, now() + 3 * HOUR);
     let world = world(&claude, Path::new("/no/codex"), AiPolicy::LocalOnly).await;
+    world.workspace.plans(true).await.unwrap();
     let caller = Caller::Outside(Visitor::new("one", "claude-code", ""));
     let uses = async |tool: &str, folder: &Path| {
         let input = json!({ "folder": folder });
