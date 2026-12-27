@@ -169,9 +169,14 @@ impl Workspace {
             }
         };
         tokio::try_join!(ask(PROGRAMS[0]), ask(PROGRAMS[1]), ask(PROGRAMS[2]))?;
+        Ok(self.saved_plans().await)
+    }
+
+    /// The hidden window uses the readings already here, without starting an agent.
+    pub async fn saved_plans(&self) -> Vec<PlanView> {
         let chatgpt = self.chatgpt_payer().await;
         let view = |program| self.plan_view(program, chatgpt.as_deref());
-        Ok(PROGRAMS.map(view).to_vec())
+        PROGRAMS.map(view).to_vec()
     }
 
     /// As it was asked for last. Nobody is asked for this.

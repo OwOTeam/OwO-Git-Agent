@@ -4,7 +4,7 @@ import type { Desk, DeskEvent, DeskPage, DesksView } from '../api/desks';
 import type { Agent, Project } from '../api/types';
 import { isMoving } from '../lib/appearance';
 import { dayBefore, deskOf, eventsUntil, lookAt, needsAt, rangeOf } from '../lib/desks';
-import { around, leadsOf, seated } from '../lib/seats';
+import { around, leadsOf, seated, teamOf } from '../lib/seats';
 import { sameContent, useResource } from '../lib/useResource';
 import { useAnswered, useFollowNews } from './follow';
 import { useReadAtDesk } from './requests';
@@ -54,7 +54,7 @@ function useArrivals(events: DeskEvent[] | undefined, now: number) {
 }
 
 /** Who sits where, what everybody does at the moment that is shown, and what the user has to do. */
-export function useDesks(project: Project, read: Agent[]) {
+export function useDesks(project: Project, read: Agent[], requested: { desk?: string | null }) {
   useTick();
   const now = clock();
   const since = dayBefore(now);
@@ -91,6 +91,20 @@ export function useDesks(project: Project, read: Agent[]) {
   places.current[key] = seats;
 
   const [opened, open] = useState<string | null>(null);
+  const visited = useRef<typeof requested | null>(null);
+  useEffect(() => {
+    if (!view || requested.desk === undefined || visited.current === requested) return;
+    // The lamp can be one refresh ahead of a room that is already open.
+    const desk = deskOf(desks, requested.desk);
+    if (requested.desk && !desk) return;
+    visited.current = requested;
+    replay.toNow();
+    open(desk?.id ?? null);
+    if (desk) {
+      const chief = leads.find((one) => one === desk || teamOf(desks, one).includes(desk));
+      if (chief) choose(chief.id);
+    }
+  }, [view, requested]);
   const needs = view ? needsAt(view.needs, at) : [];
   const find = (id: string | null) => deskOf(desks, id);
   const arrivals = useArrivals(view?.events, now);

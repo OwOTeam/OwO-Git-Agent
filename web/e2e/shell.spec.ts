@@ -1,4 +1,8 @@
 import type { Page } from '@playwright/test';
+import type { TrayWords } from '../src/lib/desktop';
+import { asks, started, works } from './lamps';
+import { CALM, limits } from './limits';
+import { desk } from './workshop';
 import { check, settled } from './checks';
 import { agree, call, expect, open, test, type World } from './world';
 
@@ -330,4 +334,65 @@ test('the service knows of text that closing the window would lose', async ({ pa
   await expect.poll(reasons, { timeout: 30_000 }).toEqual(['text']);
   await question.fill('');
   await expect.poll(reasons, { timeout: 30_000 }).toEqual([]);
+});
+
+test('the tray opens the right desk, project and usage without losing a reply or draft', async ({ page, world }) => {
+  await inWindow(page);
+  limits(world, { codex: [CALM] });
+  const [shop, notes] = [started(world, 'shop'), started(world, 'notes')];
+  asks(world, notes);
+  works(world, shop);
+  await open(page, world, [shop, notes]);
+  const rows = async () => ((await told(page, 'setTray')).at(-1) as TrayWords | undefined)?.rows ?? [];
+  await expect.poll(async () => (await rows()).map(({ label }) => label), { timeout: 15_000 }).toEqual([
+    'Waiting for your reply', 'notes: Which size shall the icons have?',
+    'In progress', 'shop: Claude Code · Running “Try everything”',
+    'Quota', 'Codex: 5 hours: 64% left',
+  ]);
+  const pick = async (prefix: string) =>
+    tell(page, { type: 'tray', id: (await rows()).find(({ label }) => label.startsWith(prefix))!.id });
+  await tell(page, { type: 'closing' });
+  const question = page.locator('dialog[open]').filter({ hasText: 'What should closing the window do?' });
+  await expect(question).toBeVisible();
+  await pick('notes:');
+  await expect(question).toBeVisible();
+  await question.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('button', { name: 'Add projects' }).first().click();
+  const folder = page.getByRole('textbox', { name: 'Folder' });
+  await folder.fill('not yet saved');
+  await pick('notes:');
+  await expect(folder).toHaveValue('not yet saved');
+  await expect(page.locator('.winbar')).toHaveText(/^shop - /);
+  await page.keyboard.press('Escape');
+  await expect(folder).toBeHidden();
+
+  await pick('notes:');
+  await expect(page.getByRole('dialog', { name: 'Draw the icons' })).toBeVisible();
+  await expect(page.locator('.winbar')).toHaveText(/^notes - /);
+  await pick('shop:');
+  await expect(desk(page, 'Repair the sorting')).toBeVisible();
+  await pick('Codex:');
+  await expect(page.getByRole('dialog').getByRole('tab', { name: 'Usage' })).toHaveAttribute('aria-selected', 'true');
+  await pick('notes:');
+  await expect(page.getByRole('dialog', { name: 'Draw the icons' })).toBeVisible();
+});
+
+test('the hidden window updates the tray with saved limits and the usual lamps', async ({ page, world }) => {
+  await inWindow(page);
+  await page.clock.install();
+  limits(world, { codex: [CALM] });
+  const shop = started(world, 'shop');
+  works(world, shop);
+  await open(page, world, [shop]);
+  const labels = async () => ((await told(page, 'setTray')).at(-1) as TrayWords | undefined)?.rows.map((row) => row.label);
+  await expect.poll(labels).toEqual(expect.arrayContaining(['In progress', 'Quota']));
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  asks(world, shop);
+  const saved = page.waitForRequest('**/api/v1/plans?refresh=false&cached=true');
+  await page.clock.fastForward(300_000);
+  await saved;
+  await expect.poll(labels).toContain('shop: Which size shall the icons have?');
 });

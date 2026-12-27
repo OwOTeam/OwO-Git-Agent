@@ -1,6 +1,7 @@
 import { FolderGit2, FolderPlus } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useI18n } from '../i18n';
+import { useTrayCover } from '../lib/trayLeave';
 import type { Workspace } from '../logic/Root';
 import { useGuide } from '../logic/guide';
 import { useLogoQuestion } from '../logic/logo';
@@ -86,6 +87,7 @@ export function Main({ workspace }: { workspace: Workspace }) {
     return () => removeEventListener('keydown', listen);
   });
 
+  useTrayCover(covers, () => changeSide(false));
   const panel = section ? 'settings' : dialog === 'add' ? 'add' : edited ? 'project' : null;
   const closePanel = () => {
     openSettings(null);

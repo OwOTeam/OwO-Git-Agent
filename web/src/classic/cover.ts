@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { useTrayCover } from '../lib/trayLeave';
 
 const find = (selector: string) => document.querySelector<HTMLElement>(selector);
 
@@ -9,6 +10,7 @@ const find = (selector: string) => document.querySelector<HTMLElement>(selector)
  * by then: choosing a project replaces everything beside the list.
  */
 export function useCover(covers: boolean, panel: string, opener: string, onClose: () => void) {
+  useTrayCover(covers, onClose);
   useEffect(() => {
     if (!covers) return;
     (find(`${panel} textarea`) ?? find(panel))?.focus({ preventScroll: true });

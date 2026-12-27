@@ -2,7 +2,10 @@ import { _electron, type ElectronApplication } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test, type World } from './world';
+import { asks, started, works } from './lamps';
+import { CALM, limits } from './limits';
+import { keepQuiet } from './told';
+import { call, expect, test, type World } from './world';
 
 // The real window needs a screen. `desktop/README.md` says how to give it one.
 const SHELL = join(import.meta.dirname, '../../desktop');
@@ -272,4 +275,38 @@ test('a window whose page did not arrive loads it again, and asks in the end', a
   await expect.poll(boxes, { timeout: 15_000 }).toHaveLength(2);
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.close());
   await ended;
+});
+
+test('the native tray restores the hidden window and opens the desk that asked', async ({ world }) => {
+  const shop = started(world, 'A&B');
+  asks(world, shop);
+  works(world, shop);
+  limits(world, { codex: [CALM] });
+  const app = await launch(world, await world.start(), '--in-tray');
+  const page = await app.firstWindow();
+  await expect(page.locator('.winbar')).toHaveCount(1);
+  type Item = { label: string; enabled: boolean; click: () => void };
+  type Capture = { entries?: Item[] };
+  // Capture the real menu built in the main process. Xvfb has no panel to click.
+  await app.evaluate(({ Tray }) => {
+    const install = Tray.prototype.setContextMenu;
+    Tray.prototype.setContextMenu = function (menu: { items: Item[] }) {
+      (globalThis as Capture).entries = menu.items;
+      return install.call(this, menu);
+    };
+  });
+  await keepQuiet(page.context(), { tellsEdition: false, tellsGuide: false });
+  await call(page, 'POST', '/projects', { paths: [shop.path] });
+  await page.reload();
+  const labels = () => app.evaluate(() => (globalThis as Capture).entries?.slice(0, 6).map(({ label, enabled }) => [label, enabled]));
+  await expect.poll(labels, { timeout: 15_000 }).toEqual([
+    ['Waiting for your reply', false], ['A&&B: Which size shall the icons have?', true],
+    ['In progress', false], ['A&&B: Claude Code · Running “Try everything”', true],
+    ['Quota', false], ['Codex: 5 hours: 64% left', true],
+  ]);
+  expect(await visible(app)).toEqual([false]);
+  await app.evaluate(() => (globalThis as Capture).entries![1]!.click());
+  await expect.poll(() => visible(app)).toEqual([true]);
+  await expect(page.getByRole('dialog', { name: 'Draw the icons' })).toBeVisible();
+  await app.evaluate(({ app: shell }) => shell.exit());
 });

@@ -1,10 +1,17 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
 import type { Alarm } from '../api/leaks';
 import type { Project, RunPage } from '../api/types';
 import { useI18n } from '../i18n';
-import { desktop, tellOutside, type Asked } from '../lib/desktop';
+import { desktop, tellOutside, type Asked, type TrayWords } from '../lib/desktop';
 import { freshCommits, freshFailures, waitingFor } from '../lib/news';
+import { leaveForTray } from '../lib/trayLeave';
+import { hasUnsavedText } from '../lib/unsaved';
+import { useDeskWords } from './deskWords';
+import { useLamps } from './lamps';
+import { useToDesks } from './openDesks';
+import { usePlans } from './plans';
+import { trayEntries, TrayLinks } from './tray';
 import { useLeave } from './leaving';
 import type { Workspace } from './Root';
 import { useFetchEach } from './pull';
@@ -31,7 +38,13 @@ export function DesktopLink({ workspace }: { workspace: Workspace }) {
 
 function useWindow({ projects, summaries, refresh, reload, select }: Workspace) {
   const { t } = useI18n();
-  const { settings, saveSettings, ask } = useShell();
+  const { settings, saveSettings, ask, question, consent, openSettings, notify } = useShell();
+  const toDesks = useToDesks(select);
+  const lamps = useLamps();
+  const plans = usePlans().data;
+  const { doing } = useDeskWords([]);
+  const [links] = useState(() => new TrayLinks());
+  const sent = useRef('');
   const fetchEach = useFetchEach();
   const { fresh } = useUpdate();
   const { keep_in_tray: keep } = settings;
@@ -41,26 +54,42 @@ function useWindow({ projects, summaries, refresh, reload, select }: Workspace) 
 
   const waiting = waitingFor([...summaries.values()]);
   const { ready, reason: fetchUnavailable } = fetchableProjects(t, projects, summaries);
-  useEffect(
-    () =>
-      desktop?.setTray({
-        show: t('desktop.show'),
-        fetch: t('desktop.fetch'),
-        fetchUnavailable,
-        quit: t('desktop.quit'),
-        state: [
-          waiting ? t('desktop.waiting', { count: waiting }) : t('desktop.calm'),
-          fresh && t('update.found', { version: fresh }),
-        ]
-          .filter(Boolean)
-          .join(' · '),
-        waiting,
-      }),
-    [waiting, fresh, fetchUnavailable, t],
-  );
+  useEffect(() => {
+    const now = Math.floor(Date.now() / 1000);
+    const entries = trayEntries(t, projects, lamps, plans ?? [], (step) => doing(step, now, 'your_turn'), now);
+    const words: TrayWords = {
+      rows: links.update(entries),
+      show: t('desktop.show'),
+      fetch: t('desktop.fetch'),
+      fetchUnavailable,
+      quit: t('desktop.quit'),
+      state: [
+        waiting ? t('desktop.waiting', { count: waiting }) : t('desktop.calm'),
+        fresh && t('update.found', { version: fresh }),
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      waiting,
+    };
+    const next = JSON.stringify(words);
+    if (sent.current === next) return;
+    sent.current = next;
+    desktop?.setTray(words);
+  }, [waiting, fresh, fetchUnavailable, t, projects, lamps, plans, links]);
 
   const answer = async (asked: Asked) => {
-    if (asked.type === 'open') {
+    if (asked.type === 'tray') {
+      const target = links.get(asked.id);
+      if (!target || question || consent) return;
+      if (hasUnsavedText()) {
+        notify({ tone: 'attention', title: t('tray.unsaved') });
+        return;
+      }
+      if (!leaveForTray()) return;
+      if (target === 'usage') return openSettings('usage');
+      const project = projects.find(({ id }) => id === target.project);
+      if (project) toDesks(project, target.desk ?? null);
+    } else if (asked.type === 'open') {
       await reload();
       select(asked.project);
     } else if (asked.type === 'fetch') {

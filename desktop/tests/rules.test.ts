@@ -6,6 +6,8 @@ import {
   isOurs,
   mayOpenOutside,
   oneLine,
+  menuLabel,
+  trayWords,
   originOf,
   placeOf,
   programsNear,
@@ -100,4 +102,24 @@ test('a window never opens where nobody can reach it', () => {
   assert.deepEqual(placeOf({ x: 10, y: 1060, width: 900, height: 700 }, screens), { width: 900, height: 700 });
   // Damaged values.
   assert.deepEqual(placeOf({ x: 0, y: 0, width: 1, height: NaN }, screens), { x: 0, y: 0, width: 360, height: 860 });
+});
+
+test('the tray takes only bounded text and page numbers, never menu options', () => {
+  const words = { show: 'Show', fetch: 'Fetch', quit: 'Quit', waiting: Infinity };
+  assert.equal(trayWords({ ...words, show: 1 }), null);
+  assert.deepEqual(trayWords({ ...words, rows: 'no' })?.rows, []);
+  const rows = [
+    null, 'x', [], {}, { label: 7, id: 1 }, { label: '  ', id: 1 },
+    ...[undefined, -1, 0.5, '2', true, NaN, Infinity, 2 ** 54].map((id) => ({ label: 'x', id })),
+    { label: ' Heading\n', id: null, enabled: true },
+    { label: 'a\u202eb\0c\nבית', id: 42, role: 'quit' },
+  ];
+  assert.deepEqual(trayWords({ ...words, rows })?.rows, [{ label: 'Heading', id: null }, { label: 'ab c בית', id: 42 }]);
+  assert.equal(trayWords(words)?.waiting, 0);
+  const many = Array.from({ length: 60 }, (_, id) => ({ label: 'a' + '😀'.repeat(120), id }));
+  const limited = trayWords({ ...words, rows: many })!.rows;
+  assert.equal(limited.length, 32);
+  assert.equal(limited[0]!.label, 'a' + '😀'.repeat(99));
+  for (const platform of ['linux', 'win32']) assert.equal(menuLabel('a&b && c', platform), 'a&&b &&&& c');
+  assert.equal(menuLabel('a&b', 'darwin'), 'a&b');
 });

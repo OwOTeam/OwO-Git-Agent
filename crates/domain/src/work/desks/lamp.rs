@@ -33,6 +33,18 @@ pub struct Lamp {
     pub others: usize,
     /// When the plan is there again, if somebody knows it.
     pub back_at: Option<i64>,
+    /// The other active desks, including work hidden by a question in the same project.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub also: Vec<LitDesk>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct LitDesk {
+    pub light: Light,
+    pub agent: Agent,
+    pub id: String,
+    pub doing: Doing,
+    pub since: i64,
 }
 
 /// One desk, as far as a lamp needs it.
@@ -57,7 +69,22 @@ pub fn lamp(places: &[Place], now: i64) -> Option<Lamp> {
     lit.sort_by_key(|(light, since, place)| (*light, place.is_helper, *since));
     let (light, since, place) = *lit.first()?;
     let others = lit.iter().filter(|(other, _, _)| *other == light).count() - 1;
+    let also = lit
+        .into_iter()
+        .skip(1)
+        .take_while(|(light, _, _)| *light != Light::Limit)
+        .filter_map(|(light, since, place)| {
+            Some(LitDesk {
+                light,
+                agent: place.agent,
+                id: place.id.to_owned(),
+                doing: place.spells.last()?.doing.clone(),
+                since,
+            })
+        })
+        .collect();
     Some(Lamp {
+        also,
         light,
         agent: place.agent,
         id: place.id.to_owned(),

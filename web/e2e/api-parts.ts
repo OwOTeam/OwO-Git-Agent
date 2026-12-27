@@ -80,6 +80,7 @@ export async function useTasks(api: Client, on: On, id: string) {
   await on('post', '/tasks/{task}/accept', { task: second }, {});
   await on('get', '/tasks');
   await api.call('get', '/plans', { refresh: 'true' });
+  await api.call('get', '/plans', { refresh: 'false', cached: 'true' });
   await api.call('put', '/plans/{agent}', { agent: 'codex' }, { watched: true, threshold: 10 });
   await api.call('put', '/plans/{agent}', { agent: 'codex' }, { keep_session: 15, keep_week: 8 });
   const offers = await api.call('get', '/agents/{agent}/models', { agent: 'codex', project: id, refresh: 'false' });

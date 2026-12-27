@@ -7,12 +7,12 @@ import { app, dialog, ipcMain, type BrowserWindow, type WebFrameMain } from 'ele
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
-import type { Asked, Closing, TrayWords } from './bridge';
+import type { Asked, Closing } from './bridge';
 import { CHANNELS } from './bridge';
 import { load, wordsFor } from './load';
 import { setMenu } from './menu';
 import { NAME } from './name';
-import { argument, HOST, isColour, isOurs, oneLine, originOf, programsNear, projectOf, startFolder } from './rules';
+import { argument, HOST, isColour, isOurs, originOf, programsNear, projectOf, startFolder, trayWords } from './rules';
 import { TrayIcon } from './tray';
 import { BAR, createWindow } from './window';
 
@@ -74,7 +74,15 @@ async function start() {
   if (!origin) throw new Error('Please start "owo-git-agent" instead. It opens this window.');
   await checkService(origin);
   setMenu(leaveAll);
-  tray = new TrayIcon({ show, fetch: () => ask({ type: 'fetch' }), quit: leaveAll });
+  tray = new TrayIcon({
+    show,
+    pick: (id) => {
+      show();
+      ask({ type: 'tray', id });
+    },
+    fetch: () => ask({ type: 'fetch' }),
+    quit: leaveAll,
+  });
   window = createWindow(origin, inTray);
   pinProgram(window);
   window.on('close', (event) => {
@@ -172,11 +180,8 @@ function listen(origin: string) {
     window?.setTitleBarOverlay({ color: background, symbolColor: symbols, height: BAR });
   });
   on(CHANNELS.tray, (value) => {
-    const words = (value ?? {}) as Partial<Record<keyof TrayWords, unknown>>;
-    const [show, fetch, quit, state] = [words.show, words.fetch, words.quit, words.state].map(oneLine);
-    const count = typeof words.waiting === 'number' ? Math.max(0, Math.trunc(words.waiting)) : 0;
-    const fetchUnavailable = oneLine(words.fetchUnavailable) || undefined;
-    if (show && fetch && quit) tray?.say({ show, fetch, fetchUnavailable, quit, state: state ?? '', waiting: count });
+    const words = trayWords(value);
+    if (words) tray?.say(words);
   });
   on(CHANNELS.closing, (value) => (closing = value === 'tray' || value === 'quit' ? value : null));
   on(CHANNELS.close, (value) => {

@@ -199,6 +199,7 @@
 | FR-189 | 设置默认终端，或在新建时临时选择本机已安装的 shell。标签显示实际启动的程序，默认程序卸载后回退并提示 | `engine/terminal/shells`、`workspace/terminals.rs`、`store/more.rs`、`logic/terminals.ts`、`features/terminal` | `shells/tests.rs`、`tests/choose_shell.rs`、`older_files.rs`、`choose-shell.spec` |
 | FR-198 | 设置里的反馈按模板预览，用自己的 GitHub 账号公开提交到本项目的 Issue | `domain/feedback.rs`、`workspace/feedback.rs`、`github/feedback.rs`、`logic/feedback.ts`、`features/Feedback.tsx` | `feedback.rs`（单元和模拟 GitHub）、`feedback-entry.spec` |
 | FR-199 | 外部智能体首次读代码先询问，添加项目时可选，在设置里统一管理两项许可 | `workspace/requests/reads.rs`、`workspace/tools.rs`、`logic/requests.tsx`、`logic/adding.ts`、`features/Permissions.tsx` | `read_consent.rs`、`read-consent.spec`、`added-consent.spec`、`permissions.spec` |
+| FR-201 | 托盘右键查看等回答的工位、正在做的事和订阅额度，点击直达工位或用量 | 5.29、`domain/work/desks/lamp.rs`、`logic/tray.ts`、`logic/desktop.tsx`、`desktop/src/tray.ts` | `tray.test`、`rules.test`、`bridge.test`、`shell.spec`、`electron.spec` |
 
 编号 FR-39 和章节 5.18、5.19 没有使用过，不补。
 
@@ -607,7 +608,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - 发给模型的是最近约 6 万个字符，更早的消息保留在文件里。
 - 回答用 `lib/markdown.ts` 处理，规则和预览仓库里的文件相同，不运行脚本。网络图片永远不加载，打开了 5.13 里的开关也一样：模型可以把读到的内容写进图片地址。
 
-### 5.29 窗口（FR-63、FR-64）
+### 5.29 窗口（FR-63、FR-64、FR-201）
 
 取舍见 ADR-0020。
 
@@ -631,6 +632,10 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - **发布的构建号**：正式发布在几台电脑上编译，号码由 `release.yml` 产生一次、用 `OWO_BUILD` 传给每一台，时间是 UTC；草稿的标题也写着它。
 - **Wayland**：窗口不知道自己的位置，也不知道自己被最小化了。所以只记住大小；要显示窗口时，没有焦点就先隐藏再显示。
 - **任务栏图标**：`desktopName` 和菜单条目的文件名相同，桌面据此对应。菜单条目里的 `StartupWMClass` 仍然是浏览器窗口的标识，两种窗口都能认出来。
+- **托盘右键菜单**（FR-201）：页面按“等你回答”“正在工作”“额度”排列，空组省略。前两组按等待或工作时间从长到短，分别最多 5 和 8 个工位。点“还有几个”去当前活跃工位最多的项目。下方保留显示窗口、全部获取和退出，原来的项目数和更新提示仍在图标上。
+  - 用小灯已有的 `GET /agents/lamps`，`also` 带回被同项目其他人遮住的工位，仍由工位的状态决定（5.129）。不显示刚结束还亮着的灯。问题最多取首句的 40 个字，不记日志。额度按订阅和模型组列出，余量、提醒和预测取自 `Plans` 和 `domain/pace`。
+  - 不增加轮询。桌面窗口隐藏时，小灯原来的刷新放慢到每分钟一次，订阅每五分钟用 `GET /plans?refresh=false&cached=true` 读本机已有的结果，不启动智能体。浏览器隐藏时仍暂停。菜单不写时长，文字和编号不变就不重建。Linux 收到菜单打开的事件时，等关上才重新设置。
+  - 页面只交给外壳每行的文字和编号，标题没有编号。外壳最多取 32 行，每行最多 200 个 UTF-16 码元。点击时先恢复窗口，再把编号还给页面，过期的编号无效。页面沿用点击弹窗外侧的保护，不能关闭或有未保存的内容时留在原处。等回答的打开对应工位卡片，工作中的打开项目工位，额度打开设置里的用量。
 - **关闭窗口**：第一次询问，选择保存在 `keep_in_tray`。留在托盘时窗口只是隐藏，页面继续工作，所以能发现新提交。
 - **退出就全部退出**（`desktop/src/main.ts` 的 `leaveAll`、`logic/leaving.ts`）：窗口、托盘图标和后台服务一起停，三个系统都一样；关闭窗口时选“退出”、托盘菜单和 macOS 菜单里的退出都走这里。只有页面登录了服务，也只有它会说用户的语言，所以由外壳请页面来做：先问 `GET /unfinished` 和还在等回答的 Git 命令，有会中断的就列出来，同意后才 `POST /quit`，再关窗口。服务 3 秒内不回答就当作没有，不拦着人退出。页面 3 秒内没有回应（`heard`），或者卡死、崩溃时，外壳只关掉自己，服务留着。更新和安装时关窗口用 `quit`，不经过这里，因为它们自己管服务。
 - **系统通知**只在窗口没有焦点时发：新提交（和上次看到的比较，第一次不算）、当前项目 CI 的运行从未结束变成失败、以及界面里弹出的每条提示。推送过的密钥例外，有焦点时也发（5.53）。

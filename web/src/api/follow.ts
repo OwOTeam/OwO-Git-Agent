@@ -58,9 +58,7 @@ export interface FollowNews {
 /** The first that fits counts: somebody waits for the user, somebody works, or nobody does because the quota is used up. */
 export type Light = 'waits' | 'works' | 'limit';
 
-/** What goes on in one project. A quiet one has no lamp. */
-export interface ProjectLamp {
-  project: string;
+export interface LitDesk {
   light: Light;
   /** Who waits longest, or has worked longest without a break. */
   agent: Agent;
@@ -68,6 +66,13 @@ export interface ProjectLamp {
   doing: DeskDoing;
   /** Without a break since then, whatever the steps were. Seconds since 1970. */
   since: number;
+}
+
+/** What goes on in one project. A quiet one has no lamp. */
+export interface ProjectLamp extends LitDesk {
+  project: string;
+  /** Other active desks, even when their light differs from this one. */
+  also?: LitDesk[];
   /** So many others have the same light. */
   others: number;
   /** When the quota is there again, if that is known. */

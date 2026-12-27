@@ -6,6 +6,7 @@ import type { Asked, BarColours, Closing, TrayWords } from './bridge';
 contextBridge.exposeInMainWorld('owoDesktop', {
   platform: process.platform,
   setColours: (colours: BarColours) => ipcRenderer.send('owo:colours', colours),
+  /** The page keeps the destinations. Only labels and opaque ids cross the bridge. */
   setTray: (words: TrayWords) => ipcRenderer.send('owo:tray', words),
   /** What closing the window means from now on. `null` asks the next time. */
   setClosing: (closing: Closing | null) => ipcRenderer.send('owo:closing', closing),

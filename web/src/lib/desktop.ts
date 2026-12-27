@@ -1,3 +1,16 @@
+export interface TrayWords {
+  /** A null id marks a heading. Other ids belong to the page alone. */
+  rows: { label: string; id: number | null }[];
+  show: string;
+  fetch: string;
+  fetchUnavailable?: string;
+  quit: string;
+  /** What waits, or that nothing does. Shown as a hint. */
+  state: string;
+  /** Projects that need a person. */
+  waiting: number;
+}
+
 /**
  * The window of the desktop shell. In a browser there is none, and nothing of
  * this appears. The shell has the same names in `desktop/src/preload.ts`.
@@ -6,7 +19,7 @@ export interface Desktop {
   platform: string;
   /** For the buttons that the window draws on top of the strip. */
   setColours: (colours: { background: string; symbols: string }) => void;
-  setTray: (words: { show: string; fetch: string; fetchUnavailable?: string; quit: string; state: string; waiting: number }) => void;
+  setTray: (words: TrayWords) => void;
   /** What closing the window means from now on. `null` asks the next time. */
   setClosing: (closing: Closing | null) => void;
   close: (closing: Closing) => void;
@@ -20,7 +33,7 @@ export interface Desktop {
 }
 
 export type Closing = 'tray' | 'quit';
-export type Asked = { type: 'closing' } | { type: 'quit' } | { type: 'fetch' } | { type: 'open'; project: string };
+export type Asked = { type: 'closing' } | { type: 'quit' } | { type: 'fetch' } | { type: 'tray'; id: number } | { type: 'open'; project: string };
 
 declare global {
   interface Window {

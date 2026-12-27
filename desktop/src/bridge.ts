@@ -13,6 +13,8 @@ export interface BarColours {
 
 /** Words for the tray, in the language of the interface. */
 export interface TrayWords {
+  /** A null id marks a heading. Other ids belong to the page alone. */
+  rows: { label: string; id: number | null }[];
   show: string;
   fetch: string;
   fetchUnavailable?: string;
@@ -29,6 +31,7 @@ export type Asked =
   /** The user wants to leave the program. The page asks if that would break something off, and ends the service. */
   | { type: 'quit' }
   | { type: 'fetch' }
+  | { type: 'tray'; id: number }
   | { type: 'open'; project: string };
 
 export type Closing = 'tray' | 'quit';

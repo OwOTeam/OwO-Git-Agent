@@ -4,7 +4,8 @@ import type { Agent, AgentModel, Plan, PlanChange, PlanWindow, Program } from '.
 import { useI18n } from '../i18n';
 import { lacksName, withModel } from '../lib/agentModels';
 import { useUsageChanged } from '../lib/changed';
-import { minorUnits, planKind, planNews } from '../lib/plans';
+import { desktop } from '../lib/desktop';
+import { minorUnits, periodName, planKind, planNews } from '../lib/plans';
 import { sameContent, useResource, type Resource } from '../lib/useResource';
 import { useAction, useShell } from './shell';
 
@@ -22,7 +23,13 @@ export function usePlans(): Resource<Plan[]> {
 
 /** Watches the subscriptions of the agents, once they were used here. */
 export function PlanProvider({ children }: { children: ReactNode }) {
-  const plans = useResource('plans', () => api.get<Plan[]>('/plans', { refresh: false }), EVERY, sameContent);
+  const plans = useResource(
+    'plans',
+    () => api.get<Plan[]>('/plans', { refresh: false, cached: desktop && document.visibilityState === 'hidden' ? true : undefined }),
+    EVERY,
+    sameContent,
+    desktop ? EVERY : 0,
+  );
   const agyRead = plans.data?.find((plan) => plan.agent === 'antigravity' && plan.signed_in)?.checked_at;
   const { reload } = plans;
   useEffect(() => {
@@ -45,14 +52,7 @@ export const isTaskAgent = (program: Program): program is Agent => program === '
 /** Such as "5 hours" or "Week", without any group or model name. */
 export function usePeriodName() {
   const { t } = useI18n();
-  return useCallback(
-    ({ minutes }: PlanWindow) => {
-      const hours = (minutes ?? 0) / 60;
-      const days = hours / 24;
-      return !minutes ? '' : days >= 28 ? t('plan.month') : days === 7 ? t('plan.week') : days >= 1 ? t('plan.days', { count: Math.round(days) }) : t('plan.hours', { count: Math.round(hours) });
-    },
-    [t],
-  );
+  return useCallback((window: PlanWindow) => periodName(t, window), [t]);
 }
 
 /** Such as "5 hours" or "week", and the model or group if it is only for one. */

@@ -1,4 +1,11 @@
 import type { Plan, PlanWindow, Program } from '../api/types';
+import type { Translate } from '../i18n';
+
+export function periodName(t: Translate, { minutes }: PlanWindow) {
+  const hours = (minutes ?? 0) / 60;
+  const days = hours / 24;
+  return !minutes ? '' : days >= 28 ? t('plan.month') : days === 7 ? t('plan.week') : days >= 1 ? t('plan.days', { count: Math.round(days) }) : t('plan.hours', { count: Math.round(hours) });
+}
 
 /**
  * Limits of which little or nothing is left: once for each period, and again

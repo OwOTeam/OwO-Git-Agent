@@ -20,3 +20,16 @@ test('the page knows the same names', () => {
     assert.match(read('src/preload.ts'), new RegExp(`\\b${name}\\b`), name);
   }
 });
+
+test('tray rows and clicks agree on both sides of the sandbox', () => {
+  const shape = (file: string) => {
+    const source = read(file).replace(/\/\*[^]*?\*\//g, '').replace(/\s/g, '');
+    const words = source.match(/interfaceTrayWords\{.*?\}(?=export)/)?.[0];
+    const asked = source.match(/typeAsked=\|?(.*?\};)/)?.[1];
+    assert.ok(words && asked);
+    return { words, asked };
+  };
+  assert.deepEqual(shape('../web/src/lib/desktop.ts'), shape('src/bridge.ts'));
+  assert.match(read('src/preload.ts'), /setTray: \(words: TrayWords\)/);
+  assert.match(read('src/preload.ts'), /onAsked: \(listen: \(asked: Asked\)/);
+});

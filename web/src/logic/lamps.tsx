@@ -5,6 +5,7 @@ import type { ProjectLamp } from '../api/follow';
 import type { Project } from '../api/types';
 import { useI18n } from '../i18n';
 import { isMoving, lampsMayMove, letLampsMove, onAppearance } from '../lib/appearance';
+import { desktop } from '../lib/desktop';
 import { keepBeat } from '../lib/beat';
 import { byUrgency, LampStore, LOST, signOf, type Lit } from '../lib/lamps';
 import { sameContent, useResource } from '../lib/useResource';
@@ -46,7 +47,7 @@ export function useLampSwitch() {
   };
 }
 
-/** Watches in which projects agents are at work, as long as the page can be seen. */
+/** Watches in which projects agents are at work, less often when only the tray can be seen. */
 export function LampsProvider({ projects, children }: { projects: Project[]; children: ReactNode }) {
   const { t } = useI18n();
   const [store] = useState(() => new LampStore());
@@ -77,6 +78,7 @@ export function LampsProvider({ projects, children }: { projects: Project[]; chi
     },
     EVERY,
     sameContent,
+    desktop ? 60_000 : 0,
   );
 
   const isAnyLit = useSyncExternalStore(store.subscribe, () => store.all().some(({ light }) => light === 'works'));
@@ -93,6 +95,11 @@ export function LampsProvider({ projects, children }: { projects: Project[]; chi
       {children}
     </Context>
   );
+}
+
+export function useLamps() {
+  const { store } = useStore();
+  return useSyncExternalStore(store.subscribe, store.all);
 }
 
 /** The lamp of one project. Only this one is drawn again when it changes. */

@@ -1,5 +1,6 @@
 import { useEffect, useRef, type SyntheticEvent } from 'react';
 import { guard, type Leaving } from '../lib/beside';
+import { onTrayLeave } from '../lib/trayLeave';
 import { listIsOpen, pageTop, showWindow } from '../lib/windows';
 
 /**
@@ -18,6 +19,7 @@ export function useModal(leaving: Leaving) {
     const before = document.activeElement;
     const guarded = guard(dialog);
     const close = showWindow(dialog);
+    const forget = onTrayLeave(dialog, () => guarded.leave(now.current));
     // React's `autoFocus` runs before the dialog is open and has no effect.
     // The mark can also be around a button.
     const wanted = dialog.querySelector<HTMLElement>('[data-focus]:is(button, input, select, textarea, a, [tabindex]), [data-focus] button');
@@ -43,6 +45,7 @@ export function useModal(leaving: Leaving) {
     return () => {
       removeEventListener('pointerdown', onDown, true);
       dialog.removeEventListener('click', onClick);
+      forget();
       guarded.stop();
       close();
       if (before instanceof HTMLElement) before.focus();

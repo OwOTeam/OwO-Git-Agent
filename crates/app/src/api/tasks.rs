@@ -226,9 +226,14 @@ async fn discard(
 #[serde(deny_unknown_fields)]
 struct PlanQuery {
     refresh: bool,
+    #[serde(default)]
+    cached: bool,
 }
 
 async fn plans(State(app): State<App>, Query(query): Query<PlanQuery>) -> Reply<Vec<PlanView>> {
+    if query.cached {
+        return reply(app.workspace.saved_plans().await);
+    }
     reply(app.workspace.plans(query.refresh).await?)
 }
 

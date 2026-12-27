@@ -2,6 +2,7 @@ import { X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useI18n } from '../i18n';
 import { guard } from '../lib/beside';
+import { onTrayLeave } from '../lib/trayLeave';
 import { listIsOpen } from '../lib/windows';
 import { land } from './focus';
 import { IconBtn } from './kit';
@@ -27,6 +28,8 @@ export function Sheet<T extends string>({ open, titles, bar, saves, onClose, fal
   const heading = useRef<HTMLHeadingElement>(null);
   const opener = useRef<Element | null>(null);
   const sheet = useRef<HTMLElement>(null);
+  const leaving = useRef({ onClose, saves });
+  leaving.current = { onClose, saves };
   const guarded = useRef<ReturnType<typeof guard> | null>(null);
   /** The press on the veil was meant for the panel, not for a list that was open. */
   const meant = useRef(false);
@@ -43,9 +46,11 @@ export function Sheet<T extends string>({ open, titles, bar, saves, onClose, fal
     if (!open) return;
     opener.current = document.activeElement;
     const watched = (guarded.current = guard(sheet.current!));
+    const forget = onTrayLeave(sheet.current!, () => watched.leave(leaving.current));
     heading.current?.focus({ preventScroll: true });
     measureOnce();
     return () => {
+      forget();
       watched.stop();
       requestAnimationFrame(() => land([opener.current, fallback.current], true));
     };

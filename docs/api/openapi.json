@@ -15220,6 +15220,15 @@
        "type": "boolean"
       },
       "description": "Asks again, even if the last answer is new"
+     },
+     {
+      "name": "cached",
+      "in": "query",
+      "schema": {
+       "type": "boolean",
+       "default": false
+      },
+      "description": "Use saved readings only, even when refresh is true. Never start an agent."
      }
     ],
     "responses": {
@@ -35860,6 +35869,47 @@
      "since": {
       "type": "integer",
       "description": "Seconds since 1970, without a break since then"
+     },
+     "also": {
+      "type": "array",
+      "description": "Other active desks in this project, including work behind a waiting lamp. Omitted when empty.",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "light",
+        "agent",
+        "id",
+        "doing",
+        "since"
+       ],
+       "properties": {
+        "light": {
+         "type": "string",
+         "enum": [
+          "waits",
+          "works"
+         ]
+        },
+        "agent": {
+         "type": "string",
+         "enum": [
+          "claude",
+          "codex"
+         ]
+        },
+        "id": {
+         "type": "string"
+        },
+        "doing": {
+         "$ref": "#/components/schemas/DeskDoing"
+        },
+        "since": {
+         "type": "integer",
+         "description": "Seconds since 1970"
+        }
+       }
+      }
      },
      "others": {
       "type": "integer",

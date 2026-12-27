@@ -177,6 +177,11 @@ async fn what_should_be_used_up_is_looked_up_only_once_more() {
     let workspace = Workspace::open(Home::isolated_in(home.path())).unwrap();
     let workspace = workspace.with_agents(&home.path().join("claude"), Path::new("/no/codex"));
 
+    let saved = workspace.saved_plans().await;
+    let claude = saved.iter().find(|plan| plan.agent == Program::Claude);
+    assert_eq!(claude.unwrap().windows[0].left, 10);
+    assert!(!home.path().join("claude.asked").exists());
+
     let mut asked = Vec::new();
     for _ in 0..4 {
         let plans = workspace.plans(false).await.unwrap();

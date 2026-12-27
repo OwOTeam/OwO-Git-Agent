@@ -372,6 +372,9 @@ fn a_project_has_the_light_of_whoever_needs_the_user_most() {
         (Light::Waits, 250, 0)
     );
 
+    assert_eq!(found.also.len(), 1);
+    assert_eq!(found.also[0].light, Light::Works);
+    assert_eq!(found.also[0].id, "b");
     let limit = Place {
         back_at: Some(400),
         ..place("c", broke)

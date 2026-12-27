@@ -1,5 +1,6 @@
 /** Decisions without any window, so that they can be tested. */
 import { dirname, isAbsolute, posix, resolve, win32 } from 'node:path';
+import type { TrayWords } from './bridge';
 
 /** The service listens on this computer only. */
 export const HOST = '127.0.0.1';
@@ -59,8 +60,36 @@ export function programsNear(own: string, platform: string): string[] {
 export const isColour = (value: unknown): value is string => typeof value === 'string' && COLOUR.test(value);
 
 /** One short line, whatever the page sent. */
-export const oneLine = (value: unknown): string =>
-  typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, LONGEST) : '';
+export function oneLine(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  // Keep the left-to-right marks around names, never overrides or unpaired surrogates.
+  return value.replace(/[\u061c\u200f\u202a-\u202e\u2066-\u206f]/gu, '')
+    .replace(/[\s\p{Cc}]+/gu, ' ').trim().slice(0, LONGEST).replace(/\p{Cs}/gu, '');
+}
+
+/** Windows and Linux use a single ampersand to mark a menu shortcut. */
+export const menuLabel = (label: string, platform: string) => platform === 'darwin' ? label : label.replaceAll('&', '&&');
+
+const MOST_ROWS = 32;
+
+export function trayWords(value: unknown): TrayWords | null {
+  if (!value || typeof value !== 'object') return null;
+  const words = value as Partial<Record<keyof TrayWords, unknown>>;
+  const [show, fetch, quit] = [words.show, words.fetch, words.quit].map(oneLine);
+  if (!show || !fetch || !quit) return null;
+  const waiting = typeof words.waiting === 'number' && Number.isSafeInteger(words.waiting) ? Math.max(0, words.waiting) : 0;
+  const rows: TrayWords['rows'] = [];
+  if (Array.isArray(words.rows)) {
+    for (const row of words.rows.slice(0, MOST_ROWS)) {
+      if (!row || typeof row !== 'object' || Array.isArray(row)) continue;
+      const { id } = row;
+      if (id !== null && (!Number.isSafeInteger(id) || id < 0)) continue;
+      const label = oneLine(row.label);
+      if (label) rows.push({ label, id });
+    }
+  }
+  return { show, fetch, quit, fetchUnavailable: oneLine(words.fetchUnavailable) || undefined, state: oneLine(words.state), waiting, rows };
+}
 
 /**
  * Where to begin when the user picks a folder: at the one in the field, or the

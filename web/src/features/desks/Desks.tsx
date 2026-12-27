@@ -44,7 +44,7 @@ export default function Desks({ project, state: board }: { project: Project; sta
   const { t } = useI18n();
   const { Card, Empty, Loading, Problem, Views, names } = useKit();
   const { read } = board.sources;
-  const state = useDesks(project, read);
+  const state = useDesks(project, read, board.parts.requested);
   const { found, view, lead, leads, seats, others, at, opened, open } = state;
   const words = useDeskWords(view?.desks ?? []);
   const page = useRef<HTMLDivElement>(null);

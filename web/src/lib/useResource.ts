@@ -14,7 +14,8 @@ export const sameContent = (old: unknown, fresh: unknown) => JSON.stringify(old)
 
 /**
  * Loads data and keeps it fresh: every `interval` milliseconds while the
- * window is visible, and when it becomes visible again. An answer that arrives
+ * window is visible, and when it becomes visible again. Only resources shown
+ * in the tray have a slower interval while hidden. An answer that arrives
  * after `key` changed is ignored. A `null` key loads nothing. As long as an
  * answer has not come back, the clock does not ask again; `reload` does.
  *
@@ -26,6 +27,7 @@ export function useResource<T>(
   load: () => Promise<T>,
   interval = 0,
   same?: (old: T, fresh: T) => boolean,
+  hiddenInterval = 0,
 ): Resource<T> {
   const [state, setState] = useState<{ key: string | null; data?: T; error?: ApiError }>({ key: null });
   const current = useRef({ key, load, same });
@@ -57,18 +59,29 @@ export function useResource<T>(
   useEffect(() => {
     void reload();
     if (!interval) return;
-    const refresh = () => {
-      if (document.visibilityState === 'visible' && !underWay.current.has(current.current.key)) void reload();
+    const tick = () => {
+      if ((document.visibilityState === 'visible' || hiddenInterval > 0) && !underWay.current.has(current.current.key)) void reload();
     };
-    const timer = setInterval(refresh, interval);
-    document.addEventListener('visibilitychange', refresh);
+    const refresh = () => {
+      if (document.visibilityState === 'visible') tick();
+    };
+    const every = () => document.visibilityState === 'hidden' && hiddenInterval ? hiddenInterval : interval;
+    let timer = setInterval(tick, every());
+    const changed = () => {
+      if (hiddenInterval) {
+        clearInterval(timer);
+        timer = setInterval(tick, every());
+      }
+      refresh();
+    };
+    document.addEventListener('visibilitychange', changed);
     window.addEventListener('focus', refresh);
     return () => {
       clearInterval(timer);
-      document.removeEventListener('visibilitychange', refresh);
+      document.removeEventListener('visibilitychange', changed);
       window.removeEventListener('focus', refresh);
     };
-  }, [key, interval, reload]);
+  }, [key, interval, hiddenInterval, reload]);
 
   const fits = state.key === key;
   return {
