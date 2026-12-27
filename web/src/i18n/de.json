@@ -929,7 +929,7 @@
   "error.ai_unreachable": "Das Modell ist nicht erreichbar. Läuft der Server?",
   "error.ai_timeout": "Das Modell hat nicht rechtzeitig geantwortet",
   "error.ai_interrupted": "Die Antwort brach ab, bevor sie vollständig war. Versuche es erneut.",
-  "error.ai_reply_cut": "Die Antwort war zu lang und wurde abgeschnitten",
+  "error.ai_reply_cut": "Die Antwort hat die Höchstlänge erreicht. Bei lokalen Modellen lässt sie sich beim Start erhöhen.",
   "error.ai_refused": "Das Modell hat die Anfrage abgelehnt. Ein anderes Modell antwortet vielleicht.",
   "error.ai_empty_reply": "Das Modell gab eine leere Antwort",
   "error.ai_bad_reply": "Die Antwort des Modells war nicht lesbar. Versuche es erneut oder nimm ein anderes Modell.",
