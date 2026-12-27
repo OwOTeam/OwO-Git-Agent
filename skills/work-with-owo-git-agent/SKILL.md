@@ -51,7 +51,8 @@ Look for tools of a server named `owo` or `owo-git-agent`. All except `request_g
 - “OwO! Git Agent is not running”: ask the user to open it, or continue with plain Git. Do not start it.
 - “The user has paused the tools for agents”: continue with plain Git; do not retry until told.
 - “The project does not allow cloud models yet”: ask the user to decide in the program; do not work around it.
-- “The project is not on the list”: ask the user to add the project first.
+- “The project is not on the list”: the folder you were opened in counts, not where you went later. Ask the user to add
+  the project, or to open you inside of one that is on the list.
 - “The project allows only local models”: do not gather the same facts another way to send to a cloud model.
 
 ## A task from start to end
