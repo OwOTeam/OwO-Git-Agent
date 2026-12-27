@@ -108,6 +108,15 @@ test.describe('solid', () => {
   test.beforeEach(({ page }) => lendGraphics(page));
 
   test('solid plates carry the exact same nicknames as flat desks and cards', async ({ page, world, ui }) => {
+    // Nobody can ask a picture what is written in it, so whatever is painted is noted.
+    await page.addInitScript(() => {
+      const painted: string[] = ((window as unknown as { painted: string[] }).painted = []);
+      const paint = CanvasRenderingContext2D.prototype.fillText;
+      CanvasRenderingContext2D.prototype.fillText = function (...words) {
+        painted.push(words[0]);
+        paint.apply(this, words);
+      };
+    });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize({ width: 1360, height: 860 });
     await desks(page, world, 'en', 'flat');
@@ -119,9 +128,11 @@ test.describe('solid', () => {
     const solid = await readNicks(page);
     expect(solid).toMatchObject(flat);
 
-    // On a wide single-team office, unfolded plates display their nicknames visibly.
-    const visibleNicks = page.locator('.plate[data-placed]:not([data-away], [data-small]) .desk-nick');
-    await expect(visibleNicks.first()).toBeVisible();
+    // They stand on the desks in the picture, and the small windows above do not repeat them.
+    const painted = await page.evaluate(() => (window as unknown as { painted: string[] }).painted);
+    expect(painted).toEqual(expect.arrayContaining(Object.values(flat).map(({ text }) => text)));
+    const wide = await page.locator('.plate .desk-nick').evaluateAll((names) => names.map((name) => name.parentElement!.getBoundingClientRect().width));
+    expect(Math.max(...wide)).toBeLessThanOrEqual(1);
 
     await desk(page, 'Print a note').getByRole('button').click();
     const card = page.getByRole('dialog', { name: 'Print a note' });

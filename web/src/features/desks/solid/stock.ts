@@ -141,8 +141,9 @@ export function makeStock(scene: Object3D, paint: Paint, findMark: FindMark) {
       one.scale.set(size, size, 1);
       return one;
     },
-    words: (text: string, colour: string, wide: number) => {
-      const one = flat('sheet', sheet, 'white', `words ${text}`, () => new MeshBasicMaterial({ ...FLAT, map: paint.texture(768, 120, (canvas, css) => drawWords(canvas, text, css(colour))) }));
+    words: (text: string, colour: string, wide: number, direction?: 'ltr' | 'rtl') => {
+      const draw = (canvas: HTMLCanvasElement, css: (name: string) => string) => drawWords(canvas, text, css(colour), direction);
+      const one = flat('sheet', sheet, 'white', `words ${colour} ${text}`, () => new MeshBasicMaterial({ ...FLAT, map: paint.texture(768, 120, draw) }));
       one.scale.set(wide, (wide * 120) / 768, 1);
       return one;
     },

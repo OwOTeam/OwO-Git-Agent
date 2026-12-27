@@ -1,5 +1,6 @@
 import type { DeskEvent } from '../../../api/desks';
 import type { DeskLook } from '../../../lib/desks';
+import type { Nickname } from '../../../lib/nicknames';
 import type { GaveUp } from '../../../lib/solid';
 import type { Line } from './traffic';
 
@@ -11,6 +12,8 @@ export interface Person {
   agent: string;
   /** The name of the program, for the front of the desk. */
   program: string;
+  /** The name on the desk. */
+  nick: Nickname;
   tint: string;
   look: DeskLook;
   /** When it was heard of first, in seconds since 1970. */

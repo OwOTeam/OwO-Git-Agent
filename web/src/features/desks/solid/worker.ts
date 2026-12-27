@@ -6,6 +6,7 @@ import { placeOf, SETTLE, WALK_IN, type Roads, type Times, type Whereabouts } fr
 import { isBlinking, moodOf } from '../../../lib/floor/mood';
 import type { Walk } from '../../../lib/floor/moves';
 import { ahead, type Place, type Point } from '../../../lib/floor/ways';
+import type { Nickname } from '../../../lib/nicknames';
 import { figureFor } from './figures';
 import { makeDesk } from './desk';
 import { put, type Stock } from './stock';
@@ -30,6 +31,7 @@ export interface Sitting {
   before: string[];
   agent: string;
   name: string;
+  nick: Nickname;
   tint: string;
   isLead: boolean;
   number: number;
@@ -52,9 +54,9 @@ export interface Company {
 export const LEAD_STEP = 0.16;
 
 /** Somebody and the desk. Both are there for as long as the conversation has the seat. */
-export function makeWorker(stock: Stock, office: Object3D, { agent, name, tint, isLead, number, id }: Sitting) {
+export function makeWorker(stock: Stock, office: Object3D, { agent, name, nick, tint, isLead, number, id }: Sitting) {
   const root = put(office, new Object3D());
-  const desk = makeDesk(stock, { tint, name, isLead, number });
+  const desk = makeDesk(stock, { tint, name, nick, isLead, number });
   root.add(desk.root);
   const figure = figureFor(agent)({ stock, tint, isLead });
   root.add(figure.root);

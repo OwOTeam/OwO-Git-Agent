@@ -66,6 +66,7 @@ export default function Solid({ state, words, isMoving, onGiveUp, onFocusLost }:
   };
   const person = (desk: Desk): Person => ({
     ...{ id: desk.id, before: desk.before, agent: desk.agent, program: AGENT_NAMES[desk.agent], look: state.look(desk) },
+    nick: words.nick(desk),
     tint: tints.get(desk.id) ?? NOBODY,
     began: desk.spells[0]?.from ?? null,
   });

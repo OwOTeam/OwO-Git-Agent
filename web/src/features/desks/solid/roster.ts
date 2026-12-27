@@ -82,7 +82,7 @@ export function makeRoster(stock: Stock, world: Object3D) {
       for (const one of people) {
         leaving.delete(one.id);
         if (!joined.has(one.id)) joined.set(one.id, isWatched ? clock() + (hasLeft ? HANDOVER : 0) : -Infinity);
-        const key = [one.tint, one.agent, one.isLead, one.number % 3].join();
+        const key = [one.tint, one.agent, one.isLead, one.number % 3, one.nick.text].join();
         const known = workers.get(one.id);
         if (known?.key === key) known.last = one;
         else {

@@ -28,15 +28,23 @@ export function drawMark(canvas: HTMLCanvasElement, mark: SVGElement | null, col
   }
 }
 
-/** Only names of programs. What comes from a project or a conversation is written by the page, not here. */
-export function drawWords(canvas: HTMLCanvasElement, words: string, colour: string) {
+/**
+ * Only names of programs, and those that this one gives to the desks. What comes from a project or a conversation is
+ * written by the page, not here. A long name gets smaller letters.
+ */
+export function drawWords(canvas: HTMLCanvasElement, words: string, colour: string, direction: 'ltr' | 'rtl' = 'ltr') {
   const pen = canvas.getContext('2d')!;
   pen.clearRect(0, 0, canvas.width, canvas.height);
-  pen.font = `600 ${canvas.height * 0.78}px ${getComputedStyle(document.body).fontFamily}`;
+  pen.direction = direction;
+  const inSize = (size: number) => (pen.font = `600 ${size}px ${getComputedStyle(document.body).fontFamily}`);
+  // As large as it can be with an accent above and a tail below.
+  const size = canvas.height * 0.84;
+  inSize(size);
+  inSize(size * Math.min(1, (canvas.width * 0.98) / pen.measureText(words).width));
   pen.textAlign = 'center';
   pen.textBaseline = 'middle';
   pen.fillStyle = colour;
-  pen.fillText(words, canvas.width / 2, canvas.height * 0.54, canvas.width);
+  pen.fillText(words, canvas.width / 2, canvas.height * 0.52, canvas.width);
 }
 
 /** Full in the middle and nothing at the edge: for light and for shadows on the floor. */

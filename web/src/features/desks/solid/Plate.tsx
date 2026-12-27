@@ -80,7 +80,8 @@ export const Plate = memo(
             <StateTag state={state} />
           </span>
         </div>
-        <span className="plate__nick">
+        {/* It stands on the desk in the picture, which cannot be read aloud. */}
+        <span className="visually-hidden sr">
           <DeskNick nick={nick} id={`${id}nick`} />
         </span>
         <p className="plate__doing" id={`${id}doing`}>

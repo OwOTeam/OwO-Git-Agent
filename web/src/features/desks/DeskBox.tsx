@@ -15,7 +15,7 @@ interface Props {
   words: DeskWords;
   /** It can change with the names of the others. */
   name: string;
-  /** Stable random nickname for this desk's nameplate. */
+  /** On the plate at the edge of the desk. It never changes. */
   nick: Nickname;
   /** What it does, in words that may change with the minutes. */
   doing: string;
@@ -42,6 +42,7 @@ export const DeskBox = memo(
     const kind = [words.kind(desk), age].filter(Boolean).join(' · ');
     return (
       <article className="desk" data-desk={desk.id} data-lead={isLead || undefined} data-alone={isAlone || undefined} data-need={need !== null || undefined} data-absent={state === 'absent' || undefined} style={{ '--desk-tint': tint } as CSSProperties}>
+        <DeskNick nick={nick} id={`${id}nick`} className="desk__nick" />
         <span className="desk__face">
           <Face agent={desk.agent} asleep={isAsleep(look)} />
           {need !== null && <b className="desk-number">{need}</b>}
@@ -56,10 +57,7 @@ export const DeskBox = memo(
             <StateTag state={state} />
           </span>
         </div>
-        <p className="desk__kind">
-          <DeskNick nick={nick} id={`${id}nick`} className="desk__nick" />
-          {kind && <span>{kind}</span>}
-        </p>
+        {kind && <p className="desk__kind">{kind}</p>}
         <p className="desk__doing" id={`${id}doing`}>
           {doing}
         </p>

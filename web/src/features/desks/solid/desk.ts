@@ -1,6 +1,7 @@
 import { Object3D } from 'three';
 import type { DeskLook, ItemLook, ItemState, SeatState } from '../../../lib/desks';
 import { cellsOf } from '../../../lib/floor/moves';
+import type { Nickname } from '../../../lib/nicknames';
 import { lay, put, type Piece, type Stock } from './stock';
 
 /** Colours of the pictures: the same meaning as everywhere, and orange only for what the user has to do. */
@@ -73,13 +74,17 @@ export interface DeskPlace {
 interface Wish {
   tint: string;
   name: string;
+  nick: Nickname;
   isLead: boolean;
   /** The number of its seat, for the small things on it. */
   number: number;
 }
 
-/** A desk with its chair, a laptop, a lamp, and the front with the name of the program and the steps. */
-export function makeDesk(stock: Stock, { tint, name, isLead, number }: Wish): DeskPlace {
+/**
+ * A desk with its chair, a laptop, a lamp, the plate with the name of whoever
+ * sits there, and the front with the name of the program and the steps.
+ */
+export function makeDesk(stock: Stock, { tint, name, nick, isLead, number }: Wish): DeskPlace {
   const root = new Object3D();
   const wide = isLead ? 3.9 : 3.1;
   put(root, stock.rod(0.44, isLead ? 0.3 : 0.46, SIDE, 'matte', true, 0.5), 0, isLead ? 0.15 : 0.23, -0.95);
@@ -92,7 +97,12 @@ export function makeDesk(stock: Stock, { tint, name, isLead, number }: Wish): De
   for (const side of [-1, 1]) put(root, stock.block(0.12, 0.92, 1.1, 0.05, SIDE, 'matte', true), side * (wide / 2 - 0.16), 0.46, 0.25);
   put(root, stock.block(wide - 0.38, 0.74, 0.07, 0.03, DESK, 'smooth'), 0, 0.55, 0.8);
   put(root, stock.bar(wide - 0.38, 0.07, 0.075, tint), 0, 0.89, 0.802);
-  put(root, stock.words(name, DARK, 2.3), 0, 0.64, 0.842);
+  put(root, stock.words(name, DARK, 1.8), 0, 0.58, 0.842);
+  // It leans back, as one sees it from above, and begins a little below the edge, or it would hide the screen.
+  const plate = put(root, new Object3D(), 0, 1.146, 0.87);
+  plate.rotation.x = -0.35;
+  put(plate, stock.block(2.62, 0.46, 0.05, 0.02, DARK, 'matte', true));
+  put(plate, stock.words(nick.text, 'var(--p-ground)', 2.5, nick.dir), 0, 0, 0.028);
   const cells: Piece[] = [];
 
   const laptop = put(root, new Object3D(), isLead ? 0 : -0.28, 1.05, 0.3);
@@ -104,8 +114,10 @@ export function makeDesk(stock: Stock, { tint, name, isLead, number }: Wish): De
   const sign = signs(stock, face, INKS, 0.46, 'working', 0.032);
 
   const tiles = Array.from({ length: TILES }, (_, at) => {
-    const tile = put(root, new Object3D(), (isLead ? 0.8 : 0.62) + at * 0.42, 1.24, 0.48);
+    const tile = put(root, new Object3D(), (isLead ? 0.8 : 0.62) + at * 0.42, 1.36, 0.48);
     tile.rotation.x = -0.2;
+    // Above the plate with the name, or it would hide them.
+    put(tile, stock.bar(0.08, 0.16, 0.05, SIDE), 0, -0.26);
     put(tile, stock.block(0.38, 0.38, 0.1, 0.08, DESK, 'smooth'));
     return { tile, sign: signs(stock, tile, ITEM_INKS, 0.28, 'running', 0.056) };
   });
