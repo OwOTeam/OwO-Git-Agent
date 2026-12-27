@@ -166,6 +166,10 @@ async fn says_where_somebody_was_that_is_in_no_project() {
     // A folder that only contains projects cannot be one.
     ask(nothing.path()).await;
     let bare = nothing.path().display().to_string();
+    assert_eq!(latest(), Some((bare.clone(), Whereabouts::NoRepository)));
+    // Nor does an empty one of its own make it one, as a sandbox leaves it behind.
+    std::fs::create_dir(nothing.path().join(".git")).unwrap();
+    ask(nothing.path()).await;
     assert_eq!(latest(), Some((bare, Whereabouts::NoRepository)));
     // It cannot pretend to be another one.
     ask(Path::new("/shop/\u{202e}gro")).await;

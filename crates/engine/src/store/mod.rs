@@ -17,7 +17,7 @@ pub use more::{
 };
 pub(crate) use more::{read_terminal_shell, write_terminal_shell};
 pub use registry::{Registry, new_entry};
-pub use scan::scan_for_repositories;
+pub use scan::{is_repository, scan_for_repositories};
 pub use secrets::{KeyPlace, SecretStore};
 pub use sublime::{SublimeProjects, sublime_merge_projects, sublime_session_exists};
 pub use typed::typed_folder;

@@ -20,7 +20,7 @@ use super::requests::REQUEST;
 use super::tools::TOOLS;
 use super::{Workspace, lock};
 use crate::error::Result;
-use crate::store::{Home, read_json, write_json};
+use crate::store::{Home, is_repository, read_json, write_json};
 
 /// Bytes. No system opens a longer one.
 const LONGEST_FOLDER: usize = 4096;
@@ -342,9 +342,8 @@ fn elsewhere(folder: &Path) -> Option<Elsewhere> {
     if text.is_empty() || text.len() > LONGEST_FOLDER {
         return None;
     }
-    let in_repository = folder.is_absolute()
-        && folder.is_dir()
-        && folder.ancestors().any(|above| above.join(".git").exists());
+    let in_repository =
+        folder.is_absolute() && folder.is_dir() && folder.ancestors().any(is_repository);
     Some(Elsewhere {
         folder: text,
         in_repository,

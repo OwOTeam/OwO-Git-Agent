@@ -5,6 +5,13 @@ use std::path::{Path, PathBuf};
 use owo_git_domain::ignore::is_generated;
 
 const MAX_FOUND: usize = 500;
+/// Without asking Git. An empty `.git` is none: the sandbox of Codex leaves one
+/// in every folder in which it may write.
+pub fn is_repository(folder: &Path) -> bool {
+    let git = folder.join(".git");
+    git.is_file() || git.join("HEAD").exists()
+}
+
 /// Searches a few levels deep. A repository is not searched any further, so
 /// submodules and vendored sources do not show up as projects.
 pub fn scan_for_repositories(root: &Path, depth: usize) -> Vec<PathBuf> {
@@ -14,7 +21,7 @@ pub fn scan_for_repositories(root: &Path, depth: usize) -> Vec<PathBuf> {
         if found.len() >= MAX_FOUND {
             break;
         }
-        if folder.join(".git").exists() {
+        if is_repository(&folder) {
             found.push(folder);
             continue;
         }
