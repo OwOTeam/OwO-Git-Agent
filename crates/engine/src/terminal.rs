@@ -133,13 +133,12 @@ impl Terminal {
     /// in the background may hold the terminal open, so this does not wait.
     pub fn end(&self) {
         let mut shell = lock(&self.shell);
-        if !lock(&self.output.kept).ended {
-            if let Some(child) = shell.as_mut() {
-                if let Some(id) = child.process_id() {
-                    Ending::ask(id, None, Signal::Kill);
-                }
-                let _ = child.kill();
+        let is_over = lock(&self.output.kept).ended;
+        if !is_over && let Some(child) = shell.as_mut() {
+            if let Some(id) = child.process_id() {
+                Ending::ask(id, None, Signal::Kill);
             }
+            let _ = child.kill();
         }
         lock(&self.output.kept).ended = true;
         self.output.news.send_replace(());

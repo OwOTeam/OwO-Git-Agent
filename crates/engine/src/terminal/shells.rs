@@ -29,7 +29,7 @@ pub struct ShellChoices {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Style {
     Plain,
-    #[cfg(any(not(windows), test))]
+    #[cfg(not(windows))]
     Login,
     LongLogin,
     PowerShell,
@@ -61,7 +61,7 @@ impl Shell {
         let mut command = CommandBuilder::new(&self.path);
         match self.style {
             Style::Plain => {}
-            #[cfg(any(not(windows), test))]
+            #[cfg(not(windows))]
             Style::Login => command.arg("-l"),
             Style::LongLogin => command.arg("--login"),
             Style::PowerShell => command.arg("-NoLogo"),
@@ -255,7 +255,7 @@ fn executable(path: &Path) -> Option<PathBuf> {
     }
     true_path(path).ok()
 }
-#[cfg(any(not(windows), test))]
+#[cfg(not(windows))]
 mod unix;
 #[cfg(any(windows, all(test, unix)))]
 mod windows;
@@ -281,5 +281,6 @@ fn subfolders(path: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
+#[cfg(unix)]
 mod tests;

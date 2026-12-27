@@ -135,8 +135,11 @@ impl Git {
     /// another one, Git says "changed" without a look at the content. So those
     /// entries are written again, which leaves out what the file looked like.
     async fn forget_sizes(&self) -> Result<()> {
+        // Without "-0", a file in conflict is listed as changed as well, and
+        // writing its entry again would settle the conflict.
         let args = [
             "diff-files",
+            "-0",
             "--raw",
             "--no-abbrev",
             "-z",
