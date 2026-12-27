@@ -41,6 +41,11 @@ export function useSkills() {
       if (place && skill.state.decided_by === 'user') return t('skills.off_everywhere', { agent: agent.name });
       return t('skills.settings_unreadable', { agent: agent.name });
     },
+    /** Extra note about what switching this skill writes. */
+    note: (skill: Skill) =>
+      place && skill.agent === 'antigravity'
+        ? t('skills.project_in_git', { agent: agentName(skill.agent), file: '.agents/skills.json' })
+        : null,
     toggle: (skill: Skill) =>
       run(skill.id, async () => {
         const enabled = !skill.state.enabled;

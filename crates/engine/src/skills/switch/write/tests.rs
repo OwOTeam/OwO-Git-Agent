@@ -31,9 +31,9 @@ fn off_and_on_again_leaves_every_letter_as_it_was() {
         "{\r\n\t\"twice\": 1,\r\n\t\"twice\": 2\r\n}",
         "{\"a\":1,\"b\":[true,null]}",
         "{\n  \"a\": 1\n, \"b\": 2\n}\n",
-        "{ \"skillOverrides\": { \"x\": \"off\" }, \"disabledSkills\": [\"x\"], \"skills\": { \"disabled\": [\"x\"] } }\n",
+        "{ \"skillOverrides\": { \"x\": \"off\" }, \"disabledSkills\": [\"x\"], \"skills\": { \"disabled\": [\"x\"] }, \"exclude\": [\"x\"] }\n",
         // It was empty before, and not at the end. So it stays.
-        "{\n  \"skillOverrides\": {},\n  \"disabledSkills\": [],\n  \"skills\": { \"disabled\": [] },\n  \"a\": 1\n}\n",
+        "{\n  \"skillOverrides\": {},\n  \"disabledSkills\": [],\n  \"skills\": { \"disabled\": [] },\n  \"exclude\": [],\n  \"a\": 1\n}\n",
         // Two with the same key: without the last one, the first one would count.
         "{\"skillOverrides\":{\"x\":\"off\"},\"skillOverrides\":{},\"a\":1}",
         "{}\n",
@@ -42,6 +42,7 @@ fn off_and_on_again_leaves_every_letter_as_it_was() {
         ("claude", CLAUDE),
         ("copilot", ".copilot/settings.json"),
         ("gemini", ".gemini/settings.json"),
+        ("antigravity", ".gemini/config/skills.json"),
     ];
     for (agent, file) in files {
         for text in texts {
@@ -154,6 +155,17 @@ fn only_the_own_entry_is_written() {
         after("gemini", ".gemini/settings.json", text, &[("one", true)]),
         text
     );
+    let manifest = "{\n  \"entries\": [{ \"path\": \"shared\", \"exclude\": [\"keep\"] }],\n  \"inherits\": [{ \"path\": \"../base/skills.json\" }]\n}\n";
+    let file = ".gemini/config/skills.json";
+    let off = after("antigravity", file, manifest, &[("demo", false)]);
+    assert_eq!(
+        off,
+        manifest.replace("\n}\n", ",\n  \"exclude\": [\n    \"demo\"\n  ]\n}\n")
+    );
+    assert_eq!(
+        after("antigravity", file, &off, &[("demo", true)]),
+        manifest
+    );
 }
 
 #[test]
@@ -179,6 +191,16 @@ fn what_is_not_understood_is_not_written() {
             ".gemini/settings.json",
             "{\"skills\": {\"disabled\": {\"demo\": 1}}}",
         ),
+        (
+            "antigravity",
+            ".gemini/config/skills.json",
+            "{\"exclude\": {\"demo\": 1}}",
+        ),
+        (
+            "antigravity",
+            ".gemini/config/skills.json",
+            "{\"exclude\": \"demo\"}",
+        ),
         ("grok", ".grok/config.toml", "skills = 1\n"),
     ];
     for (agent, file, text) in texts {
@@ -199,7 +221,14 @@ fn what_is_not_understood_is_not_written() {
 #[test]
 fn turning_on_what_was_never_off_makes_no_file() {
     let home = tempfile::tempdir().unwrap();
-    for agent in ["claude", "copilot", "gemini", "codex", "grok"] {
+    for agent in [
+        "claude",
+        "copilot",
+        "gemini",
+        "antigravity",
+        "codex",
+        "grok",
+    ] {
         let agent = find_agent(agent).unwrap();
         write(agent, home.path(), None, "demo", Path::new("/x"), true).unwrap();
     }

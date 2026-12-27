@@ -1155,6 +1155,7 @@
   "skills.no_switch": "{{agent}} offers no switch that can be set from here.",
   "skills.no_project_switch": "{{agent}} can only turn skills off for all projects.",
   "skills.off_everywhere": "Turned off for all projects. {{agent}} cannot turn it on for a single one.",
+  "skills.project_in_git": "Switching {{agent}} for this project writes {{file}}. It goes into Git and affects others.",
   "skills.settings_unreadable": "The settings of {{agent}} could not be read.",
   "skills.how_to_use": "How to use it",
   "skills.files": "Files: {{count}}",

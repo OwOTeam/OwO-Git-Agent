@@ -1155,6 +1155,7 @@
   "skills.no_switch": "{{agent}} 没有可以在这里设置的开关。",
   "skills.no_project_switch": "{{agent}} 只能对所有项目统一开关。",
   "skills.off_everywhere": "已对所有项目关闭，{{agent}} 不能单独为一个项目开启。",
+  "skills.project_in_git": "按项目开关 {{agent}} 会写入 {{file}}。它会进 Git，也会影响其他人。",
   "skills.settings_unreadable": "无法读取 {{agent}} 的设置。",
   "skills.how_to_use": "使用方法",
   "skills.files": "文件：{{count}} 个",

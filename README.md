@@ -546,13 +546,13 @@ owo-git-agent queue -- cargo test
 
 ## Skills
 
-“设置 → Skills”列出本机 Claude Code、Codex、GitHub Copilot CLI、Gemini CLI、Grok、Cursor、OpenCode 的 skills，说明开发者、用途、用法和触发方式。在最上面选“所有项目”或某一个项目，再逐个 agent 开关；agent 没有提供对应开关时会写明原因。
+“设置 → Skills”列出本机 Claude Code、Codex、GitHub Copilot CLI、Gemini CLI、Antigravity、Grok、Cursor、OpenCode 的 skills，说明开发者、用途、用法和触发方式。在最上面选“所有项目”或某一个项目，再逐个 agent 开关；agent 没有提供对应开关时会写明原因。Antigravity 按项目开关会写进 `.agents/skills.json`，该文件会进入 Git。
 
 “搜索市场”使用公开目录 [skills.sh](https://skills.sh)，搜索词会发送给它。skill 会指挥 agent 做事，安装前请先看内容和扫描结论。
 
 ### 通用技能包
 
-程序自带一个技能包，教 Claude Code、Codex 等智能体怎么配合本程序：先看看板再动手，标题和待办按看板认得的写法，合并前先预演，被你拒绝的命令不换个办法再试，几个智能体同时工作时互不干扰。
+程序自带一个技能包，教 Claude Code、Codex、Antigravity 等智能体怎么配合本程序：先看看板再动手，标题和待办按看板认得的写法，合并前先预演，被你拒绝的命令不换个办法再试，几个智能体同时工作时互不干扰。Antigravity 与 Codex 等共用 `.agents/skills` 里的同一个链接，不另放一份。
 
 打开一个项目时会问一次要不要安装，早就导入的项目也问：
 

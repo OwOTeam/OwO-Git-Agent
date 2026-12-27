@@ -320,14 +320,17 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 | Codex | 有 | 官方没有 | `~/.codex/config.toml` |
 | GitHub Copilot CLI | 有 | 只能关，不能单独开 | `~/.copilot/settings.json`、`.github/copilot/settings.json` |
 | Gemini CLI | 有 | 只能关，不能单独开 | `~/.gemini/settings.json`、`.gemini/settings.json` |
+| Antigravity | 有 | 只能关，不能单独开 | `~/.gemini/config/skills.json`、`.agents/skills.json`（会进 Git） |
 | Grok | 有 | 官方没有 | `~/.grok/config.toml` |
 | Cursor、OpenCode | 不提供 | 不提供 | Cursor 没有公开的开关；OpenCode 的文件带注释，改写会丢失 |
 
-依据是 2026-12-24 查阅的官方文档和源码，对应表在 `skills/agents.rs`。
+依据是 2026-12-24 查阅的官方文档和源码（Antigravity 为 2026-12-27），对应表在 `skills/agents.rs`。
 
+- Gemini CLI 和 Antigravity 共用 `~/.gemini`，因此 `installed` 按各自独有的文件或文件夹判断（`signs`）：Gemini CLI 看 `.gemini/settings.json`、`.gemini/oauth_creds.json`、`.gemini/google_accounts.json`、`.gemini/trustedFolders.json`、`.gemini/skills`（Antigravity 不读它）；Antigravity 看 `.gemini/config`、`.gemini/antigravity`、`.gemini/antigravity-cli`。
+- Antigravity 的开关只读写 `skills.json` 顶层的 `exclude`（`entries`、`inherits` 等其他内容一字不动）；只扫描桌面版和命令行版共用的 `.gemini/config/skills` 与 `.agents/skills`，命令行版自己文件夹里的技能不列也不管。按项目开关写 `.agents/skills.json`，它会进 Git 并影响其他人，界面在开关行下方沿用说明文字（`aria-describedby`）提醒。程序自带的通用技能包（`skills/pack.rs`）通过 `.agents/skills` 对 Antigravity 直接生效，共用同一个链接。
 - 这些文件属于用户：只改一个条目，其余内容、顺序和权限不变；读不懂的文件不写。JSON 不重新排版，只改原文里的那一处（`skills/patch.rs`，和 5.104 的钩子共用）。关掉时新加的那一组，打开时一起去掉；原来就空着的一组留在原处，判断方法是再关一次，看写出来的和现在是不是一样（`skills/switch/write.rs` 的 `without`）。所以关掉再打开，文件一字不差。TOML 也一样（`skills/patch/toml.rs`）：`toml_edit` 会把 CRLF 写成 LF、给最后一行补上换行，所以只从它写出来的内容里取有变化的那几行，其余用原文；没有变化就不写。有三种情况做不到一字不差，内容相同：原来就有一组空的 `"skillOverrides": {}`，而且样子和位置与新加的一样，打开时会一起去掉；`{ }` 会变成 `{}`；原来没有文件的，会留下一个空的（JSON 里是 `{}`）。
 - 安装前显示全部文件、指令和各家扫描结论。内容在查看后有变化就拒绝安装（`skill_changed`）；不覆盖同名文件夹，不运行任何脚本，也不设可执行权限。
-- 一个 skill 的各个 agent 开关并排，放不下才换行。不能开关的原因写在这一排下面，几个 agent 原因相同时只写一次，读屏软件在开关上就能读到。
+- 一个 skill 的各个 agent 开关并排，放不下才换行。不能开关的原因和按项目写入 Git 共享文件的提醒写在这一排下面，几个 agent 原因或提醒相同时只写一次，读屏软件在开关上就能读到。
 - 选择项目用 `features/ProjectSelect.tsx`：每项带项目的标志。它仍是普通的 `<select>`，列表由样式画（`appearance: base-select`）；不支持的浏览器只显示名称。
 - 能选也能自己写的输入框用 `parts/PickField.tsx`（模型名、项目的分组），不用浏览器的 `<datalist>`：在自己的窗口（Electron）里，它把所有行都画出来，不能滚动，伸出窗口的选不到。打开时列出全部，打字才按词筛选；下面放不下就往上开，高度不超过窗口；Esc 和点别处只关列表。
 - skills.sh 的搜索和下载接口没有列入它的公开文档，可能变化（ADR-0009）。

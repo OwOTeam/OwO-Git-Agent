@@ -195,6 +195,7 @@ async fn codex_and_others_use_their_own_formats() {
     for agent in [".codex", ".copilot", ".gemini", ".grok", ".cursor"] {
         world.write(&format!("{agent}/skills/demo/SKILL.md"), DEMO);
     }
+    world.write(".gemini/settings.json", "{}");
     let config = "# my settings\nmodel = \"x\" # fast\n\n[tools]\na = 1\n";
     world.write(".codex/config.toml", config);
     let read = |path: &str| std::fs::read_to_string(world.user(path)).unwrap();
@@ -228,6 +229,56 @@ async fn codex_and_others_use_their_own_formats() {
         let error = world.workspace.change_skill(project, change).await;
         assert_eq!(error.unwrap_err().code, "skill_no_switch", "{agent}");
     }
+}
+
+#[tokio::test]
+async fn antigravity_is_told_apart_from_gemini_cli() {
+    let installed = |list: &SkillList| -> Vec<&str> {
+        list.agents
+            .iter()
+            .filter(|a| a.installed)
+            .map(|a| a.id)
+            .collect()
+    };
+    let bare = World::new().await;
+    bare.write(".gemini/skills/demo/SKILL.md", DEMO);
+    assert_eq!(installed(&bare.list().await), ["gemini"]);
+
+    let only_gemini = World::new().await;
+    only_gemini.write(".gemini/settings.json", "{}");
+    only_gemini.write(".gemini/skills/demo/SKILL.md", DEMO);
+    assert_eq!(installed(&only_gemini.list().await), ["gemini"]);
+
+    let world = World::new().await;
+    world.write(".gemini/config/skills/demo/SKILL.md", DEMO);
+    assert_eq!(installed(&world.list().await), ["antigravity"]);
+
+    let before = "{\n  \"entries\": [{ \"path\": \"extra\" }]\n}\n";
+    world.write(".gemini/config/skills.json", before);
+    let list = world.turn("antigravity", "demo", true, false).await;
+    let state = &skill(&list, "antigravity", "demo").state;
+    assert!(!state.enabled && state.decided_by == Some(SkillPlace::Project));
+    let own: Value = serde_json::from_str(&world.repo.read(".agents/skills.json")).unwrap();
+    assert_eq!(own, json!({ "exclude": ["demo"] }));
+    let read = || std::fs::read_to_string(world.user(".gemini/config/skills.json")).unwrap();
+    assert_eq!(read(), before);
+
+    world.turn("antigravity", "demo", true, true).await;
+    let list = world.turn("antigravity", "demo", false, false).await;
+    let state = &skill(&list, "antigravity", "demo").state;
+    assert!(!state.enabled && !state.project_switch);
+    world.turn("antigravity", "demo", false, true).await;
+    assert_eq!(read(), before);
+
+    world.write(".gemini/settings.json", "{}");
+    assert_eq!(installed(&world.list().await), ["gemini", "antigravity"]);
+
+    let cli = World::new().await;
+    cli.write(".gemini/antigravity-cli/state", "");
+    assert_eq!(installed(&cli.list().await), ["antigravity"]);
+    let app = World::new().await;
+    app.write(".gemini/antigravity/state", "");
+    assert_eq!(installed(&app.list().await), ["antigravity"]);
 }
 
 /// Answers searches and downloads. `path` is the name of the extra file.

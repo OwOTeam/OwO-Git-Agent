@@ -74,6 +74,8 @@ ADR-0023 当时没选 ACP，写的是“以后要支持别的智能体时再考�
 
 ### 第 1 步（高）：技能页认得 Antigravity
 
+- [x] 已完成（2026-12-27）：`skills/agents.rs` 按各自独有的文件或文件夹区分 Gemini CLI 与 Antigravity，技能开关写入 `~/.gemini/config/skills.json` 与 `.agents/skills.json` 的顶层 `exclude`，界面按项目时提醒 `.agents/skills.json` 会进 Git，通用技能包经 `.agents/skills` 共用链接。用真的 `agy` 1.6.4 核对过：项目里 `.agents/skills.json` 的 `exclude` 关得掉技能。
+
 **最小，一定做得成**，只读写官方写明的文件。
 
 - **现在**：只装了 Antigravity 的电脑上，技能页写着“Gemini CLI”，因为两家都用 `~/.gemini` 文件夹。在那里关掉一个技能，写的是 `~/.gemini/settings.json`，Antigravity 的文档里没有说会读它。
