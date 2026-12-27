@@ -110,7 +110,7 @@ test('finds text in Markdown previews, diffs across spans, images, dialogs, and 
   await tree.getByRole('treeitem', { name: 'code.ts' }).click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'History of this file' }).click();
   const dialog = page.locator('dialog[open]');
-  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('cell', { name: /export const foo/ }).first()).toBeVisible();
   await page.keyboard.press('Control+f');
   const dialogBar = dialog.getByRole('search', { name: 'Find' });
   await expect(dialogBar).toBeVisible();
