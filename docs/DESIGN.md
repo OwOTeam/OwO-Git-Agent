@@ -151,7 +151,7 @@
 | FR-107 | 用量里本地模型单独一组，写明用时和速度；失败的请求按原因计数；分清智能体用的是订阅还是 API 密钥，用密钥的算出费用，分不清的写“未知” | `domain/usage.rs`、`engine/ledger.rs`、`agents/claude/count.rs`、`agents/codex/count.rs`、`features/usage/Groups` | `domain/usage/tests.rs`、`usage.rs`、`usage_agents.rs`、`usage.test`、`usage-groups.spec` |
 | FR-126 | 看清项目用了哪些别人的包：直接用的和带进来的、版本、许可、是不是只在开发时用、安装时会不会运行脚本；没有写的是“未知”，不支持的和读不懂的写明原因。现在有 npm、pnpm、Yarn、Cargo、Go 和 Dart（含 Flutter） | `domain/packages`、`engine/packages`、`workspace/packages.rs`、`api/packages.rs`、`lib/packages.ts`、`logic/packages.ts`、`features/packages` | `domain/packages`、`engine/packages/tests`、`tests/packages.rs`、`tests/packages_more.rs`、`packages.test`、`packages.spec` |
 | FR-128 | md 文件、GitHub 首页的 README 和 Wiki 直接显示 Mermaid 图和公式，写错的显示源码并说明错在哪里 | `lib/formulas.ts`、`lib/figures/`、`features/preview/figures.tsx`、`features/preview/Drawing.tsx`、`parts/useNear.ts` | `figures.test`、`figures.spec` |
-| FR-129 | 工位：一眼看出今天谁在做什么、做到哪一步、后台每一项的结果；PM 在主位，它派出的对话和子代理围着它，最多 6 个，其余收成一行；每张桌子有一块按对话编号算出的多语言随机名牌，和对话标题并列，小卡片和立体版一致 | `domain/work/desks`、`workspace/desks.rs`、`app/api/work.rs`、`logic/desks.ts`、`logic/deskWords.ts`、`lib/desks.ts`、`lib/seats.ts`、`lib/nicknames.ts`、`features/desks` | `domain/work/desks/tests`、`tests/desks.rs`、`desks.test`、`nicknames.test`、`desks.spec`、`desk-names.spec` |
+| FR-129 | 工位：一眼看出今天谁在做什么、做到哪一步、后台每一项的结果；PM 在主位，它派出的对话和子代理围着它，最多 6 个，其余收成一行；每张桌子上立着一块按对话编号算出的多语言随机名牌，平面、立体和小卡片一致 | `domain/work/desks`、`workspace/desks.rs`、`app/api/work.rs`、`logic/desks.ts`、`logic/deskWords.ts`、`lib/desks.ts`、`lib/seats.ts`、`lib/nicknames.ts`、`features/desks` | `domain/work/desks/tests`、`tests/desks.rs`、`desks.test`、`nicknames.test`、`desks.spec`、`desk-names.spec` |
 | FR-130 | 只有要用户处理的才标橙、才有编号；小卡片写着任务、最后的话、和 PM 的往来、分支和文件夹 | `domain/work/desks/needs.rs`、`domain/work/quotes.rs`、`features/desks/Needs.tsx`、`features/desks/DeskCard.tsx` | `desks/tests/around.rs`、`tests/desks.rs`、`desks.spec` |
 | FR-131 | 时间轴看得到今天谁什么时候在做、什么时候派活和合并；拖动或回放，整页显示那一刻的样子 | `domain/work/desks/events.rs`、`merges.rs`、`git/past.rs`、`lib/deskTimes.ts`、`logic/replay.ts`、`features/desks/Times.tsx`、`TimesTall.tsx` | `desks/tests`、`desks.test`、`desks.spec` |
 | FR-132 | 按读过的额度预测撑不撑得到重置，写明有多大把握；数据不够就说看不出来 | `domain/pace`、`workspace/paces.rs`、`lib/pace.ts` | `pace/tests.rs`、`tests/paces.rs`、`pace.test` |
@@ -190,6 +190,7 @@
 | FR-176 | 看得出一个对话做没做完：不写标记也从记录里看出最后一轮是做完了、等你回答、还差几步、被停下还是失败，和工位说的一样；橙色只给现在轮到你的，关了或一天没动静的收起来；看不出来的照实写 | `domain/work/desks/mark.rs`、`outcome.rs`、`workspace/desks/seated.rs`、`workspace/work.rs`、`lib/outcome.ts`、`logic/outcome.ts`、`features/board/Presence.tsx`、`Tip.tsx`、`parts/useCard.ts` | `desks/tests/marks.rs`、`desks/tests/outcome.rs`、`tests/talk_outcome.rs`、`outcome.test`、`talk-outcome.spec` |
 | FR-181 | 让智能体集中看到并管好几家的额度：只读工具 `quotas` 返回各家剩余、重置时刻、预测和保留线；设置里可为 5 小时和每周分别设留给自己的百分比；技能包新增 `references/quota.md` | `domain/plan.rs`、`domain/pace/outlook.rs`、`store/more.rs`、`workspace/plans.rs`、`workspace/quotas.rs`、`logic/plans.tsx`、`features/services/Subscriptions.tsx`、`skills/work-with-owo-git-agent/references/quota.md` | `plan.rs`、`more.rs`、`older_files.rs`、`quotas_tool.rs`、`skill_pack.rs`、`skill_words.rs`、`plan-keep.spec` |
 | FR-182 | 查看文件、预览、差异、比较、文件历史、Wiki、GitHub 首页 README 和 CI 日志时都能用 `Ctrl+F`（macOS `⌘F`）查找；代码编辑器沿用自己的查找栏，其余用 CSS Custom Highlight API 标出，看板和终端不变 | `lib/textFind.ts`、`logic/find.tsx`、`logic/useFindBar.ts`、`logic/findPaint.ts`、`features/find/FindBar.tsx`、`features/find/find.css`、`features/files/FileView.tsx`、`CodeEditor.tsx`、`features/preview/Picture.tsx`、`Pdf.tsx`、`Media.tsx`、`Diagram.tsx`、`features/tools/Compare.tsx`、`FileStory.tsx`、`features/wiki/PageView.tsx`、`features/github/Home.tsx`、`Runs.tsx`、`glass/panes/ChangesPane.tsx`、`HistoryPane.tsx`、`classic/views/ChangesView.tsx`、`HistoryView.tsx` | `textFind.test`、`find.spec` |
+| FR-183 | 命令都带颜色：申请和拦住 Git 时的弹窗、预演、任务、对话里读到的后台命令、排队、MCP 服务器、可复制的命令，以及回答和 README 里的命令 | `lib/commandColours.ts`、`features/code.tsx` 的 `Command`、`lib/codeBlocks.ts` | `commandColours.test`、`code.spec`、`requests.spec` |
 
 编号 FR-39 和章节 5.18、5.19 没有使用过，不补。
 
@@ -630,7 +631,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 
 ### 5.30 代码的颜色（FR-51）
 
-- 所有显示代码的地方都用 `features/code.tsx`。文件树里打开的文件用代码编辑器，它自己上色（ADR-0015）。
+- 所有显示代码的地方都用 `features/code.tsx`。命令用其中的 `Command`（`lib/commandColours.ts`），不用高亮库：库只认识 shell 自己的词，`git`、`npm` 都是一片灰。它把程序名和子命令、选项、引号里的文字、变量、把命令连起来的符号分成几种颜色，沿用代码的四种，bash 和 PowerShell 都读得懂；只为了好看，不参与任何判断，所以读错了也只是颜色不对。各段连起来一定等于原文，单元测试用几千行随机的内容检查。回答和 README 里标明是 `bash`、`sh` 的代码块也用它；`.sh` 文件照旧用高亮库。文件树里打开的文件用代码编辑器，它自己上色（ADR-0015）。
 - 高亮库只给出文字和种类，由界面拼成元素，从不产生 HTML。Markdown 代码块的语言名只用来查表。
 - 差异的新旧两个版本各自上色，再按行分回去，否则一边的注释会影响另一边。
 - 代码块没写语言时按明显特征判断（`guessLanguage`），认不出就不上色。库自带的猜测对短代码大多是错的，不用。
@@ -1746,7 +1747,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
   - 工位、侧边栏的灯，和“对话”那一页的列表、关系图、时间线都这样读（`Workspace::whole_talks`）。旧编号也打得开同一个对话，目标取自第一份记录，步骤取自最后一份。分出去的那个写着从谁复制来的，关系图上仍有一条线。
   - 看板的卡片用同一条规则，见 5.122。还没重新读取的看板记着旧编号时，页面用 `before` 找到现在的对话（`lib/actors.ts` 的 `goesBy`）。
 - **重名的工位**在名称后面写上时间：已经停下的写最后做到几点（“到 00:04 为止”），还在做的写从几点开始（`lib/desks.ts` 的 `lastSeen`）。不重名就不写。
-- **桌上的名牌**（`lib/nicknames.ts`、`features/desks/DeskNick.tsx`）：每个对话和子代理按最原始的对话编号（`before[0] ?? id`）算出一个固定的多语言昵称，刷新、重启、换电脑和切换界面语言都不变，不用 `Math.random`。名单按 20 种语言均等分组（含中文拼音与汉字），先选语言再选名字，长度最多 18 个字符，避开模型品牌、角色词、宗教人物和常见名人组合；俄语和波兰语的姓氏随名字阴阳一致。`namesFor` 按先来后到（最早开始时间优先）分配，撞名顺延，保证同一间办公室里不重名。显示时用 `<bdi>` 隔离从右往左的阿拉伯语和希伯来语，标上 `translate="no"` 和对应的 `lang`。平面版放在标题下面的次要位置，立体版放在名牌第二行（窄屏、远景或收成小标记时只留给读屏软件，悬停或展开再显示），小卡片上保持一致；读屏软件先读标题再读昵称。昵称只在工位里显示，不写进看板卡片、对话标题或项目文件，也不发给服务，设置里不加开关。
+- **桌上的名牌**（`lib/nicknames.ts`、`features/desks/DeskNick.tsx`）：每个对话和子代理按最原始的对话编号（`before[0] ?? id`）算出一个固定的多语言昵称，刷新、重启、换电脑和切换界面语言都不变，不用 `Math.random`。名单按 20 种语言均等分组（含中文拼音与汉字），先选语言再选名字，长度最多 18 个字符，避开模型品牌、角色词、宗教人物和常见名人组合；俄语和波兰语的姓氏随名字阴阳一致。`namesFor` 按先来后到（最早开始时间优先）分配，撞名顺延，保证同一间办公室里不重名。显示时用 `<bdi>` 隔离从右往左的阿拉伯语和希伯来语，标上 `translate="no"` 和对应的 `lang`。名字写在桌子上的牌子上，深底浅字，不写进旁边的说明框（所有者 2026-12-27：“想要的是在桌子上，而不是在气泡框里”）：立体版立在桌沿，从桌沿下面一点开始并向后仰，这样不挡屏幕和后台的小方块，字按牌子的大小画，太长就缩小；平面版立在每张桌子的上沿；小卡片上是同样的牌子。画里的字读不出来，所以名字仍留在页面上给读屏软件，先读标题再读昵称。昵称只在工位里显示，不写进看板卡片、对话标题或项目文件，也不发给服务，设置里不加开关。
 - **状态**（`domain/work/desks/spells.rs`）从上往下，第一条符合的生效：
 
   | 记录里有什么 | 状态 |
@@ -1841,15 +1842,15 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - **状态**（`live.rs`）：思考中、在做、等你、说完了、被打断、出错、不清楚。消息会晚到、乱序或丢失：结束先到的那一步不算；一轮结束后 0.5 秒内才到的开始算上一轮的；请求许可过 6 秒没有动静才算等你，提问和等着看的计划马上算；没有东西在做、10 分钟没消息就是不清楚。Codex 的一步失败或被拒绝时没有消息，所以记录里已经结束的那一步也算结束（`Live::settle`，两家的编号在钩子和记录里是同一个）。电脑的时间往回调了，就从新的时间重新记。最多记 500 个对话和子代理，一天没消息就忘掉。
 - **命令 `agent-step`**（`tell.rs`）：在 `main` 的最前面，先于命令行解析和 tokio，所以很快；它不在 `--help` 里。读完消息才结束，免得智能体写进断掉的管道；总共最多等服务 0.2 秒；不打印，永远成功。Windows 由 `owo-git-agent-start.exe` 自己做完，不启动另一个程序，也不弹窗。
 - **接口**：`POST /agents/steps` 不经过界面的令牌，只认 `ear.json` 的钥匙；那把钥匙也打不开别的接口。每一步在日志里只算“读取”，默认不写。
-- **版本**（`version.rs`）：Claude Code 2.1.335、Codex 0.150 起才有 `Interrupt`。更旧、找不到程序或看不出版本时不写，并说明原因：旧版本怎么对待不认识的设置，没有核实过。问版本要启动智能体，所以只有设置页问（`GET /agents/hooks/setup`），答案留一分钟，写之前一定重新问；工位和清单用的 `GET /agents/hooks` 只读文件。
-- **设置里的条目**（`entry.rs`）：每个事件的最后一组，同一条命令。外面包一层 `/bin/sh`，程序不在、出错或被杀掉时都安静地成功。Codex 按位置记用户的确认，所以去掉时，后面有别人的就留一个空组。读不懂的文件不写。
+- **版本**（`version.rs`）：Claude Code 2.1.335、Codex 0.150 起才有 `Interrupt`。Windows 上的 Codex 要 0.180：在它的源码里核对过，这一版会藏起钩子的窗口，也认得 `async`。更旧、找不到程序或看不出版本时不写，并说明原因：旧版本怎么对待不认识的设置，没有核实过。问版本要启动智能体，所以只有设置页问（`GET /agents/hooks/setup`），答案留一分钟，写之前一定重新问；工位和清单用的 `GET /agents/hooks` 只读文件。
+- **设置里的条目**（`entry.rs`）：每个事件的最后一组，同一条命令。外面包一层 `/bin/sh`，程序不在、出错或被杀掉时都安静地成功。Windows 上没有 `sh`（`entry/windows.rs`）：Claude Code 不经过外壳，直接启动 `owo-git-agent-start.exe`；Codex 自己经过外壳运行并藏起窗口，可能是 PowerShell，也可能是 `cmd`，所以给它的是一行两边意思都一样的命令：`cmd /c if exist "程序" "程序" agent-step codex`。启动的是主程序，因为外壳不等没有控制台的程序。PowerShell 自己就要一秒左右，所以 Codex 的步骤在那里都写 `async`，只有结束时的两种要等。2026-12-27 在 Windows 虚拟机里照它的方式用两种外壳试过：三万字的消息和中文都一字不差，程序不在时安静地结束。Codex 按位置记用户的确认，所以去掉时，后面有别人的就留一个空组。读不懂的文件不写。
 - **别的一个字都不动**（`skills/patch.rs`，skill 的开关也用它）：不把整个文件重新排版，只在原文里插入、改掉或去掉自己的那几段，新加的照着旁边的样子写。写完再读一遍，内容和要的不一样就不写。写成一行的列表、空行、重名的键都留着，去掉以后和原来一字不差；只有本来就空着的一组（`"Stop": []`）会一起去掉。
 - **别人刚写的不会丢**（`skills/settings_file.rs`）：新内容写好、存到硬盘以后，换上去之前再比一次；原文件变了就从头来，三次都碰上就不写，说明文件被改过。skill 的开关也这样写；给 MCP 改时限时只比一次，变了就不写。
 - **命令以后不能随便改**：改一个字，Codex 就要用户重新确认。改了 `entry.rs` 的 `line` 或 `limit`，要在更新记录里写明。
 - **钥匙**（`ear.rs`）：`ear.json` 里有端口和一把每次启动都换的钥匙，只有用户能读。没有要跟随的项目，或服务没开着时，就没有这个文件。
 - **同意**（`workspace/following.rs`）：要允许读取这个智能体的对话，并且打开这个项目的跟随。项目里面的另一个项目要自己的同意，它的工作树放在别的项目里也一样。工作树没有自己的同意，在那里打开就是给它的项目打开。从列表移除项目，同意也一起收回；启动时去掉不属于任何项目的同意，因为没有人看得到它。文件写成工作树里的路径，项目外面的只留名字。
 - **只用来显示。** 同一个用户的程序都能编造一步，所以不能因为它执行、同意或发送任何东西。
-- **卸载**删掉程序后马上去掉两处条目：Windows 上没有外面那层 `sh`，留着会每一步都报错。`CLAUDE_CONFIG_DIR` 和 `CODEX_HOME` 在服务和终端里可能不一样，所以写过哪些文件记在 `followed.json` 里，去掉时一处都不漏。文件里没有 `agent-step` 就不用读懂；有而读不懂的留着，并写明是哪个。
+- **卸载**删掉程序后马上去掉两处条目：Windows 上的 Claude Code 没有外面那一层，留着会每一步都报错。`CLAUDE_CONFIG_DIR` 和 `CODEX_HOME` 在服务和终端里可能不一样，所以写过哪些文件记在 `followed.json` 里，去掉时一处都不漏。文件里没有 `agent-step` 就不用读懂；有而读不懂的留着，并写明是哪个。
 
 ### 5.105 工位和对话里的实时状态（FR-144）
 
@@ -2851,7 +2852,7 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 - MCP 市场：GitHub 没有写明桌面程序可不可以直接查它的目录，可能要停用。目录里前 100 个中约四分之一不能直接添加。检查地址时只看写法，不查一个公开的名字是不是指到局域网。Docker 的标签可以被发布者换掉。还没有从真的目录里添加并运行过一个服务器。
 - 外部智能体的名字是它自己报的，没法核实。清单只看得到通过 `owo-git-agent mcp` 做的事。“暂停”挡住的是这些工具，挡不住它在自己的终端里直接读文件或运行 Git。任务里的 Codex 会不会把环境变量传给用户自己接上的 MCP 服务器没有验证过；不传的话，同一个任务也会出现在清单里。
 - 申请 Git 操作（5.77）只用替身试过。没有用真的 Claude Code 和 Codex 跑过。时限按文档和 Codex 的源码核对过（5.77 末尾）；Claude Code 超时或被停掉后会不会发“取消”，官方没有写。例如申请超过 2 分钟转到后台，用户在 `/tasks` 里停掉它，弹窗可能还开着，这时点同意仍然会执行。以前接上、又没有写明时限的 Claude Code，如果用户把它的时限调到 10 分钟以下，也会比我们先放弃。`timeout` 能写进去、能读回来，用真的 `claude mcp` 命令在临时的设置文件夹里试过；它是不是真的等那么久没有试。Codex 的确认方式设成 `writes` 时会问两次：先由它自己问，再是我们的弹窗，因为这个工具不是只读的。按名字停掉的智能体改名就能绕过。没有窗口时的系统通知点了打不开申请。
-- 拦住外部智能体的 Git（5.126）是提醒，不是保险：脚本里夹带的、用变量或别的写法拼出来的、没有接上钩子的智能体、关掉了全部钩子的都绕得过去。钩子能不能拦、等多久，用真的 Claude Code 2.1.358 和 Codex 0.180.0 加本地假模型在 Linux 上试过；接上本程序以后的整个过程还没有跑过，macOS 和 Windows 也没有。Codex 在 Windows 上不支持。Codex 改到沙箱外重跑同一条命令时会再问一次。
+- 拦住外部智能体的 Git（5.126）是提醒，不是保险：脚本里夹带的、用变量或别的写法拼出来的、没有接上钩子的智能体、关掉了全部钩子的都绕得过去。钩子能不能拦、等多久，用真的 Claude Code 2.1.358 和 Codex 0.180.0 加本地假模型在 Linux 上试过；接上本程序以后的整个过程还没有跑过，macOS 和 Windows 也没有。Windows 上的 Codex 只照它的源码模拟过：命令当作 PowerShell 来读，所以更常说“不确定”，每条命令要多等 PowerShell 启动。Codex 改到沙箱外重跑同一条命令时会再问一次。
 - 智能体任务只在 Linux 上实际运行过。Codex 用真实账号试过手动模式；Claude Code 用真程序加本地假模型试过四种模式，它的自动审查、额度和真实账号都没有验证。
 - 历史里的密钥只查本机有的内容：远程上已经删除的分支、没有获取的提交、别人的 fork、GitHub 的拉取请求和 wiki 都查不到。没有窗口时的系统通知只在 Linux 上试过，Windows 和 macOS 的没有实际运行过。
 - 自己的操作在演练和执行之间，如果只是一个本来就改过的文件又变了，不会重新演练。文件太多的项目不演练，只有普通的确认框。

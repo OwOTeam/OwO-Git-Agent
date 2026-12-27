@@ -234,17 +234,14 @@ fn claude_code_does_not_wait_and_codex_only_shortly() {
     let of = |agent, event| handler(agent, event, Path::new(PROGRAM));
     assert_eq!(of(Agent::Claude, "PreToolUse")["async"], true);
     assert_eq!(of(Agent::Claude, "SessionEnd").get("async"), None);
-    assert_eq!(of(Agent::Codex, "PreToolUse").get("async"), None);
-    assert_eq!(of(Agent::Codex, "SessionEnd")["timeout"], 1);
-}
-
-#[test]
-fn windows_starts_the_program_without_a_console() {
-    let program = Path::new("owo-git-agent.exe");
-    let handler = on_windows(Agent::Claude, "Stop", program);
-    assert_eq!(handler["command"], "owo-git-agent-start.exe");
-    assert_eq!(handler["args"], json!(["agent-step", "claude"]));
-    assert!(is_ours(&handler));
+    // PowerShell alone needs about a second to begin.
+    let (goes_on, last) = match cfg!(windows) {
+        true => (Some(&json!(true)), 3),
+        false => (None, 1),
+    };
+    assert_eq!(of(Agent::Codex, "PreToolUse").get("async"), goes_on);
+    assert_eq!(of(Agent::Codex, "SessionEnd").get("async"), None);
+    assert_eq!(of(Agent::Codex, "SessionEnd")["timeout"], last);
 }
 
 /// What the agents do with the line, with a script in place of the program.

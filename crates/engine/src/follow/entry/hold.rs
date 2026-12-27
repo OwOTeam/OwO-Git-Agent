@@ -11,7 +11,7 @@ use owo_git_domain::board::Agent;
 use owo_git_domain::hold::HOOK_LIMIT;
 use serde_json::{Value, json};
 
-use super::name_of;
+use super::{name_of, windows};
 
 /// `owo-git-agent agent-hold claude`. The same goes for it as for `agent-step`:
 /// Codex asks the user again when a single letter is different.
@@ -31,12 +31,9 @@ pub(super) fn matcher(agent: Agent) -> &'static str {
 }
 
 pub(super) fn handler(agent: Agent, program: &Path) -> Value {
-    let mut handler = if cfg!(windows) {
-        let program = program.with_file_name("owo-git-agent-start.exe");
-        let args = [VERB, name_of(agent)];
-        json!({ "type": "command", "command": program.to_string_lossy(), "args": args })
-    } else {
-        json!({ "type": "command", "command": line(agent, program) })
+    let mut handler = match cfg!(windows) {
+        true => windows::entry(agent, VERB, program),
+        false => json!({ "type": "command", "command": line(agent, program) }),
     };
     handler["timeout"] = json!(HOOK_LIMIT);
     handler["statusMessage"] = json!(STATUS);
@@ -55,8 +52,7 @@ fn line(agent: Agent, program: &Path) -> String {
 /// Whatever program it leads to: the user may have moved it.
 pub(super) fn is_ours(handler: &Value) -> bool {
     let command = handler["command"].as_str().unwrap_or_default();
-    command.starts_with(WRAPPER)
-        || (handler["args"][0] == VERB && command.contains("owo-git-agent"))
+    command.starts_with(WRAPPER) || windows::is_ours(handler, VERB)
 }
 
 #[cfg(all(test, unix))]

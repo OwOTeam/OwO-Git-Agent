@@ -243,11 +243,6 @@ pub(super) const CODES: &[Code] = &[
         "The hooks of the agent are in another file already",
     ),
     code(
-        20_994,
-        "hooks_not_here",
-        "This is not possible on this system yet",
-    ),
-    code(
         20_987,
         "agent_model_invalid",
         "This cannot be the name of a model or a level",

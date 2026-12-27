@@ -4,6 +4,7 @@
 //! letter, and a file that is not understood is not written.
 
 pub(super) mod hold;
+mod windows;
 
 use std::path::{Path, PathBuf};
 
@@ -163,8 +164,6 @@ pub(crate) fn look(hook: Hook, folder: &Path, program: &Path) -> Result<HookView
 pub(crate) fn refuse(agent: Agent, folder: &Path) -> Result<()> {
     match agent {
         Agent::Claude => Ok(()),
-        // How PowerShell hands the message on has to be tried there first.
-        Agent::Codex if cfg!(windows) => Err(EngineError::new("hooks_not_here", "Codex")),
         Agent::Codex => refuse_two_places(folder),
     }
 }
@@ -223,10 +222,10 @@ fn refuse_two_places(folder: &Path) -> Result<()> {
 }
 
 fn handler(agent: Agent, event: &str, program: &Path) -> Value {
-    if cfg!(windows) {
-        return on_windows(agent, event, program);
-    }
-    let mut handler = json!({ "type": "command", "command": line(agent, program) });
+    let mut handler = match cfg!(windows) {
+        true => windows::entry(agent, VERB, program),
+        false => json!({ "type": "command", "command": line(agent, program) }),
+    };
     limit(&mut handler, agent, event);
     handler
 }
@@ -243,6 +242,7 @@ fn limit(handler: &mut Value, agent: Agent, event: &str) {
             handler["async"] = json!(true);
             handler["timeout"] = json!(LIMIT);
         }
+        Agent::Codex if cfg!(windows) => windows::limit_codex(handler, is_end),
         Agent::Codex => handler["timeout"] = json!(if is_end { SHORT_LIMIT } else { LIMIT }),
     }
 }
@@ -259,18 +259,6 @@ fn line(agent: Agent, program: &Path) -> String {
     format!("{WRAPPER}{name} || cat; }} >/dev/null 2>&1; exit 0' '{program}'")
 }
 
-/// There the shell can be any of three, and each writes a path in another way.
-/// So Claude Code starts the program itself. It is the one without a console,
-/// or a black window would flash up at each step.
-fn on_windows(agent: Agent, event: &str, program: &Path) -> Value {
-    let program = program.with_file_name("owo-git-agent-start.exe");
-    let args = [VERB, name_of(agent)];
-    let mut handler = json!({ "type": "command", "command": program.to_string_lossy() });
-    handler["args"] = json!(args);
-    limit(&mut handler, agent, event);
-    handler
-}
-
 pub(super) fn name_of(agent: Agent) -> &'static str {
     match agent {
         Agent::Claude => "claude",
@@ -281,8 +269,7 @@ pub(super) fn name_of(agent: Agent) -> &'static str {
 /// Whatever program it leads to: the user may have moved it.
 fn is_ours(handler: &Value) -> bool {
     let command = handler["command"].as_str().unwrap_or_default();
-    command.starts_with(WRAPPER)
-        || (handler["args"][0] == VERB && command.contains("owo-git-agent"))
+    command.starts_with(WRAPPER) || windows::is_ours(handler, VERB)
 }
 
 fn handlers(groups: &Value) -> impl Iterator<Item = &Value> {

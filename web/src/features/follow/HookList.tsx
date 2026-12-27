@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { AgentHook } from '../../api/follow';
 import type { Agent } from '../../api/types';
 import { useI18n } from '../../i18n';
+import { isWindows } from '../../lib/platform';
 import { AGENT_NAMES } from '../../logic/agents';
 import { useFollow, useHookSetup, type FollowState, type HookKind } from '../../logic/follow';
 import { useKit } from '../../parts/kit';
@@ -115,6 +116,7 @@ function HookWindow({ kind, hook, state, onClose }: Props & { onClose: () => voi
       </div>
       {agent === 'codex' && <p>{t('follow.codex_step')}</p>}
       {agent === 'codex' && kind === 'hold' && <p>{t('hold.codex_again')}</p>}
+      {agent === 'codex' && kind === 'hold' && isWindows && <p>{t('hold.codex_slow')}</p>}
     </Window>
   );
 }

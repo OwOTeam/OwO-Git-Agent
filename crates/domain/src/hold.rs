@@ -19,8 +19,11 @@ pub const HOOK_LIMIT: u64 = LAST_WORD + 20;
 const SHOWN_LETTERS: usize = 2_000;
 
 /// Tools of the agents that run a line, and who reads it.
-pub fn shell_of(tool: &str) -> Option<Shell> {
+pub fn shell_of(agent: Agent, tool: &str, on_windows: bool) -> Option<Shell> {
     match tool {
+        // Codex has this one name for whatever reads the line, and there it is
+        // PowerShell unless the user has changed it.
+        "Bash" if on_windows && agent == Agent::Codex => Some(Shell::PowerShell),
         "Bash" | "Monitor" => Some(Shell::Posix),
         "PowerShell" => Some(Shell::PowerShell),
         _ => None,
@@ -115,7 +118,10 @@ mod tests {
     #[test]
     fn the_hook_answers_before_the_agent_gives_up() {
         const { assert!(HELD < LAST_WORD && LAST_WORD < HOOK_LIMIT) };
-        assert_eq!(shell_of("Bash"), Some(Shell::Posix));
-        assert_eq!(shell_of("Read"), None);
+        let of = |agent, on_windows| shell_of(agent, "Bash", on_windows);
+        assert_eq!(of(Agent::Claude, true), Some(Shell::Posix));
+        assert_eq!(of(Agent::Codex, false), Some(Shell::Posix));
+        assert_eq!(of(Agent::Codex, true), Some(Shell::PowerShell));
+        assert_eq!(shell_of(Agent::Claude, "Read", false), None);
     }
 }

@@ -121,6 +121,7 @@ fn read(agent: Agent, message: &[u8]) -> Option<Held> {
         event["tool_name"].as_str(),
         event["tool_input"]["command"].as_str(),
     );
+    let shell_of = |tool: &str| shell_of(agent, tool, cfg!(windows));
     match words {
         (Some(name), _, _) if name != "PreToolUse" => None,
         (Some(_), Some(tool), _) if shell_of(tool).is_none() => None,
@@ -141,7 +142,24 @@ fn said(decision: &str, reason: Option<&str>) -> String {
     if let Some(reason) = reason {
         output["permissionDecisionReason"] = json!(reason);
     }
-    json!({ "hookSpecificOutput": output }).to_string()
+    plain(&json!({ "hookSpecificOutput": output }).to_string())
+}
+
+/// The same JSON with nothing but ASCII. On Windows, a shell between the program
+/// and the agent could read the reason of the user in another encoding.
+fn plain(json: &str) -> String {
+    let mut plain = String::with_capacity(json.len());
+    let mut units = [0; 2];
+    for letter in json.chars() {
+        if letter.is_ascii() {
+            plain.push(letter);
+            continue;
+        }
+        for unit in letter.encode_utf16(&mut units) {
+            plain.push_str(&format!("\\u{unit:04x}"));
+        }
+    }
+    plain
 }
 
 #[cfg(test)]
@@ -149,6 +167,16 @@ mod tests {
     use owo_git_domain::git_command::Shell;
 
     use super::*;
+
+    #[test]
+    fn a_reason_in_any_language_arrives() {
+        let reason = "说明用英文 – für später 🙂 \"\\";
+        let said = said("deny", Some(reason));
+        assert!(said.is_ascii());
+        let read: Value = serde_json::from_str(&said).unwrap();
+        let output = &read["hookSpecificOutput"];
+        assert_eq!(output["permissionDecisionReason"], reason);
+    }
 
     #[test]
     fn what_cannot_be_read_is_asked_about() {

@@ -376,11 +376,15 @@ fn versions_that_cannot_be_followed_are_known() {
     assert_eq!(read("command not found, 12 tries in 1.5 s"), "");
     assert!(is_new_enough(Agent::Claude, "2.1.335") && is_new_enough(Agent::Claude, "2.2.0"));
     assert!(!is_new_enough(Agent::Claude, "2.1.334") && !is_new_enough(Agent::Claude, "1.99.999"));
-    assert!(is_new_enough(Agent::Codex, "0.150.0") && !is_new_enough(Agent::Codex, "0.149.9"));
+    let (first, before) = match cfg!(windows) {
+        true => ("0.180.0", "0.179.9"),
+        false => ("0.150.0", "0.149.9"),
+    };
+    assert!(is_new_enough(Agent::Codex, first) && !is_new_enough(Agent::Codex, before));
     assert!(!is_new_enough(Agent::Codex, ""));
     assert_eq!(
         (oldest(Agent::Claude), oldest(Agent::Codex)),
-        ("2.1.335".into(), "0.150.0".into())
+        ("2.1.335".into(), first.into())
     );
     let known = ["0.161.0", "0.162.0-alpha.1", "0.162.0", "1.0.0", ""];
     assert_eq!(
