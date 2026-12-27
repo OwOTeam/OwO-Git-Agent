@@ -1,8 +1,10 @@
 //! What is left of the subscriptions the agents are signed in with.
 
+mod saved;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use owo_git_domain::board::Agent;
 use owo_git_domain::pace::Outlook;
@@ -19,15 +21,15 @@ use super::{Workspace, lock};
 use crate::agents::{Account, account, antigravity_account};
 use crate::error::{EngineError, Result};
 use crate::ledger::now;
-use crate::store::{Home, read_plans, write_plans};
+use crate::store::Home;
+use saved::Saved;
 
 /// Asking starts a program, which takes a second or two.
 pub(super) const FRESH: i64 = 10 * 60;
 pub(super) const PROGRAMS: [Program; 3] = [Program::Codex, Program::Claude, Program::Antigravity];
 
 pub(super) struct Plans {
-    file: std::path::PathBuf,
-    all: Mutex<BTreeMap<String, Plan>>,
+    saved: Arc<Saved>,
     pub(super) paces: Paces,
     /// Alarms whose time had come, each by its subscription and its reset.
     overdue: Mutex<BTreeSet<(String, i64)>>,
@@ -41,25 +43,14 @@ pub(super) struct Plans {
 
 impl Plans {
     pub fn open(home: &Home) -> Result<Self> {
-        let file = home.data.join("plans.json");
         Ok(Plans {
-            all: Mutex::new(read_plans(&file)?),
+            saved: Arc::new(Saved::open(home.data.join("plans.json"))?),
             paces: Paces::open(home),
             overdue: Mutex::default(),
             tried: Mutex::default(),
             accounts: Mutex::default(),
             asking: tokio::sync::Mutex::default(),
-            file,
         })
-    }
-
-    fn change(&self, id: &str, change: impl FnOnce(&mut Plan)) -> Result<()> {
-        let mut all = lock(&self.all);
-        let mut next = all.clone();
-        change(next.entry(id.to_owned()).or_default());
-        write_plans(&self.file, &next)?;
-        *all = next;
-        Ok(())
     }
 
     /// What a program has just told: all limits, or only some of them.
@@ -73,7 +64,7 @@ impl Plans {
     ) -> Result<()> {
         let now = now();
         self.paces.read(id, windows, is_all, now);
-        self.change(id, |plan| {
+        self.saved.change(id, |plan| {
             if is_all {
                 plan.windows = windows.to_vec();
             } else {
@@ -161,9 +152,7 @@ impl Workspace {
             self.forget_offers();
         }
         let old = |id: &str| {
-            let checked = lock(&self.plans.all)
-                .get(id)
-                .map_or(0, |plan| plan.checked_at);
+            let checked = self.plans.saved.row(id).map_or(0, |plan| plan.checked_at);
             let tried = lock(&self.plans.tried).get(id).copied().unwrap_or(0);
             // Whoever never used an agent here does not want it to be started.
             let known = lock(&self.plans.accounts).contains_key(id);
@@ -174,7 +163,7 @@ impl Workspace {
         };
         let ask = async |program: Program| {
             if refresh || old(program.id()) {
-                self.ask_plan(program).await
+                self.ask_plan(program, refresh).await
             } else {
                 Ok(())
             }
@@ -187,14 +176,12 @@ impl Workspace {
 
     /// As it was asked for last. Nobody is asked for this.
     pub(super) fn known_plan(&self, agent: Agent) -> Option<Plan> {
-        lock(&self.plans.all)
-            .get(Program::from(agent).id())
-            .cloned()
+        self.plans.saved.row(Program::from(agent).id())
     }
 
     pub(super) async fn ask_plan_of(&self, agent: Agent) {
         let _one = self.plans.asking.lock().await;
-        if let Err(error) = self.ask_plan(Program::from(agent)).await {
+        if let Err(error) = self.ask_plan(Program::from(agent), false).await {
             tracing::warn!(%error, "limits not read");
         }
     }
@@ -207,14 +194,16 @@ impl Workspace {
         }
     }
 
-    async fn ask_plan(&self, program: Program) -> Result<()> {
+    async fn ask_plan(&self, program: Program, refresh: bool) -> Result<()> {
         let id = program.id();
         lock(&self.plans.tried).insert(id.to_owned(), now());
         // A project could bring settings of its own.
         let folder = &self.home.data;
         std::fs::create_dir_all(folder)?;
-        let had_limits = lock(&self.plans.all)
-            .get(id)
+        let had_limits = self
+            .plans
+            .saved
+            .row(id)
             .is_some_and(|plan| !plan.windows.is_empty());
         let answer = match self.program_account(program, folder).await {
             // A subscription does not lose its limits. The answer was incomplete.
@@ -226,6 +215,14 @@ impl Workspace {
         if let Ok(account) = &answer {
             let credits = Some(&account.credits);
             self.plans.learn(id, &account.windows, credits, true)?;
+        }
+        if program == Program::Antigravity {
+            self.plans.saved.after_antigravity_usage(
+                self.path_of(program),
+                folder,
+                &answer,
+                refresh,
+            );
         }
         lock(&self.plans.accounts).insert(id.to_owned(), answer);
         Ok(())
@@ -247,8 +244,7 @@ impl Workspace {
     /// What the last look at the subscription of an agent said: whether credits
     /// pay now, if somebody knows it, and whether there are any.
     pub(super) fn beside_plan(&self, agent: Agent) -> (Option<bool>, bool) {
-        let all = lock(&self.plans.all);
-        let plan = all.get(Program::from(agent).id());
+        let plan = self.plans.saved.row(Program::from(agent).id());
         plan.map_or((Some(false), false), |plan| {
             (plan.is_beyond(now()), plan.credits.is_some())
         })
@@ -256,7 +252,7 @@ impl Workspace {
 
     /// Stored plan and last in-memory answer, without starting the agent.
     pub(super) fn plan_row(&self, id: &str) -> (Plan, Option<Result<Account>>) {
-        let plan = lock(&self.plans.all).get(id).cloned().unwrap_or_default();
+        let plan = self.plans.saved.row(id).unwrap_or_default();
         let answer = lock(&self.plans.accounts).get(id).cloned();
         (plan, answer)
     }
@@ -300,7 +296,11 @@ impl Workspace {
             signed_in: account.signed_in,
             subscription: account.subscription,
             with_chatgpt: is_same(&account, chatgpt),
-            kind: account.kind,
+            kind: if program == Program::Antigravity && installed {
+                self.plans.saved.tier_name()
+            } else {
+                account.kind
+            },
             gateway: account.gateway,
             watched: !plan.off,
             threshold: plan.threshold(),
@@ -327,7 +327,7 @@ impl Workspace {
         if change.keep_week.is_some_and(|percent| percent > MAX_KEEP) {
             return Err(EngineError::new("bad_request", "keep_week"));
         }
-        self.plans.change(program.id(), |plan| {
+        self.plans.saved.change(program.id(), |plan| {
             if let Some(watched) = change.watched {
                 plan.off = !watched;
                 plan.threshold = change.threshold;

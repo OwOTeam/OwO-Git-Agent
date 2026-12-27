@@ -11,11 +11,10 @@ mod typed;
 
 pub use files::{Home, read_json, write_json, write_private};
 pub use locate::{Dropped, locate};
-pub use more::{
-    MoreOfTask, read_plans, read_settings, second, second_of_task, write_plans, write_second,
-    write_settings,
+pub use more::{MoreOfTask, read_settings, second, second_of_task, write_second, write_settings};
+pub(crate) use more::{
+    PlanTier, read_plans, read_terminal_shell, write_plan_tier, write_plans, write_terminal_shell,
 };
-pub(crate) use more::{read_terminal_shell, write_terminal_shell};
 pub use registry::{Registry, new_entry};
 pub use scan::{is_repository, scan_for_repositories};
 pub use secrets::{KeyPlace, SecretStore};

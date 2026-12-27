@@ -3,8 +3,9 @@ import type { Plan } from '../src/api/types';
 import { planKind, planNews } from '../src/lib/plans';
 
 it('names a subscription the way its owner does', () => {
-  expect(['free', 'plus', 'pro', 'promax'].map(planKind)).toEqual(['free', 'Plus', 'Pro', 'Pro Max']);
-  expect(['business', 'self_serve_business_prolite', 'enterprise', 'ent26', 'edu_plus'].map(planKind)).toEqual([
+  const name = (word: string | null) => planKind(word);
+  expect(['free', 'plus', 'pro', 'promax'].map(name)).toEqual(['free', 'Plus', 'Pro', 'Pro Max']);
+  expect(['business', 'self_serve_business_prolite', 'enterprise', 'ent26', 'edu_plus'].map(name)).toEqual([
     'Business',
     'Business',
     'Enterprise',
@@ -12,7 +13,13 @@ it('names a subscription the way its owner does', () => {
     'Edu',
   ]);
   // Rather nothing than a word from the inside of another program.
-  expect([null, '', 'unknown', 'sci_plus'].map(planKind)).toEqual([null, null, null, null]);
+  expect([null, '', 'unknown', 'sci_plus'].map(name)).toEqual([null, null, null, null]);
+});
+
+it('shortens known Antigravity tiers and keeps other names as given', () => {
+  const name = (word: string | null) => planKind(word, 'antigravity');
+  expect(['Google AI Pro', 'Google AI Ultra', 'Google AI Plus', 'Google AI Standard', 'Enterprise X', null].map(name))
+    .toEqual(['Pro', 'Ultra', 'Plus', 'Google AI Standard', 'Enterprise X', null]);
 });
 
 const plan = (level: 'ok' | 'low' | 'empty', mood: string, watched = true) =>

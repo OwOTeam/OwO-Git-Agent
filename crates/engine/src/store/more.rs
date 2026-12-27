@@ -114,21 +114,41 @@ struct MoreOfPlan {
     keep_session: Option<u8>,
     #[serde(skip_serializing_if = "Option::is_none")]
     keep_week: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    tier: Option<PlanTier>,
 }
 
-pub fn read_plans(file: &Path) -> Result<BTreeMap<String, Plan>> {
+const ANTIGRAVITY: &str = "antigravity";
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct PlanTier {
+    pub asked_at: i64,
+    pub name: Option<String>,
+    pub session_id: Option<String>,
+}
+
+pub(crate) fn read_plans(file: &Path) -> Result<(BTreeMap<String, Plan>, Option<PlanTier>)> {
     let mut plans: BTreeMap<String, Plan> = read_json(file)?.unwrap_or_default();
-    let more: BTreeMap<String, MoreOfPlan> = read_json(&second(file))?.unwrap_or_default();
+    let more = read_plan_more(&second(file))?;
+    let mut tier = None;
     for (id, own) in more {
+        if id == ANTIGRAVITY {
+            tier = own.tier;
+        }
         let plan = plans.entry(id).or_default();
         plan.credits = own.credits;
         plan.keep_session = own.keep_session;
         plan.keep_week = own.keep_week;
     }
-    Ok(plans)
+    Ok((plans, tier))
 }
 
-pub fn write_plans(file: &Path, plans: &BTreeMap<String, Plan>) -> Result<()> {
+pub(crate) fn write_plans(
+    file: &Path,
+    plans: &BTreeMap<String, Plan>,
+    tier: Option<&PlanTier>,
+) -> Result<()> {
     let mut first = plans.clone();
     let mut more = BTreeMap::new();
     for (id, plan) in &mut first {
@@ -136,13 +156,39 @@ pub fn write_plans(file: &Path, plans: &BTreeMap<String, Plan>) -> Result<()> {
             credits: plan.credits.take(),
             keep_session: plan.keep_session.take(),
             keep_week: plan.keep_week.take(),
+            tier: None,
         };
         if own != MoreOfPlan::default() {
             more.insert(id.clone(), own);
         }
     }
-    write_second(&second(file), &more)?;
+    if let Some(tier) = tier {
+        more.entry(ANTIGRAVITY.to_owned()).or_default().tier = Some(tier.clone());
+    }
+    write_plan_more(&second(file), &more)?;
     write_json(file, &first)
+}
+
+/// Changes only the tier. Quota readings and their reserve settings are
+/// independent of this background query.
+pub(crate) fn write_plan_tier(file: &Path, tier: Option<&PlanTier>) -> Result<()> {
+    let file = second(file);
+    let mut more = read_plan_more(&file)?;
+    let own = more.entry(ANTIGRAVITY.to_owned()).or_default();
+    own.tier = tier.cloned();
+    if *own == MoreOfPlan::default() {
+        more.remove(ANTIGRAVITY);
+    }
+    write_plan_more(&file, &more)
+}
+
+fn read_plan_more(file: &Path) -> Result<BTreeMap<String, MoreOfPlan>> {
+    let more = read_json(file).map_err(|error| crate::EngineError::code(error.code))?;
+    Ok(more.unwrap_or_default())
+}
+
+fn write_plan_more(file: &Path, more: &BTreeMap<String, MoreOfPlan>) -> Result<()> {
+    write_second(file, more).map_err(|error| crate::EngineError::code(error.code))
 }
 
 /// What is new about a task. Its file is not beside the first one: the old
@@ -206,7 +252,7 @@ mod tests {
         let file = folder.path().join("plans.json");
         let mut plans = BTreeMap::new();
         plans.insert("claude".to_owned(), Plan::default());
-        write_plans(&file, &plans).unwrap();
+        write_plans(&file, &plans, None).unwrap();
         assert!(!second(&file).exists());
         let first = std::fs::read_to_string(&file).unwrap();
         assert!(!first.contains("keep_session") && !first.contains("keep_week"));
@@ -214,10 +260,11 @@ mod tests {
         let claude = plans.get_mut("claude").unwrap();
         claude.keep_session = Some(0);
         claude.keep_week = Some(15);
-        write_plans(&file, &plans).unwrap();
+        write_plans(&file, &plans, None).unwrap();
         let first = std::fs::read_to_string(&file).unwrap();
         assert!(!first.contains("keep_session") && !first.contains("keep_week"));
-        let read = read_plans(&file).unwrap();
+        let (read, tier) = read_plans(&file).unwrap();
+        assert!(tier.is_none());
         assert_eq!(read["claude"].keep_session, Some(0));
         assert_eq!(read["claude"].keep_week, Some(15));
     }

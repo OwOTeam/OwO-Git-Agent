@@ -809,7 +809,8 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 ### 5.42 订阅的额度（FR-74）
 
 - 订阅是一段时间里的百分比，会自己恢复，所以和余额（5.34）分开。Codex 来自 `account/rateLimits/read`（它说已经到上限时，即 `rateLimitReachedType` 是 `rate_limit_reached`，用得最多的那一项算用完，不管百分比是不是还差一点）；Claude Code 来自 `/usage` 附带的数据，它还没有用真实的订阅验证过；Antigravity 来自 `agy usage --json`（`agents/antigravity.rs`），不花额度，与连接工具共用 `workspace/programs.rs` 的 `Program`，不给落盘的 `domain::board::Agent` 加取值。
-- **Antigravity 只读 `agy usage --json`**：`5h` 为 300 分钟、`weekly` 为 10080 分钟，`scope` 保留英文组名原文，`used` 由剩余比例往多用的方向取整（`ceil`），缺 `reset_time` 照收；看不懂的一格跳过，全都看不懂则报 `agent_failed`（不当作 0 或 100）。不运行会打印邮箱的 `agy login --status`，输出不进日志；退出码 1 暂报 `agent_failed` 并保留旧读数，避免猜错状态。没有 `kind` 和 `credits` 就不显示。通过 `agents::locate("agy", "OWO_GIT_AGENT_ANTIGRAVITY")` 查找（含 `~/.local/bin`），找不到就是没装（只装了桌面版的不算），不出现在列表和 `quotas` 里。
+- Antigravity 的额度用 `agy usage --json` 读取。`5h` 为 300 分钟、`weekly` 为 10080 分钟，`scope` 保留英文组名原文，`used` 由剩余比例往多用的方向取整（`ceil`），缺 `reset_time` 照收。看不懂的一格跳过，全都看不懂则报 `agent_failed`。退出码 1 仍报 `agent_failed` 并保留旧额度，同时清除套餐缓存，因为没登录时也会退出 1。通过 `agents::locate("agy", "OWO_GIT_AGENT_ANTIGRAVITY")` 查找（含 `~/.local/bin`），找不到就不出现在列表和 `quotas` 里。
+- Antigravity 的套餐在读到额度后用 `agy acp` 在后台查。在数据文件夹下的专用空目录初始化，收到 `tier: true` 才开会话。已有编号就续接，明确拒绝续接才新建。读完关闭会话，结束整组进程，约 20 秒为限。名称去除控制字符和方向字符后合成一行，最多 40 字。界面将 Google AI Pro、Ultra、Plus 对应显示为 Pro、Ultra、Plus，其他名称照显示。套餐名、查询时间和会话编号只落盘在 `plans.more.json`。两种查询的输出都不进日志，也不运行会打印邮箱的 `agy login --status`。
 - 查询要启动那两个程序，所以只在打开设置、或在这里用过任务之后才查，最多 10 分钟一次。在终端里换了账号的，点订阅列表下面的“重新查询”。
 - **Claude 桌面版有自己的登录**，命令行版用不到（2026-12-26 在 Linux 上核对：桌面版登录着，`claude auth status` 仍是未登录；官方文档没有写）。所以只登录了桌面版的人看不到额度，列表里直接写明原因。不去读桌面版保存的登录信息。两边用同一个账号时额度是同一份。
 - **是哪种订阅**：Codex 的 `account/read` 给出 `planType`，`lib/plans.ts` 换成人们熟悉的名称，不认识的不显示。Claude Code 没有接。
@@ -1815,6 +1816,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 取舍见 [ADR-0056](adr/0056-forecast-from-kept-readings.md)。规则在 `domain/pace`，和页面无关；`/plans` 的每个 `windows[]` 带着算好的 `pace`。`T` 是一期的长度，同一套规则适用于 5 小时和每周。
 
 - **读数**：`Plans::learn` 是唯一的入口，三处都经过它：打开的窗口定时查、任务结束后查、Codex 干活时自己报。重置时刻差 5 分钟以上算新的一期；没到重置却少了 3% 以上，说明提前放开了，之前的作废，开头也不再当作 0。时钟往回拨 5 分钟以内不算新的一期，按最后一次读数的时刻记。
+- Antigravity 套餐在额度读到后最多每 24 小时后台查一次，手动刷新超过 10 分钟可再查。同一时间只查一次。没读到就留着上次的名字，退出登录才清掉。页面先显示额度，再读取套餐结果，重开可立即用上上次存的名称。
 - **读不全不当作没有**：有订阅却没报额度，算这次没读到（`agent_failed`），旧的读数和百分比都留着，设置里写“这次没读到”，不写成没登录。Codex 干活时只报刚用到的那一种，所以只更新那一种（`Plan::update`），别的不动；只有完整的回答才能去掉一种额度。
 - **说好的时刻到了**：预测的用完时刻已过，又没有新读数，就当场再读一次，同一期只多读这一次（`Plans::is_overdue`），没人回答也不再问。页面在那一刻改写成“大概已经用完了”，不再倒数。
 - **速度**：主线用最近 `T/7`（43 分钟、一天）的速度。低的一端取它和整期平均中较慢的，高的一端取较快的，再各加减读数四舍五入的误差。

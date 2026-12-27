@@ -188,18 +188,14 @@ fn chosen(model: &str) -> AgentModel {
 }
 
 fn open(home: &Path) -> Arc<Workspace> {
-    use std::os::unix::fs::PermissionsExt;
-
     let agents = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/agents");
-    let agy = home.join("fake-agy");
     let usage = r#"{"status":"SUCCESS","command":{"name":"usage","data":{"groups":[{"name":"Gemini Models","buckets":[{"id":"gemini-5h","window":"5h","remaining_fraction":0.9,"reset_time":"2100-01-01T00:00:00Z"}]}]}}}"#;
-    std::fs::write(&agy, format!("#!/bin/sh\nprintf '%s\\n' '{usage}'\n")).unwrap();
-    std::fs::set_permissions(&agy, std::fs::Permissions::from_mode(0o755)).unwrap();
+    std::fs::write(home.join("usage-antigravity"), usage).unwrap();
     let workspace = Workspace::open(Home::isolated_in(home)).unwrap();
     Arc::new(
         workspace
             .with_agents(&agents.join("claude"), &agents.join("codex"))
-            .with_antigravity(&agy),
+            .with_antigravity(&agents.join("antigravity")),
     )
 }
 
@@ -214,7 +210,7 @@ async fn somebody_can_go_back_to_the_old_version_and_forth_again() {
     let folder = tempfile::tempdir().unwrap();
     let home = folder.path();
     let workspace = open(home);
-    // Everything that is new: models, levels, credits.
+    // Everything that is new: models, levels, credits and the Antigravity tier.
     let (repo, other) = (TestRepo::new(), TestRepo::new());
     let mut ids = Vec::new();
     for (repo, model) in [(&repo, "gpt-5.5-mini"), (&other, "gpt-5.5")] {
@@ -248,6 +244,20 @@ async fn somebody_can_go_back_to_the_old_version_and_forth_again() {
         .change_plan(Program::Antigravity, &agy_keep)
         .await
         .unwrap();
+    tokio::time::timeout(Duration::from_secs(5), async {
+        loop {
+            let plans = workspace.plans(false).await.unwrap();
+            if plans
+                .iter()
+                .any(|plan| plan.kind.as_deref() == Some("Google AI Pro"))
+            {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .unwrap();
     let new = NewTask {
         agent: Agent::Codex,
         permission: Permission::Full,
@@ -319,6 +329,7 @@ async fn somebody_can_go_back_to_the_old_version_and_forth_again() {
         .find(|plan| plan.agent == Program::Antigravity)
         .unwrap();
     assert_eq!((agy.keep_session, agy.keep_week), (15, 8));
+    assert_eq!(agy.kind.as_deref(), Some("Google AI Pro"));
     assert_eq!(agy.windows.len(), 1);
     assert_eq!(agy.windows[0].scope.as_deref(), Some("Gemini Models"));
     let again = workspace.task(&ids[0], &task).unwrap();

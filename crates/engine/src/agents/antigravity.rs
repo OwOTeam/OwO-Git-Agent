@@ -1,6 +1,6 @@
-//! Antigravity subscription limits through `agy usage --json`.
-//! Only the fields needed for quota windows are read; nothing is written
-//! and output is never logged.
+//! Antigravity subscription limits and the optional tier name.
+
+pub(crate) mod tier;
 
 use std::path::Path;
 use std::process::Stdio;
@@ -16,6 +16,13 @@ use super::process::{Pushing, command};
 use crate::error::{EngineError, Result};
 
 const PLAN_TIMEOUT: Duration = Duration::from_secs(30);
+const EXIT_ONE: &str = "usage exited with status 1";
+
+/// agy can exit 1 without a message when signed out. Keep the existing quota
+/// reading, but err on the side of forgetting the account's tier and session.
+pub(crate) fn invalidates_tier(error: &EngineError) -> bool {
+    error.code == "agent_failed" && error.detail == EXIT_ONE
+}
 
 /// Reads what is left of the user's Antigravity subscription without spending
 /// quota. Never calls `agy login --status`, which prints the account email.
@@ -50,7 +57,11 @@ async fn usage_output(program: &Path, folder: &Path) -> Result<String> {
         })?;
     if !output.status.success() {
         // Output is never put into errors or logs.
-        return Err(EngineError::new("agent_failed", "usage failed"));
+        let detail = match output.status.code() {
+            Some(1) => EXIT_ONE,
+            _ => "usage failed",
+        };
+        return Err(EngineError::new("agent_failed", detail));
     }
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }

@@ -3,6 +3,8 @@
 #![allow(clippy::unwrap_used)]
 
 mod common;
+#[path = "antigravity_plans/tier.rs"]
+mod tier;
 
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -94,6 +96,7 @@ async fn missing_binary_is_not_installed_and_omitted_from_quotas() {
     assert!(!view.installed);
     assert!(view.error.is_none());
     assert_eq!(ask(&workspace, &repo).await, json!([]));
+    assert!(!home.path().join("antigravity-tier").exists());
 }
 
 #[tokio::test]
@@ -105,7 +108,7 @@ async fn reads_by_group_caches_ten_minutes_and_keeps_old_on_exit_one() {
     let agy = script(
         &home.path().join("agy"),
         &format!(
-            "echo x >> \"{}\"\nif [ -e \"{}.fail\" ]; then echo 'signed out' >&2; exit 1; fi\ncat \"{}\"",
+            "if [ \"$1\" != usage ]; then exit 1; fi\necho x >> \"{}\"\nif [ -e \"{}.fail\" ]; then echo 'signed out' >&2; exit 1; fi\ncat \"{}\"",
             calls.display(),
             answer.display(),
             answer.display()
@@ -195,7 +198,10 @@ async fn reads_by_group_caches_ten_minutes_and_keeps_old_on_exit_one() {
 async fn exit_one_without_history_reports_unreadable_not_zero() {
     let home = tempfile::tempdir().unwrap();
     let repo = TestRepo::new();
-    let agy = script(&home.path().join("agy"), "echo 'not signed in' >&2\nexit 1");
+    let agy = script(
+        &home.path().join("agy"),
+        "if [ \"$1\" = acp ]; then touch ran-acp; fi\necho 'not signed in' >&2\nexit 1",
+    );
     let workspace = open(home.path(), &agy, &repo).await;
     let plans = workspace.plans(true).await.unwrap();
     let view = plans
@@ -210,4 +216,5 @@ async fn exit_one_without_history_reports_unreadable_not_zero() {
     assert_eq!(rows[0]["state"], "unreadable");
     assert_eq!(rows[0]["why"], "read_failed");
     assert!(rows[0].get("limits").is_none());
+    assert!(!home.path().join("antigravity-tier").exists());
 }

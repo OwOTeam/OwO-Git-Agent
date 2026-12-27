@@ -48,7 +48,7 @@ ADR-0023 当时没选 ACP，写的是“以后要支持别的智能体时再考�
 | 模型和档位（5.101） | `initialize` 给列表 | `model/list` | **能**：ACP 的 `model` 和 `thought_level`，也有 `agy models` | [ACP][acp] |
 | 每一轮的用量（5.42） | 结果里有 | 累计数 | **部分**：一轮结束时给 token 总数。细分字段、是套餐还是 credits 付的，未知，照规矩记“未知” | [更新记录][cli-log] 1.5.15 |
 | 额度（5.42、5.96） | `/usage` | `account/rateLimits/read` | **能**：`agy usage --json`。分 Gemini 一组、Claude 和 GPT 一组，各有 5 小时和每周。用 API 密钥登录时没有 | [额度][usage] |
-| 登录了没有 | `claude auth status` | `account/read` | **能**：`agy login --status`，只说是或否。套餐名称未知 | [登录][auth] |
+| 登录了没有 | `claude auth status` | `account/read` | **能**：`agy login --status` 会打印邮箱，本程序不调用。套餐名称从 `agy acp` 的会话元数据读取 | [登录][auth] |
 | 读对话（5.14、5.61、5.93） | 读 JSONL，格式没公开 | 同左 | **部分**：`transcript.jsonl` 放在哪是公开的，每一行怎么写没公开；主要的存储是 SQLite 数据库，格式也没公开 | [钩子][hooks] |
 | 删除对话（5.56） | 我们自己删文件 | 同左 | **能**：`agy conversations clean <编号>`，有 `--dry-run`，开着的它自己会跳过。桌面版的对话能不能这样删，未知 | [对话][conversations] |
 | 钩子：现在在做什么（5.104） | 12 种事件 | 9 种，要你确认一次 | **部分**：有开始、工具前后、一轮结束（被打断也算）。**没有“在等允许”** | [钩子][hooks] |
@@ -250,7 +250,7 @@ ADR-0023 当时没选 ACP，写的是“以后要支持别的智能体时再考�
 - 装桌面版时附不附带 `agy`。
 - 它给自己运行的命令加了什么记号。没有的话，“正在排队”认不出是它。
 - Gemini 模型的费用怎么对上我们的价格表，尤其是它一次用两个模型（Orchestrator）的时候。
-- 套餐的名称。状态栏的数据里有 `plan_tier`，`agy usage --json` 里有没有，文档没写。
+- 套餐名称已在 Linux 的 `agy` 1.6.4 核对。`session/new` 和 `session/resume` 的结果含 `_meta.antigravity.tier.name`，Windows 尚待验证。
 - 公司账号（Workspace、Enterprise）。规则不同，这份方案只看了个人账号。
 
 ## 附录：现在哪里写死了两个

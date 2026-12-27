@@ -9,6 +9,7 @@ import { sameContent, useResource, type Resource } from '../lib/useResource';
 import { useAction, useShell } from './shell';
 
 const EVERY = 300_000;
+const TIER_WAIT = 22_000;
 const WARNED = 'owo-plan-warned';
 
 const Context = createContext<Resource<Plan[]> | null>(null);
@@ -22,6 +23,16 @@ export function usePlans(): Resource<Plan[]> {
 /** Watches the subscriptions of the agents, once they were used here. */
 export function PlanProvider({ children }: { children: ReactNode }) {
   const plans = useResource('plans', () => api.get<Plan[]>('/plans', { refresh: false }), EVERY, sameContent);
+  const agyRead = plans.data?.find((plan) => plan.agent === 'antigravity' && plan.signed_in)?.checked_at;
+  const { reload } = plans;
+  useEffect(() => {
+    if (!agyRead) return;
+    // The tier is read in the background. This request reuses the fresh quota.
+    const remaining = Date.parse(agyRead) + TIER_WAIT - Date.now();
+    if (remaining <= 0 || remaining > TIER_WAIT) return;
+    const timer = window.setTimeout(() => void reload(), remaining);
+    return () => clearTimeout(timer);
+  }, [agyRead, reload]);
   useUsageChanged(plans.reload);
   useWarnings(plans.data);
   const value = useMemo(() => plans, [plans.data, plans.error, plans.loading, plans.reload]);
@@ -65,8 +76,8 @@ export function useKindName() {
   const { t } = useI18n();
   return useCallback(
     (plan: Plan) => {
-      const kind = planKind(plan.kind);
-      return kind === 'free' ? t('plan.free') : kind;
+      const kind = planKind(plan.kind, plan.agent);
+      return kind === 'free' && plan.agent !== 'antigravity' ? t('plan.free') : kind;
     },
     [t],
   );

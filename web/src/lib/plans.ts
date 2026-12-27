@@ -1,4 +1,4 @@
-import type { Plan, PlanWindow } from '../api/types';
+import type { Plan, PlanWindow, Program } from '../api/types';
 
 /**
  * Limits of which little or nothing is left: once for each period, and again
@@ -40,7 +40,8 @@ export function minorUnits(amount: number, currency: string): number | null {
 }
 
 /** The name of a subscription, from the word the agent has for it. `free` is left to be translated, and `null` says nothing. */
-export function planKind(word: string | null): string | null {
+export function planKind(word: string | null, agent?: Program): string | null {
   if (!word || word === 'free') return word || null;
+  if (agent === 'antigravity') return /^Google AI (Pro|Ultra|Plus)$/.exec(word)?.[1] ?? word;
   return NAMES[word] ?? GROUPS.find(([pattern]) => pattern.test(word))?.[1] ?? null;
 }

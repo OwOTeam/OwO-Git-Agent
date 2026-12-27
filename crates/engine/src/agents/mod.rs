@@ -5,7 +5,7 @@
 //! For Go readers: a `Session` is a pair of channels, and a task (a goroutine)
 //! between them and the process.
 
-mod antigravity;
+pub(crate) mod antigravity;
 mod claude;
 mod codex;
 mod process;

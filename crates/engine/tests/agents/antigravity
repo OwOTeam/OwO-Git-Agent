@@ -1,9 +1,62 @@
 #!/usr/bin/env python3
 """Pretends to be `agy` for subscription quota tests. Matches `agy usage --json`
 from agy 1.6.4. Files in the working folder decide what it answers."""
-import json, pathlib, sys
+import json
+import os
+import pathlib
+import subprocess
+import sys
+import time
+
+
+def record(message):
+    with open("acp-calls", "a", encoding="utf-8") as calls:
+        calls.write(json.dumps(message) + "\n")
+
+
+def send(message):
+    print(json.dumps({"jsonrpc": "2.0", **message}), flush=True)
+
+
+def acp():
+    mode_file = pathlib.Path("acp-mode")
+    mode = mode_file.read_text() if mode_file.exists() else ""
+    name_file = pathlib.Path("tier-name")
+    name = name_file.read_text(encoding="utf-8") if name_file.exists() else "Google AI Pro"
+    tier = {"_meta": {"antigravity": {"tier": {"name": name, "id": "test-tier"}}}}
+    record({"method": "acp", "pid": os.getpid(), "cwd": os.getcwd()})
+    for line in sys.stdin:
+        request = json.loads(line)
+        method, params, number = request["method"], request["params"], request["id"]
+        record({"method": method, "params": params})
+        if method == "initialize":
+            if mode in ("timeout", "garbage"):
+                child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"])
+                record({"method": "child", "pid": child.pid})
+                if mode == "garbage":
+                    print("not JSON", flush=True)
+                time.sleep(120)
+            capability = {} if mode == "no tier" else {"tier": True}
+            result = {"agentCapabilities": {"_meta": {"antigravity": capability}}}
+        elif method in ("session/new", "session/resume"):
+            assert params["cwd"] == os.getcwd() and params["mcpServers"] == []
+            if method == "session/resume" and mode == "cannot resume":
+                send({"id": number, "error": {"code": -32602, "message": "No such session"}})
+                continue
+            result = tier if method == "session/resume" else {"sessionId": "the-test-session", **tier}
+            send({"method": "session/update", "params": {}})
+        elif method == "session/close":
+            result = {}
+        else:
+            raise ValueError(method)
+        send({"id": number, "result": result})
+
 
 args = sys.argv[1:]
+if args == ["acp"]:
+    acp()
+    sys.exit(0)
+
 if args == ["usage", "--json"]:
     answer = pathlib.Path("usage-antigravity")
     if answer.exists():
