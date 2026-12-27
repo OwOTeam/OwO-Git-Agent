@@ -24,6 +24,7 @@ test('a new task has a part for each question, and uses the room', async ({ page
     await speak(page, language);
     await openView(page, tab);
     // One side at a time where there is little room.
+    await expect(page.locator('.new-task').or(page.getByRole('button', { name: '新任务' })).first()).toBeVisible();
     if (!(await page.locator('.new-task').isVisible())) await page.getByRole('button', { name: '新任务' }).click();
     const parts = page.locator('.new-task__parts section');
     await expect(parts).toHaveCount(4);

@@ -207,7 +207,11 @@ test('shows the plan and the credits beside it', async ({ page, world, ui }) => 
   await expect(page.locator('.toast, .notice').filter({ hasText: 'only 15% left' })).toContainText('Once it is used up, credits pay');
   await page.getByRole('tab', { name: 'Usage' }).click();
   const limits = page.getByRole('list', { name: 'Subscriptions' });
-  await expect(limits.getByRole('listitem')).toHaveCount(5);
+  // Shut and open, each account says what comes beside its limits.
+  const folders = limits.locator('[aria-expanded]');
+  await expect(folders.filter({ hasText: 'Codex' })).toContainText('Credits beside it: 1,240 left');
+  for (const name of ['Codex', 'Claude Code']) await folders.filter({ hasText: name }).click();
+  await expect(limits.getByRole('listitem').filter({ hasNot: page.locator('[aria-expanded]') })).toHaveCount(5);
   await expect(limits.getByText('Credits beside it: 1,240 left')).toBeVisible();
   await check(page, `${ui}-models-credits`);
 });

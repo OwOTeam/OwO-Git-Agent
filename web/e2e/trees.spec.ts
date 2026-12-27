@@ -205,6 +205,8 @@ test('a commit can be looked at in a folder without a branch', async ({ page, wo
   await page.getByRole('menuitem', { name: 'Look at it in a new worktree' }).click();
   await expect(dialog(page).getByLabel('Commit ID')).toHaveValue(repo.git('rev-parse', 'HEAD~1'));
   const folder = dialog(page).getByLabel('Folder');
+  // The usual place comes a moment later. Typing just then would add to it.
+  await expect(folder).toHaveValue(/shop-[0-9a-f]+$/);
   // Not inside of the project, where it would be committed.
   await folder.fill(join(repo.path, 'inside'));
   await dialog(page).getByRole('button', { name: 'Create' }).click();

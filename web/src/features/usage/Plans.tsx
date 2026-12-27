@@ -16,6 +16,7 @@ export function Plans() {
   const { Card, IconButton, Tag } = useKit();
   const plans = usePlans();
   const leftOf = usePlanLines();
+  const creditsOf = useCreditsText();
   const kindOf = useKindName();
   const folds = useFolds('owo-plan-folds');
   const [editing, edit] = useState<Plan | null>(null);
@@ -42,7 +43,7 @@ export function Plans() {
                     {worst && <LevelTag level={worst} />}
                   </>
                 }
-                summary={leftOf(plan)}
+                summary={[...leftOf(plan), creditsOf(plan) ?? ''].filter(Boolean)}
                 end={change(plan)}
                 state={folds}
               >

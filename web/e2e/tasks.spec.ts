@@ -367,8 +367,12 @@ test('shows subscriptions, warns, and counts what agents used', async ({ page, w
   await dialog.getByRole('button', { name: 'Save' }).click();
   await page.getByRole('tab', { name: 'Usage' }).click();
   const limits = page.getByRole('list', { name: 'Subscriptions' });
-  await expect(limits.getByRole('listitem')).toHaveCount(3);
-  await expect(limits.getByRole('listitem').filter({ hasText: 'Codex' })).not.toContainText('Running low');
+  // A folder for each account.
+  const folders = limits.locator('[aria-expanded]');
+  await expect(folders).toHaveCount(2);
+  await expect(folders.filter({ hasText: 'Codex' })).not.toContainText('Almost used up');
+  for (const name of ['Codex', 'Claude Code']) await folders.filter({ hasText: name }).click();
+  await expect(limits.getByRole('meter')).toHaveCount(3);
   await expect(limits.getByRole('listitem').filter({ hasText: 'Week' }).last()).toContainText('12% left');
   const bars = limits.getByRole('meter').locator('> span');
   expect([await colourOf(bars.nth(0)), await colourOf(bars.nth(1)), await colourOf(bars.nth(2))]).toEqual(['red', 'green', 'red']);
