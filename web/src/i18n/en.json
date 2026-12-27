@@ -4840,7 +4840,6 @@
   "tokens.loading": "Counting",
   "tokens.none": "No record of any tokens so far.",
   "tokens.unknown": "Some were used, but no record says how many",
-  "tokens.at_least": "At least {{number}}",
   "tokens.since": "since {{day}}",
   "tokens.kinds": "The four kinds of tokens and their shares",
   "tokens.kind_input": "Newly read",

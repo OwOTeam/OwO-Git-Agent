@@ -4840,7 +4840,6 @@
   "tokens.loading": "Wird gezählt",
   "tokens.none": "Bisher ist kein Verbrauch aufgezeichnet.",
   "tokens.unknown": "Es gab Verbrauch, aber keine Aufzeichnung nennt die Menge",
-  "tokens.at_least": "Mindestens {{number}}",
   "tokens.since": "seit {{day}}",
   "tokens.kinds": "Die vier Arten von Tokens und ihre Anteile",
   "tokens.kind_input": "Neu gelesen",

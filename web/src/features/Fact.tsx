@@ -7,6 +7,8 @@ interface Props {
   /** What the value is about. */
   label: string;
   value: string;
+  /** The value to the last digit, when somebody points at it. */
+  exact?: string;
   /** What comes next in importance, in small letters. */
   more?: string;
   /** How the value comes about. */
@@ -14,11 +16,11 @@ interface Props {
 }
 
 /** One value in a frame of its own, for the top of a page. A click unfolds the rest. */
-export function Fact({ label, value, more, children }: Props) {
+export function Fact({ label, value, exact, more, children }: Props) {
   return (
     <Details className="fact">
       <summary>
-        <span className="fact__label">{label}</span> <strong className="fact__value">{value}</strong>{' '}
+        <span className="fact__label">{label}</span> <strong className="fact__value" title={exact}>{value}</strong>{' '}
         {more && <span className="fact__more">{more}</span>}
         <ChevronDown size={18} aria-hidden />
       </summary>

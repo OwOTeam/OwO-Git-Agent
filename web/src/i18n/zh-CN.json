@@ -4840,7 +4840,6 @@
   "tokens.loading": "正在数",
   "tokens.none": "还没有找到用过 token 的记录。",
   "tokens.unknown": "用过，但没有记录说用了多少",
-  "tokens.at_least": "至少 {{number}}",
   "tokens.since": "从 {{day}} 算起",
   "tokens.kinds": "四种 token 各占多少",
   "tokens.kind_input": "新读取",

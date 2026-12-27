@@ -4,6 +4,8 @@
 .fact { min-width: 0; border: 1px solid var(--p-line); border-radius: var(--p-radius); background: var(--p-ground); }
 .fact > summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 14px 16px; border-radius: inherit; color: var(--p-ink); font-weight: 400; list-style: none; cursor: pointer; }
 .fact > summary::-webkit-details-marker { display: none; }
+/* Its arrow is at the right, and belongs to all the lines */
+.fact > summary::before { content: none; }
 .fact > summary:hover { background: var(--p-hover); }
 .fact > summary:focus-visible { outline: 3px solid var(--p-accent); outline-offset: -3px; }
 .fact__label, .fact__more { grid-column: 1; min-width: 0; color: var(--p-muted); font-size: var(--p-small); overflow-wrap: anywhere; }

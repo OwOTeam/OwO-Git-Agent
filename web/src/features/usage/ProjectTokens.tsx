@@ -27,7 +27,7 @@ interface Props {
  * unfolds: the four kinds, and a line of its own for what is not known for sure.
  */
 export function ProjectTokens({ project, sources, onOpen }: Props) {
-  const { t, compact } = useI18n();
+  const { t, compact, day, number } = useI18n();
   const { openSettings } = useShell();
   const { Button, Disclose, Loading, Note, Problem, names } = useKit();
   const { found, missing, complete } = useProjectTokens(project, sources);
@@ -36,7 +36,12 @@ export function ProjectTokens({ project, sources, onOpen }: Props) {
   const all = some ? allTokens(data.total.tokens) : 0;
   const said = all ? 'least' : some ? 'unknown' : found.error && !data ? 'failed' : complete ? 'none' : 'loading';
   return (
-    <Fact label={t('tokens.line')} value={t(`tokens.line_${said}`, { number: compact(all) })}>
+    <Fact
+      label={t('tokens.line')}
+      value={t(`tokens.line_${said}`, { number: compact(all) })}
+      exact={all ? number(all) : undefined}
+      more={all && data?.total && data.since ? t('tokens.since', { day: day(data.since) }) : undefined}
+    >
       <div className="tokens">
         {found.error && !data && <Problem error={found.error} onRetry={found.reload} />}
         {found.loading && <Loading label={t('tokens.loading')} />}
@@ -65,18 +70,14 @@ export function ProjectTokens({ project, sources, onOpen }: Props) {
   );
 }
 
-function Total({ data: { total, since } }: { data: Counted }) {
-  const { t, compact, day, number, percent } = useI18n();
+function Total({ data: { total } }: { data: Counted }) {
+  const { t, compact, number, percent } = useI18n();
   const { names } = useKit();
   const all = allTokens(total.tokens);
   // Requests that did not say what they used are not nothing.
-  if (!all) return <p className="tokens__total">{t('tokens.unknown')}</p>;
+  if (!all) return <p>{t('tokens.unknown')}</p>;
   return (
     <>
-      <p className="tokens__total">
-        <strong title={number(all)}>{t('tokens.at_least', { number: compact(all) })}</strong>
-        {since && <span className={names.muted}>{t('tokens.since', { day: day(since) })}</span>}
-      </p>
       <Strip label={t('tokens.kinds')} all={all} parts={partsOf(total.tokens)} />
       <dl className="tokens__kinds">
         {TOKEN_KINDS.map((kind) => (

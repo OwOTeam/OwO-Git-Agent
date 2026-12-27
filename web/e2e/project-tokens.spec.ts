@@ -91,9 +91,8 @@ test('a project says what it has used, in its four kinds', async ({ page, world,
   const { id, file } = await shop(page, world);
   await openCard(page);
   // 35,000 in the two conversations, 115 in the task that is gone, and 2000 for the question.
-  await expect(line(page)).toHaveText('Tokens this project has used At least 37.1K');
-  await expect(card(page).locator('.tokens__total')).toContainText('At least 37.1K');
-  await expect(card(page).getByTitle('37,115', { exact: true })).toBeVisible();
+  await expect(line(page)).toHaveText(/^Tokens this project has used At least 37\.1K since /);
+  await expect(line(page).getByTitle('37,115', { exact: true })).toBeVisible();
   // The kinds add up to the total, and the cheapest is named as such.
   for (const [kind, sum] of [['Newly read', '4K'], ['Written to the cache', '1.5K'], ['Output', '4.5K'], ['Read from the cache', '27.1K']]) {
     const part = card(page).locator('.tokens__kinds > div').filter({ hasText: kind! });
@@ -136,7 +135,7 @@ test('a project says what it has used, in its four kinds', async ({ page, world,
   await page.waitForTimeout(1100);
   await page.reload();
   await openCard(page);
-  await expect(card(page).locator('.tokens__total')).toContainText('At least 37.1K');
+  await expect(line(page)).toContainText('At least 37.1K');
   await page.getByText('By month, model, agent and conversation').click();
   await division.getByRole('button', { name: 'Top conversations' }).click();
   await expect(rows(page).first()).toContainText('Not in the list of conversations');
@@ -151,7 +150,7 @@ test('the time before the first record is an estimate of its own', async ({ page
     committed(repo, [12, 10, 7, 6, 5, 4, 3, 2]);
   });
   await openCard(page);
-  await expect(card(page).locator('.tokens__total')).toContainText('At least 12K');
+  await expect(line(page)).toContainText('At least 12K');
   await expect(card(page)).toContainText('Without what came before');
   await expect(card(page)).toContainText('2 days with commits, at 2K each about 4K more.');
   await settled(page);
@@ -164,7 +163,7 @@ test('without permission it says what is missing, and where to allow it', async 
     codexTalk(world, repo, 'x', { request: 'Print the invoices', reply: 'Printed.' });
   });
   await openCard(page);
-  await expect(card(page).locator('.tokens__total')).toContainText('At least 11K');
+  await expect(line(page)).toContainText('At least 11K');
   await expect(card(page).locator('.tokens__missing')).toHaveCount(0);
 
   await call(page, 'PUT', '/settings', { ...(await call(page, 'GET', '/settings')), read_codex: false });
@@ -180,7 +179,7 @@ test('without permission it says what is missing, and where to allow it', async 
   await expect(line(page)).toHaveText('Tokens this project has used No record so far');
   await expect(card(page)).toContainText('No record of any tokens so far.');
   await expect(card(page)).toContainText('Conversations of Claude Code, Codex are missing');
-  await expect(card(page).locator('.tokens__total')).toHaveCount(0);
+  await expect(card(page).locator('.tokens__kinds')).toHaveCount(0);
   await card(page).getByRole('button', { name: 'Allow in the settings' }).click();
   await expect(page.getByRole('dialog').getByRole('tab', { name: 'Board', selected: true })).toBeVisible();
 });
