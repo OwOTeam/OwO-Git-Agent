@@ -50,7 +50,7 @@ pub(in crate::workspace) struct Question<'a> {
 pub(in crate::workspace) type Part = (RepoEntry, Proposal);
 
 /// The one the question is about: a push matters most, wherever it is.
-fn main_part<'a>(parts: &'a [Part]) -> Result<(&'a Part, Operation)> {
+fn main_part(parts: &[Part]) -> Result<(&Part, Operation)> {
     let operations: Vec<Operation> = parts
         .iter()
         .map(|(_, proposal)| proposal.operation)

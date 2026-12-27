@@ -82,11 +82,9 @@ struct Lots {
     guessed: bool,
 }
 
-enum Aim {
-    /// This folder of a project in which the user wants to be asked.
-    Held(RepoEntry, Git),
-    Other,
-}
+/// This folder of a project in which the user wants to be asked. `None` if a
+/// command is about something else.
+type Aim = Option<(RepoEntry, Git)>;
 
 impl Holding {
     pub fn open(home: &Home) -> Result<Self> {
@@ -237,10 +235,10 @@ impl Workspace {
                 editor: false,
             };
             let aim = match is_unsure {
-                true => aim_at(&around(start), &repos),
+                true => around(start).project(&repos),
                 false => aim_of(&spot, &repos, &wish).await,
             };
-            let Aim::Held(repo, git) = aim else {
+            let Some((repo, git)) = aim else {
                 lots.others |= !matches!(spot, Spot::Unknown);
                 continue;
             };
@@ -303,11 +301,6 @@ impl Workspace {
     }
 }
 
-fn aim_at(spot: &Spot, held: &[RepoEntry]) -> Aim {
-    let project = spot.project(held);
-    project.map_or(Aim::Other, |(repo, git)| Aim::Held(repo, git))
-}
-
 /// Asks Git, which knows more than its files say. If it does not answer, they
 /// decide.
 async fn aim_of(spot: &Spot, held: &[RepoEntry], wish: &Wish) -> Aim {
@@ -316,15 +309,15 @@ async fn aim_of(spot: &Spot, held: &[RepoEntry], wish: &Wish) -> Aim {
         let git = Git::new(&repo.path);
         match git.about(wish).await {
             // Its storage alone: nobody can show that, so it is asked about.
-            About::Here(_) | About::Storage => return Aim::Held(repo.clone(), git),
-            About::Beside(other) => return Aim::Held(repo.clone(), other),
+            About::Here(_) | About::Storage => return Some((repo.clone(), git)),
+            About::Beside(other) => return Some((repo.clone(), other)),
             About::Elsewhere => {}
             About::Unknown => is_known = false,
         }
     }
     match is_known {
-        true => Aim::Other,
-        false => aim_at(spot, held),
+        true => None,
+        false => spot.project(held),
     }
 }
 
