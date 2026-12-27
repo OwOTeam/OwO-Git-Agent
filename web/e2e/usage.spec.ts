@@ -7,6 +7,22 @@ import { dayAgo, earlier, openUsage, start } from './spent';
 import { call, expect, test, useModel, type World } from './world';
 
 const dialog = (page: Page) => page.getByRole('dialog').last();
+
+/** The button to send is a circle, however much is written, and what stands below begins where the words do. */
+async function looksTidy(page: Page) {
+  const field = page.getByLabel('Your question');
+  const send = page.getByRole('button', { name: 'Send' });
+  const model = page.getByRole('button', { name: /^Model that answers/ }).locator('svg');
+  for (const text of ['One line', 'One\nafter\nthe\nother']) {
+    await field.fill(text);
+    const [words, circle, icon] = (await Promise.all([field, send, model].map((one) => one.boundingBox()))).map((box) => box!);
+    expect(circle!.width).toBe(circle!.height);
+    expect(Math.abs(words!.y + words!.height - circle!.y - circle!.height)).toBeLessThanOrEqual(3);
+    expect(Math.abs(words!.x - icon!.x)).toBeLessThanOrEqual(1);
+  }
+  await check(page, 'glass-model-lines');
+  await field.fill('');
+}
 /** Balances of a day two days ago, and one from the evening before. */
 function credit(world: World) {
   const folder = join(world.folder, 'home/credit');
@@ -201,6 +217,7 @@ test('a project can have a model of its own for questions', async ({ page, world
   await expect(line.last()).toHaveText('small · 1,210 tokens · Free');
   expect(JSON.parse(model.requests.at(-1)!).model).toBe('small');
   await check(page, `${ui}-model-chat`);
+  if (ui === 'glass') await looksTidy(page);
 
   // Kept for the project, and the answers still say who gave them.
   await page.reload();

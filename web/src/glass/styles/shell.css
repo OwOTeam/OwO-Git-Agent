@@ -29,8 +29,11 @@
 
 /* 左右两栏底部的浮条：写提交说明、提问、保存。实际高度由 Bar 组件写入 --dock 和 --foot */
 .dock,.foot{position:absolute;z-index:2;inset:auto 0 var(--tab);padding:0 var(--s5) var(--s3)} .dock>*{max-width:var(--measure);margin-inline:auto} .hint{padding-top:var(--s2);font-size:var(--f1);color:var(--muted);text-align:center;text-wrap:balance}
-.composer{display:grid;gap:var(--s2);padding:var(--s2);border-radius:var(--r3)} .composer:has(textarea:focus-visible){outline:3px solid var(--focus);outline-offset:-3px}
-.composer textarea{width:100%;max-height:200px;resize:none;outline:0;field-sizing:content} .composer :is(textarea,:where(.writing__mirror)){padding:var(--s2) var(--s3);border:0;background:none;line-height:1.5rem} .composer .row{justify-content:space-between}
+/* 左边留 --s5：提示、勾选、模型名和输入的字从同一条线开始，也离圆角够远。发送和停止一样大，是正圆，字多了也停在最后一行旁边 */
+.composer{display:grid;gap:var(--s2);padding:var(--s2) var(--s2) var(--s2) var(--s5);border-radius:var(--r2)}
+.composer{--round:max(var(--ctl),2.25rem)} .btn.send{width:var(--round);height:var(--round);padding:0} .composer .inline>:last-child{align-self:end;margin-block:calc((2.5rem - var(--round))/2)}
+.composer:has(textarea:focus-visible){outline:3px solid var(--focus);outline-offset:-3px}
+.composer textarea{width:100%;max-height:200px;resize:none;outline:0;field-sizing:content} .composer :is(textarea,:where(.writing__mirror)){padding:var(--s2) var(--s3) var(--s2) 0;border:0;background:none;line-height:1.5rem} .composer .row{justify-content:space-between}
 .foot-bar{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s4);align-items:center;justify-content:space-between;padding:var(--s2) var(--s2) var(--s2) var(--s4);border-radius:var(--r3)}
 
 /* 下拉面板：从顶部拉下，向上推走。背后变暗，里面的卡片亮一级 */
