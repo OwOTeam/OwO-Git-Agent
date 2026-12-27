@@ -99,9 +99,9 @@ test('a project says what it has used, in its four kinds', async ({ page, world,
     const part = card(page).locator('.tokens__kinds > div').filter({ hasText: kind! });
     await expect(part.locator('dd strong'), kind).toHaveText(sum!);
   }
-  await expect(card(page)).toContainText('73% of it was read from the cache again.');
+  await expect(card(page)).toContainText('73% of it was read from the cache again, which is much cheaper.');
   // Not known is not nothing, and not a part of the total.
-  await expect(card(page)).toContainText('What came before is unknown: you committed on 2 days before');
+  await expect(card(page)).toContainText('2 days with commits, but no records of them to estimate from.');
   await expect(card(page)).toContainText(/it would cost at least \$[\d.]+\. The price of 1 more request is unknown\. A subscription is not charged like this\./);
   await settled(page);
   await check(page, `${ui}-project-tokens`);
@@ -152,8 +152,8 @@ test('the time before the first record is an estimate of its own', async ({ page
   });
   await openCard(page);
   await expect(card(page).locator('.tokens__total')).toContainText('At least 12K');
-  await expect(card(page)).toContainText('you committed on 2 days before');
-  await expect(card(page)).toContainText('used 2K on average, so it may be about 4K more. The total does not include it.');
+  await expect(card(page)).toContainText('Without what came before');
+  await expect(card(page)).toContainText('2 days with commits, at 2K each about 4K more.');
   await settled(page);
   await check(page, `${ui}-project-tokens-estimate`);
 });

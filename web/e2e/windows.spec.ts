@@ -54,7 +54,7 @@ test('the windows stay usable with text twice as large', async ({ page, world, u
   expect(await page.evaluate(() => getComputedStyle(document.body).fontSize)).toMatch(/^(28|30)px$/);
 
   await choose(page, 'Rules for ignored files');
-  await expect(dialog(page).getByRole('list', { name: 'Rules for ignored files' })).toBeVisible();
+  await expect(dialog(page).getByRole('list', { name: 'Other rule files' })).toBeVisible();
   await check(page, `windows-large-rules-${ui}`);
   await page.keyboard.press('Escape');
 

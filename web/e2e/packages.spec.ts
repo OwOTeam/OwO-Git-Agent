@@ -163,7 +163,7 @@ test('reads the lists of pnpm, Yarn, Go and Dart as well', async ({ page, world,
   await expect(yarn.getByRole('listitem')).toHaveCount(8);
   await yarn.getByRole('button', { name: /^lodash 3/ }).click();
   await expect(yarn).toContainText('The project calls it old-lodash.');
-  await expect(window).toContainText('Yarn’s lock file does not name licences');
+  await expect(window).toContainText('Yarn’s lock file names neither licences nor scripts');
   await yarn.scrollIntoViewIfNeeded();
   await check(page, `${ui}-packages-kinds-yarn`);
 });
@@ -183,8 +183,7 @@ test('says which lock file counts, and what the project only sets a version for'
   await open(page, world, [repo]);
   await openPackages(page);
   const window = dialog(page);
-  await expect(window).toContainText('This lock file was not used.');
-  await expect(window).toContainText('The list comes from pnpm-lock.yaml.');
+  await expect(window).toContainText('There are several lock files, and pnpm-lock.yaml counts.');
   // The list is complete all the same.
   await expect(window).not.toContainText('there may be more');
   await expect(window.getByRole('list', { name: 'shop (pnpm): used directly' }).getByRole('listitem')).toHaveCount(9);
@@ -284,7 +283,7 @@ test('never says "none" when it only cannot read them', async ({ page, world, ui
     symlinkSync(join(samples, 'npm-3.json'), join(repo.path, 'linked/package-lock.json'));
   }
   await dialog(page).getByRole('button', { name: 'Read again' }).click();
-  await expect(dialog(page)).toContainText('not supported yet: Bun');
+  await expect(dialog(page)).toContainText('Bun is not supported yet.');
   if (process.platform !== 'win32') await expect(dialog(page)).toContainText('a link that may lead out of the project');
   await check(page, `${ui}-packages-other-lock`);
 });

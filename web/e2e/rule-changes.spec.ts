@@ -158,7 +158,8 @@ test('turns off, deletes, and makes it again', async ({ page, world, outside, ui
   await check(page, `${ui}-rule-removed`);
   await page.getByRole('button', { name: 'Make “Keep main safe” again' }).click();
   await expect(line(page, 'Force push')).toHaveText('Force pushAllowedNot allowed');
-  await dialog(page).getByRole('button', { name: 'Restore' }).click();
+  // What says that it was deleted offers the same.
+  await dialog(page).locator('footer').getByRole('button', { name: 'Restore' }).click();
   await expect(page.getByText('“Keep main safe” is back')).toBeVisible();
   expect(own.sets.map((set) => set.rules)).toEqual([[{ type: 'non_fast_forward' }]]);
   await expect(page.getByRole('heading', { name: 'Rulesets deleted here' })).toHaveCount(0);

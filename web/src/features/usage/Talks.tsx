@@ -29,6 +29,8 @@ export function Talks({ state }: { state: UsageState }) {
   return (
     <>
       <p className={names.muted}>{t('usage.talks_text')}</p>
+      {/* Says why numbers are missing, so it is not folded away. */}
+      {only && <p className={names.muted}>{t('usage.talks_only', { name: AGENT_NAMES[only] })}</p>}
       {/* Not announced: it changes every two seconds. */}
       {progress && <Note>{t(progress.all ? 'usage.reading' : 'usage.reading_begins', { ...progress })}</Note>}
       {data?.failed.map((agent) => <Note key={agent}>{t('usage.talks_failed', { name: AGENT_NAMES[agent] })}</Note>)}
@@ -75,9 +77,7 @@ export function Talks({ state }: { state: UsageState }) {
       {data && (
         <Disclose summary={t('usage.how_title')}>
           <p className={names.muted}>{t('usage.talks_how', { day: dayText(data.prices_checked) })}</p>
-          <p className={names.muted}>
-            {[only && t('usage.talks_only', { name: AGENT_NAMES[only] }), t('usage.talks_since')].filter(Boolean).join(' ')}
-          </p>
+          <p className={names.muted}>{t('usage.talks_since')}</p>
           {data.agents.includes('codex') && <p className={names.muted}>{t('usage.talks_speed')}</p>}
           <p className={names.muted}>{t('usage.talks_private')}</p>
         </Disclose>

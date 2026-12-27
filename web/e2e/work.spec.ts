@@ -79,7 +79,7 @@ test('previews merge and rebase, then resolves the conflict by hand', async ({ p
 
   // The sides carry names, because Git swaps "ours" and "theirs" here.
   await expect(page.getByRole('tab', { name: 'Conflicts' })).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByText('Your commits from topic are being moved')).toBeVisible();
+  await expect(page.getByText(/^Commit \d+ of \d+ from topic changes lines/)).toBeVisible();
   // Orange wherever it is said: it waits for a decision, and nothing is broken.
   const waits = page.locator('.states__one--conflicts');
   await expect(waits).toHaveText('1 conflict');

@@ -138,6 +138,10 @@ test('one search scopes staging and keeps the keyboard on its file while Git ref
   for (const path of files) repo.write(path, `new ${path}\n`);
   await open(page, world, [repo]);
   await openView(page, 'Changes');
+  // The page is there for this list: it takes the room it needs, and does not scroll by itself.
+  const height = (box: Element) => [box.scrollHeight, box.clientHeight];
+  const [needs, has] = await page.getByRole('list', { name: 'Not staged', exact: true }).evaluate(height);
+  expect(has).toBe(needs);
   const query = search(page);
   await query.fill('fRoNT SRC');
   const list = page.getByRole('list', { name: 'Not staged', exact: true });

@@ -38,7 +38,8 @@
 .change-part__fold > [data-open] { transform: rotate(90deg); }
 .change-part__count { color: var(--v-muted); font-variant-numeric: tabular-nums; }
 .change-part .changed-tree { --v-tree-row: var(--v-tree-row-acts); }
-.change-part .path-rows > :is(ul, [role='tree']) { max-block-size: min(15rem, calc(var(--page-height) / 4)); }
+/* The lists are what this page is for: they take the room there is, and the page scrolls. */
+.change-part .path-rows > :is(ul, [role='tree']) { max-block-size: none; overflow: visible; }
 /* Hundreds of rows: only those in sight are laid out and painted. The ring around a button in one still shows */
 .change-part :is(.tree-row, li) { content-visibility: auto; contain-intrinsic-block-size: auto 36px; overflow-clip-margin: 8px; }
 .change-part .tree-row { padding-inline-end: 0; contain-intrinsic-block-size: auto var(--v-tree-row); }
