@@ -85,7 +85,9 @@ test('Antigravity subscription window omits task controls and saves only changed
   // Toggle MCP connection directly from the subscription window.
   const tools = dialog.getByRole('switch', { name: 'Antigravity in the terminal may use this program' });
   await expect(tools).not.toBeChecked();
-  await tools.check();
+  // It is on once the program has written it down, and not at the click.
+  await tools.click();
+  await expect(tools).toBeChecked();
   const configFile = join(user(world), '.gemini/config/mcp_config.json');
   await expect.poll(() => JSON.parse(readFileSync(configFile, 'utf8')).mcpServers['owo-git-agent'].timeoutSeconds).toBe(1800);
 
