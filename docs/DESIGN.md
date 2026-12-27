@@ -2026,7 +2026,7 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 | 谁优先 | 档位：环境变量 `CLAUDE_CODE_EFFORT_LEVEL` 盖过 `--effort`，`auto` 和 `unset` 表示不指定 | 设置里的 `model_reasoning_effort` 对每个没写档位的模型都算数 |
 | 有哪些模型 | `initialize` 的回答里的 `models`：`value`、`resolvedModel`、`displayName`、`supportedEffortLevels` | `model/list`：`model`、`displayName`、`supportedReasoningEfforts`、`defaultReasoningEffort`、`isDefault`，分页 |
 | 档位 | `low`、`medium`、`high`、`xhigh`、`max`，看模型；不支持的会自己降到低一级 | 由每个模型说明，是任意的词 |
-| 自己的默认 | 环境变量 `ANTHROPIC_MODEL`、设置里的 `model`，都没有就是列表里的 `default`。默认档位只在有上面那个环境变量时知道，否则写“智能体自己的默认” | `config/read` 的 `model`、`model_reasoning_effort`，都没有就是 `isDefault` 的那个 |
+| 自己的默认 | 环境变量 `ANTHROPIC_MODEL`、设置里的 `model`，都没有就是列表里的 `default`。默认档位只在有上面那个环境变量时知道，否则写“默认（由 Claude Code 决定）” | `config/read` 的 `model`、`model_reasoning_effort`，都没有就是 `isDefault` 的那个 |
 | 实际用的 | 第一条消息和每次回答里的 `model` | `thread/start` 的回答；`model/rerouted` 说换了 |
 | 用不了 | 不存在：回答里 `error` 是 `model_not_found`。**组织不允许：只警告一句，换成默认的接着做** | `codexErrorInfo` 是 `modelNotFound`，或 `badRequest`，文字里有模型名 |
 
@@ -2038,10 +2038,11 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 - **看到的就是用的**：派任务时带上表单显示的默认（`NewTask.seen_model`）。和现在算出来的不同，就返回 `agent_model_changed`，页面换成现在的，不开始。只在没有给这次单独选时比较。
 - 改其中一个智能体的模型时，先读最新的设置再合并（`lib/newest.ts`、`withModel`），不带上别的窗口刚改过的另一个。
 - 开始时定下来，写进任务；以后改设置不影响它。接着说沿用同一个，用户可以换（`PUT …/model`，只在任务没在运行时），并写明会多用额度：换模型后已有的缓存作废。
-- 接着说时换回“智能体自己的默认”，要写出它的名字才有用，否则两家都悄悄沿用上一个（`agents::needs_names`、`by_name`）。名字问不出来就返回 `agent_default_unknown`，什么都不发；表单上也不给这一项，只写沿用原来的。
+- 接着说时换回智能体的默认，要写出它的名字才有用，否则两家都悄悄沿用上一个（`agents::needs_names`、`by_name`）。名字问不出来就返回 `agent_default_unknown`，什么都不发；表单上也不给这一项，只写沿用原来的。
 - 给 Claude Code 选了档位时，也为这个进程设好 `CLAUDE_CODE_EFFORT_LEVEL`，否则用户环境里的值会盖过它。已知的限制：写在它自己设置文件 `env` 里的同名变量仍可能更优先，没有用真实账号试过。
 - 列表由程序问智能体，不写死，记住 10 分钟。Claude Code 在数据文件夹里启动，不带项目的设置和用户的 MCP 服务器；`initialize` 不会向模型发送任何内容。问不到时照样能自己填名称；**失败不记住**，下次再问，“重新查询”额度时也重新问。
-- 启动智能体来问，也要先得到许可：项目没有允许智能体，或者只允许本地模型时，页面不问，接口返回 `agent_consent_needed` 或 `ai_local_only`。任务页里“换个模型”展开后才问，只是看看不会启动什么。
+- **还没允许智能体的项目也列出模型**（所有者 2026-12-27 定）：以前要先允许才去问，所以第一次派任务的人只看到一行“自己的默认”。现在页面不带项目去问（和设置页一样在数据文件夹里启动，不读项目），清单相同；项目可能另有默认，所以写“默认（通常是 Opus 5.6）”，允许以后再写准。只允许本地模型的项目不问。带着项目来问的，没有许可时接口照旧返回 `agent_consent_needed` 或 `ai_local_only`。
+- 清单里只写显示名，例如“Opus 5.6”；短名称现在指哪个，选中以后写在下面。任务页里“换个模型”展开后才问，只是看看不会启动什么。
 - 名称会成为命令的参数，所以只收字母、数字和少数符号，并且不能以 `-` 开头，否则 `--dangerously-skip-permissions` 也能当成模型名。保存设置和派任务时都查，不行返回 `agent_model_invalid`。选了“自己填”却没填，名称是空的，和没选不同：不能开始，也不能保存。
 - **不悄悄换**：Claude Code 开始时报的模型和选的不同（`was_replaced`），就在它工作之前结束，返回 `agent_model_refused`，写明从哪个换成了哪个。只有两边都是 Claude 的名称才能比；网关和云平台的名称分不出来，不拦。做到一半换的（繁忙时用户自己设的后备、OpenAI 改派）不打断，任务页写明实际用的和选的。
 
@@ -2682,7 +2683,7 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
   - 每个装在这台电脑上的智能体一条：`name`、`state`、`read_at` 和 `limits`（每项含 `length`、`scope`、`left_percent`、`resets_at`（RFC 3339 带时区 `Z`）、`lasts`）。不给账号、邮箱、金额、credits 和读数历史。
   - `lasts` 由 `Outlook::lasts` 翻译成 `enough`、`tight`、`runs_out_early`、`used_up`、`unclear`。读不到、没登录、不是订阅、走网关、没有上报、没查过时写明 `state`（`unreadable`、`signed_out`、`not_subscription`、`gateway`、`no_limits`、`unclear`），不写成 0，也不漏掉。
   - 复用 `Workspace::plans(false)` 的缓存与锁，不另起程序；同时请求只查一次。`Plans::tried` 记下上次尝试时间，失败或超时后不会连续重查。工具最多等 20 秒（电脑忙时启动那两个程序要很久），超时或失败时返回旧读数，标明 `state: "stale"`、`why` 和 `read_at`。从没查过的写 `unclear` 和 `never_read`，不替用户启动它；在“设置 → AI 服务”里点一次“重新查询”就有了。
-- **给自己留多少**（`domain/plan.rs`、`store/more.rs`）：Claude Code、Codex 和 Antigravity 各设两项，5 小时（默认 10%）和每周（默认 5%），整数 0 到 90，0 表示不留。和只管提醒的 `threshold` 分开，文案写明它是约定、不是锁，不会替用户停掉在别处运行的智能体。Antigravity 的设置窗口没有模型和档位，也没有派任务按钮，工具开关沿用 MCP 页的 `useAgentTools`。
+- **给自己留多少**（`domain/plan.rs`、`store/more.rs`）：Claude Code、Codex 和 Antigravity 各设两项，5 小时（默认 10%）和每周（默认 5%），整数 0 到 90，0 表示不留。和只管提醒的 `threshold` 分开，文案写明智能体该在这里停手、但不强制，也不会替用户停掉在别处运行的智能体。Antigravity 的设置窗口没有模型和档位，也没有派任务按钮，工具开关沿用 MCP 页的 `useAgentTools`。
   - 存在 `plans.more.json`（ADR-0059），`plans.json` 结构不变（只多一个 `antigravity` 键，旧版本照样读得了）；等于默认值时不存，读取时回到默认值。`PUT /plans/{agent}` 接受 `Program`（`claude`、`codex`、`antigravity`），只传改了的字段，越界用 `bad_request` 拒绝。
   - `quotas` 的 5 小时和每周条目带上 `keep` 和 `reached`（`left <= keep`）；其他长度不带。Antigravity 也列在 `quotas` 里，按组名填 `scope`。
 - **技能包**新增 `references/quota.md`（英文，不超过 3,500 字节），`SKILL.md` 只补工具表一行和指向它的一句：带队的派活前和每做完一块看一次 `quotas`、把保留线写进任务、看 `lasts`、快到线时停在完整一步（5 小时的等重置，每周的停下来问），超过订阅转 credits 前先问，Antigravity 已在 `quotas` 里，同一组共用一份额度。
@@ -2803,6 +2804,8 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
   - 几样东西各占一张卡片时，移除它的按钮放在名称的右边（`Kit` 的 `mark`），不和改它的按钮排在一起，也就不会单独掉到第二行：远程仓库、子模块、工作目录、分支规则，和卡片里收回一次分派，都这样。
   - 窄窗口里，弹窗底部和经典界面顶部的按钮换行后占满每一行。
   - `e2e/even.ts` 是量这些的尺子，每次截图都用：差一点没到边、一头齐一头参差、宽窄不一的下拉框、文字没贴边的按钮。末行只剩一个按钮的只记下来，不算失败，因为在哪里换行跟着系统的字体走。对话气泡、正文、图表和表格不量。
+- **文字要短**（所有者 2026-12-27 定）：按钮写它做的事，说明最多一句，报错写“出了什么事，怎么办”。提醒只留四种：会丢东西、要花钱、会发到电脑外面、要用户同意。少数人才需要的细节（例如用量是怎么算的）用 `Kit` 的 `Disclose` 收起来。上限由 `scripts/check_texts.py` 检查：中文 28 个字，报错 34 个，英文和德文按比例；例外写在脚本里，附上原因。
+- **一行自己的排列只用在自己身上**：清单的样式写 `.x > li`，不写 `.x li`，否则行里的文字带着列表时，那个列表也会被排成几栏。`ownRows.test` 会检查。
 - 主题、动效、透明度由 `appearance.ts` 写成三个属性，系统设置变化时立即生效。
 
 ### 7.2 玻璃界面

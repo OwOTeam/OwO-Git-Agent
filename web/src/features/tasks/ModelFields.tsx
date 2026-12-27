@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { AgentModel } from '../../api/agentModels';
 import type { Agent, Project } from '../../api/types';
 import { useI18n } from '../../i18n';
-import { effortsOf, findOffer, lacksName, modelText, NO_MODEL, type ModelLevel } from '../../lib/agentModels';
+import { effortsOf, findOffer, lacksName, modelTitle, NO_MODEL, type ModelLevel } from '../../lib/agentModels';
 import { useOffers } from '../../logic/agentModels';
 import { AGENT_NAMES } from '../../logic/agents';
 import { Gliding } from '../../parts/Gliding';
@@ -29,7 +29,7 @@ export function ModelFields({
 }) {
   const { t } = useI18n();
   const { Field, names } = useKit();
-  const { data: offers, error, allowed } = useOffers(agent, project);
+  const { data: offers, error, loading, allowed, isSure } = useOffers(agent, project);
   const [wantsToType, setTyping] = useState(false);
   // Once the choice is kept elsewhere, there is nothing left to type.
   const typing = lacksName(value) || (wantsToType && value !== null);
@@ -37,7 +37,7 @@ export function ModelFields({
   const now = value ?? next?.model ?? NO_MODEL;
   const { efforts, usual } = effortsOf(agent, offers, now);
   const follows = next && next.level !== 'agent' ? next : undefined;
-  const own = modelText(offers?.own ?? NO_MODEL);
+  const own = modelTitle(offers, offers?.own ?? NO_MODEL);
   const listed = offers?.models ?? [];
   // A name that was typed earlier, or that is no longer offered.
   const strange = value?.model && !listed.some(({ model }) => model === value.model) ? value.model : null;
@@ -53,13 +53,12 @@ export function ModelFields({
     // Leaving it to the agent is only a choice where something else would count.
     onChange(follows || model || kept ? { model, effort: kept ?? null } : null);
   };
-  const from = value ? 'task' : follows ? follows.level : 'agent';
   const goesOn = next?.level === 'before';
   // To go back to it in a conversation, somebody has to know its name.
   const canLeave = !goesOn || !!offers?.own.model || chosen === OWN;
   const means = findOffer(offers, now.model)?.means;
   const hints = [
-    next && !(goesOn && value) && t(`model.from_${from}`, { agent: name }),
+    next && value && !goesOn && t('model.from_task'),
     // What a short name such as "opus" stands for.
     means && now.model !== means && t('model.means', { model: means }),
   ].filter(Boolean);
@@ -69,15 +68,22 @@ export function ModelFields({
         <select className={names.input} value={chosen} onChange={(event) => choose(event.target.value)}>
           {follows && (
             <option value={FOLLOW}>
-              {t(`model.follow_${follows.level}`, { model: modelText(follows.model) || t('model.own_short', { agent: name }) })}
+              {t(`model.follow_${follows.level}`, { model: modelTitle(offers, follows.model) || t('model.own_short') })}
             </option>
           )}
-          {canLeave && <option value={OWN}>{own ? t('model.own', { agent: name, model: own }) : t('model.own_unknown', { agent: name })}</option>}
-          {listed.map((offer) => (
-            <option key={offer.model} value={offer.model}>
-              {offer.means ? `${offer.name} (${offer.means})` : offer.name}
-            </option>
-          ))}
+          {canLeave && (
+            <option value={OWN}>{own ? t(isSure ? 'model.own' : 'model.own_usually', { model: own }) : t('model.own_unknown', { agent: name })}</option>
+          )}
+          {loading && !listed.length && <option disabled>{t('model.loading')}</option>}
+          {listed.length > 0 && (
+            <optgroup label={t('model.offers', { agent: name })}>
+              {listed.map((offer) => (
+                <option key={offer.model} value={offer.model}>
+                  {offer.name}
+                </option>
+              ))}
+            </optgroup>
+          )}
           {strange && !typing && <option value={strange}>{strange}</option>}
           <option value={TYPED}>{t('model.type')}</option>
         </select>
@@ -101,7 +107,7 @@ export function ModelFields({
           disabled={!efforts.length}
           onChange={(event) => onChange({ model: now.model, effort: event.target.value || null })}
         >
-          <option value="">{!efforts.length ? t('model.no_effort') : usual ? t('model.usual_effort', { effort: usual }) : t('model.own_unknown', { agent: name })}</option>
+          <option value="">{!efforts.length ? t('model.no_effort') : !usual ? t('model.own_unknown', { agent: name }) : isSure ? t('model.usual_effort', { effort: usual }) : t('model.own_usually', { model: usual })}</option>
           {[...efforts, ...(now.effort && !efforts.includes(now.effort) ? [now.effort] : [])].map((effort) => (
             <option key={effort} value={effort}>
               {effort}

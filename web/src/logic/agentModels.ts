@@ -8,18 +8,20 @@ import { useAction, useShell } from './shell';
 
 /**
  * What an agent offers. The service starts it for a moment, and remembers the
- * answer. In a project that has not allowed agents, nobody is asked.
+ * answer. As long as a project has not allowed agents, it is started outside of
+ * it: the models are the same, only a default of the project stays unknown.
  */
 export function useOffers(agent: Agent, project?: Project) {
-  const id = project?.id ?? '';
-  const allowed = !project || (project.agent_policy === 'allow' && project.ai_policy !== 'local_only');
+  const inside = project?.agent_policy === 'allow';
+  const id = inside ? project.id : '';
+  const allowed = project?.ai_policy !== 'local_only';
   const offers = useResource(
     allowed ? `offers ${agent} ${id}` : null,
     () => api.get<AgentOffers>(`/agents/${agent}/models`, { project: id, refresh: false }),
     0,
     sameContent,
   );
-  return { ...offers, allowed };
+  return { ...offers, allowed, isSure: !project || inside };
 }
 
 /** Makes a choice count for all later tasks of a project. `null` goes back to the settings. */

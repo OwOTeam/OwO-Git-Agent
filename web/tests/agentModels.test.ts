@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { AgentModels, AgentOffers } from '../src/api/agentModels';
-import { effortsOf, inherited, isAsChosen, lacksName, modelText, NO_MODEL, withModel } from '../src/lib/agentModels';
+import { effortsOf, inherited, isAsChosen, lacksName, modelText, modelTitle, NO_MODEL, withModel } from '../src/lib/agentModels';
 import { changed } from '../src/lib/newest';
 
 const offers: AgentOffers = {
@@ -65,4 +65,11 @@ test('says when another model works', () => {
   expect(isAsChosen('best', 'claude-opus-5-6')).toBe(true);
   expect(isAsChosen(null, 'test')).toBe(true);
   expect(modelText({ model: 'opus', effort: 'high' })).toBe('opus · high');
+});
+
+test('a model has the name from the list, also behind its full name', () => {
+  expect(modelTitle(offers, { model: 'claude-opus-5-6', effort: 'high' })).toBe('Opus · high');
+  expect(modelTitle(offers, { model: 'x', effort: null })).toBe('x');
+  expect(modelTitle(undefined, { model: 'opus', effort: null })).toBe('opus');
+  expect(modelTitle(offers, NO_MODEL)).toBe('');
 });

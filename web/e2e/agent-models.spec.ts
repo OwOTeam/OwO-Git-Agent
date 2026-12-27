@@ -14,13 +14,13 @@ const test = base.extend({
   },
 });
 
-async function start(page: Page, world: World, agent_policy = 'allow') {
+async function start(page: Page, world: World, agent_policy = 'allow', ai_policy?: string) {
   const repo = world.repo('shop');
   repo.write('notes.txt', 'mine\n');
   repo.commit('feat: start');
   await open(page, world, [repo]);
   const { projects } = await call(page, 'GET', '/projects');
-  await call(page, 'PUT', `/projects/${projects[0].id}`, { ...projects[0], agent_policy });
+  await call(page, 'PUT', `/projects/${projects[0].id}`, { ...projects[0], agent_policy, ...(ai_policy && { ai_policy }) });
   await page.reload();
   await openView(page, 'Tasks');
 }
@@ -34,9 +34,8 @@ const begin = (page: Page) => page.getByRole('button', { name: 'Start', exact: t
 
 test('a task gets the chosen model, and the project can keep it', async ({ page, world, ui }) => {
   await start(page, world);
-  await expect(shown(page)).toHaveText('What Codex takes by itself: gpt-5.5 · medium');
-  await expect(page.getByText('Nothing is set here, so Codex decides')).toBeVisible();
-  await expect(effort(page).locator('option:checked')).toHaveText('Usual for the model: medium');
+  await expect(shown(page)).toHaveText('Default: GPT-5.5 · medium');
+  await expect(effort(page).locator('option:checked')).toHaveText('Default: medium');
   await model(page).selectOption('gpt-5.5-mini');
   await effort(page).selectOption('high');
   await expect(page.getByText('Only for this task')).toBeVisible();
@@ -47,18 +46,17 @@ test('a task gets the chosen model, and the project can keep it', async ({ page,
 
   // It counted once.
   await page.getByRole('button', { name: 'New task' }).click();
-  await expect(shown(page)).toHaveText('What Codex takes by itself: gpt-5.5 · medium');
+  await expect(shown(page)).toHaveText('Default: GPT-5.5 · medium');
   await model(page).selectOption('gpt-5.5-mini');
   await page.getByRole('button', { name: 'Always use this in this project' }).click();
-  await expect(shown(page)).toHaveText('As in this project: gpt-5.5-mini');
-  await expect(page.getByText('Set for this project')).toBeVisible();
+  await expect(shown(page)).toHaveText('As in this project: GPT-5.5-MINI');
   // The other agent has models of its own, and names behind short names.
   await page.getByRole('group', { name: 'Agent' }).getByRole('button', { name: 'Claude Code' }).click();
   await model(page).selectOption('haiku');
   await expect(page.getByText('At the moment this is claude-haiku-5-5')).toBeVisible();
   await page.getByRole('group', { name: 'Agent' }).getByRole('button', { name: 'Codex' }).click();
   await page.getByRole('button', { name: 'Follow the settings again' }).click();
-  await expect(shown(page)).toHaveText('What Codex takes by itself: gpt-5.5 · medium');
+  await expect(shown(page)).toHaveText('Default: GPT-5.5 · medium');
   // German has the longest words, so it gets the narrowest page.
   for (const [language, view, another, width] of [
     ['de', 'Aufgaben', 'Neue Aufgabe', 320],
@@ -106,8 +104,7 @@ test('the settings have a model for each agent', async ({ page, world, ui }) => 
   await page.reload();
   await openView(page, 'Tasks');
   await page.getByRole('group', { name: 'Agent' }).getByRole('button', { name: 'Claude Code' }).click();
-  await expect(shown(page)).toHaveText('As in the settings: opus · xhigh');
-  await expect(page.getByText('From the settings, for all projects')).toBeVisible();
+  await expect(shown(page)).toHaveText('As in the settings: Opus · xhigh');
 });
 
 test('says that the model does not work, and goes on with another one', async ({ page, world, ui }) => {
@@ -146,9 +143,9 @@ test('goes back to what the agent takes by itself, and asks for the list only th
   await expect(page.getByText('Model: gpt-5.5-mini · Level: high')).toBeVisible();
   expect(asked).toEqual([]);
   await change.click();
-  await expect(shown(page)).toHaveText('As before: gpt-5.5-mini · high');
+  await expect(shown(page)).toHaveText('As before: GPT-5.5-MINI · high');
   await expect.poll(() => asked.length).toBe(1);
-  await model(page).selectOption('What Codex takes by itself: gpt-5.5 · medium');
+  await model(page).selectOption('Default: GPT-5.5 · medium');
   await check(page, `${ui}-models-goes-on`);
   await page.getByRole('textbox', { name: 'What should be different?' }).fill('again');
   await page.getByRole('button', { name: 'Send' }).click();
@@ -157,27 +154,40 @@ test('goes back to what the agent takes by itself, and asks for the list only th
 
 test('does not begin with another model than the one on screen', async ({ page, world }) => {
   await start(page, world);
-  await expect(shown(page)).toHaveText('What Codex takes by itself: gpt-5.5 · medium');
+  await expect(shown(page)).toHaveText('Default: GPT-5.5 · medium');
   // Another window sets one for all projects.
   const now = await call(page, 'GET', '/settings');
   await call(page, 'PUT', '/settings', { ...now, agent_models: { claude: null, codex: { model: 'gpt-5.5-mini', effort: 'high' } } });
   await write(page, 'make it');
   await begin(page);
   await expect(page.getByText('The usual model was changed in another window')).toBeVisible();
-  await expect(shown(page)).toHaveText('As in the settings: gpt-5.5-mini · high');
+  await expect(shown(page)).toHaveText('As in the settings: GPT-5.5-MINI · high');
   await expect(page.getByRole('textbox', { name: 'What should be done?' })).toHaveValue('make it');
   await begin(page);
   await expect(page.getByText('Model: gpt-5.5-mini · Level: high')).toBeVisible();
 });
 
-test('starts no agent for a list in a project that has not allowed it', async ({ page, world }) => {
+test('lists the models before a project has allowed agents, without starting one in it', async ({ page, world, ui }) => {
+  const asked: string[] = [];
+  page.on('request', (request) => {
+    if (/\/agents\/\w+\/models/.test(request.url())) asked.push(new URL(request.url()).searchParams.get('project') ?? '');
+  });
+  await start(page, world, 'ask');
+  // The project could have a default of its own, which nobody has read.
+  await expect(shown(page)).toHaveText('Default (usually GPT-5.5 · medium)');
+  await expect(model(page).getByRole('group', { name: 'Models of Codex' }).locator('option')).toHaveText(['GPT-5.5', 'GPT-5.5-MINI']);
+  expect(new Set(asked)).toEqual(new Set(['']));
+  await check(page, `${ui}-models-before-consent`);
+});
+
+test('asks no agent for its models where only local models are allowed', async ({ page, world }) => {
   const asked: string[] = [];
   page.on('request', (request) => {
     if (/\/agents\/\w+\/models/.test(request.url())) asked.push(request.url());
   });
-  await start(page, world, 'ask');
-  await expect(page.getByText('As soon as Codex may work in this project')).toBeVisible();
-  await expect(shown(page)).toHaveText('What Codex takes by itself');
+  await start(page, world, 'ask', 'local_only');
+  await expect(page.getByText('This project allows only local models, so Codex is not asked')).toBeVisible();
+  await expect(shown(page)).toHaveText('Default (Codex decides)');
   expect(asked).toEqual([]);
 });
 

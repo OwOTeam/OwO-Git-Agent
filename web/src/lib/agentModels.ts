@@ -49,6 +49,10 @@ export function effortsOf(agent: Agent, offers: AgentOffers | undefined, { model
 /** Such as `opus · high`, or nothing if the agent decides both. */
 export const modelText = ({ model, effort }: AgentModel) => [model, effort].filter(Boolean).join(' · ');
 
+/** The same with the name from the list, such as `Opus 5.6 · high`. */
+export const modelTitle = (offers: AgentOffers | undefined, { model, effort }: AgentModel) =>
+  modelText({ model: findOffer(offers, model)?.name ?? model, effort });
+
 /** Whether what works is what was chosen. A short name stands for a longer one. */
 export function isAsChosen(chosen: string | null, works: string | null): boolean {
   if (!chosen || !works) return true;
