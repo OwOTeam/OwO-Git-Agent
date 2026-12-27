@@ -25,6 +25,10 @@ const SETTINGS: [&str; 12] = [
     "rebase.",
     "user.",
 ];
+/// Files of the copy are written as Git keeps them. A file can stand in the
+/// folder in another way than Git would write it today, for example with other
+/// ends of lines, and still count as unchanged. Converted, it would not.
+const AS_KEPT: &str = "* -text !eol !ident !working-tree-encoding\n";
 /// What Git keeps about an operation that is not finished.
 const UNFINISHED: [&str; 12] = [
     "AUTO_MERGE",
@@ -109,12 +113,15 @@ impl Git {
             copy_all(&of(name).await?, &git.join(name))?;
         }
 
+        tokio::fs::create_dir_all(git.join("info")).await?;
+        tokio::fs::write(git.join("info/attributes"), AS_KEPT).await?;
         // First the files, with an index only for that, then what is staged.
         copy.run(&["read-tree", files]).await?;
         copy.run(&["checkout-index", "--all", "--force"]).await?;
         let index = of("index").await?;
         if index.is_file() {
             copy_index(&index, &git.join("index"))?;
+            copy.forget_sizes().await?;
         } else {
             copy.run(&["read-tree", "--empty"]).await?;
         }
@@ -122,6 +129,41 @@ impl Git {
         let refresh = ["update-index", "-q", "--refresh"];
         copy.execute(&refresh, None, &[], Network::None).await?;
         Ok(copy)
+    }
+
+    /// The index still describes the files of the project. Where the size is
+    /// another one, Git says "changed" without a look at the content. So those
+    /// entries are written again, which leaves out what the file looked like.
+    async fn forget_sizes(&self) -> Result<()> {
+        let args = [
+            "diff-files",
+            "--raw",
+            "--no-abbrev",
+            "-z",
+            "--diff-filter=M",
+        ];
+        let output = self.run(&args).await?;
+        let mut entries = Vec::new();
+        let mut parts = output.split(|&byte| byte == 0);
+        // ":<mode> <mode in the folder> <blob> <blob in the folder> M", then the path
+        while let (Some(facts), Some(path)) = (parts.next(), parts.next()) {
+            let facts = String::from_utf8_lossy(facts);
+            let mut words = facts.trim_start_matches(':').split(' ');
+            let (Some(mode), Some(blob)) = (words.next(), words.nth(1)) else {
+                continue;
+            };
+            // Another repository has no size.
+            if mode != "160000" {
+                entries.extend_from_slice(format!("{mode} {blob} 0\t").as_bytes());
+                entries.extend_from_slice(path);
+                entries.push(0);
+            }
+        }
+        if !entries.is_empty() {
+            let args = ["update-index", "-z", "--index-info"];
+            self.run_with_input(&args, &entries).await?;
+        }
+        Ok(())
     }
 }
 

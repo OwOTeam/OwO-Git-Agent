@@ -88,6 +88,7 @@ Git 和服务：
 - 要整组结束的程序用 `engine/tree.rs` 的 `Ending`，不要只用 `kill_on_drop`。
 - `GIT_LITERAL_PATHSPECS` 只在命令含 `--` 时设置。全局设置会让 `git stash --include-untracked` 漏掉文件。
 - 复制 Git 的索引只用 `git/snapshot.rs` 的 `copy_index`，它把时间一起带上。副本的时间一变新，Git 就不再复查同一秒内改过、大小没变的文件，快照会漏掉它们。
+- 把索引用到别的文件夹（演练的副本）时，里面记的大小不再对得上，Git 会不看内容就说“改过”。用 `rehearse/copy.rs` 的 `forget_sizes`，并且不要让 Git 在副本里转换换行（设计文档 5.43）。
 - Git 报告的是文件夹的真实位置。拿它和自己记的路径比较之前，两边都先经过 `engine/true_path.rs` 的 `true_path`，否则路径里有链接时（macOS 的 `/tmp` 就是）会认不出来。引擎里不要直接用 `canonicalize`：Windows 会在前面加 `\\?\`，Git 不认，子模块和已经不在的工作树都因此出过错。`check_layers.py` 会检查；测试里也用它，路径用 `join` 一段一段拼，不要写死 `/`。
 - rebase 时 Git 的 ours / theirs 含义相反。界面只显示 `SideRole` 对应的说法。
 - 改动仓库的接口必须用 `git_exclusive`；访问远程用 `git_with_remote` 或 `lock_remote`，否则卡住的服务器会挡住提交。锁按仓库分，同一个仓库的几个 worktree 共用一把（`workspace/locks.rs`），不要按项目编号另建锁。
