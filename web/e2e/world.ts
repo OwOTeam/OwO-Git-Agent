@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type BrowserContext, type Page } from '@playwright/test';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -210,18 +210,32 @@ export interface Options extends Tells {
   ui: InterfaceId;
 }
 
+/** Of the test that runs now. Some have none, so the program must not ask for one. */
+const contexts = new Set<BrowserContext>();
+
+/**
+ * A test can end while the page still waits for an answer that goes through `route.fetch`. When the program is
+ * stopped, that breaks off, and a test that has passed or was skipped would fail.
+ */
+async function forgetRoutes() {
+  const pages = [...contexts].flatMap((context) => context.pages());
+  await Promise.all(pages.map((page) => page.unrouteAll({ behavior: 'ignoreErrors' })));
+}
+
 export const test = base.extend<Options & { world: World; model: Model }>({
   ui: ['classic', { option: true }],
   tellsEdition: [false, { option: true }],
   tellsGuide: [false, { option: true }],
   context: async ({ context, tellsEdition, tellsGuide }, use) => {
     await keepQuiet(context, { tellsEdition, tellsGuide });
+    contexts.add(context);
     await use(context);
+    contexts.delete(context);
   },
   world: async ({ ui }, use) => {
     const world = new World(ui);
     await use(world);
-    world.stop();
+    await forgetRoutes().finally(() => world.stop());
   },
   model: async ({}, use) => {
     const model = await Model.start();
