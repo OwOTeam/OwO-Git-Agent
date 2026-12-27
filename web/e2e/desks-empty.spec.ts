@@ -33,7 +33,7 @@ test('without a conversation, what to do and the switches are one block', async 
     expect(second!.y).toBeGreaterThan(first!.y + first!.height);
     // The switches keep their distance from the frame around them.
     const frame = await block(page).locator('.desks__follow').first().evaluate((element) => {
-      const card = element.closest('.card')!;
+      const card = element.closest('.desks__start > *')!;
       return { space: element.getBoundingClientRect().left - card.getBoundingClientRect().left, edge: getComputedStyle(card).boxShadow !== 'none' || getComputedStyle(card).borderTopWidth !== '0px' };
     });
     expect(frame.edge).toBe(true);
