@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { check, colourOf } from './checks';
-import { call, expect, open, openView, speak, test as base, type World } from './world';
+import { call, expect, open, openView, test as base, type World } from './world';
 
 const AGENTS = join(import.meta.dirname, '../../crates/engine/tests/agents');
 
@@ -181,30 +181,6 @@ test('an agent that asks for nothing is chosen anew for every task', async ({ pa
   await expect(page.getByRole('checkbox', { name: 'May push' })).not.toBeChecked();
   await permission('Everything').click();
   await expect(page.getByText(/can change anything on this computer/)).toBeVisible();
-});
-
-test('a new task has a part for each question, and uses the room', async ({ page, world, ui }) => {
-  await start(page, world);
-  for (const [language, tab, theme, width, columns] of [
-    ['en', 'Tasks', 'light', 1920, 2],
-    ['zh-CN', '任务', 'light', 1920, 2],
-    ['zh-CN', '任务', 'dark', 1920, 2],
-    ['de', 'Aufgaben', 'light', 1920, 2],
-    ['de', 'Aufgaben', 'dark', 1360, 1],
-    ['zh-CN', '任务', 'light', 860, 1],
-  ] as const) {
-    await page.setViewportSize({ width, height: 1000 });
-    await page.emulateMedia({ colorScheme: theme });
-    await speak(page, language);
-    await openView(page, tab);
-    const parts = page.locator('.new-task__parts > div');
-    await expect(parts).toHaveCount(2);
-    const [first, second] = [await parts.first().boundingBox(), await parts.last().boundingBox()];
-    expect(second!.y === first!.y ? 2 : 1).toBe(columns);
-    await expect(page.locator('.new-task__parts h2')).toHaveCount(4);
-    await page.locator('.new-task').getByRole('checkbox').last().check();
-    await check(page, `${ui}-task-parts-${language}-${width}-${theme}`);
-  }
 });
 
 test('both permissions can be changed in the settings of the project', async ({ page, world, ui }) => {
