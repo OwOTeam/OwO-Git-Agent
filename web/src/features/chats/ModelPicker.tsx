@@ -1,5 +1,5 @@
 import { Bot, CircleAlert, Settings2 } from 'lucide-react';
-import type { AnswerSource, ModelChoice, Project } from '../../api/types';
+import type { AnswerSource, Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { allTokens, paidBy, runsWhere } from '../../lib/usage';
 import { useChatModel, useModelPicker } from '../../logic/chatModel';
@@ -10,7 +10,8 @@ import { useShell } from '../../logic/shell';
 import { useTools } from '../../logic/tools';
 import { useKit } from '../../parts/kit';
 import { OutLink } from '../../parts/OutLink';
-import { Tick } from '../../parts/Tick';
+import { PickField } from '../../parts/PickField';
+import { ProviderOptions } from '../services/ProviderOptions';
 
 /** Says who will answer, and lets the user choose somebody else. */
 export function ModelButton({ project, disabled }: { project: Project; disabled: boolean }) {
@@ -53,25 +54,20 @@ const BY = { plan: 'model.by_plan', key: 'model.by_key', own: null } as const;
 export function ModelWindow({ project, onClose }: { project: Project; onClose: () => void }) {
   const { t, explain } = useI18n();
   const { openSettings } = useShell();
-  const { Button, Card, Loading, Problem, Tag, Window, names } = useKit();
+  const { Button, Field, Loading, Problem, Window, names } = useKit();
   const { usual } = useChatModel(project);
   const picker = useModelPicker(project, onClose);
-  const { offers, shown } = picker;
-  const option = (choice: ModelChoice | null, name: string, hint?: string | null, disabled = false) => (
-    <label key={name} className={names.check}>
-      <Tick
-        type="radio"
-        name="chat-model"
-        checked={picker.isChosen(choice)}
-        disabled={disabled}
-        onChange={() => picker.choose(choice)}
-      />
-      <span className="model-list__name">
-        {name}
-        {hint && <span className={names.muted}>{hint}</span>}
-      </span>
-    </label>
-  );
+  const { providers, provider, unlisted } = picker;
+  const by = provider && !isGateway(provider) ? BY[paidBy(provider)] : null;
+  const where = provider && [t(runsWhere(provider, picker.model)), by && t(by)].filter(Boolean).join(' · ');
+  const refused = providers.all.some(providers.refuses) ? t('model.refused') : null;
+  const said = picker.passedOn
+    ? t('model.passed_on')
+    : unlisted
+      ? t('model.no_list', { reason: explain(unlisted) })
+      : picker.asking
+        ? t('model.loading')
+        : picker.unknown && t('model.not_found');
   return (
     <Window
       title={t('model.title', { project: project.name })}
@@ -87,41 +83,40 @@ export function ModelWindow({ project, onClose }: { project: Project; onClose: (
           >
             {t('model.more')}
           </Button>
-          <Button kind="primary" busy={picker.busy} onClick={() => void picker.save()}>
+          <Button kind="primary" busy={picker.busy} disabled={!picker.canSave} onClick={() => void picker.save()}>
             {t('model.use')}
           </Button>
         </>
       }
     >
       <p className={names.muted}>{t('model.text')}</p>
-      <div className="model-list">{option(null, t('model.usual'), usual ?? t('model.none'))}</div>
-      {picker.searchable && (
-        <input
-          type="search"
-          className={names.input}
-          value={picker.search}
-          placeholder={t('model.search')}
-          aria-label={t('model.search')}
-          onChange={(event) => picker.setSearch(event.target.value)}
-        />
+      {providers.error && <Problem error={providers.error} onRetry={providers.reload} />}
+      {providers.loading && <Loading />}
+      {!providers.loading && !providers.error && (
+        <Field label={t('models.provider')} hint={[where, refused].filter(Boolean).join(' · ') || undefined}>
+          <select
+            className={names.input}
+            aria-label={t('models.provider')}
+            value={provider?.id ?? ''}
+            onChange={(event) => picker.chooseProvider(event.target.value)}
+          >
+            <option value="">{t('model.usual', { model: usual ?? t('model.none') })}</option>
+            <ProviderOptions all={providers.all} refuses={providers.refuses} />
+          </select>
+        </Field>
       )}
-      {offers.error && <Problem error={offers.error} onRetry={offers.reload} />}
-      {offers.loading && <Loading label={t('model.loading')} />}
-      {shown.map(({ provider, models, error, refused, passedOn, refuses }) => {
-        const by = isGateway(provider) ? null : BY[paidBy(provider)];
-        return (
-          <Card key={provider.id} title={provider.name} mark={<Tag>{[t(runsWhere(provider)), by && t(by)].filter(Boolean).join(' · ')}</Tag>}>
-            {refused && <p className={names.muted}>{t('model.refused')}</p>}
-            {error && <p className={names.muted}>{t('model.no_list', { reason: explain(error) })}</p>}
-            <div className="model-list" role="radiogroup" aria-label={provider.name}>
-              {models.map((model) =>
-                option({ provider: provider.id, model }, model, passedOn(model) ? t('model.passed_on') : null, refuses(model)),
-              )}
-              {!models.length && <span className={names.muted}>{t('model.not_found')}</span>}
-            </div>
-          </Card>
-        );
-      })}
+      {provider && (
+        <Field label={t('model.model')} hint={said || undefined}>
+          <PickField
+            label={t('model.model')}
+            className={names.input}
+            value={picker.model}
+            options={picker.models}
+            spellCheck={false}
+            onChange={picker.chooseModel}
+          />
+        </Field>
+      )}
     </Window>
   );
 }

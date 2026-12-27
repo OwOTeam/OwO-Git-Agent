@@ -30,7 +30,7 @@ async function besideTheButton(row: Locator, label: string) {
   expect(button!.x).toBeGreaterThanOrEqual(tag!.x + tag!.width);
 }
 
-test('says beside the name whether a provider is local or in the cloud', async ({ page, world, model, ui }) => {
+test('says below the name whether a provider is local or in the cloud', async ({ page, world, model, ui }) => {
   const repo = world.repo('shop');
   repo.write('a.txt', '1\n');
   repo.commit('feat: start');
@@ -49,10 +49,10 @@ test('says beside the name whether a provider is local or in the cloud', async (
   });
 
   const looks = [
-    { language: 'en', scheme: 'light', width: 1360, cloud: 'Cloud', local: 'Local', ask: 'Ask AI', button: /^Model that/ },
-    { language: 'zh-CN', scheme: 'dark', width: 860, cloud: '云端', local: '本地', ask: '问 AI', button: /^回答问题的模型/ },
-    { language: 'de', scheme: 'light', width: 320, cloud: 'Cloud', local: 'Lokal', ask: 'KI fragen', button: /^Antwortendes/ },
-    { language: 'zh-CN', scheme: 'dark', width: 320, cloud: '云端', local: '本地', ask: '问 AI', button: /^回答问题的模型/ },
+    { language: 'en', scheme: 'light', width: 1360, local: 'Local', ask: 'Ask AI', button: /^Model that/ },
+    { language: 'zh-CN', scheme: 'dark', width: 860, local: '本地', ask: '问 AI', button: /^回答问题的模型/ },
+    { language: 'de', scheme: 'light', width: 320, local: 'Lokal', ask: 'KI fragen', button: /^Antwortendes/ },
+    { language: 'zh-CN', scheme: 'dark', width: 320, local: '本地', ask: '问 AI', button: /^回答问题的模型/ },
   ] as const;
   for (const look of looks) {
     await page.setViewportSize({ width: look.width, height: 860 });
@@ -60,17 +60,28 @@ test('says beside the name whether a provider is local or in the cloud', async (
     await speak(page, look.language);
     await page.getByRole('button', { name: look.ask }).first().click();
     await page.getByRole('button', { name: look.button }).click();
-    const card = (name: string) => dialog(page).locator('section').filter({ has: page.getByRole('heading', { name }) });
-    await expect(card('Ollama').getByRole('radio')).not.toHaveCount(0);
-    await endsTheLine(card('Ollama').getByRole('heading'), card('Ollama').getByText(look.local, { exact: true }));
-    // A long name gives way. The reason stays below.
-    await endsTheLine(card(LONG).getByRole('heading'), card(LONG).getByText(look.cloud, { exact: true }));
-    if (look.width === 320) {
-      expect(await card(LONG).getByRole('heading').evaluate((name) => name.scrollWidth > name.clientWidth)).toBe(true);
-    }
+    const provider = dialog(page).locator('select');
+    await provider.selectOption({ label: 'Ollama' });
+    await expect(dialog(page).locator('.field').first()).toContainText(look.local);
+    // The project must not leave this computer. The list says which ones would.
+    await expect(provider.locator('option', { hasText: LONG })).toBeDisabled();
+    await expect(provider.locator('option', { hasText: 'DeepSeek' })).toBeDisabled();
     await check(page, `${ui}-provider-kind-${look.language}-${look.width}`);
     await page.keyboard.press('Escape');
   }
+
+  // Nobody answers at this address, so the name can be typed.
+  await call(page, 'PUT', `/projects/${project.id}`, { ...project, ai_policy: 'allow' });
+  await page.setViewportSize({ width: 1360, height: 860 });
+  await speak(page, 'en');
+  await page.getByRole('button', { name: 'Ask AI' }).first().click();
+  await page.getByRole('button', { name: /^Model that/ }).click();
+  await dialog(page).locator('select').selectOption({ label: 'DeepSeek' });
+  await expect(dialog(page)).toContainText('Cloud · API key');
+  await expect(dialog(page)).toContainText('The list could not be loaded');
+  await dialog(page).getByRole('combobox', { name: 'Model' }).fill('one-of-my-own');
+  await expect(dialog(page).getByRole('button', { name: 'Use this model' })).toBeEnabled();
+  await check(page, `${ui}-provider-kind-unlisted`);
 });
 
 test('says the same in the settings', async ({ page, world, model, ui }) => {

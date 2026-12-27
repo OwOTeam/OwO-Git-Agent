@@ -10,6 +10,7 @@ import { useQuotas } from '../../logic/quota';
 import { useShell } from '../../logic/shell';
 import { useKit } from '../../parts/kit';
 import { PickField } from '../../parts/PickField';
+import { ProviderOptions } from './ProviderOptions';
 import { HookCard } from '../follow/HookCard';
 import { HoldCard } from '../holding/HoldCard';
 import { ServersLine } from '../mcp/ServersLine';
@@ -19,12 +20,6 @@ import { Subscriptions } from './Subscriptions';
 import '../usage/usage.css';
 
 /** OpenAI and ChatGPT are one company, and differ in who pays. So the list is sorted by that. */
-const PAID = [
-  ['plan', 'services.subscriptions'],
-  ['key', 'services.keys'],
-  ['own', 'services.own'],
-] as const;
-
 const PAYS = { plan: 'services.pays_plan', key: 'services.pays_key', own: 'services.pays_own' } as const;
 
 /** Nobody knows what a gateway of the user costs, nor a model that the local program passes on. */
@@ -53,20 +48,7 @@ export function AiServices() {
             onChange={(event) => void saveSettings({ default_provider: event.target.value })}
           >
             {!settings.default_provider && <option value="">{t('services.nobody')}</option>}
-            {PAID.map(([by, title]) => {
-              const those = ready.filter((item) => paidBy(item) === by);
-              return (
-                those.length > 0 && (
-                  <optgroup key={by} label={t(title)}>
-                    {those.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.name}
-                      </option>
-                    ))}
-                  </optgroup>
-                )
-              );
-            })}
+            <ProviderOptions all={ready} />
           </select>
         </Choice>
         <Choice label={t('services.tasks')} hint={t('services.each_project')}>

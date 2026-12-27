@@ -27,11 +27,17 @@ test('a model that Ollama runs on its own servers is not called local', async ({
 
   // Only the one that stays here can be chosen.
   await page.getByRole('button', { name: /^Model that answers/ }).click();
-  const ollama = dialog(page).getByRole('radiogroup', { name: 'Ollama' });
-  await expect(ollama.getByRole('radio', { name: 'gemma4:cloud Runs on Ollama’s servers, not on this computer' })).toBeDisabled();
+  await dialog(page).getByLabel('Provider').selectOption({ label: 'Ollama' });
+  const name = dialog(page).getByRole('combobox', { name: 'Model' });
+  const use = dialog(page).getByRole('button', { name: 'Use this model' });
+  await expect(name).toHaveValue('gemma4:cloud');
+  await expect(dialog(page)).toContainText('Runs on Ollama’s servers, not on this computer');
+  await expect(use).toBeDisabled();
   await check(page, `${ui}-passed-on-choice`);
-  await ollama.getByRole('radio', { name: 'small' }).check();
-  await dialog(page).getByRole('button', { name: 'Use this model' }).click();
+  await name.click();
+  await page.getByRole('option', { name: 'small' }).click();
+  await expect(dialog(page)).not.toContainText('Runs on Ollama’s servers');
+  await use.click();
   model.reply = 'Because.';
   await page.getByLabel('Your question').fill('And now?');
   await page.getByRole('button', { name: 'Send' }).click();

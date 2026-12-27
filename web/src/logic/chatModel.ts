@@ -1,27 +1,11 @@
-import { useMemo, useState } from 'react';
-import { api, toApiError, type ApiError } from '../api/client';
+import { useState } from 'react';
+import { api } from '../api/client';
 import type { ModelChoice, Project, Provider } from '../api/types';
 import { useI18n } from '../i18n';
 import { canChat, isPassedOn } from '../lib/usage';
 import { useResource } from '../lib/useResource';
 import { withNames } from './providers';
 import { useAction, useShell } from './shell';
-
-export interface Offer {
-  provider: Provider;
-  models: string[];
-  /** Why the list could not be loaded. The model of the settings is offered all the same. */
-  error: ApiError | null;
-  /** The project must not leave this computer. */
-  refused: boolean;
-  /** The provider is here, but it runs this model somewhere else. */
-  passedOn: (model: string) => boolean;
-  /** The same as `refused`, for one model. */
-  refuses: (model: string) => boolean;
-}
-
-const same = (one: ModelChoice | null, two: ModelChoice | null) =>
-  one?.provider === two?.provider && one?.model === two?.model;
 
 /** Which model answers questions about a project. */
 export function useChatModel(project: Project) {
@@ -48,59 +32,51 @@ export function useChatModel(project: Project) {
   };
 }
 
-/** All models that could answer, and the choice between them. */
+/** Who could answer, with which of its models, and the choice between them. */
 export function useModelPicker(project: Project, onDone: () => void) {
   const { t } = useI18n();
   const { changeProject, notify } = useShell();
   const { busy, run } = useAction();
-  const [chosen, choose] = useState<ModelChoice | null>(project.chat_model);
-  const [search, setSearch] = useState('');
-  const offers = useResource('chat-models', async () => {
-    const ready = withNames(await api.get<Provider[]>('/providers'), t).filter((item) => item.ready);
-    return Promise.all(ready.map((provider) => offerOf(provider, project)));
-  });
-  const shown = useMemo(() => {
-    const wanted = search.trim().toLowerCase();
-    const fits = (model: string) => model.toLowerCase().includes(wanted);
-    return (offers.data ?? []).map((offer) => ({ ...offer, models: offer.models.filter(fits) }));
-  }, [offers.data, search]);
+  const [chosen, setChosen] = useState<ModelChoice | null>(project.chat_model);
+  const { data, error, loading, reload } = useResource('chat-providers', () => api.get<Provider[]>('/providers'));
+  // The one in use stays on the list, also when its key is gone.
+  const all = withNames(data ?? [], t).filter((item) => item.ready || item.id === project.chat_model?.provider);
+  const provider = all.find((item) => item.id === chosen?.provider);
+  const localOnly = project.ai_policy === 'local_only';
+  /** The project must not leave this computer. */
+  const refuses = (one: Provider) => localOnly && !one.local;
+  // Nobody is asked before it is chosen.
+  const asked = provider && !refuses(provider) ? provider : undefined;
+  const names = useResource(asked ? `chat-models:${asked.id}` : null, () => api.get<string[]>(`/providers/${asked!.id}/models`));
+  const kept = project.chat_model?.provider === provider?.id ? project.chat_model?.model : undefined;
+  const model = chosen?.model ?? '';
+  const models = [...new Set([provider?.current_model, kept, ...(names.data ?? []).filter(canChat).sort()])].filter((name) => name !== undefined && name !== '') as string[];
+  /** The provider is here, but it runs this model somewhere else. */
+  const passedOn = Boolean(provider?.local) && isPassedOn(model);
+  const known = models.includes(model);
   return {
-    offers,
-    shown,
-    /** Few enough to see all of them at once otherwise. */
-    searchable: (offers.data ?? []).flatMap((offer) => offer.models).length > 12,
-    search,
-    setSearch,
-    chosen,
-    choose,
-    isChosen: (choice: ModelChoice | null) => same(chosen, choice),
+    providers: { all, error, loading, reload, refuses },
+    provider,
+    model,
+    models,
+    /** Why the list could not be loaded. Then the name can be typed. */
+    unlisted: names.error,
+    asking: names.loading,
+    passedOn,
+    /** Something was typed that is not on the list. */
+    unknown: model.trim() !== '' && !known && !names.error && !names.loading,
+    chooseProvider: (id: string) => {
+      const next = all.find((item) => item.id === id);
+      setChosen(next ? { provider: next.id, model: next.current_model } : null);
+    },
+    chooseModel: (name: string) => provider && setChosen({ provider: provider.id, model: name }),
+    canSave: !chosen || (provider !== undefined && !refuses(provider) && !(localOnly && passedOn) && (known || (names.error !== undefined && model.trim() !== ''))),
     busy: busy !== null,
     save: () =>
       run('model', async () => {
-        await changeProject(project, { chat_model: chosen });
-        notify({ tone: 'ok', title: chosen ? t('model.saved', { model: chosen.model }) : t('model.saved_usual') });
+        await changeProject(project, { chat_model: chosen && { ...chosen, model: chosen.model.trim() } });
+        notify({ tone: 'ok', title: chosen ? t('model.saved', { model: chosen.model.trim() }) : t('model.saved_usual') });
         onDone();
       }),
   };
-}
-
-async function offerOf(provider: Provider, project: Project): Promise<Offer> {
-  const localOnly = project.ai_policy === 'local_only';
-  const refused = localOnly && !provider.local;
-  const passedOn = (model: string) => provider.local && isPassedOn(model);
-  const kept = project.chat_model?.provider === provider.id ? [project.chat_model.model] : [];
-  const known = [provider.current_model, ...kept];
-  const offer = (names: string[], error: ApiError | null): Offer => ({
-    provider,
-    models: [...new Set([...known, ...names.filter(canChat).sort()])],
-    error,
-    refused,
-    passedOn,
-    refuses: (model) => refused || (localOnly && passedOn(model)),
-  });
-  try {
-    return offer(refused ? [] : await api.get<string[]>(`/providers/${provider.id}/models`), null);
-  } catch (error) {
-    return offer([], toApiError(error));
-  }
 }

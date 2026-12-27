@@ -178,9 +178,19 @@ test('a project can have a model of its own for questions', async ({ page, world
   const button = page.getByRole('button', { name: /^Model that answers/ });
   await expect(button).toContainText('large');
   await button.click();
-  await expect(dialog(page).getByRole('radio', { name: /The usual model/ })).toBeChecked();
-  const ollama = dialog(page).getByRole('radiogroup', { name: 'Ollama' });
-  await ollama.getByRole('radio', { name: 'small' }).check();
+  // Two lists that open, and not one long one with everything.
+  const provider = dialog(page).getByLabel('Provider');
+  const name = dialog(page).getByRole('combobox', { name: 'Model' });
+  await expect(provider.locator('option:checked')).toHaveText(/^The usual model: .*large$/);
+  await expect(name).toHaveCount(0);
+  await provider.selectOption({ label: 'Ollama' });
+  await expect(name).toHaveValue('small');
+  const use = dialog(page).getByRole('button', { name: 'Use this model' });
+  await name.fill('sm');
+  await expect(use).toBeDisabled();
+  await expect(page.getByRole('option')).toHaveText(['small']);
+  await page.getByRole('option', { name: 'small' }).click();
+  await expect(use).toBeEnabled();
   await check(page, `${ui}-model-window`);
   await dialog(page).getByRole('button', { name: 'Use this model' }).click();
   await expect(button).toContainText('Ollama · small');
@@ -201,9 +211,8 @@ test('a project can have a model of its own for questions', async ({ page, world
   await expect(line).toHaveText([/^large/, /^small/]);
 
   await button.click();
-  await dialog(page)
-    .getByRole('radio', { name: /The usual model/ })
-    .check();
+  await expect(provider.locator('option:checked')).toHaveText('Ollama');
+  await provider.selectOption('');
   await dialog(page).getByRole('button', { name: 'Use this model' }).click();
   await expect(button).toContainText('large');
 });

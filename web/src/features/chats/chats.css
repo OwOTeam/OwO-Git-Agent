@@ -20,8 +20,6 @@
 .model-button { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; min-width: 0; max-width: 100%; }
 .model-button > * { min-width: 0; max-width: 100%; }
 .model-button button span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.model-list { display: grid; grid-template-columns: minmax(0, 1fr); }
-.model-list__name { display: grid; min-width: 0; overflow-wrap: anywhere; }
 
 /* What the model looked up. Many of them follow each other, so they stay quiet */
 .looked { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; margin: 0; padding: 0; list-style: none; font-size: var(--p-small); }
