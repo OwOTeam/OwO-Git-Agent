@@ -95,8 +95,8 @@ test('previews merge and rebase, then resolves the conflict by hand', async ({ p
   await save.click();
 
   await expect(page.getByText('All conflicts are resolved')).toBeVisible();
-  await page.getByRole('button', { name: 'Finish the merge' }).click();
-  await agree(page, 'Finish the merge');
+  await page.getByRole('button', { name: 'Finish the rebase' }).click();
+  await agree(page, 'Finish the rebase');
   await expect(page.getByText('Finished')).toBeVisible();
   expect(repo.read('greeting.txt')).toBe('title\nhello from both\nend\n');
   expect(repo.git('rev-list', '--count', '--merges', 'HEAD')).toBe('0');
