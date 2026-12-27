@@ -11,8 +11,8 @@ interface Props {
   id: string;
   name: string;
   tags?: ReactNode;
-  /** The most important of what is in it, so that nobody has to open it for that. */
-  summary: ReactNode;
+  /** The most important of what is in it, one text for each line. Open, the rows say the same. */
+  summary: string[];
   /** Buttons for the whole account. */
   end?: ReactNode;
   state: FoldState;
@@ -35,7 +35,7 @@ export function AccountGroup({ id, name, tags, summary, end, state, children }: 
               <strong>{name}</strong>
               {tags}
             </span>
-            <span className={names.muted}>{summary}</span>
+            {!open && summary.map((line) => <span key={line} className={names.muted}>{line}</span>)}
           </span>
         </button>
         {end}

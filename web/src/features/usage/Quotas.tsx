@@ -58,7 +58,7 @@ export function Quotas() {
               id={id}
               name={name}
               tags={worst(purses) && <LevelTag level={worst(purses)!} />}
-              summary={purses.map(brief).join(' · ')}
+              summary={[purses.map(brief).join(' · ')]}
               state={folds}
             >
               {purses.map((quota) => row(quota, false))}

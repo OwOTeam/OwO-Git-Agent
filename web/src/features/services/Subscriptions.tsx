@@ -4,7 +4,7 @@ import type { Plan, Program } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { lacksName } from '../../lib/agentModels';
 import { toClipboard } from '../../lib/clipboard';
-import { isTaskAgent, useCreditsText, useKindName, usePeriodName, usePlanForm, usePlans, useRefreshPlans, useWindowName, windowGroups } from '../../logic/plans';
+import { isTaskAgent, useCreditsText, useKindName, usePlanForm, usePlanLines, usePlans, useRefreshPlans } from '../../logic/plans';
 import { useAgentTools } from '../../logic/agentTools';
 import { useShell } from '../../logic/shell';
 import { useKit } from '../../parts/kit';
@@ -21,8 +21,7 @@ export function Subscriptions({ onAccount }: { onAccount: () => Promise<unknown>
   const plans = usePlans();
   const { refresh, busy } = useRefreshPlans();
   const [editing, edit] = useState<Plan | null>(null);
-  const nameOf = useWindowName();
-  const periodOf = usePeriodName();
+  const leftOf = usePlanLines();
   const kindOf = useKindName();
   const creditsOf = useCreditsText();
   const shown = plans.data?.filter((plan) => plan.installed || plan.agent !== 'antigravity');
@@ -40,8 +39,7 @@ export function Subscriptions({ onAccount }: { onAccount: () => Promise<unknown>
           // The desktop app of Claude has a sign-in of its own. People have one and wonder about the other.
           const why = missing === 'signed_out' && plan.agent === 'claude' ? 'plan.signed_out_claude' : `plan.${missing}_text`;
           const kind = !busy && kindOf(plan);
-          const groups = windowGroups(plan.windows);
-          const left = plan.windows.map((window) => t('plan.left_in', { name: nameOf(window), left: window.left }));
+          const left = missing ? [t(why)] : leftOf(plan);
           return (
             <li key={plan.agent}>
               <AccountMark of={plan.agent} name={plan.name} />
@@ -51,17 +49,9 @@ export function Subscriptions({ onAccount }: { onAccount: () => Promise<unknown>
                   {kind && <Tag>{kind}</Tag>}
                   {plan.installed && !plan.signed_in && !plan.error && !busy && !plan.gateway && <Tag tone="warning">{t('plan.signed_out')}</Tag>}
                 </span>
-                {!missing && groups ? (
-                  groups.map(({ scope, windows }) => (
-                    <span key={scope} className={names.muted}>
-                      {[scope, ...windows.map((window) => t('plan.left_in', { name: periodOf(window), left: window.left }))].join(' · ')}
-                    </span>
-                  ))
-                ) : (
-                  <span className={names.muted}>
-                    {missing ? t(why) : left.length ? left.join(' · ') : t(plan.subscription ? 'plan.no_limits' : 'plan.with_key')}
-                  </span>
-                )}
+                {(left.length ? left : [t(plan.subscription ? 'plan.no_limits' : 'plan.with_key')]).map((line) => (
+                  <span key={line} className={names.muted}>{line}</span>
+                ))}
                 {!missing && plan.credits && <span className={names.muted}>{creditsOf(plan)}</span>}
               </span>
               {plan.installed && <Button onClick={() => edit(plan)}>{t('services.set_up')}</Button>}

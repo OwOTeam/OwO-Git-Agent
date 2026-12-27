@@ -71,6 +71,19 @@ export function windowGroups(windows: PlanWindow[]): { scope: string; windows: P
   }));
 }
 
+/** What is left of a subscription in few words: one line, or one for each group of models. */
+export function usePlanLines() {
+  const { t } = useI18n();
+  const nameOf = useWindowName();
+  const periodOf = usePeriodName();
+  return ({ windows }: Plan) => {
+    const list = (of: PlanWindow[], name: (window: PlanWindow) => string) => of.map((window) => t('plan.left_in', { name: name(window), left: window.left }));
+    const groups = windowGroups(windows);
+    if (groups) return groups.map(({ scope, windows: own }) => [scope, ...list(own, periodOf)].join(' · '));
+    return windows.length ? [list(windows, nameOf).join(' · ')] : [];
+  };
+}
+
 /** Such as "Pro", or nothing if it is not known. */
 export function useKindName() {
   const { t } = useI18n();

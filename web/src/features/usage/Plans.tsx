@@ -4,7 +4,7 @@ import type { Plan, PlanWindow } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { useFolds } from '../../lib/folds';
 import { tier } from '../../lib/quota';
-import { planName, useCreditsText, useKindName, usePlans, useWhatThen, useWindowName } from '../../logic/plans';
+import { planName, useCreditsText, useKindName, usePlanLines, usePlans, useWhatThen, useWindowName } from '../../logic/plans';
 import { useKit } from '../../parts/kit';
 import { AgentWindow } from '../services/Subscriptions';
 import { AccountGroup } from './AccountGroup';
@@ -15,7 +15,7 @@ export function Plans() {
   const { t } = useI18n();
   const { Card, IconButton, Tag } = useKit();
   const plans = usePlans();
-  const nameOf = useWindowName();
+  const leftOf = usePlanLines();
   const kindOf = useKindName();
   const folds = useFolds('owo-plan-folds');
   const [editing, edit] = useState<Plan | null>(null);
@@ -42,7 +42,7 @@ export function Plans() {
                     {worst && <LevelTag level={worst} />}
                   </>
                 }
-                summary={plan.windows.map((window) => t('plan.left_in', { name: nameOf(window), left: window.left })).join(' · ')}
+                summary={leftOf(plan)}
                 end={change(plan)}
                 state={folds}
               >

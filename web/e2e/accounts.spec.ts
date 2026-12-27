@@ -35,7 +35,7 @@ test('several subscriptions are folders, and each says what is left before it is
   await expect(list.getByRole('meter')).toHaveCount(0);
   await expect(head('Claude Code')).toContainText('5 hours: 4% left');
   await expect(head('Claude Code')).toContainText('Almost used up');
-  await expect(head('Antigravity')).toContainText('Claude and GPT models');
+  await expect(head('Antigravity')).toContainText('Claude and GPT models · 5 hours: 64% left');
   await check(page, `${ui}-accounts-shut`);
 
   await head('Antigravity').press('Enter');
@@ -43,6 +43,8 @@ test('several subscriptions are folders, and each says what is left before it is
   const inside = list.getByRole('list', { name: 'Antigravity' });
   await expect(inside.getByRole('meter')).toHaveCount(4);
   await expect(inside).toContainText('warns at');
+  // The rows say it now, so the line above them does not repeat it.
+  await expect(head('Antigravity')).not.toContainText('64%');
   await check(page, `${ui}-accounts-open`);
 
   // It is still open the next time, and the others are not.
