@@ -4,6 +4,9 @@ import { lendGraphics, SOFTWARE, still } from './graphics';
 import { expect, openView, test } from './world';
 import { desk, desks } from './workshop';
 
+// Of the whole file: it takes a browser of its own.
+test.use({ launchOptions: SOFTWARE });
+
 interface ShownNick {
   text: string;
   lang: string;
@@ -102,7 +105,6 @@ for (const width of [1360, 860] as const) {
 }
 
 test.describe('solid', () => {
-  test.use({ launchOptions: SOFTWARE });
   test.beforeEach(({ page }) => lendGraphics(page));
 
   test('solid plates carry the exact same nicknames as flat desks and cards', async ({ page, world, ui }) => {
