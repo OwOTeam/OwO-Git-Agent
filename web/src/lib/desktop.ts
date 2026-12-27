@@ -6,7 +6,7 @@ export interface Desktop {
   platform: string;
   /** For the buttons that the window draws on top of the strip. */
   setColours: (colours: { background: string; symbols: string }) => void;
-  setTray: (words: { show: string; fetch: string; quit: string; state: string; waiting: number }) => void;
+  setTray: (words: { show: string; fetch: string; fetchUnavailable?: string; quit: string; state: string; waiting: number }) => void;
   /** What closing the window means from now on. `null` asks the next time. */
   setClosing: (closing: Closing | null) => void;
   close: (closing: Closing) => void;

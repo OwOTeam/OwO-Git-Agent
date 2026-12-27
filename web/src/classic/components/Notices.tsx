@@ -1,4 +1,5 @@
 import { X } from 'lucide-react';
+import { NoticeAction } from '../../features/NoticeAction';
 import { QuestionBody } from '../../features/QuestionBody';
 import { hasPictures } from '../../features/rehearsal/Pictures';
 import { useWithCard } from '../../features/transfer/TransferCard';
@@ -16,16 +17,7 @@ export function Notices() {
   const { t } = useI18n();
   const { notices, dismiss, unfold, question, consent } = useShell();
   const draw = (toast: Notice) => {
-    const button = toast.action && (
-      <Button
-        onClick={() => {
-          toast.action?.run();
-          dismiss(toast.id);
-        }}
-      >
-        {toast.action.label}
-      </Button>
-    );
+    const button = toast.action && <NoticeAction action={toast.action} dismiss={() => dismiss(toast.id)} />;
     return (
       <div
         key={toast.id}

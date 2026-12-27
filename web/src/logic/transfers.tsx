@@ -10,10 +10,12 @@ import {
 } from 'react';
 import { api, ApiError, toApiError } from '../api/client';
 import type { Transfer, TransferKind } from '../api/transfers';
-import type { Project, Summary } from '../api/types';
+import type { Project, Status, Summary } from '../api/types';
+import { useI18n } from '../i18n';
 import { isRunning, isWorthShowing, sortOf } from '../lib/transfers';
-import { sameContent } from '../lib/useResource';
-import { useShell } from './shell';
+import { sameContent, useResource } from '../lib/useResource';
+import { syncAvailability, syncSummary } from './syncAvailability';
+import { useShell, type Notice } from './shell';
 import { useTransferWords } from './transferWords';
 
 const EVERY = 500;
@@ -38,6 +40,7 @@ interface Transfers {
   takeCall: () => boolean;
   open: (one: Transfer) => void;
   nameOf: (project: string) => string;
+  summaryOf: (project: string) => Summary | undefined;
   stop: (transfer: Transfer) => Promise<void>;
   /** Watches while something is under way. Whoever waits for it says how it ended. */
   watch: <T>(
@@ -56,6 +59,20 @@ export function useTransfers(): Transfers {
   const value = useContext(Context);
   if (!value) throw new Error('TransfersProvider is missing');
   return value;
+}
+
+/** A retry can remain visible while somebody changes the repository. */
+export function useNoticeSyncReason(action: NonNullable<Notice['action']>) {
+  const { t } = useI18n();
+  const { summaryOf } = useTransfers();
+  const sync = action.sync;
+  const summary = sync && summaryOf(sync.project);
+  // Only folders outside the project summaries need their own request.
+  const toRead = sync && !summary ? sync.project : null;
+  const folder = useResource(toRead, () => api.get<Status>(`/projects/${toRead}/status`), toRead ? 4_000 : 0, sameContent);
+  if (!sync) return undefined;
+  const state = summary ? syncSummary(summary) : folder.data ?? (folder.error ? null : undefined);
+  return syncAvailability(t, state)[sync.kind];
 }
 
 function readTold(): number[] {
@@ -222,10 +239,11 @@ export function TransfersProvider({ projects, summaries, children }: Props) {
       takeCall,
       open,
       nameOf,
+      summaryOf: (project) => summaries?.find((summary) => summary.id === project),
       stop,
       watch,
     }),
-    [all, looks, setLook, chosen, called, takeCall, open, nameOf, stop, watch],
+    [all, looks, setLook, chosen, called, takeCall, open, nameOf, summaries, stop, watch],
   );
   return <Context value={value}>{children}</Context>;
 }

@@ -2,6 +2,8 @@ import { useState, type ButtonHTMLAttributes, type FocusEvent, type FocusEventHa
 
 interface Press extends ButtonHTMLAttributes<HTMLButtonElement> {
   busy?: boolean;
+  /** Keeps the unavailable button focusable and explains why. */
+  disabledReason?: string;
 }
 
 interface Stay<T> {
@@ -45,7 +47,18 @@ export function useStay<T extends HTMLElement>({ busy, disabled, onFocus, onBlur
 }
 
 /** What both interfaces put on their `<button>`. What is ticked or switched has [`Tick`](./Tick.tsx). */
-export function usePress({ busy, disabled, onClick, onFocus, onBlur, ...rest }: Press) {
+export function usePress({ busy, disabled, disabledReason, onClick, onFocus, onBlur, ...rest }: Press) {
   const { refuses, attributes } = useStay({ busy, disabled, onFocus, onBlur });
+  if (disabledReason) {
+    return {
+      ...rest,
+      ...attributes,
+      disabled: undefined,
+      'aria-disabled': true,
+      'aria-description': disabledReason,
+      title: disabledReason,
+      onClick: refuse,
+    };
+  }
   return { ...rest, ...attributes, onClick: refuses ? refuse : onClick };
 }

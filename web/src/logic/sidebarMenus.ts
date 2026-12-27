@@ -34,6 +34,7 @@ import { useRemoveProject, type useClosedGroups } from './projects';
 import { useFetchEach, useFetchOf, usePullOf } from './pull';
 import { usePushOf } from './push';
 import { useAction, useShell } from './shell';
+import { fetchableProjects, syncAvailability, syncSummary } from './syncAvailability';
 import { useTools } from './tools';
 import type { Ways } from './transfers';
 import { useTransferWords } from './transferWords';
@@ -51,11 +52,15 @@ export function useSidebarMenus({ folded, groups, ...rest }: SidebarMenuProps) {
   const { ofProject, ofTree } = useProjectMenu(rest);
   const ofGroup = useGroupMenu({
     ...folded,
+    summaries: rest.summaries,
     setAll: (closed) => folded.setClosed(closed ? groups.map((group) => group.name) : []),
   });
   return {
     project: (event: MouseEvent, project: Project) => open(event, project.name, ofProject(project)),
-    tree: (event: MouseEvent, tree: Tree) => open(event, tree.project.name, ofTree(tree)),
+    tree: (event: MouseEvent, tree: Tree) => {
+      const updated = readStatus(tree.project).then((status) => ofTree(tree, status), () => ofTree(tree, null));
+      open(event, tree.project.name, ofTree(tree, undefined), updated);
+    },
     group: (event: MouseEvent, { name, projects }: Group) =>
       open(event, name || t('sidebar.no_group'), ofGroup(name, projects)),
   };
@@ -67,6 +72,8 @@ interface ProjectMenuProps {
   onChanged: () => Promise<void>;
   summaries: Map<string, Summary>;
 }
+
+const readStatus = (project: Project) => api.get<Status>(`/projects/${project.id}/status`);
 
 /** For a project in the list, whether or not it is the one that is open. */
 function useProjectMenu({ onEdit, onSelect, onChanged, summaries }: ProjectMenuProps) {
@@ -85,23 +92,27 @@ function useProjectMenu({ onEdit, onSelect, onChanged, summaries }: ProjectMenuP
   // The project is not always the one that is open, so the question names it.
   const go = {
     fetch: (project: Project, ways: Ways) => fetchOf(project, ways),
-    pull: async (project: Project, ways: Ways) => {
-      const { branch, upstream } = await api.get<Status>(`/projects/${project.id}/status`);
+    pull: (project: Project, ways: Ways, { branch, upstream }: Pick<Status, 'branch' | 'upstream'>) => {
       const title = `${project.name}: ${t('sync.pull_title', { branch: branch ?? '' })}`;
       return take(project, branch ?? '', upstream ?? '', { ...ways, about: { title } });
     },
-    push: async (project: Project, ways: Ways) => {
-      const { branch } = await api.get<Status>(`/projects/${project.id}/status`);
+    push: (project: Project, ways: Ways, { branch }: Pick<Status, 'branch'>) => {
       const title = `${project.name}: ${t('sync.push_title', { branch: branch ?? '' })}`;
       return send(project, { ...ways, about: { title } });
     },
   };
-  const contact = (project: Project, name: SyncKind, done: string): Promise<boolean> =>
+  const contact = (project: Project, name: SyncKind, done: string, known?: Status | Summary): Promise<boolean> =>
     run(name, async () => {
       try {
+        const status = name === 'fetch' && known ? known : await readStatus(project);
+        const reason = syncAvailability(t, status)[name];
+        if (reason) {
+          notify({ tone: 'info', title: reason });
+          return;
+        }
         const again = () => void contact(project, name, done);
         const fetch = () => void contact(project, 'fetch', t('sync.fetch_done'));
-        const carried = await go[name](project, { again, fetch });
+        const carried = await go[name](project, { again, fetch }, status);
         if (!carried) return;
         notify(words.success(carried.last, project.name) ?? { tone: 'ok', title: `${project.name}: ${done}` });
       } finally {
@@ -119,31 +130,43 @@ function useProjectMenu({ onEdit, onSelect, onChanged, summaries }: ProjectMenuP
     if (answer) await save(project, { group: answer.text });
   };
   /** What works in any folder. */
-  const inFolder = (project: Project): MenuEntry[] => [
-    {
-      label: t('project.open_folder'),
-      icon: FolderOpen,
-      run: () => void run('folder', () => api.post(`/projects/${project.id}/folder`)),
-    },
-    {
-      label: t('terminal.open'),
-      icon: SquareTerminal,
-      run: () => {
-        onSelect(project.id);
-        tools.showTerminal(project, true);
+  const inFolder = (project: Project, state: Status | Summary | null | undefined): MenuEntry[] => {
+    const disabled = syncAvailability(t, state);
+    return [
+      {
+        label: t('project.open_folder'),
+        icon: FolderOpen,
+        run: () => void run('folder', () => api.post(`/projects/${project.id}/folder`)),
       },
-    },
-    {
-      label: t('project.copy_path'),
-      icon: Copy,
-      run: () =>
-        void toClipboard(project.path).then(() => notify({ tone: 'ok', title: t('menu.copied') })),
-    },
-    null,
-    { label: t('sync.fetch'), icon: RefreshCw, run: () => void contact(project, 'fetch', t('sync.fetch_done')) },
-    { label: t('sync.pull'), icon: ArrowDownToLine, run: () => void contact(project, 'pull', t('sync.pulled')) },
-    { label: t('sync.push'), icon: ArrowUpFromLine, run: () => void contact(project, 'push', t('sync.pushed')) },
-  ];
+      {
+        label: t('terminal.open'),
+        icon: SquareTerminal,
+        run: () => {
+          onSelect(project.id);
+          tools.showTerminal(project, true);
+        },
+      },
+      {
+        label: t('project.copy_path'),
+        icon: Copy,
+        run: () =>
+          void toClipboard(project.path).then(() => notify({ tone: 'ok', title: t('menu.copied') })),
+      },
+      null,
+      {
+        label: t('sync.fetch'), icon: RefreshCw, disabledReason: disabled.fetch,
+        run: () => void contact(project, 'fetch', t('sync.fetch_done'), state ?? undefined),
+      },
+      {
+        label: t('sync.pull'), icon: ArrowDownToLine, disabledReason: disabled.pull,
+        run: () => void contact(project, 'pull', t('sync.pulled')),
+      },
+      {
+        label: t('sync.push'), icon: ArrowUpFromLine, disabledReason: disabled.push,
+        run: () => void contact(project, 'push', t('sync.pushed')),
+      },
+    ];
+  };
   /** A submodule is always where its project is. */
   const place = (project: Project): MenuEntry[] => [
     {
@@ -159,7 +182,7 @@ function useProjectMenu({ onEdit, onSelect, onChanged, summaries }: ProjectMenuP
     run: () => tools.open({ kind: 'trees', project }),
   });
   const ofProject = (project: Project): MenuEntry[] => [
-    ...inFolder(project),
+    ...inFolder(project, syncSummary(summaries.get(project.id))),
     { label: t('remote.title'), icon: Unplug, run: () => tools.open({ kind: 'remotes', project }) },
     null,
     ...(family.around(project) ? [] : place(project)),
@@ -175,8 +198,8 @@ function useProjectMenu({ onEdit, onSelect, onChanged, summaries }: ProjectMenuP
     null,
     { label: t('project.remove'), icon: Trash2, danger: true, run: () => void remove(project) },
   ];
-  const ofTree = (tree: Tree): MenuEntry[] => [
-    ...inFolder(tree.project),
+  const ofTree = (tree: Tree, status: Status | null | undefined): MenuEntry[] => [
+    ...inFolder(tree.project, status),
     null,
     manage(tree.project),
     {
@@ -195,10 +218,11 @@ interface GroupMenuProps {
   toggle: (name: string) => void;
   isClosed: (name: string) => boolean;
   setAll: (closed: boolean) => void;
+  summaries: Map<string, Summary>;
 }
 
 /** For a heading in the list and the projects below it. */
-function useGroupMenu({ toggle, isClosed, setAll }: GroupMenuProps) {
+function useGroupMenu({ toggle, isClosed, setAll, summaries }: GroupMenuProps) {
   const { t } = useI18n();
   const { ask, notify, changeProject } = useShell();
   const { run } = useAction();
@@ -230,12 +254,15 @@ function useGroupMenu({ toggle, isClosed, setAll }: GroupMenuProps) {
       for (const project of projects) await changeProject(project, { group: answer.text });
     });
   };
-  return (name: string, projects: Project[]): MenuEntry[] => [
-    { label: t(isClosed(name) ? 'group.open' : 'group.close'), icon: ListTree, run: () => toggle(name) },
-    { label: t('group.open_all'), run: () => setAll(false) },
-    { label: t('group.close_all'), run: () => setAll(true) },
-    null,
-    { label: t('group.fetch'), icon: RefreshCw, run: () => void fetchAll(projects) },
-    { label: t('group.rename'), icon: Pencil, run: () => void rename(name, projects) },
-  ];
+  return (name: string, projects: Project[]): MenuEntry[] => {
+    const { ready, reason } = fetchableProjects(t, projects, summaries);
+    return [
+      { label: t(isClosed(name) ? 'group.open' : 'group.close'), icon: ListTree, run: () => toggle(name) },
+      { label: t('group.open_all'), run: () => setAll(false) },
+      { label: t('group.close_all'), run: () => setAll(true) },
+      null,
+      { label: t('group.fetch'), icon: RefreshCw, disabledReason: reason, run: () => void fetchAll(ready) },
+      { label: t('group.rename'), icon: Pencil, run: () => void rename(name, projects) },
+    ];
+  };
 }

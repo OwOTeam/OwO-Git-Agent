@@ -1,3 +1,5 @@
+import type { SyncKind } from '../api/transfers';
+
 export interface Notice {
   id: number;
   /**
@@ -13,7 +15,7 @@ export interface Notice {
   detail?: string;
   /** What to know before pressing the button. */
   foot?: string;
-  action?: { label: string; run: () => void };
+  action?: { label: string; sync?: { project: string; kind: SyncKind }; run: () => void };
   /** Waits until it was read, as problems always do. */
   stays?: boolean;
   /** Its details are unfolded. */

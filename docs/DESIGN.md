@@ -194,6 +194,7 @@
 | FR-184 | 长文件清单统一为列表或文件夹视图，可按路径搜索；搜索时批量停止跟踪、暂存和取消暂存只处理匹配项，并标明数量 | `features/files/PathList.tsx`、`PathSearch.tsx`、`ChangeLists.tsx`、`features/ignore/Rules.tsx`、`logic/changedTree.ts` | `pathLists.test`、`path-lists.spec` |
 | FR-185 | 两套界面的文本框、对话正文和摘录显示代码与命令的颜色，保留原生输入行为 | `features/WritingField.tsx`、`features/code.tsx`、`lib/textCode.ts`、`lib/codeBlocks.ts`、`domain/board/leftover.rs` | `textCode.test`、`writing-colours.spec`、`ask.spec`、`board.spec` |
 | FR-186 | 让 AI 写的内容切换页面或项目后接着写，随时能停；写提交说明时不能提交，也不能改动已暂存的内容 | `logic/writer.ts`、`features/WriteWithAi.tsx`、`logic/changes.ts`、`logic/conflicts.ts`、`logic/integration.ts` | `kept.spec` |
+| FR-187 | 禁用当前不能执行的同步操作并说明原因，第一次推送可设置上游 | `logic/syncAvailability.ts`、`logic/sidebarMenus.ts`、`parts/usePress.ts`、`GET /status`、`GET /projects/summaries` | `no-upstream.spec` |
 | FR-188 | “问 AI”按项目接着写，切走后写好或等同意时能从提示回到原对话，收回许可会停 | `logic/assistant.ts`、`logic/chatAnswers.ts`、`logic/openAssistant.ts`、`workspace/chats/answer.rs` | `chatAnswers.test`、`ask-goes-on.spec`、`kept.spec`、`api.spec` |
 
 编号 FR-39 和章节 5.18、5.19 没有使用过，不补。
@@ -2723,6 +2724,14 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 - **能停**：开始之后，同一个按钮变成“停止”（`features/WriteWithAi.tsx`），从哪儿回来都能按；双击的第二下不算。停止会断开请求，不再计费。没写完的不留，恢复成原来的内容。
 - **写提交说明期间**：输入框只读，因为后面的文字会盖掉这时打的字。提交、暂存、取消暂存（全部、文件夹、单个文件、一段、右键菜单）和直接修改已暂存的内容都不能用，指上去写明原因：它描述的正是已暂存的内容，变了就对不上。放弃未暂存的改动不受影响。
 - **同样处理的**：冲突的建议也接着写、能停。集成预演里的解释属于那个窗口，关掉就停。“问 AI”切走后也接着写，见 5.136。
+
+### 5.135 同步操作何时可用（FR-187）
+
+- **没有远程仓库**：获取、拉取、推送都禁用，提示「还没有远程仓库，先在 GitHub 页新建或添加一个」。本地提交、储藏和恢复备份照常可用。
+- **有远程仓库，分支还没有上游**：拉取禁用，提示「这个分支还没有推送过，先推送一次」。获取可用，已有提交的分支可以第一次推送并设置上游。GitHub 新建 PR 也可先推送再创建。
+- **跟踪的分支已删除**：拉取禁用，理由带远程分支名。获取和推送可用。游离 HEAD 可以获取，拉取和分支推送提示先切换到分支；空分支推送提示先提交。标签同步只需要远程仓库和可用的目标。
+- **入口**：经典工具栏、玻璃工具栏及「更多同步操作」、侧边栏项目与工作目录右键菜单、分支与备份页的当前分支和标签菜单及标签按钮、新建 PR、发布时需要推送的标签、Wiki 本地提交后的推送、PR 合并后的获取和传输提示中的重试。分组右键菜单和桌面托盘的「全部获取」跳过无远程的项目，全部不可获取时禁用。同步没有独立快捷键。
+- **实现与交互**：`logic/syncAvailability.ts` 从状态得出各操作的禁用理由。状态和摘要的 `has_remotes` 来自既有的本地 Git 配置读取，无须联网。两套界面的禁用操作仍可用 Tab 或菜单方向键聚焦，鼠标悬停显示理由，读屏可读到同一说明，点击和键盘激活均被拦截。
 
 ### 5.136 “问 AI”切走后接着写（FR-188）
 

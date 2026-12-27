@@ -31,6 +31,7 @@ interface BtnProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   /** In place of the picture: how far it is. */
   ring?: Reached;
   busy?: boolean;
+  disabledReason?: string;
 }
 
 export function Btn({ kind, small, glass, icon, ring, busy, className = '', children, ...rest }: BtnProps) {
@@ -49,6 +50,7 @@ interface IconBtnProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   label: string;
   glass?: boolean;
   busy?: boolean;
+  disabledReason?: string;
 }
 
 export function IconBtn({ icon, label, glass, className = '', ...rest }: IconBtnProps) {

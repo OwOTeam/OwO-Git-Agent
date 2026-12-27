@@ -1,8 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
+import type { MenuItem } from '../lib/menu';
 import { pageTop, showOnTop, useTopWindow } from '../lib/windows';
 import { useMenu, type OpenMenu } from '../logic/menu';
 import { useKit } from '../parts/kit';
+import { usePress } from '../parts/usePress';
 
 /**
  * The menu that is open, if there is one. While a window is open, the browser
@@ -126,23 +128,27 @@ function Opened({ menu, onClose }: { menu: OpenMenu; onClose: () => void }) {
             </span>
           </div>
         ) : (
-          <button
-            key={at}
-            type="button"
-            role="menuitem"
-            className={entry.danger ? 'danger' : undefined}
-            disabled={entry.disabled}
-            onClick={() => {
-              onClose();
-              entry.run();
-            }}
-          >
-            {entry.icon ? <entry.icon size={16} aria-hidden /> : <span className="context-menu__gap" />}
-            <span>{entry.label}</span>
-            {entry.hint && <kbd>{entry.hint}</kbd>}
-          </button>
+          <ActionItem key={at} entry={entry} onClose={onClose} />
         ),
       )}
     </div>
+  );
+}
+
+function ActionItem({ entry, onClose }: { entry: MenuItem; onClose: () => void }) {
+  const press = usePress({
+    disabled: entry.disabled,
+    disabledReason: entry.disabledReason,
+    onClick: () => {
+      onClose();
+      entry.run();
+    },
+  });
+  return (
+    <button type="button" role="menuitem" className={entry.danger ? 'danger' : undefined} {...press}>
+      {entry.icon ? <entry.icon size={16} aria-hidden /> : <span className="context-menu__gap" />}
+      <span>{entry.label}</span>
+      {entry.hint && <kbd>{entry.hint}</kbd>}
+    </button>
   );
 }

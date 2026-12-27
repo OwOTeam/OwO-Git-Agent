@@ -7,6 +7,7 @@ export interface MenuItem {
   hint?: string;
   danger?: boolean;
   disabled?: boolean;
+  disabledReason?: string;
   run: () => void;
 }
 

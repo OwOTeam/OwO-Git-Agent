@@ -1,3 +1,4 @@
+import type { ProjectState } from '../../logic/project';
 import { Cloud, Ellipsis, FolderInput, GitBranch, Search, Trash2 } from 'lucide-react';
 import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
 import type { Branch } from '../../api/types';
@@ -21,6 +22,7 @@ import type { PaneProps } from './shared';
 type Part = 'branches' | 'tags' | 'stashes' | 'backups';
 
 interface Props extends PaneProps {
+  sync: ProjectState['sync'];
   banner?: ReactNode;
   /** Branch whose merge or rebase is being considered. */
   source: string | null;
@@ -61,7 +63,7 @@ export function BranchesPane(props: Props) {
 
 export type PartProps = Props & { head: ReactNode };
 
-function Branches({ project, status, refresh, source, onSource, head }: PartProps) {
+function Branches({ project, status, refresh, sync, source, onSource, head }: PartProps) {
   const { t } = useI18n();
   const { showRight } = useFrame();
   const state = useBranches(project, status, refresh);
@@ -74,6 +76,7 @@ function Branches({ project, status, refresh, source, onSource, head }: PartProp
   const { entries } = useBranchMenu({
     project,
     status,
+    sync,
     branches: all,
     onSwitch: state.switchTo,
     onDelete: state.remove,

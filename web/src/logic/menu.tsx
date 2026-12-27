@@ -23,7 +23,7 @@ export interface OpenMenu {
   y: number;
 }
 
-type Opener = (event: MouseEvent, title: string, entries: MenuEntry[]) => void;
+type Opener = (event: MouseEvent, title: string, entries: MenuEntry[], update?: Promise<MenuEntry[]>) => void;
 
 const Context = createContext<{ menu: OpenMenu | null; open: Opener; close: () => void } | null>(null);
 
@@ -56,20 +56,25 @@ export function MenuProvider({ children }: { children: ReactNode }) {
       // The menu key has no place of its own, so the element gives one.
       const box = (event.target as Element | null)?.getBoundingClientRect();
       const pointer = event.clientX > 0 || event.clientY > 0;
-      setMenu({
+      const next = {
         title,
         entries: tidy(entries),
         x: pointer ? event.clientX : (box?.left ?? 0) + 24,
         y: pointer ? event.clientY : (box?.bottom ?? 0),
-      });
+      };
+      setMenu(next);
+      return next;
     },
     [],
   );
   const open = useCallback<Opener>(
-    (event, title, entries) => {
+    (event, title, entries, update) => {
       event.preventDefault();
       event.stopPropagation();
-      show(event, title, entries);
+      const opened = show(event, title, entries);
+      if (update) void update.then((next) => {
+        setMenu((current) => current === opened ? { ...opened, entries: tidy(next) } : current);
+      });
     },
     [show],
   );

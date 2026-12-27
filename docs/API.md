@@ -83,7 +83,7 @@
 | --- | --- |
 | `GET /projects` | `{ projects, trees, parts, sublime_merge }`。`trees` 是这些项目的其他工作目录（worktree）：`{ parent, project, branch, task }`，`project.id` 能用在所有 `/projects/{id}` 的接口里，但它不在项目列表中。`parts` 是列表里属于另一个项目的子模块：`{ project, parent }` |
 | `POST /projects` | `{ paths }` → 逐个结果 `[{ path, repo, error, known }]`。`known` 表示它本来就在列表里，`repo` 是原来那一项，没有改动；按仓库的真实位置判断，所以链接、结尾的斜杠和里面的子文件夹都认得出 |
-| `GET /projects/summaries` | 所有项目的状态摘要 |
+| `GET /projects/summaries` | 所有项目的状态摘要，含 `head`（空仓库为 `null`）、`upstream_gone` 和 `has_remotes`，供项目与分组菜单决定可用的同步操作 |
 | `GET /projects/standings` | GitHub 上的项目：公开或私有、所有者、`relation`（`own`、`organization`、`external` 或 `null`）、`fork_of`。没有登录时是空列表 |
 | `PUT /projects/{id}` | 修改名称、分组、置顶、AI 许可（`ai_policy`）、智能体的许可（`agent_policy`）、wiki 文件夹；`path` 不可改 |
 | `DELETE /projects/{id}` | 从列表移除并返回该项；不碰文件夹 |
@@ -99,7 +99,7 @@
 
 | 方法与路径 | 内容 |
 | --- | --- |
-| `GET /status` | 分支、上游、改动、冲突、进行中的操作；`submodules` 说明项目里有没有子模块。改动里的子模块带 `submodule: { commit, changes, untracked }` |
+| `GET /status` | 分支、上游、改动、冲突、进行中的操作；`has_remotes` 表示至少配置了一个远程仓库，`upstream_gone` 表示本地已知道跟踪的分支不存在。`submodules` 说明项目里有没有子模块。改动里的子模块带 `submodule: { commit, changes, untracked }` |
 | `GET /files` | `{ files, truncated }`：Git 跟踪的和没被忽略的文件，最多 50,000 个 |
 | `GET /diff?path&staged&untracked` | 一个文件的差异。是子模块时 `submodule` 为 `{ path, from, to }`，其他差异接口也一样；中间的提交用 `/submodules/commits` 读 |
 | `GET /content?path&place&commit` | 一个版本的原始字节，类型总是 `application/octet-stream`。`place` 为 `folder`、`staged` 或 `commit`；上限 100 MB，超过返回 `too_large`，没有这个文件返回 `file_missing` |

@@ -18,8 +18,11 @@ pub struct RepoSummary {
     pub id: String,
     /// Set when the project cannot be read, for example a removed folder.
     pub error: Option<&'static str>,
+    pub head: Option<String>,
     pub branch: Option<String>,
     pub upstream: Option<String>,
+    pub upstream_gone: bool,
+    pub has_remotes: bool,
     pub ahead: u32,
     pub behind: u32,
     /// Distinct files. A file can be staged and changed again, so the three
@@ -86,13 +89,16 @@ impl Workspace {
                 summary.untracked = status.unstaged.iter().filter(new).count();
                 summary.modified = status.unstaged.len() - summary.untracked;
                 let follows = status.upstream.is_some() && !status.upstream_gone;
+                summary.has_remotes = !remotes.is_empty();
                 summary.unpublished = !follows
-                    && !remotes.is_empty()
+                    && summary.has_remotes
                     && status.branch.is_some()
                     && status.head.is_some();
                 summary.conflicts = status.conflicts.len();
+                summary.head = status.head;
                 summary.branch = status.branch;
                 summary.upstream = status.upstream;
+                summary.upstream_gone = status.upstream_gone;
                 summary.ahead = status.ahead;
                 summary.behind = status.behind;
                 summary.operation = operation.map(|operation| operation.kind);

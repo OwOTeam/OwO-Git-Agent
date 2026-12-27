@@ -71,7 +71,7 @@ export function useTransferWords() {
         return { tone: 'info', title: t(kind === 'wiki' ? 'transfer.stopped_wiki' : `transfer.stopped_${verb}`), note, text: unchanged };
       }
       if (end.outcome === 'unknown') {
-        const action = fetch && { label: t('sync.fetch'), run: fetch };
+        const action = fetch && { label: t('sync.fetch'), sync: { project: last.project, kind: 'fetch' as const }, run: fetch };
         const text = [t(kind === 'tag' ? 'transfer.tag_unknown' : 'error.push_unconfirmed'),
           kind === 'publish' || (kind === 'tag' && end.updated) ? unchanged : null].filter(Boolean).join(' ');
         return { tone: 'attention', title: t('transfer.unknown'), note: project, text, action, stays: true };
@@ -85,7 +85,11 @@ export function useTransferWords() {
         text: unchanged,
         detail: end.detail,
         foot: again && t(uploads(kind) ? 'transfer.from_start_push' : 'transfer.from_start_fetch'),
-        action: again && { label: t(`transfer.again_${verb}`), run: again },
+        action: again && {
+          label: t(`transfer.again_${verb}`),
+          sync: kind === 'fetch' || kind === 'pull' || kind === 'push' ? { project: last.project, kind } : undefined,
+          run: again,
+        },
       };
     };
 

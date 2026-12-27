@@ -10,6 +10,7 @@ import type { Workspace } from './Root';
 import { useFetchEach } from './pull';
 import { isOver } from './runs';
 import { useShell } from './shell';
+import { fetchableProjects } from './syncAvailability';
 import { useTools } from './tools';
 import { useUpdate } from './update';
 
@@ -39,11 +40,13 @@ function useWindow({ projects, summaries, refresh, reload, select }: Workspace) 
   useEffect(() => desktop?.setClosing(keep === null ? null : keep ? 'tray' : 'quit'), [keep]);
 
   const waiting = waitingFor([...summaries.values()]);
+  const { ready, reason: fetchUnavailable } = fetchableProjects(t, projects, summaries);
   useEffect(
     () =>
       desktop?.setTray({
         show: t('desktop.show'),
         fetch: t('desktop.fetch'),
+        fetchUnavailable,
         quit: t('desktop.quit'),
         state: [
           waiting ? t('desktop.waiting', { count: waiting }) : t('desktop.calm'),
@@ -53,7 +56,7 @@ function useWindow({ projects, summaries, refresh, reload, select }: Workspace) 
           .join(' · '),
         waiting,
       }),
-    [waiting, fresh, t],
+    [waiting, fresh, fetchUnavailable, t],
   );
 
   const answer = async (asked: Asked) => {
@@ -61,7 +64,8 @@ function useWindow({ projects, summaries, refresh, reload, select }: Workspace) 
       await reload();
       select(asked.project);
     } else if (asked.type === 'fetch') {
-      await fetchEach(projects);
+      if (!ready.length) return;
+      await fetchEach(ready);
       await refresh();
     } else if (asked.type === 'quit') {
       await leave();

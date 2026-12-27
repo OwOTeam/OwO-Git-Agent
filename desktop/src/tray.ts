@@ -3,7 +3,14 @@ import { join } from 'node:path';
 import type { TrayWords } from './bridge';
 import { NAME } from './name';
 
-const WORDS: TrayWords = { show: 'Show window', fetch: 'Fetch all projects', quit: 'Quit', state: '', waiting: 0 };
+const WORDS: TrayWords = {
+  show: 'Show window',
+  fetch: 'Fetch all projects',
+  fetchUnavailable: 'Checking repository status',
+  quit: 'Quit',
+  state: '',
+  waiting: 0,
+};
 
 interface Actions {
   show: () => void;
@@ -34,9 +41,11 @@ export class TrayIcon {
     if (!this.tray || next === this.words) return;
     this.words = next;
     const { show, fetch, quit } = this.actions;
+    const fetchLabel = words.fetchUnavailable && process.platform !== 'darwin'
+      ? `${words.fetch} · ${words.fetchUnavailable}` : words.fetch;
     const items: Electron.MenuItemConstructorOptions[] = [
       { label: words.show, click: show },
-      { label: words.fetch, click: fetch },
+      { label: fetchLabel, enabled: !words.fetchUnavailable, toolTip: words.fetchUnavailable, click: fetch },
       { type: 'separator' },
       { label: words.quit, click: quit },
     ];

@@ -92,7 +92,8 @@ export function TagActions({ state, row }: { state: Tags; row: TagRow }) {
   if (!here) {
     return (
       <div className={names.row}>
-        <Button icon={Download} label={named('tag.fetch_label')} busy={busy === `fetch:${name}`} onClick={() => state.bring(name)}>
+        <Button icon={Download} label={named('tag.fetch_label')} disabledReason={state.fetchReason}
+          busy={busy === `fetch:${name}`} onClick={() => state.bring(name)}>
           {t('tag.fetch')}
         </Button>
       </div>
@@ -110,10 +111,11 @@ export function TagActions({ state, row }: { state: Tags; row: TagRow }) {
           {t('tag.sign_now')}
         </Button>
       )}
-      {state.canPush(row) && (
+      {state.offersPush(row) && (
         <Button
           icon={Upload}
           label={named('tag.push_label')}
+          disabledReason={state.pushReason}
           busy={busy === `push:${name}`}
           onClick={() => state.push(name)}
         >

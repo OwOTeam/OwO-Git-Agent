@@ -73,6 +73,7 @@ test('shows where every tag is, and syncs only what is ticked', async ({ page, w
   await expect(dialog(page).getByRole('checkbox', { checked: true })).toHaveCount(0);
   await expect(dialog(page).getByRole('checkbox', { name: 'v1.2' })).toHaveCount(0);
   await expect(dialog(page).getByRole('button', { name: 'Sync selected' })).toBeDisabled();
+  await expect(dialog(page).getByRole('button', { name: 'Sync selected' })).toHaveAccessibleDescription('Select tags to sync first');
   const fetched = dialog(page).getByRole('group', { name: 'To fetch' });
   await fetched.getByRole('checkbox', { name: 'All 2' }).check();
   await fetched.getByRole('checkbox', { name: 'v2.0' }).uncheck();
@@ -126,7 +127,7 @@ test('explains a tag that differs, and never moves it', async ({ page, world, ui
   expect(repo.git('rev-parse', 'v1.2')).toBe(repo.git('rev-parse', 'v1.0'));
 });
 
-test('says when the server did not answer, and leaves out all of it without one', async ({ page, world, ui }) => {
+test('says when the server did not answer and explains why tags cannot be pushed without one', async ({ page, world, ui }) => {
   const { repo, remote } = shop(world);
   const plain = world.repo('plain');
   plain.write('a.txt', '1\n');
@@ -158,6 +159,13 @@ test('says when the server did not answer, and leaves out all of it without one'
   const answered = await call(page, 'GET', `/projects/${(await call(page, 'GET', '/projects')).projects.find((it: { name: string }) => it.name === 'plain').id}/tags/remote`);
   expect(answered).toEqual({ remote: null, tags: [], checked_at: null, problem: null });
   await expect(row(page, 'v1')).toBeVisible();
+  const push = page.getByRole('button', { name: 'Push v1', exact: true });
+  await expect(push).toBeDisabled();
+  await expect(push).toHaveAccessibleDescription('No remote yet. Create or add one on the GitHub page');
+  await row(page, 'v1').click({ button: 'right' });
+  const pushFromMenu = page.getByRole('menuitem', { name: 'Push', exact: true });
+  await expect(pushFromMenu).toBeDisabled();
+  await expect(pushFromMenu).toHaveAccessibleDescription('No remote yet. Create or add one on the GitHub page');
   await expect(page.getByRole('group', { name: 'Compared with the server' })).toHaveCount(0);
   await expect(page.getByText('Only here')).toHaveCount(0);
 });
@@ -188,6 +196,10 @@ test('asks which remote is meant, and asks the server again when remotes change'
   await look();
   const which = compared.getByRole('combobox', { name: /^This project has several remotes/ });
   await expect(which).toBeVisible();
+  if (ui === 'glass') await row(page, 'v1.1').getByRole('button').first().click();
+  const push = page.getByRole('button', { name: 'Push v1.1', exact: true });
+  await expect(push).toBeDisabled();
+  await expect(push).toHaveAccessibleDescription('Choose a remote first');
   await expect(page.getByText('Only here')).toHaveCount(0);
   await check(page, `${ui}-tags-which-remote`);
   await which.selectOption('theirs');

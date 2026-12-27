@@ -271,7 +271,7 @@ test('tells about news only while nobody is looking', async ({ page, world }) =>
   await open(page, world, [repo, other]);
   await expect
     .poll(async () => (await told(page, 'setTray')).at(-1))
-    .toMatchObject({ show: 'Show window', state: 'Nothing waits for you', waiting: 0 });
+    .toMatchObject({ show: 'Show window', state: 'Nothing waits for you', waiting: 0, fetchUnavailable: undefined });
 
   const push = (text: string) => {
     const copy = `${world.folder}/copy-${text}`;

@@ -219,7 +219,11 @@ export function useWiki(project: Project, status: Status, refresh: () => Promise
         notify({
           tone: 'ok',
           title: t('wiki.committed'),
-          action: status.branch && data?.on_github ? { label: t('sync.push'), run: () => void pushAll().then(pushed, fail) } : undefined,
+          action: status.branch && data?.on_github ? {
+            label: t('sync.push'),
+            sync: { project: project.id, kind: 'push' },
+            run: () => void pushAll().then(pushed, fail),
+          } : undefined,
         });
       }),
     sync: () =>

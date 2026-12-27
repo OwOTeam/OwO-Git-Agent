@@ -1,10 +1,11 @@
 import { X } from 'lucide-react';
+import { NoticeAction } from '../features/NoticeAction';
 import { useWithCard } from '../features/transfer/TransferCard';
 import { useI18n } from '../i18n';
 import { useShell, type Notice } from '../logic/shell';
 import { OnTop } from '../parts/OnTop';
 import { MESSAGES } from '../parts/results';
-import { Btn, Icon, IconBtn, RawText } from './kit';
+import { Icon, IconBtn, RawText } from './kit';
 
 const LOOKS = { good: 'good', plain: 'plain', warning: 'late', problem: 'failed' };
 
@@ -13,16 +14,7 @@ export function Notices() {
   const { notices, dismiss, unfold } = useShell();
   const draw = (notice: Notice) => {
     const { icon, tone } = MESSAGES[notice.tone];
-    const button = notice.action && (
-      <Btn
-        onClick={() => {
-          notice.action?.run();
-          dismiss(notice.id);
-        }}
-      >
-        {notice.action.label}
-      </Btn>
-    );
+    const button = notice.action && <NoticeAction action={notice.action} dismiss={() => dismiss(notice.id)} />;
     return (
       <div
         key={notice.id}

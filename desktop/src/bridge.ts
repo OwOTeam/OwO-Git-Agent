@@ -15,6 +15,7 @@ export interface BarColours {
 export interface TrayWords {
   show: string;
   fetch: string;
+  fetchUnavailable?: string;
   quit: string;
   /** What waits, or that nothing does. Shown as a hint. */
   state: string;

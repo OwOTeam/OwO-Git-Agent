@@ -175,7 +175,8 @@ function listen(origin: string) {
     const words = (value ?? {}) as Partial<Record<keyof TrayWords, unknown>>;
     const [show, fetch, quit, state] = [words.show, words.fetch, words.quit, words.state].map(oneLine);
     const count = typeof words.waiting === 'number' ? Math.max(0, Math.trunc(words.waiting)) : 0;
-    if (show && fetch && quit) tray?.say({ show, fetch, quit, state: state ?? '', waiting: count });
+    const fetchUnavailable = oneLine(words.fetchUnavailable) || undefined;
+    if (show && fetch && quit) tray?.say({ show, fetch, fetchUnavailable, quit, state: state ?? '', waiting: count });
   });
   on(CHANNELS.closing, (value) => (closing = value === 'tray' || value === 'quit' ? value : null));
   on(CHANNELS.close, (value) => {

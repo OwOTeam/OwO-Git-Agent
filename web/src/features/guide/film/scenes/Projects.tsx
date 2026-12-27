@@ -9,8 +9,11 @@ import { PROJECT } from '../sample';
 const summary = (id: string, more: Partial<Summary> = {}): Summary => ({
   id,
   error: null,
+  head: 'a1b2c3d',
   branch: 'main',
   upstream: null,
+  upstream_gone: false,
+  has_remotes: false,
   ahead: 0,
   behind: 0,
   changed: 0,
@@ -28,9 +31,9 @@ const summary = (id: string, more: Partial<Summary> = {}): Summary => ({
   ...more,
 });
 const PROJECTS = [
-  summary(PROJECT, { modified: 3, behind: 2 }),
+  summary(PROJECT, { modified: 3, behind: 2, upstream: 'origin/main', has_remotes: true }),
   summary('garden-notes'),
-  summary('photo-frame', { ahead: 1 }),
+  summary('photo-frame', { ahead: 1, upstream: 'origin/main', has_remotes: true }),
   summary('weather-lamp', { branch: 'sensor', conflicts: 1 }),
 ];
 

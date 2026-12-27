@@ -12,6 +12,7 @@ export interface ButtonProps {
   type?: 'button' | 'submit';
   busy?: boolean;
   disabled?: boolean;
+  disabledReason?: string;
   /** Where the focus is when a window opens. */
   first?: boolean;
   /** For a button whose words need the row around them. */
@@ -59,6 +60,7 @@ export interface Kit {
     title?: string;
     busy?: boolean;
     disabled?: boolean;
+    disabledReason?: string;
     pressed?: boolean;
     /** -1 where the arrow keys lead to it instead of Tab. */
     tabIndex?: number;

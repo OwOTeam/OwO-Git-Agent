@@ -90,7 +90,7 @@ export function TagSummary({ state }: { state: Tags }) {
       )}
       {counts.here + counts.there > 0 && !problem && (
         <span>
-          <Button icon={RefreshCw} busy={busy === 'sync'} onClick={() => setOpen(true)}>
+          <Button icon={RefreshCw} busy={busy === 'sync'} disabledReason={state.fetchReason} onClick={() => setOpen(true)}>
             {t('tag.sync')}
           </Button>
         </span>
@@ -136,6 +136,8 @@ function SyncWindow({ state, onClose }: { state: Tags; onClose: () => void }) {
   };
   const named = (rows: TagRow[]) => rows.map((row) => row.name).filter((name) => chosen.has(name));
   const [pushed, fetched] = [named(here), named(there)];
+  const syncReason = !pushed.length && !fetched.length ? t('tag.pick_needed')
+    : (fetched.length ? state.fetchReason : undefined) ?? (pushed.length ? state.pushReason : undefined);
   const list = (title: string, hint: string, rows: TagRow[]) =>
     rows.length > 0 && (
       <Card title={title}>
@@ -181,7 +183,7 @@ function SyncWindow({ state, onClose }: { state: Tags; onClose: () => void }) {
           <Button
             kind="primary"
             busy={state.busy === 'sync'}
-            disabled={!pushed.length && !fetched.length}
+            disabledReason={syncReason}
             onClick={() => void state.sync({ fetched, pushed }).then((done) => done && onClose())}
           >
             {chosen.size ? t('tag.sync_chosen', { count: chosen.size }) : t('tag.sync_none')}

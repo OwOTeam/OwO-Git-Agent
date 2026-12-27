@@ -17633,6 +17633,9 @@
      "error",
      "branch",
      "upstream",
+     "head",
+     "upstream_gone",
+     "has_remotes",
      "ahead",
      "behind",
      "changed",
@@ -17681,6 +17684,23 @@
         "type": "null"
        }
       ]
+     },
+     "head": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "upstream_gone": {
+      "type": "boolean"
+     },
+     "has_remotes": {
+      "type": "boolean",
+      "description": "Whether the repository has a configured remote."
      },
      "ahead": {
       "type": "integer",
@@ -17961,6 +17981,7 @@
      "branch",
      "upstream",
      "upstream_gone",
+     "has_remotes",
      "ahead",
      "behind",
      "stashes",
@@ -18003,6 +18024,10 @@
      },
      "upstream_gone": {
       "type": "boolean"
+     },
+     "has_remotes": {
+      "type": "boolean",
+      "description": "Whether the repository has a configured remote."
      },
      "ahead": {
       "type": "integer",

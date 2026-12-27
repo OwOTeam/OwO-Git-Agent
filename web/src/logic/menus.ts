@@ -1,5 +1,7 @@
 import {
   ArchiveRestore,
+  ArrowDownToLine,
+  ArrowUpFromLine,
   Cherry,
   CloudOff,
   Copy,
@@ -19,6 +21,7 @@ import {
   Pencil,
   PenLine,
   Plus,
+  RefreshCw,
   ShieldCheck,
   Trash2,
   Undo2,
@@ -26,6 +29,7 @@ import {
   Upload,
   Waypoints,
 } from 'lucide-react';
+import type { SyncKind } from '../api/transfers';
 import type { Branch, ChangeKind, Commit, FileChange, Project, Stash, Status, Tag } from '../api/types';
 import { useI18n } from '../i18n';
 import type { MenuEntry } from '../lib/menu';
@@ -35,6 +39,8 @@ import type { TreeRow } from '../lib/tree';
 import { showRules } from './branchRules';
 import { canIntegrate, type useStashes } from './branches';
 import { useGit } from './git';
+import { syncAvailability } from './syncAvailability';
+import type { SyncButton } from './syncButtons';
 import type { Tags } from './tags';
 import { useTools } from './tools';
 import { useFamily } from './trees';
@@ -93,6 +99,7 @@ export function useCommitMenu(project: Project, status: Status) {
 interface BranchMenuProps {
   project: Project;
   status: Status;
+  sync: Record<SyncKind, SyncButton>;
   /** All branches, to choose what to follow. */
   branches: Branch[];
   onSwitch: (branch: Branch) => void;
@@ -103,12 +110,20 @@ interface BranchMenuProps {
   nameThere: (branch: Branch) => string | null;
 }
 
-export function useBranchMenu({ project, status, branches, onSwitch, onDelete, onIntegrate, nameThere }: BranchMenuProps) {
+export function useBranchMenu({ project, status, sync, branches, onSwitch, onDelete, onIntegrate, nameThere }: BranchMenuProps) {
   const { t } = useI18n();
   const git = useGit(project);
   const tools = useTools();
   const family = useFamily();
   const ready = !status.operation;
+  const { fetch: remoteReason } = syncAvailability(t, status);
+  const remotes = branches.filter((branch) => branch.remote);
+  const syncEntry = (kind: SyncKind, icon: typeof RefreshCw): MenuEntry => ({
+    label: t(`sync.${kind}`),
+    icon,
+    disabledReason: sync[kind].disabledReason ?? (sync[kind].busy ? t('sync.in_progress') : undefined),
+    run: sync[kind].onClick,
+  });
   /** Git opens a branch in one folder only. */
   const ways = (branch: Branch): MenuEntry[] => {
     const { elsewhere, name, remote } = branch;
@@ -134,6 +149,13 @@ export function useBranchMenu({ project, status, branches, onSwitch, onDelete, o
   };
   const entries = (branch: Branch): MenuEntry[] => [
     ...ways(branch),
+    ...(branch.current ? [
+      null,
+      syncEntry('fetch', RefreshCw),
+      syncEntry('pull', ArrowDownToLine),
+      syncEntry('push', ArrowUpFromLine),
+      null,
+    ] : []),
     {
       label: t('git.branch_from'),
       icon: GitBranchPlus,
@@ -168,12 +190,8 @@ export function useBranchMenu({ project, status, branches, onSwitch, onDelete, o
           {
             label: t('git.upstream'),
             icon: Unplug,
-            disabled: !branches.some((item) => item.remote),
-            run: () =>
-              void git.follow(
-                branch,
-                branches.filter((item) => item.remote),
-              ),
+            disabledReason: remotes.length ? undefined : remoteReason ?? t('sync.no_remote_branch'),
+            run: () => void git.follow(branch, remotes),
           },
         ]),
     { label: t('git.copy_name'), icon: Copy, run: () => void git.copy(branch.name) },
@@ -299,7 +317,7 @@ export function useTagMenu(project: Project, status: Status, state: Tags) {
   const git = useGit(project);
   const onlyThere = (name: string): MenuEntry[] => [
     { label: t('git.copy_name'), icon: Copy, run: () => void git.copy(name) },
-    { label: t('tag.fetch'), icon: Download, run: () => void state.bring(name) },
+    { label: t('tag.fetch'), icon: Download, disabledReason: state.fetchReason, run: () => void state.bring(name) },
   ];
   const ofTag = (row: TagRow, tag: Tag): MenuEntry[] => [
     { label: t('git.copy_name'), icon: Copy, run: () => void git.copy(tag.name) },
@@ -311,7 +329,9 @@ export function useTagMenu(project: Project, status: Status, state: Tags) {
     },
     null,
     ...(state.canSign(row) ? [{ label: t('tag.sign_now'), icon: PenLine, run: () => void state.signTag(tag) }] : []),
-    ...(state.canPush(row) ? [{ label: t('tag.push'), icon: Upload, run: () => void state.push(tag.name) }] : []),
+    ...(state.offersPush(row) ? [{
+      label: t('tag.push'), icon: Upload, disabledReason: state.pushReason, run: () => void state.push(tag.name),
+    }] : []),
     null,
     { label: t('tag.delete'), icon: Trash2, danger: true, run: () => void state.remove(tag) },
   ];

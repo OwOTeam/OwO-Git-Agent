@@ -30,6 +30,7 @@ export function Releases({ head, ...hub }: SectionProps) {
                 <Button
                   icon={Plus}
                   disabled={!state.free.length}
+                  disabledReason={state.tagPushReason}
                   onClick={() => {
                     state.startNew();
                     showRight();
@@ -110,7 +111,7 @@ function ReleaseForm({ state }: { state: ReleasesState }) {
         <WritingField className={names.input} rows={12} value={draft.notes} onChange={(event) => change({ notes: event.target.value })} />
       </Field>
       <div className={names.row}>
-        <Button icon={ListPlus} busy={busy === 'notes'} onClick={() => void state.suggest()}>
+        <Button icon={ListPlus} busy={busy === 'notes'} disabledReason={state.tagPushReason} onClick={() => void state.suggest()}>
           {t('release.suggest')}
         </Button>
       </div>
@@ -119,10 +120,12 @@ function ReleaseForm({ state }: { state: ReleasesState }) {
         {t('release.is_prerelease')}
       </label>
       <div className={names.row}>
-        <Button type="submit" kind="primary" busy={busy === 'save'}>
+        <Button type="submit" kind="primary" busy={busy === 'save'}
+          disabledReason={draft.id === null ? state.tagPushReason : undefined}>
           {t('release.save_draft')}
         </Button>
-        <Button icon={Send} busy={busy === 'publish'} onClick={() => void state.publish()}>
+        <Button icon={Send} busy={busy === 'publish'} disabledReason={draft.id === null ? state.tagPushReason : undefined}
+          onClick={() => void state.publish()}>
           {t('release.publish')}
         </Button>
         <Button kind="quiet" onClick={state.stop}>

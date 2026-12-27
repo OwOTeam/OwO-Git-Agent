@@ -12,6 +12,7 @@ import { isOver } from './runs';
 import { useFetchOf } from './pull';
 import { usePush } from './push';
 import { useAction, useShell } from './shell';
+import { syncAvailability } from './syncAvailability';
 
 export function usePulls({ project, repository, status, refresh }: HubProps) {
   const { t } = useI18n();
@@ -29,9 +30,13 @@ export function usePulls({ project, repository, status, refresh }: HubProps) {
   );
   const entries = useEntries(list.all);
   const head = status.branch;
+  const { push: newReason } = syncAvailability(t, status);
   const [words, setWords] = useKept(`pull:${project.id}`, { title: '', body: '' });
   const [options, setOptions] = useState({ base: repository.default_branch, draft: false });
   const draft = { ...words, ...options };
+  const same = head === draft.base;
+  const createReason = newReason ?? (same ? t('pull.same_branch', { branch: draft.base })
+    : !draft.title.trim() ? t('pull.title_needed') : undefined);
   const create = async () => {
     const send = () => api.post<{ number: number }>(base, { ...draft, head });
     try {
@@ -57,8 +62,9 @@ export function usePulls({ project, repository, status, refresh }: HubProps) {
     list,
     total: list.first.data?.total,
     head,
-    /** A branch cannot be brought into itself. */
-    canCreate: head !== null && head !== draft.base,
+    newReason,
+    createReason,
+    same,
     draft,
     change: ({ title = draft.title, body = draft.body, ...rest }: Partial<typeof draft>) => {
       setWords({ title, body });
@@ -67,6 +73,7 @@ export function usePulls({ project, repository, status, refresh }: HubProps) {
     busy: busy !== null,
     create: () =>
       run('create', async () => {
+        if (createReason) return;
         const made = await create();
         if (!made) return;
         setWords({ title: '', body: '' });
@@ -81,7 +88,7 @@ export function usePulls({ project, repository, status, refresh }: HubProps) {
 export type PullsState = ReturnType<typeof usePulls>;
 
 export function usePull(hub: HubProps, number: number, onChanged: () => Promise<void>) {
-  const { project, repository, refresh } = hub;
+  const { project, repository, status, refresh } = hub;
   const { t } = useI18n();
   const { confirm, notify } = useShell();
   const fetchOf = useFetchOf();
@@ -137,7 +144,8 @@ export function usePull(hub: HubProps, number: number, onChanged: () => Promise<
         }
         notify({ tone: 'ok', title: t('pull.merged', { number, base: pull.base }) });
         // The merge is only on GitHub until it is fetched.
-        await fetchOf(project).finally(refresh);
+        if (syncAvailability(t, status).fetch) await refresh();
+        else await fetchOf(project).finally(refresh);
       });
     },
     setOpen: (open: boolean) =>

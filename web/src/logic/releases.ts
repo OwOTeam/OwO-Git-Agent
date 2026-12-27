@@ -8,6 +8,7 @@ import { useDiscard } from './agree';
 import type { HubProps } from './hosting';
 import { usePages } from './pages';
 import { useAction, useShell } from './shell';
+import { syncAvailability } from './syncAvailability';
 import { usePushTags } from './tags';
 
 export interface ReleaseDraft {
@@ -21,7 +22,8 @@ export function useReleases({ project, status }: HubProps) {
   const { t } = useI18n();
   const { confirm, notify } = useShell();
   const { busy, run } = useAction();
-  const pushTags = usePushTags(project);
+  const pushTags = usePushTags(project, status);
+  const { push: tagPushReason } = syncAvailability(t, status, 'tags');
   const base = `/projects/${project.id}/github/releases`;
   const list = usePages(
     project.id,
@@ -70,7 +72,7 @@ export function useReleases({ project, status }: HubProps) {
       confirm: t('release.publish'),
     });
   const send = async (publish: boolean) => {
-    if (!draft || (publish && !(await askToPublish(draft.tag)))) return;
+    if (!draft || (draft.id === null && tagPushReason) || (publish && !(await askToPublish(draft.tag)))) return;
     await run(publish ? 'publish' : 'save', async () => {
       const body = words(draft, !publish);
       const saved =
@@ -97,6 +99,7 @@ export function useReleases({ project, status }: HubProps) {
       if (await leave()) choose(id);
     },
     free,
+    tagPushReason,
     draft,
     change: (part: Partial<ReleaseDraft>) => draft && setDraft({ ...draft, ...part }),
     startNew: () => setDraft({ id: null, tag: free[0]?.name ?? '', title: '', notes: '', prerelease: false }),
@@ -108,7 +111,7 @@ export function useReleases({ project, status }: HubProps) {
     busy,
     suggest: () =>
       run('notes', async () => {
-        if (!draft) return;
+        if (!draft || tagPushReason) return;
         const found = await withTag(draft.tag, () =>
           api.post<{ title: string; notes: string }>(`${base}/notes`, { tag: draft.tag }),
         );

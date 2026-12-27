@@ -14,6 +14,7 @@ import { useFetchOf, usePullOf } from './pull';
 import { usePush } from './push';
 import { useRehearsed } from './rehearsed';
 import { useAction, useShell } from './shell';
+import { syncAvailability } from './syncAvailability';
 import { useSyncButtons } from './syncButtons';
 import { useTransferWords } from './transferWords';
 import { useFamily } from './trees';
@@ -109,14 +110,17 @@ export function useProject(
     'github',
   ];
 
+  const reasons = syncAvailability(t, data ?? (status.error ? null : undefined));
   const fetch = () =>
     run('fetch', async () => {
+      if (reasons.fetch) return;
       const { last } = await fetchOf(project, { again: fetch }).finally(refresh);
       const said = words.success(last, project.name);
       if (said) notify(said);
     });
   const pull = () =>
     run('pull', async () => {
+      if (reasons.pull) return;
       try {
         const done = await take(project, data?.branch ?? '', data?.upstream ?? '', { again: pull });
         if (done) notify(words.success(done.last, project.name) ?? { tone: 'ok', title: t('sync.pulled') });
@@ -130,11 +134,12 @@ export function useProject(
     });
   const push = () =>
     run('push', async () => {
+      if (reasons.push) return;
       const done = await send({ replace: true, again: push, fetch }).finally(refresh);
       if (done) notify(words.success(done.last, project.name) ?? { tone: 'ok', title: t('sync.pushed') });
     });
 
-  const sync = useSyncButtons(project, { data, busy, run: { fetch, pull, push } });
+  const sync = useSyncButtons(project, { data, busy, reasons, run: { fetch, pull, push } });
 
   const changed = data ? new Set([...data.staged, ...data.unstaged].map((file) => file.path)).size : 0;
   const fetchState = summary?.fetch_error
@@ -159,8 +164,6 @@ export function useProject(
     busy: busy !== null,
     sync,
     fetchState,
-    canPull: Boolean(data?.upstream),
-    canPush: Boolean(data?.branch && data.head),
     branchName: data && (data.branch ?? data.operation?.branch ?? t('branch.detached')),
   };
 }

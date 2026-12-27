@@ -203,6 +203,7 @@ export function ProjectFrame({ project, summary, standing, onChanged, covered, s
             {common && tab === 'branches' && (
               <BranchesPane
                 {...common}
+                sync={state.sync}
                 banner={common.status.operation && <Waiting {...common} />}
                 source={source}
                 onSource={setSource}

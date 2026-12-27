@@ -57,8 +57,11 @@ export type OperationKind = 'merge' | 'rebase' | 'cherry_pick' | 'revert';
 export interface Summary {
   id: string;
   error: string | null;
+  head: string | null;
   branch: string | null;
   upstream: string | null;
+  upstream_gone: boolean;
+  has_remotes: boolean;
   ahead: number;
   behind: number;
   /** Distinct files. The next three can add up to more. */
@@ -122,6 +125,7 @@ export interface Status {
   branch: string | null;
   upstream: string | null;
   upstream_gone: boolean;
+  has_remotes: boolean;
   ahead: number;
   behind: number;
   stashes: number;

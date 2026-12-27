@@ -112,8 +112,8 @@ export function ProjectView({ project, summary, standing, onChanged, onMenu, cov
           <div className="topbar__actions">
             <div className="inline" data-tour="sync">
               <SyncButton icon={RefreshCw} of={state.sync.fetch} title={state.fetchState} />
-              <SyncButton icon={ArrowDownToLine} of={state.sync.pull} possible={state.canPull} />
-              <SyncButton icon={ArrowUpFromLine} of={state.sync.push} possible={state.canPush} />
+              <SyncButton icon={ArrowDownToLine} of={state.sync.pull} />
+              <SyncButton icon={ArrowUpFromLine} of={state.sync.push} />
             </div>
             <Button
               icon={SquareTerminal}
@@ -170,7 +170,7 @@ export function ProjectView({ project, summary, standing, onChanged, onMenu, cov
           {data && tab === 'changes' && <ChangesView project={project} status={data} refresh={refresh} />}
           {data && tab === 'history' && <HistoryView project={project} status={data} />}
           {data && tab === 'branches' && (
-            <BranchesView project={project} status={data} refresh={refresh} onIntegrate={state.setSource} />
+            <BranchesView project={project} status={data} refresh={refresh} sync={state.sync} onIntegrate={state.setSource} />
           )}
           {data && tab === 'file' && file && (
             <FileView key={file.path} project={project} path={file.path} heading={file.heading} onClose={onCloseFile} />
@@ -199,16 +199,15 @@ interface SyncButtonProps {
   icon: LucideIcon;
   of: SyncState;
   title?: string;
-  possible?: boolean;
 }
 
-function SyncButton({ icon, of, title, possible = true }: SyncButtonProps) {
+function SyncButton({ icon, of, title }: SyncButtonProps) {
   return (
     <Button
       icon={icon}
       ring={of.ring}
       busy={of.busy}
-      disabled={!possible && !of.ring}
+      disabledReason={of.disabledReason}
       title={of.title ?? title}
       aria-label={of.title}
       data-going={of.going}

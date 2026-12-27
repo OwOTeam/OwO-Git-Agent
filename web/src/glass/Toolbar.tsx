@@ -12,6 +12,7 @@ import { useLampSign } from '../logic/lamps';
 import type { ProjectState } from '../logic/project';
 import { Lifted } from '../parts/Lifted';
 import { useVisitNotice } from '../logic/visits';
+import { usePress } from '../parts/usePress';
 import { useTabRow } from '../parts/useTabRow';
 import { Bar } from './Bar';
 import { Btn, Icon, IconBtn, Seg, type SegProps } from './kit';
@@ -94,11 +95,11 @@ export function SyncButton({ state }: { state: ProjectState }) {
   const box = useRef<HTMLDivElement>(null);
   const menu = useId();
   const all = ['fetch', 'pull', 'push'] as const;
-  const possible = { fetch: true, pull: state.canPull, push: state.canPush };
-  const next = data?.behind ? 'pull' : data?.ahead ? 'push' : 'fetch';
+  const next = data?.behind && !sync.pull.disabledReason ? 'pull'
+    : data?.ahead && !sync.push.disabledReason ? 'push' : 'fetch';
   // One button for all of them. Of two at once, a push matters more.
   const working = all.findLast((kind) => sync[kind].ring || sync[kind].busy) ?? next;
-  const { label, title, going, ring, busy, onClick } = sync[working];
+  const { label, title, going, ring, busy, disabledReason, onClick } = sync[working];
 
   useEffect(() => {
     if (!open) return;
@@ -113,16 +114,14 @@ export function SyncButton({ state }: { state: ProjectState }) {
     };
   }, [open]);
   const isBusy = state.busy || ring !== undefined;
-  // Opened while something else was still at work, nothing in it can be chosen
-  // before that has ended.
   useEffect(() => {
-    if (!open || isBusy) return;
+    if (!open) return;
     const entries = box.current!.querySelector('[role=menu]')!;
-    if (!entries.contains(document.activeElement)) entries.querySelector<HTMLElement>('[role=menuitem]:not(:disabled)')?.focus();
-  }, [open, isBusy]);
+    if (!entries.contains(document.activeElement)) entries.querySelector<HTMLElement>('[role=menuitem]')?.focus();
+  }, [open]);
   const onKeys = (event: KeyboardEvent) => {
     if (!open) return;
-    const items = [...box.current!.querySelectorAll<HTMLElement>('[role=menuitem]:not(:disabled)')];
+    const items = [...box.current!.querySelectorAll<HTMLElement>('[role=menuitem]')];
     const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
     if (step) {
       event.preventDefault();
@@ -144,6 +143,7 @@ export function SyncButton({ state }: { state: ProjectState }) {
           // Nothing new to pull or push: on phones the icon says enough.
           className={working === 'fetch' ? 'calm' : ''}
           busy={busy}
+          disabledReason={disabledReason}
           title={title ?? state.fetchState ?? label}
           aria-label={title}
           data-going={going}
@@ -163,22 +163,29 @@ export function SyncButton({ state }: { state: ProjectState }) {
       {open && (
         <Lifted at={box} id={menu} role="menu" aria-label={t('sync.more')}>
           {all.map((kind) => (
-            <button
+            <SyncMenuItem
               key={kind}
-              type="button"
-              role="menuitem"
-              disabled={!possible[kind] || isBusy}
+              icon={PICTURES[kind]}
+              label={sync[kind].label}
+              reason={sync[kind].disabledReason ?? (isBusy ? t('sync.in_progress') : undefined)}
               onClick={() => {
                 setOpen(false);
                 sync[kind].onClick();
               }}
-            >
-              <Icon of={PICTURES[kind]} />
-              {sync[kind].label}
-            </button>
+            />
           ))}
         </Lifted>
       )}
     </div>
   );
+}
+
+function SyncMenuItem({ icon, label, reason, onClick }: {
+  icon: (typeof PICTURES)[keyof typeof PICTURES];
+  label: string;
+  reason?: string;
+  onClick: () => void;
+}) {
+  const press = usePress({ disabledReason: reason, onClick });
+  return <button type="button" role="menuitem" {...press}><Icon of={icon} />{label}</button>;
 }

@@ -38,15 +38,18 @@ struct RepositoryState {
     #[serde(flatten)]
     status: Status,
     operation: Option<Operation>,
+    has_remotes: bool,
     /// The project names some. Whether they are there takes longer to find out.
     submodules: bool,
 }
 
 async fn status(State(app): State<App>, Path(id): Path<String>) -> Reply<RepositoryState> {
     let git = app.workspace.git(&id)?;
-    let (status, operation) = tokio::try_join!(git.status(), git.operation())?;
+    let (status, operation, remotes) =
+        tokio::try_join!(git.status(), git.operation(), git.remotes())?;
     reply(RepositoryState {
         submodules: git.declares_submodules(),
+        has_remotes: !remotes.is_empty(),
         status,
         operation,
     })

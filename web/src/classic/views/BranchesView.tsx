@@ -1,3 +1,4 @@
+import type { ProjectState } from '../../logic/project';
 import {
   Archive,
   ArrowDown,
@@ -35,7 +36,10 @@ interface PartProps {
   refresh: () => Promise<void>;
 }
 
-export function BranchesView({ onIntegrate, ...part }: PartProps & { onIntegrate: (source: string) => void }) {
+export function BranchesView({ onIntegrate, sync, ...part }: PartProps & {
+  onIntegrate: (source: string) => void;
+  sync: ProjectState['sync'];
+}) {
   const { t } = useI18n();
   const { project, status, refresh } = part;
   const state = useBranches(project, status, refresh);
@@ -47,6 +51,7 @@ export function BranchesView({ onIntegrate, ...part }: PartProps & { onIntegrate
   const { entries } = useBranchMenu({
     project,
     status,
+    sync,
     branches: branches.data ?? [],
     onSwitch: state.switchTo,
     onDelete: state.remove,

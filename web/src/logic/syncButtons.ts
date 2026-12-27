@@ -8,12 +8,14 @@ import { useTransferWords } from './transferWords';
 interface Actions {
   data: Status | undefined;
   busy: string | null;
+  reasons: Record<SyncKind, string | undefined>;
   run: Record<SyncKind, () => void>;
 }
 
 export interface SyncButton {
   label: string;
   busy: boolean;
+  disabledReason?: string;
   /** While it goes on, also if another window has started it. Then a click opens the card. */
   ring?: Reached;
   title?: string;
@@ -23,7 +25,7 @@ export interface SyncButton {
 }
 
 /** The buttons for fetching, pulling and pushing, in both interfaces. */
-export function useSyncButtons(project: Project, { data, busy, run }: Actions): Record<SyncKind, SyncButton> {
+export function useSyncButtons(project: Project, { data, busy, reasons, run }: Actions): Record<SyncKind, SyncButton> {
   const { t } = useI18n();
   const words = useTransferWords();
   const { current, look, open } = useTransfers();
@@ -32,7 +34,12 @@ export function useSyncButtons(project: Project, { data, busy, run }: Actions): 
     // Two of them can go on at once, for example if all projects are being fetched.
     const going = current.findLast((one) => one.project === project.id && one.kind === kind);
     if (!going) {
-      return { label: count ? `${name} ${count}` : name, busy: busy === kind, onClick: run[kind] };
+      return {
+        label: count ? `${name} ${count}` : name,
+        busy: busy === kind,
+        disabledReason: reasons[kind],
+        onClick: run[kind],
+      };
     }
     const amount = look(going) === 'small' ? words.amount(going) : null;
     const title = [name, amount, t('transfer.show')].filter(Boolean).join(' · ');

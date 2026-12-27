@@ -15,6 +15,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   /** `remove` is quiet with red words. It asks first, and there the button is `danger`. */
   tone?: 'primary' | 'plain' | 'quiet' | 'remove' | 'caution' | 'danger';
   busy?: boolean;
+  disabledReason?: string;
   /** Lies at its edge, and takes no room. */
   mark?: ReactNode;
 }

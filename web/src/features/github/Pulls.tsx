@@ -30,6 +30,7 @@ export function Pulls({ head, ...hub }: SectionProps) {
             action={
               <Button
                 icon={Plus}
+                disabledReason={state.newReason}
                 onClick={() => {
                   state.setWriting(true);
                   showRight();
@@ -90,7 +91,7 @@ function NewPull({ hub, state }: { hub: HubProps; state: PullsState }) {
       <Field label={t('pull.base')} hint={t('pull.from', { branch: state.head ?? '–' })}>
         <input className={names.input} value={draft.base} spellCheck={false} onChange={(event) => change({ base: event.target.value })} />
       </Field>
-      {!state.canCreate && <Note>{t('pull.same_branch', { branch: draft.base })}</Note>}
+      {state.same && <Note>{t('pull.same_branch', { branch: draft.base })}</Note>}
       <Field label={t('hub.title')}>
         <input className={names.input} value={draft.title} onChange={(event) => change({ title: event.target.value })} />
       </Field>
@@ -103,7 +104,7 @@ function NewPull({ hub, state }: { hub: HubProps; state: PullsState }) {
       </label>
       {draft.draft && hub.repository.private && <p className={names.muted}>{t('pull.draft_paid')}</p>}
       <div className={names.row}>
-        <Button type="submit" kind="primary" busy={state.busy} disabled={!draft.title.trim() || !state.canCreate}>
+        <Button type="submit" kind="primary" busy={state.busy} disabledReason={state.createReason}>
           {t('pull.create')}
         </Button>
         <Button onClick={() => state.setWriting(false)}>{t('common.cancel')}</Button>

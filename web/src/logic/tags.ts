@@ -10,6 +10,7 @@ import { useProjectSigning } from './signing';
 import { useRehearsed } from './rehearsed';
 import { useSecretCheck } from './secrets';
 import { useAction, useShell, type Question } from './shell';
+import { syncAvailability } from './syncAvailability';
 import { useWatched, type Carried } from './transfers';
 import { useTransferWords } from './transferWords';
 import { useFamily } from './trees';
@@ -18,7 +19,7 @@ import { useFamily } from './trees';
 const REMOTE = 'owo-tags-remote:';
 
 /** Sends tags to a remote, or to the main one. Unsigned ones only if the user agrees. */
-export function usePushTags(project: Project, remote?: string) {
+export function usePushTags(project: Project, status: Status, remote?: string) {
   const { t } = useI18n();
   const { confirm } = useShell();
   const signing = useProjectSigning(project);
@@ -26,7 +27,9 @@ export function usePushTags(project: Project, remote?: string) {
   const rehearse = useRehearsed(project);
   const watched = useWatched();
   const one = useOneOrMany();
+  const { push: pushReason } = syncAvailability(t, status, 'tags');
   return async (names: string[], about?: Partial<Question>): Promise<Carried | false> => {
+    if (pushReason) return false;
     const accepted = await check(project, { before: 'push_tags', names, remote });
     if (!accepted) return false;
     const act = async (headers: Record<string, string>): Promise<boolean> => {
@@ -153,9 +156,14 @@ export function useTags(project: Project, status: Status, refresh: () => Promise
       notify({ tone: 'ok', title: t(sign ? 'tag.created_signed' : 'tag.created', { tag: label }) });
     });
   const remote = server.data?.remote ?? undefined;
-  const send = usePushTags(project, remote);
+  const send = usePushTags(project, status, remote);
+  const reasons = syncAvailability(t, status, 'tags');
+  const chooseRemote = server.data?.remote === null ? t('sync.choose_remote') : undefined;
+  const fetchReason = reasons.fetch ?? chooseRemote;
+  const pushReason = reasons.push ?? chooseRemote;
   const transferWords = useTransferWords();
   const push = async (names: string[]) => {
+    if (pushReason) return false;
     const done = await send(names);
     if (!done) return false;
     await server.reload();
@@ -164,6 +172,7 @@ export function useTags(project: Project, status: Status, refresh: () => Promise
     return true;
   };
   const bring = async (names: string[]) => {
+    if (fetchReason) return false;
     const done = await rehearse({
       plan: { does: 'fetch_tags', names, remote },
       question: {
@@ -204,7 +213,9 @@ export function useTags(project: Project, status: Status, refresh: () => Promise
     check,
     signatures,
     signing: signing.data,
-    canPush: (row: TagRow) => row.here !== null && !isPublished(row) && server.data?.remote !== null,
+    offersPush: (row: TagRow) => row.here !== null && !isPublished(row),
+    pushReason,
+    fetchReason,
     canSign: (row: TagRow) => ready && row.here?.signature === null && !isPublished(row),
     name,
     setName,
