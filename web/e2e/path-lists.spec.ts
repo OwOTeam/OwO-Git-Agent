@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { check, movedMeanwhile } from './checks';
 import { expect, open, openView, test } from './world';
 
-const search = (page: Page) => page.getByRole('searchbox', { name: 'Search paths' });
+const search = (page: Page) => page.getByRole('searchbox', { name: 'Find in this list' });
 const ignoreRules = async (page: Page) => {
   await page.getByRole('button', { name: /^shop/ }).first().click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Rules for ignored files' }).click();
@@ -18,7 +18,7 @@ test('rules search by path and keep local and global rules at the top', async ({
   const dialog = await ignoreRules(page);
   const fixed = dialog.getByRole('list', { name: 'Other rule files' }).getByRole('button');
   await expect(fixed).toHaveText([/Only on this computer/, /All of your projects/]);
-  const query = dialog.getByRole('searchbox', { name: 'Search paths' });
+  const query = dialog.getByRole('searchbox', { name: 'Find in this list' });
   await query.fill('PART-8 gitignore');
   const list = dialog.getByRole('list', { name: 'Project rules' });
   await expect(list.getByRole('listitem')).toHaveCount(1);
@@ -36,7 +36,7 @@ test('rules search by path and keep local and global rules at the top', async ({
   await check(page, `path-rules-${ui}`);
 
   await query.fill('no-such-path');
-  await expect(dialog.getByText('No matching paths.', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('Nothing found.', { exact: true })).toBeVisible();
   await fixed.first().click();
   await page.keyboard.press('Escape');
   await expect(query).toHaveValue('');
@@ -58,7 +58,7 @@ test('stopping tracking uses the displayed matches and asks before changing Git'
   repo.commit('chore: ignore logs');
   await open(page, world, [repo]);
   const dialog = await ignoreRules(page);
-  const query = dialog.getByRole('searchbox', { name: 'Search paths' });
+  const query = dialog.getByRole('searchbox', { name: 'Find in this list' });
   await query.fill('APP cache');
   const all = dialog.getByRole('button', { name: 'Stop tracking 2 matches', exact: true });
   await expect(all).toBeVisible();
@@ -73,7 +73,7 @@ test('stopping tracking uses the displayed matches and asks before changing Git'
   expect(repo.git('ls-files', '--', '*.log').split('\n')).toEqual(logs);
   await all.click();
   await question.getByRole('button', { name: 'Stop tracking', exact: true }).click();
-  await expect(dialog.getByText('No matching paths.', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('Nothing found.', { exact: true })).toBeVisible();
   expect(repo.git('ls-files', '--', '*.log').split('\n')).toEqual(logs.slice(2));
   expect(repo.read(logs[0]!)).toBe('old log\n');
   await expect(query).toHaveValue('APP cache');
@@ -91,7 +91,7 @@ test('comparison search clears before Escape closes the window', async ({ page, 
   await page.getByRole('listitem').filter({ hasText: /^old/ }).click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Compare with main' }).click();
   const dialog = page.getByRole('dialog');
-  const query = dialog.getByRole('searchbox', { name: 'Search paths' });
+  const query = dialog.getByRole('searchbox', { name: 'Find in this list' });
   await query.fill('part-8 README');
   await query.press('Enter');
   await expect(dialog.getByRole('list', { name: 'Files in this commit' }).getByTitle('src/part-8/readme.md'))
@@ -110,7 +110,7 @@ test('first commit search leaves the total on the commit button', async ({ page,
   await openView(page, 'Changes');
   await page.getByRole('button', { name: 'Prepare the first commit', exact: true }).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByRole('searchbox', { name: 'Search paths' }).fill('draft part-9');
+  await dialog.getByRole('searchbox', { name: 'Find in this list' }).fill('draft part-9');
   await expect(dialog.getByRole('list', { name: 'Paths' }).getByRole('listitem')).toHaveCount(1);
   await expect(dialog.getByRole('button', { name: 'Commit 10 files' })).toBeVisible();
 });
@@ -124,7 +124,7 @@ test('the list of unread files in the history can be searched', async ({ page, w
   await page.getByRole('menuitem', { name: 'Secrets in the history' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByText('9 files were not checked', { exact: false }).click();
-  await dialog.getByRole('searchbox', { name: 'Search paths' }).fill('PART-8 data');
+  await dialog.getByRole('searchbox', { name: 'Find in this list' }).fill('PART-8 data');
   const list = dialog.getByRole('list', { name: 'Unchecked files' });
   await expect(list.getByRole('listitem')).toHaveCount(1);
   await expect(list.getByTitle('conf/part-8/data.json', { exact: true })).toBeVisible();

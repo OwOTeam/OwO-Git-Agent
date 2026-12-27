@@ -24,7 +24,7 @@ describe('searching a path list', () => {
       ) }),
     );
     expect(render(8)).not.toContain('type="search"');
-    expect(render(9)).toContain('aria-label="Search paths"');
+    expect(render(9)).toContain('aria-label="Find in this list"');
     expect(render(7, 'cache')).toContain('value="cache"');
   });
 
