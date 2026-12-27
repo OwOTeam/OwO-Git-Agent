@@ -21,6 +21,12 @@ export interface Stopped {
   name: string | null;
 }
 
+/** A folder that belonged to no project, and what can be done about it now. */
+export interface Elsewhere {
+  folder: string;
+  place: 'not_listed' | 'listed' | 'no_repository';
+}
+
 /** The same thing done once or several times in a row. */
 export interface Visit {
   id: number;
@@ -29,6 +35,8 @@ export interface Visit {
   /** What the agent calls itself. Nobody has checked it. */
   name: string | null;
   project: string | null;
+  /** The folder it was in, if that belonged to no project. */
+  elsewhere: Elsewhere | null;
   /** Null for a tool that does not exist. */
   tool: string | null;
   /** Name of the error with which it was turned away. */

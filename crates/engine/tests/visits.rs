@@ -10,7 +10,7 @@ use common::TestRepo;
 use owo_git_domain::model::AiPolicy;
 use owo_git_domain::visits::Visitor;
 use owo_git_engine::store::Home;
-use owo_git_engine::workspace::{Caller, VisitsChange, Workspace};
+use owo_git_engine::workspace::{Caller, VisitsChange, Whereabouts, Workspace};
 use serde_json::{Value, json};
 
 struct Fixture {
@@ -141,6 +141,46 @@ async fn says_why_somebody_was_turned_away() {
         .collect();
     let expected = [(Some("shop"), "ai_local_only"), (None, "unknown_project")];
     assert_eq!(refused, expected);
+}
+
+#[tokio::test]
+async fn says_where_somebody_was_that_is_in_no_project() {
+    let all = fixture().await;
+    let other = TestRepo::new();
+    let inner = other.path.join("src");
+    std::fs::create_dir(&inner).unwrap();
+    let nothing = tempfile::tempdir().unwrap();
+    let ask = async |folder: &Path| {
+        let input = json!({ "folder": folder });
+        let answer = all.workspace.use_tool(&claude(), "board", &input).await;
+        assert_eq!(answer.unwrap_err().code, "unknown_project");
+    };
+    let latest = || {
+        let line = all.workspace.visits().visits.remove(0);
+        line.elsewhere.map(|one| (one.folder, one.place))
+    };
+
+    ask(&inner).await;
+    let folder = inner.display().to_string();
+    assert_eq!(latest(), Some((folder.clone(), Whereabouts::NotListed)));
+    // A folder that only contains projects cannot be one.
+    ask(nothing.path()).await;
+    let bare = nothing.path().display().to_string();
+    assert_eq!(latest(), Some((bare, Whereabouts::NoRepository)));
+    // It cannot pretend to be another one.
+    ask(Path::new("/shop/\u{202e}gro")).await;
+    let odd = "/shop/⟨U+202E⟩gro".to_owned();
+    assert_eq!(latest(), Some((odd, Whereabouts::NoRepository)));
+    // Another folder has a line of its own.
+    assert_eq!(all.workspace.visits().visits.len(), 3);
+
+    all.workspace.add(&other.path).await.unwrap();
+    let lines = all.workspace.visits().visits;
+    let first = lines.last().unwrap().elsewhere.as_ref().unwrap();
+    assert_eq!((&first.folder, first.place), (&folder, Whereabouts::Listed));
+    // In a project, the folder is nobody's business.
+    all.uses(&claude(), "board").await.unwrap();
+    assert_eq!(latest(), None);
 }
 
 #[tokio::test]

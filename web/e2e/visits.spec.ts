@@ -1,3 +1,5 @@
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { connect, stopAgents } from './agents';
 import { check } from './checks';
@@ -109,9 +111,34 @@ test('says why an agent got nothing', async ({ page, world }) => {
   expect((await (await claude(page, world, new Repo(world.folder))).use('board')).failed).toBe(true);
   await notice(page).click({ timeout: 10_000 });
   const lines = list(page).getByRole('listitem');
-  await expect(lines.first()).toContainText('Wanted to see the board of a folder that is not on the list · Add the folder to the projects first');
-  await expect(lines.last()).toContainText('Wanted to see the board of shop · This project does not allow cloud models');
+  await expect(lines.first()).toContainText('Was not shown the board: its folder is not among your projects');
+  await expect(lines.last()).toContainText('Was not shown the board of shop · This project does not allow cloud models. You can change that in the project settings');
   await expect(lines.getByText('Refused')).toHaveCount(2);
+});
+
+test('says where an agent was, and puts that folder on the list', async ({ page, world }, info) => {
+  await begin(page, world);
+  const other = world.repo('elsewhere/till');
+  other.write('src/till.ts', 'export {};\n');
+  other.commit('feat: till');
+  const [above, inner] = [join(world.projects, 'elsewhere'), join(other.path, 'src')];
+  mkdirSync(inner, { recursive: true });
+  for (const folder of [above, inner]) {
+    expect((await (await claude(page, world, new Repo(folder))).use('board')).failed).toBe(true);
+  }
+  await notice(page).click({ timeout: 10_000 });
+  const lines = list(page).getByRole('listitem');
+  const [till, whole] = [lines.filter({ hasText: inner }), lines.filter({ hasText: 'This folder is no Git project' })];
+  // A folder that only contains projects cannot be one.
+  await expect(whole).toContainText(above);
+  await expect(whole.getByRole('button')).toHaveCount(0);
+  await expect(till).toContainText('To allow it, add this project to the list');
+  await check(page, `visits-elsewhere-${info.project.name}`);
+
+  await till.getByRole('button', { name: `Add ${inner} to the projects` }).click();
+  await expect(till).toContainText('This folder belongs to a project on the list by now');
+  await expect(till.getByRole('button')).toHaveCount(0);
+  expect((await call(page, 'GET', '/projects')).projects.map((project: { name: string }) => project.name)).toEqual(['shop', 'till']);
 });
 
 test('the notice can be switched off, and goes by itself', async ({ page, world }) => {

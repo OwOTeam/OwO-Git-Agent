@@ -1,8 +1,8 @@
-import { Bot } from 'lucide-react';
+import { Bot, FolderPlus } from 'lucide-react';
 import type { RequestEnding } from '../../api/requests';
 import type { Visit } from '../../api/visits';
 import { useI18n } from '../../i18n';
-import { useVisits, useVisitWords } from '../../logic/visits';
+import { useAddElsewhere, useVisits, useVisitWords } from '../../logic/visits';
 import { useKit } from '../../parts/kit';
 import { RESULTS, STEPS, type Look } from '../../parts/results';
 import { Tick } from '../../parts/Tick';
@@ -111,17 +111,40 @@ const ENDINGS: Record<RequestEnding, Look> = {
   unsaved: STEPS.failed,
 };
 
+/** Only for a folder in a repository. */
+function AddButton({ folder }: { folder: string }) {
+  const { t } = useI18n();
+  const { Button } = useKit();
+  const { busy, add } = useAddElsewhere();
+  return (
+    <span className="visits__act">
+      <Button icon={FolderPlus} busy={busy} label={t('visits.add_label', { folder })} onClick={() => void add(folder)}>
+        {t('visits.add')}
+      </Button>
+    </span>
+  );
+}
+
 function Line({ visit }: { visit: Visit }) {
   const { t, ago, dateTime, number } = useI18n();
   const { Tag, names } = useKit();
   const { name, did, why } = useVisitWords();
-  const { count, failed, first, last } = visit;
-  const more = [did(visit), count > 1 && t('visits.times', { count: number(count) }), why(visit), visit.why];
+  const { count, failed, first, last, elsewhere } = visit;
+  const times = count > 1 && t('visits.times', { count: number(count) });
+  const reasons = [why(visit), visit.why];
+  const more = elsewhere ? [did(visit), times] : [did(visit), times, ...reasons];
   return (
     <li>
       <span className="visits__text">
         <strong>{name(visit)}</strong>
         <span className={names.muted}>{more.filter(Boolean).join(' · ')}</span>
+        {elsewhere && (
+          <>
+            <span className={`${names.mono} visits__folder`}>{elsewhere.folder}</span>
+            <span className={names.muted}>{reasons.filter(Boolean).join(' · ')}</span>
+          </>
+        )}
+        {elsewhere?.place === 'not_listed' && <AddButton folder={elsewhere.folder} />}
       </span>
       <span className="visits__side">
         {visit.ended ? (

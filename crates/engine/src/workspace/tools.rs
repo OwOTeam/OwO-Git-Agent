@@ -132,7 +132,7 @@ impl Workspace {
                     let git = Git::new(&place.path);
                     return self.request_git(visitor, repo, (git, folder), input).await;
                 }
-                let call = self.note_visit(visitor, repo.as_ref(), name, refused);
+                let call = self.note_visit(visitor, repo.as_ref(), folder, name, refused);
                 let (repo, place) = match (repo.zip(place), refused) {
                     (Some(both), None) => both,
                     (None, Some("unknown_project")) => {
@@ -234,6 +234,10 @@ impl Workspace {
         let around = around.filter(|repo| folder.starts_with(&repo.path));
         let place = around.max_by_key(|repo| repo.path.len())?;
         Some((self.project(&place.id).ok()?, place))
+    }
+
+    pub(super) fn is_listed(&self, folder: &Path) -> bool {
+        self.place_around(folder).is_some()
     }
 
     /// Why an agent outside of this program gets nothing.

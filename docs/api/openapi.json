@@ -28587,6 +28587,7 @@
      "connection",
      "name",
      "project",
+     "elsewhere",
      "tool",
      "refused",
      "operation",
@@ -28618,6 +28619,33 @@
        "string",
        "null"
       ]
+     },
+     "elsewhere": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "additionalProperties": false,
+      "description": "The folder it was in, if that belonged to no project",
+      "required": [
+       "folder",
+       "place"
+      ],
+      "properties": {
+       "folder": {
+        "type": "string",
+        "description": "Letters that cannot be seen have a sign, such as `⟨U+202E⟩`"
+       },
+       "place": {
+        "type": "string",
+        "enum": [
+         "not_listed",
+         "listed",
+         "no_repository"
+        ],
+        "description": "`not_listed`: it lies in a repository and can be added. `listed`: it belongs to a project by now. `no_repository`: it cannot be added"
+       }
+      }
      },
      "tool": {
       "type": [

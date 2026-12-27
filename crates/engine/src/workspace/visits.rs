@@ -4,14 +4,15 @@
 //! The switch is not one of the settings. A window that still shows old ones
 //! saves all of them at once, and would let the agents in again.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use owo_git_domain::git_command::Operation;
+use owo_git_domain::hidden::revealed;
 use owo_git_domain::model::RepoEntry;
 use owo_git_domain::requests::Ending;
 use owo_git_domain::time::rfc3339;
-use owo_git_domain::visits::{Use, Visitor, Visits};
+use owo_git_domain::visits::{Elsewhere, Use, Visitor, Visits};
 use serde::{Deserialize, Serialize};
 
 use super::board::now_seconds;
@@ -20,6 +21,9 @@ use super::tools::TOOLS;
 use super::{Workspace, lock};
 use crate::error::Result;
 use crate::store::{Home, read_json, write_json};
+
+/// Bytes. No system opens a longer one.
+const LONGEST_FOLDER: usize = 4096;
 
 pub(super) struct Outside {
     file: PathBuf,
@@ -112,6 +116,8 @@ pub struct VisitView {
     pub name: Option<String>,
     /// Name of the project.
     pub project: Option<String>,
+    /// The folder it was in, if that belongs to no project.
+    pub elsewhere: Option<ElsewhereView>,
     pub tool: Option<&'static str>,
     /// Name of the error with which it was turned away.
     pub refused: Option<&'static str>,
@@ -127,6 +133,25 @@ pub struct VisitView {
     pub now: bool,
     pub first: String,
     pub last: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ElsewhereView {
+    /// Letters that cannot be seen have a sign.
+    pub folder: String,
+    pub place: Whereabouts,
+}
+
+/// What the user can do about a folder that belonged to no project.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Whereabouts {
+    /// It lies in a repository that is not on the list.
+    NotListed,
+    /// By now it belongs to a project.
+    Listed,
+    /// It lies in no repository, so it cannot be put on the list.
+    NoRepository,
 }
 
 /// A use of a tool. If nobody says how it ended, it has failed.
@@ -169,6 +194,7 @@ impl Workspace {
                 .as_ref()
                 .and_then(name)
                 .map(|repo| repo.name.clone()),
+            elsewhere: visit.what.elsewhere.as_ref().map(|one| self.seen(one)),
             tool: visit.what.tool,
             refused: visit.what.refused,
             operation: visit.what.operation,
@@ -195,6 +221,20 @@ impl Workspace {
             stopped: stopped.collect(),
             visits: visits.collect(),
         }
+    }
+
+    fn seen(&self, elsewhere: &Elsewhere) -> ElsewhereView {
+        let folder = revealed(&elsewhere.folder);
+        // What is shown is what would be added.
+        let can_be_added = elsewhere.in_repository && folder == elsewhere.folder;
+        let place = if self.is_listed(Path::new(&elsewhere.folder)) {
+            Whereabouts::Listed
+        } else if can_be_added {
+            Whereabouts::NotListed
+        } else {
+            Whereabouts::NoRepository
+        };
+        ElsewhereView { folder, place }
     }
 
     pub fn change_visits(&self, change: VisitsChange) -> Result<VisitsView> {
@@ -244,6 +284,7 @@ impl Workspace {
         let what = Use {
             visitor: visitor.clone(),
             project: Some(repo.id.clone()),
+            elsewhere: None,
             tool: Some(REQUEST.name),
             refused: None,
             operation,
@@ -269,6 +310,7 @@ impl Workspace {
         &self,
         visitor: &Visitor,
         repo: Option<&RepoEntry>,
+        folder: &Path,
         tool: &str,
         refused: Option<&'static str>,
     ) -> Call<'_> {
@@ -279,6 +321,7 @@ impl Workspace {
         let what = Use {
             visitor: visitor.clone(),
             project: repo.map(|repo| repo.id.clone()),
+            elsewhere: repo.is_none().then(|| elsewhere(folder)).flatten(),
             tool: known.map(|tool| tool.name),
             refused,
             operation: None,
@@ -290,4 +333,20 @@ impl Workspace {
             failed: true,
         }
     }
+}
+
+/// `None` if it did not say. Git is not asked: only a button depends on it, and
+/// adding the folder looks closely.
+fn elsewhere(folder: &Path) -> Option<Elsewhere> {
+    let text = folder.display().to_string();
+    if text.is_empty() || text.len() > LONGEST_FOLDER {
+        return None;
+    }
+    let in_repository = folder.is_absolute()
+        && folder.is_dir()
+        && folder.ancestors().any(|above| above.join(".git").exists());
+    Some(Elsewhere {
+        folder: text,
+        in_repository,
+    })
 }

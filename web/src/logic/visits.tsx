@@ -3,8 +3,10 @@ import { api } from '../api/client';
 import type { Stopped, Visit, Visits } from '../api/visits';
 import { useI18n } from '../i18n';
 import { sameContent, useResource, type Resource } from '../lib/useResource';
+import { useAdding } from './adding';
+import { useFamily } from './trees';
 import { useRequests, useRequestWords } from './requests';
-import { useAction } from './shell';
+import { useAction, useShell } from './shell';
 import type { Tool } from './tools';
 
 /** Short, because an agent is often here only for a moment. */
@@ -41,6 +43,29 @@ export function useVisits() {
   };
 }
 
+/** Puts the folder of an agent on the list of projects, and stays where the user is. */
+export function useAddElsewhere() {
+  const { reloadProjects } = useShell();
+  const { go } = useFamily();
+  const { reload } = useVisits();
+  const { busy, run } = useAction();
+  const put = useAdding((project) => void go(project));
+  return {
+    busy: busy !== null,
+    add: (folder: string) =>
+      run('add', async () => {
+        await put([folder]);
+        await Promise.all([reloadProjects(), reload()]);
+      }),
+  };
+}
+
+/** Its folder belongs to no project. */
+const ELSEWHERE = 'unknown_project';
+
+/** All other words for what it did say it already. */
+const needsWord = ({ refused, tool }: Visit) => refused !== null && refused !== ELSEWHERE && tool === 'request_git';
+
 /** What to call an agent and what it does. */
 export function useVisitWords() {
   const { t } = useI18n();
@@ -48,19 +73,27 @@ export function useVisitWords() {
     const name = (visit: Visit) => visit.name ?? t('visits.nameless');
     const did = (visit: Visit) => {
       if (!visit.tool) return t('visits.no_tool');
-      const project = visit.project ?? t('visits.no_project');
-      if (visit.operation) return t('visits.asked', { project, operation: t(`operation_kind.${visit.operation}`) });
-      if (visit.tool === 'request_git') return t('visits.asked_something', { project });
-      const values = { project, what: t(`visits.what_${visit.tool}`) };
+      const operation = visit.operation && t(`operation_kind.${visit.operation}`);
+      const what = visit.tool === 'request_git' ? '' : t(`visits.what_${visit.tool}`);
+      if (visit.refused === ELSEWHERE) {
+        if (what) return t('visits.tried_elsewhere', { what });
+        return operation ? t('visits.asked_elsewhere', { operation }) : t('visits.asked_something_elsewhere');
+      }
+      const project = visit.project ?? visit.elsewhere?.folder ?? t('visits.removed_project');
+      if (operation) return t('visits.asked', { project, operation });
+      if (!what) return t('visits.asked_something', { project });
+      const values = { project, what };
       return t(visit.refused ? 'visits.tried' : visit.now ? 'visits.doing' : 'visits.did', values);
     };
     return {
       name,
       did,
       /** Why it got nothing. */
-      why: ({ refused }: Visit) => refused && t(`visits.refused_${refused}`),
-      whole: (visit: Visit) =>
-        [`${name(visit)}: ${did(visit)}`, visit.refused && t('visits.refused')].filter(Boolean).join(' · '),
+      why: ({ refused, elsewhere }: Visit) => {
+        if (refused === ELSEWHERE) return elsewhere && t(`visits.elsewhere_${elsewhere.place}`);
+        return refused && t(`visits.refused_${refused}`);
+      },
+      whole: (visit: Visit) => `${name(visit)}: ${needsWord(visit) ? `${did(visit)} · ${t('visits.refused')}` : did(visit)}`,
     };
   }, [t]);
 }
@@ -93,7 +126,7 @@ export function useVisitNotice(): VisitNotice | null {
   const others = new Set(here.map((visit) => visit.connection)).size - 1;
   return {
     title: others ? t('visits.and_others', { name: name(first), count: others }) : name(first),
-    detail: first.refused ? `${t('visits.refused')} · ${did(first)}` : did(first),
+    detail: needsWord(first) ? `${t('visits.refused')} · ${did(first)}` : did(first),
     words: whole(first),
     tool: { kind: 'visits' },
     asks: false,

@@ -137,7 +137,7 @@ pub use transfers::{EndView, TransferView};
 pub use trees::{BranchView, Elsewhere, Farewell, NewTree, Oblivion, OpenTree, TreeSize, TreeView};
 pub use updates::{Outcome, UpdateNews};
 pub use usage::{Source, UsageView};
-pub use visits::{Stopped, VisitsChange, VisitsView};
+pub use visits::{Stopped, VisitsChange, VisitsView, Whereabouts};
 pub use wiki::{WikiPlace, WikiView};
 pub use work::{ActorView, ChangedPath, Lately, NamedCommit, WorkPage, WorkView};
 

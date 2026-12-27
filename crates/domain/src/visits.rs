@@ -1,5 +1,5 @@
 //! What agents outside of this program used of it, such as Claude Code in a
-//! terminal. Only what they did, never what they asked for or got.
+//! terminal. Only what they did, and where, never what they asked for or got.
 
 use std::collections::VecDeque;
 
@@ -68,12 +68,22 @@ pub struct Use {
     pub visitor: Visitor,
     /// Id of the project. `None` if the folder belongs to none.
     pub project: Option<String>,
+    /// Only a folder that belongs to no project.
+    pub elsewhere: Option<Elsewhere>,
     /// `None` for a tool that does not exist.
     pub tool: Option<&'static str>,
     /// The error with which it was turned away.
     pub refused: Option<&'static str>,
     /// Only for a request to change something with Git.
     pub operation: Option<Operation>,
+}
+
+/// Where an agent was that is in no project. It says so itself.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Elsewhere {
+    pub folder: String,
+    /// It lies in a repository, so it can be put on the list.
+    pub in_repository: bool,
 }
 
 /// The same thing done once or several times in a row. Times are seconds since
@@ -211,6 +221,7 @@ mod tests {
         Use {
             visitor: Visitor::new(connection, "claude-code", ""),
             project: Some("shop".into()),
+            elsewhere: None,
             tool: Some("board"),
             refused: None,
             operation: None,
