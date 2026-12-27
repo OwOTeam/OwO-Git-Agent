@@ -6,6 +6,7 @@
 mod common;
 
 use std::path::Path;
+use std::time::{Duration, Instant};
 
 use common::follow::{last, now};
 use common::talks::{Fixture, fixture};
@@ -136,7 +137,6 @@ async fn a_task_that_wants_a_permission_waits_in_this_program() {
     use owo_git_engine::follow::{Ear, step};
     use owo_git_engine::store::Home;
     use std::sync::Arc;
-    use std::time::Duration;
 
     use owo_git_domain::model::AgentPolicy;
     use owo_git_domain::task::{self, Permission};
@@ -164,7 +164,9 @@ async fn a_task_that_wants_a_permission_waits_in_this_program() {
         seen_board: None,
     };
     let begun = own.begin_task(&it.id, new).await.unwrap().id;
+    let start = Instant::now();
     let talk = loop {
+        assert!(start.elapsed() < Duration::from_secs(60), "it never asked");
         let now = own.task(&it.id, &begun).unwrap();
         if let (task::State::Asking, Some(talk)) = (now.state, now.conversation) {
             break talk;
