@@ -1,6 +1,6 @@
 # HTTP 接口
 
-供内嵌界面使用，前缀 `/api/v1`。机器可读的完整契约是 [`api/openapi.json`](api/openapi.json)（OpenAPI 3.1，287 个路径、329 个操作），本文只写契约里看不出来的约定。接口只给同一个版本的界面用，不是公开的接口，下个版本可能不兼容地变化。
+供内嵌界面使用，前缀 `/api/v1`。机器可读的完整契约是 [`api/openapi.json`](api/openapi.json)（OpenAPI 3.1，305 个路径、356 个操作），本文只写契约里看不出来的约定。接口只给同一个版本的界面用，不是公开的接口，下个版本可能不兼容地变化。
 
 契约和代码由测试保持一致：`crates/app/tests/contract.rs` 比对路由和错误码，`web/e2e/api.spec.ts` 用真实服务的回答逐个校验结构。
 
@@ -203,13 +203,17 @@
 
 ### 终端（前缀 `/projects/{id}/terminals`）
 
+`GET /terminal-shells` 返回 `{ available: [{ id, name }], system, preferred }`。`system` 是跟随系统时使用的名称，查不到时为 `null`。`preferred` 为 `null` 时跟随系统。用 `PUT /terminal-shells` 发送 `{ shell }` 保存清单里的编号，传 `null` 恢复跟随系统。返回更新后的清单。
+
 | 方法与路径 | 内容 |
 | --- | --- |
-| `GET`、`POST` | 列表；新建 `{ columns, rows }`，每个项目和总数都有上限，超过时返回 `too_many_terminals` |
+| `GET`、`POST` | 列表；新建 `{ columns, rows, shell? }`。可用的 `shell` 编号只影响这一次，省略或传 `null` 时用设置。终端条目是 `{ id, running, shell, fallback }`，其中 `shell` 是实际启动的名称。保存的程序已卸载时按系统启动，新建的回应里 `fallback` 为 `true`。超过上限返回 `too_many_terminals` |
 | `GET /{terminal}/output?from` | 从第 `from` 个字节起的输出，类型 `application/octet-stream`，一直连着，终端结束时才结束 |
 | `POST /{terminal}/input` | `{ text }`，按发送的顺序写入 |
 | `POST /{terminal}/size` | `{ columns, rows }` |
 | `DELETE /{terminal}` | 结束 |
+
+保存或临时选择清单外的编号返回 `bad_request`。服务启动前重新检查本机清单，选择字段只接受编号。
 
 ### 图标、标签和签名（前缀 `/projects/{id}`）
 

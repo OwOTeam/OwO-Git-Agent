@@ -53,6 +53,26 @@ pub fn write_settings(file: &Path, settings: &Settings) -> Result<()> {
     write_json(file, &first)
 }
 
+// Version 1.0.0 also rejects unknown fields in settings.more.json.
+#[derive(Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct TerminalSettings {
+    shell: Option<u64>,
+}
+
+pub(crate) fn read_terminal_shell(file: &Path) -> Result<Option<u64>> {
+    let terminal: TerminalSettings =
+        read_json(&file.with_extension("terminal.json"))?.unwrap_or_default();
+    Ok(terminal.shell)
+}
+
+pub(crate) fn write_terminal_shell(file: &Path, shell: Option<u64>) -> Result<()> {
+    write_second(
+        &file.with_extension("terminal.json"),
+        &TerminalSettings { shell },
+    )
+}
+
 #[derive(Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 struct MoreOfProject {

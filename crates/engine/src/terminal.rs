@@ -9,10 +9,15 @@ use std::io::{Read, Write};
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use portable_pty::{ChildKiller, CommandBuilder, MasterPty, PtySize, native_pty_system};
+use portable_pty::{Child, CommandBuilder, MasterPty, PtySize, native_pty_system};
 use tokio::sync::watch;
 
 use crate::error::{EngineError, Result};
+use crate::tree::{Ending, Signal};
+
+mod shells;
+pub(crate) use shells::Catalog;
+pub use shells::{ShellChoice, ShellChoices, ShellId};
 
 /// Output that is kept for a window that comes back.
 const KEPT_BYTES: usize = 512 * 1024;
@@ -20,7 +25,7 @@ const KEPT_BYTES: usize = 512 * 1024;
 pub struct Terminal {
     input: Mutex<Box<dyn Write + Send>>,
     screen: Mutex<Box<dyn MasterPty + Send>>,
-    shell: Mutex<Box<dyn ChildKiller + Send + Sync>>,
+    shell: Arc<Mutex<Option<Box<dyn Child + Send + Sync>>>>,
     output: Arc<Output>,
 }
 
@@ -56,11 +61,10 @@ fn size(columns: u16, rows: u16) -> PtySize {
 }
 
 impl Terminal {
-    pub fn start(folder: &Path, columns: u16, rows: u16) -> Result<Self> {
+    fn spawn(folder: &Path, columns: u16, rows: u16, mut command: CommandBuilder) -> Result<Self> {
         let pair = native_pty_system()
             .openpty(size(columns, rows))
             .map_err(failed)?;
-        let mut command = shell();
         command.cwd(folder);
         command.env("TERM", "xterm-256color");
         command.env("COLORTERM", "truecolor");
@@ -68,11 +72,13 @@ impl Terminal {
         for name in ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX"] {
             command.env_remove(name);
         }
-        let mut child = pair.slave.spawn_command(command).map_err(failed)?;
-        // The end of the output is only seen when nobody else holds this side.
-        drop(pair.slave);
         let mut source = pair.master.try_clone_reader().map_err(failed)?;
         let input = pair.master.take_writer().map_err(failed)?;
+        let shell = Arc::new(Mutex::new(Some(
+            pair.slave.spawn_command(command).map_err(failed)?,
+        )));
+        // The end of the output is only seen when nobody else holds this side.
+        drop(pair.slave);
         let output = Arc::new(Output {
             kept: Mutex::default(),
             news: watch::Sender::new(()),
@@ -80,7 +86,7 @@ impl Terminal {
         let terminal = Terminal {
             input: Mutex::new(input),
             screen: Mutex::new(pair.master),
-            shell: Mutex::new(child.clone_killer()),
+            shell: Arc::clone(&shell),
             output: Arc::clone(&output),
         };
         std::thread::spawn(move || {
@@ -91,7 +97,21 @@ impl Terminal {
                 }
                 output.add(&part[..count]);
             }
-            let _ = child.wait();
+            // Hold the lock only while polling. Ending needs the process
+            // number before it can be reaped and reused.
+            loop {
+                {
+                    let mut shell = lock(&shell);
+                    if !shell
+                        .as_mut()
+                        .is_some_and(|child| matches!(child.try_wait(), Ok(None)))
+                    {
+                        *shell = None;
+                        break;
+                    }
+                }
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
             lock(&output.kept).ended = true;
             output.news.send_replace(());
         });
@@ -112,8 +132,15 @@ impl Terminal {
     /// Ends the shell, and tells everyone who reads. A program that was left
     /// in the background may hold the terminal open, so this does not wait.
     pub fn end(&self) {
-        // The shell may have ended by itself.
-        let _ = lock(&self.shell).kill();
+        let mut shell = lock(&self.shell);
+        if !lock(&self.output.kept).ended {
+            if let Some(child) = shell.as_mut() {
+                if let Some(id) = child.process_id() {
+                    Ending::ask(id, None, Signal::Kill);
+                }
+                let _ = child.kill();
+            }
+        }
         lock(&self.output.kept).ended = true;
         self.output.news.send_replace(());
     }
@@ -162,20 +189,6 @@ impl Output {
     }
 }
 
-/// The shell the user has chosen in the system.
-fn shell() -> CommandBuilder {
-    if cfg!(windows) {
-        return CommandBuilder::new("powershell.exe");
-    }
-    let program = std::env::var("SHELL").unwrap_or_else(|_| "/bin/sh".to_owned());
-    let mut command = CommandBuilder::new(program);
-    if cfg!(target_os = "macos") {
-        // Programs started from the Finder have no PATH of the user otherwise.
-        command.arg("-l");
-    }
-    command
-}
-
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
@@ -197,7 +210,8 @@ mod tests {
     async fn runs_in_the_folder_and_keeps_its_output() {
         let folder = tempfile::tempdir().unwrap();
         std::fs::write(folder.path().join("here.txt"), "").unwrap();
-        let terminal = Terminal::start(folder.path(), 80, 24).unwrap();
+        let terminal =
+            Terminal::spawn(folder.path(), 80, 24, CommandBuilder::new("/bin/sh")).unwrap();
         terminal.write("ls; echo sum$((20+3))\n").unwrap();
         wait_for(&terminal, "here.txt").await;
         // A window that comes back reads from the start.

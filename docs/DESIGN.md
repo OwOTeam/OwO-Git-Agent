@@ -196,6 +196,7 @@
 | FR-186 | 让 AI 写的内容切换页面或项目后接着写，随时能停；写提交说明时不能提交，也不能改动已暂存的内容 | `logic/writer.ts`、`features/WriteWithAi.tsx`、`logic/changes.ts`、`logic/conflicts.ts`、`logic/integration.ts` | `kept.spec` |
 | FR-187 | 禁用当前不能执行的同步操作并说明原因，第一次推送可设置上游 | `logic/syncAvailability.ts`、`logic/sidebarMenus.ts`、`parts/usePress.ts`、`GET /status`、`GET /projects/summaries` | `no-upstream.spec` |
 | FR-188 | “问 AI”按项目接着写，切走后写好或等同意时能从提示回到原对话，收回许可会停 | `logic/assistant.ts`、`logic/chatAnswers.ts`、`logic/openAssistant.ts`、`workspace/chats/answer.rs` | `chatAnswers.test`、`ask-goes-on.spec`、`kept.spec`、`api.spec` |
+| FR-189 | 设置默认终端，或在新建时临时选择本机已安装的 shell。标签显示实际启动的程序，默认程序卸载后回退并提示 | `engine/terminal/shells`、`workspace/terminals.rs`、`store/more.rs`、`logic/terminals.ts`、`features/terminal` | `shells/tests.rs`、`tests/choose_shell.rs`、`older_files.rs`、`choose-shell.spec` |
 
 编号 FR-39 和章节 5.18、5.19 没有使用过，不补。
 
@@ -547,11 +548,12 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - 继续对话使用 Claude Code 公开的命令 `claude --desktop --resume <编号>`，在对话原来的文件夹里启动，因为它按文件夹查找。Codex 没有对应的命令，只提供复制。
 - 程序里不能输入，由所有者决定：已有的对话只在原来的程序里继续。从这里新建的任务可以输入（5.39）。
 
-### 5.23 终端（FR-47）
+### 5.23 终端（FR-47、FR-189）
 
 取舍见 ADR-0016。
 
-- 终端运行在服务里，重新加载窗口后还在，最近 512 KB 的输出会重新显示。停止服务时一起结束。
+- 终端运行在服务里，重新加载窗口后还在，最近 512 KB 的输出会重新显示。关闭终端或停止服务时结束 shell 及其子程序。
+- “设置 → 常规 → 终端”决定新终端用什么，并显示跟随系统时的程序。新建按钮旁可临时选用另一种，只有一种时收起入口。标签显示实际用的 shell，保存的程序卸载后回退到系统并提示。查找和启动见 5.137。
 - 用户输入和程序输出都不写日志。接口和其他接口一样要登录令牌，并且只监听本机。
 - 终端库要写 `<style>` 和 `style` 属性，页面的安全策略不允许。`features/terminal/styles.ts` 给它一个替身，把样式改写成允许的形式，安全策略没有放宽。
 
@@ -2740,6 +2742,13 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 - 面板没显示时，写好提示一次。要用工具时等用户同意或拒绝，每个询问编号只提醒一次。点“去看看”回到原工作目录的对话，目录不在了就回主项目。服务的 `workspace/chats/questions.rs` 没有等待时限，断开或服务退出后询问作废。
 - 停止或出错，问题放回原项目的 `question:<项目编号>`，有新输入就保留新输入。人不在时，出错提示带项目名。
 - 点“停止”、移除项目、收回 AI 许可、关窗口或重新加载都会断开请求。改成只准本地模型时，只停云端回答。服务在 `model` 事件里说明这个模型实际在哪运行，本地转到云端也算云端。写到一半和等同意时都用 `keepsText` 登记，更新前照常提醒。
+
+### 5.137 终端程序的发现和启动（FR-189）
+
+- 扫描只读取文件和服务的环境。Windows 从系统目录找 Windows PowerShell 和 cmd，从绝对 PATH 和 Program Files 找 PowerShell 7，从 Git 安装目录的 `bin` 找 Git Bash，并识别 PATH 里的 Nushell。WSL 不在清单内。Linux 和 macOS 读取 `/etc/shells`、`SHELL` 和绝对 PATH，检查文件是否有执行位，按真实文件和程序名去重，略过受限和禁止登录的 shell。
+- 忽略相对 PATH、当前目录和项目及工作目录中的程序，也检查符号链接目标。浏览器只发送清单编号，服务打开前重新扫描并用完整路径启动。保存的编号存在 `settings.terminal.json`。1.0.0 已经严格读取 `settings.more.json`，终端偏好使用自己的补充文件。编号按程序名生成，增删其他程序时保持原编号。
+- 跟随系统沿用原来的启动方式。Windows 用 Windows PowerShell，Linux 和 macOS 用 `SHELL`，找不到时用 `/bin/sh`。如原来一样，macOS 以 `-l` 启动，Linux 不加参数。明确选用时，Git Bash 用 `--login -i` 并设置 `CHERE_INVOKING=1`，cmd 直接启动，PowerShell 7 用 `-NoLogo`，fish 和 Nushell 用 `--login`。
+- Windows 的 ConPTY 通道传 UTF‑8，传统 Windows 程序仍按自身代码页处理窄字符。明确选择的 Unix shell 和 Git Bash 在需要时得到仅本次生效的 UTF‑8 字符区域设置。参见 [ConPTY](https://learn.microsoft.com/en-us/windows/console/pseudoconsoles)、[fish](https://fishshell.com/docs/current/cmds/fish.html) 与 [Nushell](https://www.nushell.sh/book/configuration.html#nu-flags)。
 
 ## 6. 数据
 

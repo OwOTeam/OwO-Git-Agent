@@ -80,6 +80,19 @@ export interface TalkPage {
 export interface TerminalInfo {
   id: string;
   running: boolean;
+  shell: string;
+  fallback: boolean;
+}
+
+export interface ShellChoice {
+  id: number;
+  name: string;
+}
+
+export interface ShellChoices {
+  available: ShellChoice[];
+  system: string | null;
+  preferred: number | null;
 }
 
 export type Outcome = { result: 'done' | 'conflicts' };

@@ -11969,6 +11969,71 @@
     }
    }
   },
+  "/terminal-shells": {
+   "get": {
+    "summary": "List installed terminal shells and the current preference",
+    "operationId": "getTerminalShells",
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ShellChoices"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "summary": "Set the default shell for new terminals",
+    "operationId": "putTerminalShells",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "shell"
+        ],
+        "properties": {
+         "shell": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "minimum": 0,
+          "maximum": 281474976710655,
+          "description": "An available shell ID, or null to follow the system"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ShellChoices"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/projects/{id}/terminals": {
    "get": {
     "summary": "Open terminals of a project",
@@ -12037,6 +12102,15 @@
          "rows": {
           "type": "integer",
           "minimum": 0
+         },
+         "shell": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "minimum": 0,
+          "maximum": 281474976710655,
+          "description": "Use this available shell for this terminal only. Omit or set null to use the preference."
          }
         }
        }
@@ -21501,12 +21575,62 @@
      }
     }
    },
+   "ShellChoices": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "available",
+     "system",
+     "preferred"
+    ],
+    "properties": {
+     "available": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "id",
+        "name"
+       ],
+       "properties": {
+        "id": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 281474976710655
+        },
+        "name": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "system": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Shell used by the system default, when available"
+     },
+     "preferred": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "minimum": 0,
+      "maximum": 281474976710655,
+      "description": "Saved shell, which may have been uninstalled. null follows the system."
+     }
+    }
+   },
    "Terminal": {
     "type": "object",
     "additionalProperties": false,
     "required": [
      "id",
-     "running"
+     "running",
+     "shell",
+     "fallback"
     ],
     "properties": {
      "id": {
@@ -21514,6 +21638,14 @@
      },
      "running": {
       "type": "boolean"
+     },
+     "shell": {
+      "type": "string",
+      "description": "Name of the shell that was started"
+     },
+     "fallback": {
+      "type": "boolean",
+      "description": "On creation, a missing preference was replaced by the system shell"
      }
     }
    },

@@ -15,6 +15,7 @@ import {
   type On,
 } from './api-parts';
 import { useMcpMarket } from './api-market';
+import { useTerminal } from './api-terminal';
 import { useTransfers } from './api-transfers';
 import { Client, contract, type Method } from './client';
 import { test, type Outside } from './outside';
@@ -288,12 +289,7 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   const read = await on('get', '/board/talks/{agent}/{talk}', { agent: 'claude', talk: 'a' });
   expect(read.data.messages[0]).toMatchObject({ role: 'user', text: 'Greet everybody' });
   await on('post', '/board/talks/{agent}/{talk}/open', { agent: 'claude', talk: 'a' });
-  const terminal = (await on('post', '/terminals', {}, { columns: 80, rows: 24 })).data.id;
-  await on('get', '/terminals');
-  await on('post', '/terminals/{terminal}/size', { terminal }, { columns: 100, rows: 30 });
-  await on('post', '/terminals/{terminal}/input', { terminal }, { text: 'exit\n' });
-  await on('get', '/terminals/{terminal}/output', { terminal });
-  await on('delete', '/terminals/{terminal}', { terminal });
+  await useTerminal(api, on);
 
   await useTasks(api, on, id);
   await useQueue(api, world, repo);

@@ -7,7 +7,7 @@ use axum::extract::{Path, Query, State};
 use axum::http::header::CONTENT_TYPE;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, get, post};
-use owo_git_engine::workspace::TerminalView;
+use owo_git_engine::workspace::{ShellChoices, ShellId, TerminalView};
 use serde::Deserialize;
 use tokio_stream::wrappers::ReceiverStream;
 
@@ -15,11 +15,31 @@ use super::{ApiError, App, DONE, Done, Json, Reply, reply};
 
 pub fn routes() -> Router<App> {
     Router::new()
+        .route("/terminal-shells", get(shells).put(save_shell))
         .route("/projects/{id}/terminals", get(list).post(open))
         .route("/projects/{id}/terminals/{terminal}", delete(close))
         .route("/projects/{id}/terminals/{terminal}/input", post(input))
         .route("/projects/{id}/terminals/{terminal}/size", post(resize))
         .route("/projects/{id}/terminals/{terminal}/output", get(output))
+}
+
+async fn shells(State(app): State<App>) -> Reply<ShellChoices> {
+    reply(app.workspace.terminal_shells()?)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ShellSetting {
+    // This field is required. null restores the system shell.
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    shell: Option<ShellId>,
+}
+
+async fn save_shell(
+    State(app): State<App>,
+    Json(change): Json<ShellSetting>,
+) -> Reply<ShellChoices> {
+    reply(app.workspace.save_terminal_shell(change.shell)?)
 }
 
 async fn list(State(app): State<App>, Path(id): Path<String>) -> Reply<Vec<TerminalView>> {
@@ -33,12 +53,23 @@ struct Size {
     rows: u16,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Open {
+    columns: u16,
+    rows: u16,
+    shell: Option<ShellId>,
+}
+
 async fn open(
     State(app): State<App>,
     Path(id): Path<String>,
-    Json(size): Json<Size>,
+    Json(open): Json<Open>,
 ) -> Reply<TerminalView> {
-    reply(app.workspace.open_terminal(&id, size.columns, size.rows)?)
+    reply(
+        app.workspace
+            .open_terminal_with(&id, open.columns, open.rows, open.shell)?,
+    )
 }
 
 async fn close(State(app): State<App>, Path((id, terminal)): Path<(String, String)>) -> Done {

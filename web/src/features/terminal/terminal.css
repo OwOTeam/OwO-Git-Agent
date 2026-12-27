@@ -10,6 +10,10 @@
 .terminal__tabs { display: flex; gap: 4px; min-width: 0; overflow-x: auto; }
 .terminal__tabs button, .terminal__end { flex: none; min-height: 28px; padding: 0 12px; border: 0; border-radius: var(--p-radius-small); background: none; color: var(--p-muted); font-size: var(--p-small); }
 .terminal__tabs button[aria-selected='true'] { background: var(--p-pick); color: var(--p-ink); font-weight: 600; }
+.terminal__tabs button { max-inline-size: 15rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.terminal__new { display: flex; align-items: center; gap: 2px; }
+.terminal__shell-menu { max-block-size: min(45vh, 30rem); max-inline-size: min(80vw, 22rem); overflow: auto; }
+.terminal__shell-menu button { overflow-wrap: anywhere; }
 .terminal__space { flex: 1; }
 .terminal__end { color: var(--p-accent-ink); }
 /* The bar of the library reaches a little too far down. Without the clip the whole page could scroll. */

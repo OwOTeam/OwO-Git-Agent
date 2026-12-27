@@ -15,6 +15,7 @@ pub use more::{
     MoreOfTask, read_plans, read_settings, second, second_of_task, write_plans, write_second,
     write_settings,
 };
+pub(crate) use more::{read_terminal_shell, write_terminal_shell};
 pub use registry::{Registry, new_entry};
 pub use scan::scan_for_repositories;
 pub use secrets::{KeyPlace, SecretStore};

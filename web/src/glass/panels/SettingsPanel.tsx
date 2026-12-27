@@ -20,6 +20,7 @@ import { TakeoverSetting } from '../../features/takeover/Entries';
 import { SkillsSettings } from '../../features/SkillsSettings';
 import { AiServices } from '../../features/services/AiServices';
 import { UsageSettings } from '../../features/usage/UsageSettings';
+import { ShellSetting } from '../../features/terminal/ShellSetting';
 import { UpdateSettings } from '../../features/UpdateSettings';
 import { Btn, Seg } from '../kit';
 
@@ -183,6 +184,7 @@ function General() {
       </div>
       <DesktopSettings />
       <LeakSettings />
+      <ShellSetting />
       <QueueSettings />
       <UpdateSettings />
       <GuideSettings />

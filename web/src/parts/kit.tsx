@@ -62,6 +62,9 @@ export interface Kit {
     disabled?: boolean;
     disabledReason?: string;
     pressed?: boolean;
+    'aria-haspopup'?: 'menu';
+    'aria-expanded'?: boolean;
+    'aria-controls'?: string;
     /** -1 where the arrow keys lead to it instead of Tab. */
     tabIndex?: number;
     onClick: (event: MouseEvent<HTMLButtonElement>) => void;

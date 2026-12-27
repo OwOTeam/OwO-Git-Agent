@@ -7,6 +7,8 @@ import { useTerminals } from '../../logic/terminals';
 import { useTools } from '../../logic/tools';
 import { useKit } from '../../parts/kit';
 import { part } from '../../parts/part';
+import { useTabRow } from '../../parts/useTabRow';
+import { ShellMenu } from './ShellMenu';
 import './terminal.css';
 
 // The library is large, and many people never open a terminal.
@@ -28,7 +30,8 @@ export function TerminalDock({ project, inert }: { project: Project; inert?: boo
 function Dock({ project, inert, onClose }: { project: Project; inert?: boolean; onClose: () => void }) {
   const { t } = useI18n();
   const { IconButton } = useKit();
-  const { all, current, choose, add, close, base, busy } = useTerminals(project, onClose);
+  const { all, current, choose, add, close, base, busy, shells } = useTerminals(project, onClose);
+  const tabs = useTabRow(current?.id ?? '');
   const [height, setHeight] = useState(() => limited(Number(localStorage.getItem(KEY)) || FIRST));
   const change = (next: number) => {
     setHeight(limited(next));
@@ -64,21 +67,25 @@ function Dock({ project, inert, onClose }: { project: Project; inert?: boolean; 
         onKeyDown={onHandleKey}
       />
       <header className="terminal__bar">
-        <div className="terminal__tabs" role="tablist" aria-label={t('terminal.title')} onKeyDown={onTabKeys}>
+        <div ref={tabs} className="terminal__tabs" role="tablist" aria-label={t('terminal.title')} onKeyDown={onTabKeys}>
           {all.map((terminal, at) => (
             <button
               key={terminal.id}
               type="button"
               role="tab"
+              title={terminal.shell}
               aria-selected={terminal === current}
               tabIndex={terminal === current ? 0 : -1}
               onClick={() => choose(terminal.id)}
             >
-              {t('terminal.number', { number: at + 1 })}
+              {t('terminal.shell_tab', { name: terminal.shell, number: at + 1 })}
             </button>
           ))}
         </div>
-        <IconButton icon={Plus} label={t('terminal.new')} busy={busy} onClick={() => void add()} />
+        <div className="terminal__new">
+          <IconButton icon={Plus} label={t('terminal.new')} busy={busy} onClick={() => void add()} />
+          {shells.length > 1 && <ShellMenu shells={shells} busy={busy} onChoose={(id) => void add(id)} />}
+        </div>
         <span className="terminal__space" />
         {current && (
           <button type="button" className="terminal__end" onClick={() => void close(current.id)}>

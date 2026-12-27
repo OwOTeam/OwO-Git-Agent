@@ -131,7 +131,7 @@ pub use talk::{Mention, TalkPage};
 pub use talk_usage::{ModelTokens, MonthTokens, ProjectTokens, SpenderTokens, TalkTokens};
 pub use talk_usage::{Progress as TalkProgress, Span, TalkUsageView};
 pub use tasks::{Agreed, IgnoredFiles, NewTask, Task, TaskChanges, TaskSummary, Tree, Verdict};
-pub use terminals::TerminalView;
+pub use terminals::{ShellChoice, ShellChoices, ShellId, TerminalView};
 pub use tools::{Caller, TOOLS, Tool, explain};
 pub use transfers::{EndView, TransferView};
 pub use trees::{BranchView, Elsewhere, Farewell, NewTree, Oblivion, OpenTree, TreeSize, TreeView};
