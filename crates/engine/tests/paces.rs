@@ -5,12 +5,11 @@
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
-use owo_git_domain::board::Agent;
 use owo_git_domain::pace::{Mood, Outlook, Why};
 use owo_git_domain::time::rfc3339;
 use owo_git_engine::ledger::now;
 use owo_git_engine::store::Home;
-use owo_git_engine::workspace::Workspace;
+use owo_git_engine::workspace::{Program, Workspace};
 use serde_json::{Value, json};
 
 const HOUR: i64 = 3600;
@@ -37,7 +36,7 @@ fn open(folder: &Path) -> Workspace {
 
 async fn outlook(workspace: &Workspace) -> Outlook {
     let plans = workspace.plans(true).await.unwrap();
-    let plan = plans.into_iter().find(|plan| plan.agent == Agent::Claude);
+    let plan = plans.into_iter().find(|plan| plan.agent == Program::Claude);
     plan.unwrap().windows.remove(0).pace
 }
 
@@ -140,7 +139,7 @@ async fn silence_ends_no_limit() {
     assert_eq!(outlook(&workspace).await.readings.len(), 3);
     let claude = async || {
         let plans = workspace.plans(true).await.unwrap();
-        let plan = plans.into_iter().find(|plan| plan.agent == Agent::Claude);
+        let plan = plans.into_iter().find(|plan| plan.agent == Program::Claude);
         plan.unwrap()
     };
     let none = json!({ "usage_report": { "rate_limits": { "limits": [] } } }).to_string();
@@ -181,7 +180,7 @@ async fn what_should_be_used_up_is_looked_up_only_once_more() {
     let mut asked = Vec::new();
     for _ in 0..4 {
         let plans = workspace.plans(false).await.unwrap();
-        let plan = plans.into_iter().find(|plan| plan.agent == Agent::Claude);
+        let plan = plans.into_iter().find(|plan| plan.agent == Program::Claude);
         let pace = plan.unwrap().windows.remove(0).pace;
         assert_eq!(pace.mood, Mood::Short);
         assert!(pace.runs_out_at.unwrap() <= now(), "{pace:?}");

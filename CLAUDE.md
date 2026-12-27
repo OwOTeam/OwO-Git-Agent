@@ -139,7 +139,7 @@ Git 和服务：
 - 智能体给的路径先过 `Git::reach`，副本里的下一条 Git 之前先比 `Git::seal`。允许清单里加了会带路径的选项时，`trial::parse` 要能把它的值认成路径。
 - 用户同意之后、执行之前，比较 `Git::basis`。新的一类操作要在 `basis.rs` 的 `needs` 里写明它依赖什么；拿不准就多写。
 - 新的 Git 命令要在 `domain/git_command.rs` 里归类，否则每次都会当作“没法预演”来问。会删掉或换掉别处内容的（工作目录、子模块、另一个仓库），在 `rehearse/apart.rs` 里列出会丢什么，并在 `tests/spare_work.rs` 或 `tests/spare_submodules.rs` 加一条。判断一条命令是不是关于这个项目的，只用 `Git::about`。
-- 测试不能启动真的 Claude Code 和 Codex，会用掉使用者的额度：引擎用 `with_agents`，浏览器测试用 `OWO_GIT_AGENT_CLAUDE`、`OWO_GIT_AGENT_CODEX`，替身在 `crates/engine/tests/agents`。
+- 测试不能启动真的 Claude Code、Codex 和 Antigravity，会用掉使用者的额度：引擎用 `with_agents`（会默认关掉 `agy`，要用替身再调用 `with_antigravity`），浏览器测试用 `OWO_GIT_AGENT_CLAUDE`、`OWO_GIT_AGENT_CODEX`、`OWO_GIT_AGENT_ANTIGRAVITY`，替身在 `crates/engine/tests/agents`。
 - 排队的命令只由输入它的那个程序运行（ADR-0051）。不要加“替我运行一条命令”的接口，也不要把能执行的原文写进 `queue.json`。
 - 测试里启动 `queue` 要去掉环境变量 `OWO_GIT_AGENT_QUEUED`：测试自己可能就在队伍里跑。
 

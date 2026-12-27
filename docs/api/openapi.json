@@ -15027,7 +15027,8 @@
        "type": "string",
        "enum": [
         "claude",
-        "codex"
+        "codex",
+        "antigravity"
        ]
       }
      },
@@ -15566,7 +15567,8 @@
        "type": "string",
        "enum": [
         "claude",
-        "codex"
+        "codex",
+        "antigravity"
        ]
       }
      },
@@ -15617,7 +15619,8 @@
        "type": "string",
        "enum": [
         "claude",
-        "codex"
+        "codex",
+        "antigravity"
        ]
       }
      },
@@ -25546,7 +25549,8 @@
       "type": "string",
       "enum": [
        "claude",
-       "codex"
+       "codex",
+       "antigravity"
       ]
      },
      "name": {

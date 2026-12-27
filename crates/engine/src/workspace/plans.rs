@@ -1,6 +1,7 @@
 //! What is left of the subscriptions the agents are signed in with.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 use std::sync::Mutex;
 
 use owo_git_domain::board::Agent;
@@ -13,18 +14,16 @@ use owo_git_domain::time::rfc3339;
 use serde::{Deserialize, Serialize};
 
 use super::paces::Paces;
+use super::programs::Program;
 use super::{Workspace, lock};
-use crate::agents::{Account, account};
+use crate::agents::{Account, account, antigravity_account};
 use crate::error::{EngineError, Result};
 use crate::ledger::now;
 use crate::store::{Home, read_plans, write_plans};
 
 /// Asking starts a program, which takes a second or two.
 pub(super) const FRESH: i64 = 10 * 60;
-pub(super) const AGENTS: [(Agent, &str, &str); 2] = [
-    (Agent::Codex, "codex", "Codex"),
-    (Agent::Claude, "claude", "Claude Code"),
-];
+pub(super) const PROGRAMS: [Program; 3] = [Program::Codex, Program::Claude, Program::Antigravity];
 
 pub(super) struct Plans {
     file: std::path::PathBuf,
@@ -103,7 +102,7 @@ impl Plans {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct PlanView {
-    pub agent: Agent,
+    pub agent: Program,
     pub name: &'static str,
     pub installed: bool,
     pub signed_in: bool,
@@ -173,35 +172,43 @@ impl Workspace {
                     || now() - checked.max(tried) > FRESH
                     || self.plans.is_overdue(id))
         };
-        let ask = async |(agent, id, _): (Agent, &str, &str)| {
-            if refresh || old(id) {
-                self.ask_plan(agent, id).await
+        let ask = async |program: Program| {
+            if refresh || old(program.id()) {
+                self.ask_plan(program).await
             } else {
                 Ok(())
             }
         };
-        tokio::try_join!(ask(AGENTS[0]), ask(AGENTS[1]))?;
+        tokio::try_join!(ask(PROGRAMS[0]), ask(PROGRAMS[1]), ask(PROGRAMS[2]))?;
         let chatgpt = self.chatgpt_payer().await;
-        let view = |agent| self.plan_view(agent, chatgpt.as_deref());
-        Ok(AGENTS.map(view).to_vec())
+        let view = |program| self.plan_view(program, chatgpt.as_deref());
+        Ok(PROGRAMS.map(view).to_vec())
     }
 
     /// As it was asked for last. Nobody is asked for this.
     pub(super) fn known_plan(&self, agent: Agent) -> Option<Plan> {
-        let (_, id, _) = AGENTS.iter().find(|(other, _, _)| *other == agent)?;
-        lock(&self.plans.all).get(*id).cloned()
+        lock(&self.plans.all)
+            .get(Program::from(agent).id())
+            .cloned()
     }
 
     pub(super) async fn ask_plan_of(&self, agent: Agent) {
         let _one = self.plans.asking.lock().await;
-        for (_, id, _) in AGENTS.iter().filter(|(other, _, _)| *other == agent) {
-            if let Err(error) = self.ask_plan(agent, id).await {
-                tracing::warn!(%error, "limits not read");
-            }
+        if let Err(error) = self.ask_plan(Program::from(agent)).await {
+            tracing::warn!(%error, "limits not read");
         }
     }
 
-    async fn ask_plan(&self, agent: Agent, id: &str) -> Result<()> {
+    async fn program_account(&self, program: Program, folder: &Path) -> Result<Account> {
+        let path = self.path_of(program);
+        match program.as_agent() {
+            Some(agent) => account(agent, path, folder).await,
+            None => antigravity_account(path, folder).await,
+        }
+    }
+
+    async fn ask_plan(&self, program: Program) -> Result<()> {
+        let id = program.id();
         lock(&self.plans.tried).insert(id.to_owned(), now());
         // A project could bring settings of its own.
         let folder = &self.home.data;
@@ -209,7 +216,7 @@ impl Workspace {
         let had_limits = lock(&self.plans.all)
             .get(id)
             .is_some_and(|plan| !plan.windows.is_empty());
-        let answer = match account(agent, self.program_of(agent), folder).await {
+        let answer = match self.program_account(program, folder).await {
             // A subscription does not lose its limits. The answer was incomplete.
             Ok(account) if account.subscription && account.windows.is_empty() && had_limits => {
                 Err(EngineError::new("agent_failed", "no limits"))
@@ -231,19 +238,17 @@ impl Workspace {
         windows: &[Window],
         credits: Option<&Option<Credits>>,
     ) {
-        for (_, id, _) in AGENTS.iter().filter(|(other, _, _)| *other == agent) {
-            if let Err(error) = self.plans.learn(id, windows, credits, false) {
-                tracing::warn!(%error, "limits not written down");
-            }
+        let id = Program::from(agent).id();
+        if let Err(error) = self.plans.learn(id, windows, credits, false) {
+            tracing::warn!(%error, "limits not written down");
         }
     }
 
     /// What the last look at the subscription of an agent said: whether credits
     /// pay now, if somebody knows it, and whether there are any.
     pub(super) fn beside_plan(&self, agent: Agent) -> (Option<bool>, bool) {
-        let of_agent = AGENTS.iter().find(|(other, _, _)| *other == agent);
         let all = lock(&self.plans.all);
-        let plan = of_agent.and_then(|(_, id, _)| all.get(*id));
+        let plan = all.get(Program::from(agent).id());
         plan.map_or((Some(false), false), |plan| {
             (plan.is_beyond(now()), plan.credits.is_some())
         })
@@ -256,13 +261,26 @@ impl Workspace {
         (plan, answer)
     }
 
-    /// `chatgpt` is the address of the account whose plan answers questions.
-    fn plan_view(
+    /// Whether the binary is available, without starting it when never asked.
+    pub(super) fn plan_installed(
         &self,
-        (agent, id, name): (Agent, &str, &'static str),
-        chatgpt: Option<&str>,
-    ) -> PlanView {
+        program: Program,
+        answer: &Option<Result<Account>>,
+    ) -> bool {
+        let path = self.path_of(program);
+        let on_disk = path.is_file() && (path.is_absolute() || path.components().count() > 1);
+        match answer {
+            Some(Ok(_)) => true,
+            Some(Err(error)) => error.code != "agent_not_found",
+            None => on_disk,
+        }
+    }
+
+    /// `chatgpt` is the address of the account whose plan answers questions.
+    fn plan_view(&self, program: Program, chatgpt: Option<&str>) -> PlanView {
+        let id = program.id();
         let (plan, answer) = self.plan_row(id);
+        let installed = self.plan_installed(program, &answer);
         let error = answer.as_ref().and_then(|answer| answer.as_ref().err());
         let error = error.map(|error| error.code);
         let account = answer.and_then(Result::ok).unwrap_or_default();
@@ -276,9 +294,9 @@ impl Workspace {
             pace: self.plans.paces.outlook(id, window, now),
         });
         PlanView {
-            agent,
-            name,
-            installed: error != Some("agent_not_found"),
+            agent: program,
+            name: program.name(),
+            installed,
             signed_in: account.signed_in,
             subscription: account.subscription,
             with_chatgpt: is_same(&account, chatgpt),
@@ -296,7 +314,7 @@ impl Workspace {
         }
     }
 
-    pub async fn change_plan(&self, agent: Agent, change: &PlanChange) -> Result<PlanView> {
+    pub async fn change_plan(&self, program: Program, change: &PlanChange) -> Result<PlanView> {
         if change.threshold.is_some_and(|percent| percent > 99) {
             return Err(EngineError::new("bad_request", "threshold"));
         }
@@ -309,9 +327,7 @@ impl Workspace {
         if change.keep_week.is_some_and(|percent| percent > MAX_KEEP) {
             return Err(EngineError::new("bad_request", "keep_week"));
         }
-        let known = AGENTS.into_iter().find(|(other, _, _)| *other == agent);
-        let known = known.ok_or_else(|| EngineError::new("bad_request", "agent"))?;
-        self.plans.change(known.1, |plan| {
+        self.plans.change(program.id(), |plan| {
             if let Some(watched) = change.watched {
                 plan.off = !watched;
                 plan.threshold = change.threshold;
@@ -326,7 +342,7 @@ impl Workspace {
             }
         })?;
         let chatgpt = self.chatgpt_payer().await;
-        Ok(self.plan_view(known, chatgpt.as_deref()))
+        Ok(self.plan_view(program, chatgpt.as_deref()))
     }
 }
 

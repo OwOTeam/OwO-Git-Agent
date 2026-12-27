@@ -7,7 +7,7 @@ import {
   alarmsOf, calmer, isOver, isPresent, isRowOpen, levelsOf, longText, momentOf, nextMoment, placesOf, pressuresOf, shareOf, URGENCY, urgencyOf, whenText,
   type Choice, type Levels, type PacePlace, type Pressure,
 } from '../lib/pace';
-import { planName, usePlans, useWindowName } from './plans';
+import { planName, usePeriodName, usePlans, useWindowName } from './plans';
 import { useShell } from './shell';
 
 /** The alarms the user has seen, and those that were told. Each with its level. */
@@ -44,6 +44,7 @@ function useMoment(plans: Plan[] | undefined): number {
 export function usePaceWords() {
   const { t, language } = useI18n();
   const nameOf = useWindowName();
+  const periodOf = usePeriodName();
   const when = useCallback((at: number) => whenText(at, clock(), language), [language]);
   /** For a sentence, such as "at 09:00" or "on Monday at 09:00". */
   const at = useCallback(
@@ -82,7 +83,7 @@ export function usePaceWords() {
     },
     [t, when, at, share, early],
   );
-  return { nameOf, when, at, long, share, early, says };
+  return { nameOf, periodOf, when, at, long, share, early, says };
 }
 
 export type PaceWords = ReturnType<typeof usePaceWords>;

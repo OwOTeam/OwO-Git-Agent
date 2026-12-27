@@ -17,7 +17,7 @@ use owo_git_domain::board::Agent;
 use owo_git_domain::model::{AgentPolicy, Theme};
 use owo_git_domain::task::Permission;
 use owo_git_engine::store::Home;
-use owo_git_engine::workspace::{Agreed, NewTask, PlanChange, Workspace};
+use owo_git_engine::workspace::{Agreed, NewTask, PlanChange, Program, Workspace};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
@@ -181,9 +181,19 @@ fn chosen(model: &str) -> AgentModel {
 }
 
 fn open(home: &Path) -> Arc<Workspace> {
+    use std::os::unix::fs::PermissionsExt;
+
     let agents = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/agents");
+    let agy = home.join("fake-agy");
+    let usage = r#"{"status":"SUCCESS","command":{"name":"usage","data":{"groups":[{"name":"Gemini Models","buckets":[{"id":"gemini-5h","window":"5h","remaining_fraction":0.9,"reset_time":"2100-01-01T00:00:00Z"}]}]}}}"#;
+    std::fs::write(&agy, format!("#!/bin/sh\nprintf '%s\\n' '{usage}'\n")).unwrap();
+    std::fs::set_permissions(&agy, std::fs::Permissions::from_mode(0o755)).unwrap();
     let workspace = Workspace::open(Home::isolated_in(home)).unwrap();
-    Arc::new(workspace.with_agents(&agents.join("claude"), &agents.join("codex")))
+    Arc::new(
+        workspace
+            .with_agents(&agents.join("claude"), &agents.join("codex"))
+            .with_antigravity(&agy),
+    )
 }
 
 /// The files of the tasks of a project, all of which the old version reads.
@@ -219,7 +229,16 @@ async fn somebody_can_go_back_to_the_old_version_and_forth_again() {
         keep_week: Some(12),
         ..PlanChange::default()
     };
-    workspace.change_plan(Agent::Codex, &keep).await.unwrap();
+    workspace.change_plan(Program::Codex, &keep).await.unwrap();
+    let agy_keep = PlanChange {
+        keep_session: Some(15),
+        keep_week: Some(8),
+        ..PlanChange::default()
+    };
+    workspace
+        .change_plan(Program::Antigravity, &agy_keep)
+        .await
+        .unwrap();
     let new = NewTask {
         agent: Agent::Codex,
         permission: Permission::Full,
@@ -253,6 +272,7 @@ async fn somebody_can_go_back_to_the_old_version_and_forth_again() {
     });
     let plans = home.join("plans.json");
     change(&plans, |all: &mut BTreeMap<String, old::Plan>| {
+        assert!(all.contains_key("antigravity"));
         all.get_mut("codex").unwrap().threshold = Some(50);
     });
     let files = tasks(home, &ids[0]);
@@ -272,7 +292,7 @@ async fn somebody_can_go_back_to_the_old_version_and_forth_again() {
     assert_eq!(repos[0].name, "Renamed");
     assert_eq!(repos[0].agent_models.codex, Some(chosen("gpt-5.5-mini")));
     let views = workspace.plans(false).await.unwrap();
-    let codex = views.iter().find(|plan| plan.agent == Agent::Codex);
+    let codex = views.iter().find(|plan| plan.agent == Program::Codex);
     let codex = codex.unwrap();
     assert_eq!(codex.threshold, 50);
     assert_eq!((codex.keep_session, codex.keep_week), (20, 12));
@@ -280,6 +300,13 @@ async fn somebody_can_go_back_to_the_old_version_and_forth_again() {
         codex.credits.as_ref().unwrap().left.as_deref(),
         Some("1240")
     );
+    let agy = views
+        .iter()
+        .find(|plan| plan.agent == Program::Antigravity)
+        .unwrap();
+    assert_eq!((agy.keep_session, agy.keep_week), (15, 8));
+    assert_eq!(agy.windows.len(), 1);
+    assert_eq!(agy.windows[0].scope.as_deref(), Some("Gemini Models"));
     let again = workspace.task(&ids[0], &task).unwrap();
     assert_eq!(again.title, "Renamed");
     assert_eq!((again.effort, again.works), (done.effort, done.works));

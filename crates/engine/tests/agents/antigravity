@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""Pretends to be `agy` for subscription quota tests. Matches `agy usage --json`
+from agy 1.6.4. Files in the working folder decide what it answers."""
+import json, pathlib, sys
+
+args = sys.argv[1:]
+if args == ["usage", "--json"]:
+    answer = pathlib.Path("usage-antigravity")
+    if answer.exists():
+        text = answer.read_text()
+        if text == "exit:1":
+            sys.exit(1)
+        print(text, end="")
+        sys.exit(0)
+    if pathlib.Path("signed-out-antigravity").exists():
+        sys.exit(1)
+    print(json.dumps({
+        "status": "SUCCESS",
+        "command": {
+            "name": "usage",
+            "data": {
+                "groups": [
+                    {
+                        "name": "Gemini Models",
+                        "buckets": [
+                            {"id": "gemini-weekly", "window": "weekly", "remaining_fraction": 0.8488943576812744, "reset_time": "2100-01-03T00:00:00Z"},
+                            {"id": "gemini-5h", "window": "5h", "remaining_fraction": 0.9438368678092957, "reset_time": "2100-01-01T00:00:00Z"},
+                        ],
+                    },
+                    {
+                        "name": "Claude and GPT models",
+                        "buckets": [
+                            {"id": "3p-weekly", "window": "weekly", "remaining_fraction": 1},
+                            {"id": "3p-5h", "window": "5h", "remaining_fraction": 1},
+                        ],
+                    },
+                ],
+            },
+        },
+    }))
+    sys.exit(0)
+
+sys.exit(1)

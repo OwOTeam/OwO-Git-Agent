@@ -25,7 +25,7 @@ const FIVE = 300;
 const WEEK = 7 * 24 * 60;
 
 /** As if the program had read this before it was started. */
-export function limits(world: World, all: Partial<Record<'claude' | 'codex', Limit[]>>) {
+export function limits(world: World, all: Partial<Record<'claude' | 'codex' | 'antigravity', Limit[]>>) {
   const folder = join(world.folder, 'home');
   mkdirSync(folder, { recursive: true });
   const keep = (name: string, content: object) => writeFileSync(join(folder, name), JSON.stringify({ schema_version: 1, content }));

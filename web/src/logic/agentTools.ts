@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { api } from '../api/client';
-import type { ConnectedTools, ToolAgent } from '../api/types';
+import type { ConnectedTools, Program } from '../api/types';
 import { useI18n } from '../i18n';
 import { useResource } from '../lib/useResource';
 import { useAction, useShell } from './shell';
 
 /** Programs that can be connected to this program's own MCP server. */
-export const TOOL_AGENT_NAMES: Record<ToolAgent, string> = {
+export const TOOL_AGENT_NAMES: Record<Program, string> = {
   claude: 'Claude Code',
   codex: 'Codex',
   antigravity: 'Antigravity',
@@ -24,15 +24,15 @@ export function useAgentTools() {
     error: tools.error,
     reload: tools.reload,
     /** The agent whose settings are being changed. */
-    busy: busy as ToolAgent | null,
-    set: (agent: ToolAgent, on: boolean) =>
+    busy: busy as Program | null,
+    set: (agent: Program, on: boolean) =>
       run(agent, async () => {
         await (on ? api.put(`/agents/${agent}/tools`, {}) : api.remove(`/agents/${agent}/tools`));
         await tools.reload();
         notify({ tone: 'ok', title: t(on ? 'plan.tools_on' : 'plan.tools_off', { name: TOOL_AGENT_NAMES[agent] }) });
       }),
     /** Gives the user ten minutes to answer, instead of what the agent does by itself. */
-    waitLonger: (agent: ToolAgent) =>
+    waitLonger: (agent: Program) =>
       run(agent, async () => {
         await api.put(`/agents/${agent}/tools/limit`, {});
         await tools.reload();
@@ -47,8 +47,8 @@ export function useAgentTools() {
  */
 export function useToolsQuestion() {
   const { agents, busy, error, set } = useAgentTools();
-  const [wanted, setWanted] = useState<ToolAgent[]>([]);
-  const [failed, setFailed] = useState<ToolAgent[]>([]);
+  const [wanted, setWanted] = useState<Program[]>([]);
+  const [failed, setFailed] = useState<Program[]>([]);
   const missing = wanted.filter((agent) => !agents?.find((item) => item.agent === agent)?.connected);
   return {
     /** If nobody can say, there is only the question about the skill. */
@@ -58,13 +58,13 @@ export function useToolsQuestion() {
     busy,
     /** Chosen, but not connected yet. */
     missing,
-    isWanted: (agent: ToolAgent) => wanted.includes(agent),
-    hasFailed: (agent: ToolAgent) => failed.includes(agent) && missing.includes(agent),
-    toggle: (agent: ToolAgent) =>
+    isWanted: (agent: Program) => wanted.includes(agent),
+    hasFailed: (agent: Program) => failed.includes(agent) && missing.includes(agent),
+    toggle: (agent: Program) =>
       setWanted(wanted.includes(agent) ? wanted.filter((other) => other !== agent) : [...wanted, agent]),
     /** One that fails does not keep the others from being tried. */
     connect: async () => {
-      const without: ToolAgent[] = [];
+      const without: Program[] = [];
       for (const agent of missing) if (!(await set(agent, true))) without.push(agent);
       setFailed(without);
       return without.length === 0;

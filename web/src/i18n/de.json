@@ -3427,6 +3427,7 @@
   "pace.title": "Reicht das Kontingent?",
   "pace.close": "Einklappen",
   "pace.which": "Welches Limit",
+  "pace.which_group": "Welche Gruppe",
   "pace.used": "verbraucht",
   "pace.until_out": "übrig, {{used}} % verbraucht",
   "pace.until_back": "bis es wieder da ist",

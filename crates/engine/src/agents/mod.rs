@@ -5,6 +5,7 @@
 //! For Go readers: a `Session` is a pair of channels, and a task (a goroutine)
 //! between them and the process.
 
+mod antigravity;
 mod claude;
 mod codex;
 mod process;
@@ -19,6 +20,7 @@ use owo_git_domain::usage::{Paid, Tokens};
 use serde::Serialize;
 use tokio::sync::mpsc;
 
+pub use antigravity::plan as antigravity_account;
 pub use claude::subject;
 pub use process::{Pushing, Talking, command, is_installed, locate, locate_in};
 

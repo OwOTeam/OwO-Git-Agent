@@ -9,9 +9,8 @@ use owo_git_domain::diff::FileDiff;
 use owo_git_domain::submodule::Loss;
 use owo_git_engine::EngineError;
 use owo_git_engine::workspace::{
-    AgentOffersView, Agreed, IgnoredFiles, NewTask, PlanChange, PlanView, RequestAnswer,
-    RequestsView, Stopped, Task, TaskChanges, TaskSummary, ToolAgent, ToolsView, VisitsChange,
-    VisitsView,
+    AgentOffersView, Agreed, IgnoredFiles, NewTask, PlanChange, PlanView, Program, RequestAnswer,
+    RequestsView, Stopped, Task, TaskChanges, TaskSummary, ToolsView, VisitsChange, VisitsView,
 };
 use serde::Deserialize;
 
@@ -233,7 +232,7 @@ async fn plans(State(app): State<App>, Query(query): Query<PlanQuery>) -> Reply<
 
 async fn change_plan(
     State(app): State<App>,
-    Path(agent): Path<Agent>,
+    Path(agent): Path<Program>,
     Json(change): Json<PlanChange>,
 ) -> Reply<PlanView> {
     reply(app.workspace.change_plan(agent, &change).await?)
@@ -243,18 +242,18 @@ async fn tools(State(app): State<App>) -> Reply<Vec<ToolsView>> {
     reply(app.workspace.connected_tools().await)
 }
 
-async fn connect(State(app): State<App>, Path(agent): Path<ToolAgent>) -> Done {
+async fn connect(State(app): State<App>, Path(agent): Path<Program>) -> Done {
     let program = std::env::current_exe().map_err(EngineError::from)?;
     app.workspace.connect_tools(agent, &program).await?;
     DONE
 }
 
-async fn disconnect(State(app): State<App>, Path(agent): Path<ToolAgent>) -> Done {
+async fn disconnect(State(app): State<App>, Path(agent): Path<Program>) -> Done {
     app.workspace.disconnect_tools(agent).await?;
     DONE
 }
 
-async fn wait_longer(State(app): State<App>, Path(agent): Path<ToolAgent>) -> Done {
+async fn wait_longer(State(app): State<App>, Path(agent): Path<Program>) -> Done {
     app.workspace.wait_longer(agent).await?;
     DONE
 }

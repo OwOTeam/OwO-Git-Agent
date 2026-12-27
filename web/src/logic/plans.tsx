@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api } from '../api/client';
-import type { AgentModel, Plan, PlanChange, PlanWindow } from '../api/types';
+import type { Agent, AgentModel, Plan, PlanChange, PlanWindow, Program } from '../api/types';
 import { useI18n } from '../i18n';
 import { lacksName, withModel } from '../lib/agentModels';
 import { useUsageChanged } from '../lib/changed';
@@ -28,19 +28,36 @@ export function PlanProvider({ children }: { children: ReactNode }) {
   return <Context value={value}>{children}</Context>;
 }
 
-/** Such as "5 hours" or "week", and the model if it is only for one. */
-export function useWindowName() {
+/** Only Claude Code and Codex take tasks and have model/effort settings. */
+export const isTaskAgent = (program: Program): program is Agent => program === 'claude' || program === 'codex';
+
+/** Such as "5 hours" or "Week", without any group or model name. */
+export function usePeriodName() {
   const { t } = useI18n();
   return useCallback(
-    ({ minutes, scope }: PlanWindow) => {
+    ({ minutes }: PlanWindow) => {
       const hours = (minutes ?? 0) / 60;
       const days = hours / 24;
-      const period =
-        !minutes ? '' : days >= 28 ? t('plan.month') : days === 7 ? t('plan.week') : days >= 1 ? t('plan.days', { count: Math.round(days) }) : t('plan.hours', { count: Math.round(hours) });
-      return [period, scope].filter(Boolean).join(' · ');
+      return !minutes ? '' : days >= 28 ? t('plan.month') : days === 7 ? t('plan.week') : days >= 1 ? t('plan.days', { count: Math.round(days) }) : t('plan.hours', { count: Math.round(hours) });
     },
     [t],
   );
+}
+
+/** Such as "5 hours" or "week", and the model or group if it is only for one. */
+export function useWindowName() {
+  const periodOf = usePeriodName();
+  return useCallback((window: PlanWindow) => [periodOf(window), window.scope].filter(Boolean).join(' · '), [periodOf]);
+}
+
+/** Groups windows by scope when a plan tracks more than one named group. */
+export function windowGroups(windows: PlanWindow[]): { scope: string; windows: PlanWindow[] }[] | null {
+  const scopes = [...new Set(windows.map((window) => window.scope))];
+  if (windows.length <= 2 || scopes.length <= 1 || !scopes.every((scope): scope is string => Boolean(scope))) return null;
+  return scopes.map((scope) => ({
+    scope,
+    windows: windows.filter((window) => window.scope === scope).sort((a, b) => (a.minutes ?? Infinity) - (b.minutes ?? Infinity)),
+  }));
 }
 
 /** Such as "Pro", or nothing if it is not known. */
@@ -148,11 +165,13 @@ export function usePlanForm(plan: Plan, onDone: () => void) {
   const { notify, settings, saveSettings } = useShell();
   const { reload } = usePlans();
   const { busy, run } = useAction();
+  const agent = plan.agent;
+  const taskAgent = isTaskAgent(agent);
   const initialThreshold = plan.watched ? plan.threshold : 0;
   const [threshold, setThreshold] = useState(initialThreshold);
   const [keepSession, setKeepSession] = useState(String(plan.keep_session));
   const [keepWeek, setKeepWeek] = useState(String(plan.keep_week));
-  const [model, setModel] = useState<AgentModel | null>(settings.agent_models?.[plan.agent] ?? null);
+  const [model, setModel] = useState<AgentModel | null>(taskAgent ? (settings.agent_models?.[agent] ?? null) : null);
   const sessionValue = parseKeep(keepSession);
   const weekValue = parseKeep(keepWeek);
   const keepSessionBad = sessionValue === null;
@@ -171,9 +190,11 @@ export function usePlanForm(plan: Plan, onDone: () => void) {
     busy: busy !== null,
     save: () =>
       run('save', async () => {
-        if (lacksName(model) || sessionValue === null || weekValue === null) return;
-        const before = settings.agent_models?.[plan.agent] ?? null;
-        if (!sameContent(model, before)) await saveSettings((now) => ({ agent_models: withModel(now.agent_models, plan.agent, model) }));
+        if ((taskAgent && lacksName(model)) || sessionValue === null || weekValue === null) return;
+        if (isTaskAgent(agent)) {
+          const before = settings.agent_models?.[agent] ?? null;
+          if (!sameContent(model, before)) await saveSettings((now) => ({ agent_models: withModel(now.agent_models, agent, model) }));
+        }
         const change: PlanChange = {};
         if (threshold !== initialThreshold) {
           const watched = threshold > 0;

@@ -152,7 +152,7 @@ export interface TaskChanges {
 
 /** What is left of the subscription an agent is signed in with. */
 export interface Plan {
-  agent: Agent;
+  agent: Program;
   name: string;
   installed: boolean;
   signed_in: boolean;
@@ -197,11 +197,11 @@ export interface PlanWindow {
   pace: PaceOutlook;
 }
 
-/** Programs whose settings can be connected to the MCP server of this program. */
-export type ToolAgent = 'claude' | 'codex' | 'antigravity';
+/** Programs that can be connected or inspected beside the two task agents. */
+export type Program = 'claude' | 'codex' | 'antigravity';
 
 export interface ConnectedTools {
-  agent: ToolAgent;
+  agent: Program;
   /** Whether the agent is on this computer. */
   installed: boolean;
   connected: boolean;

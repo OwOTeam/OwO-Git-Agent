@@ -44,5 +44,4 @@
   services” once.
 - Say plainly which state it is and ask the user to keep an eye on it. Never invent numbers, and never treat a missing
   reading as 0.
-- Antigravity is not in `quotas`. Its own `agy usage --json` spends no quota, and models in the same group share one
-  limit.
+- Antigravity is in `quotas`, split by group name in `scope` (for example `Gemini Models`, `Claude and GPT models`). Models in the same group share one limit.

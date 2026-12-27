@@ -4,14 +4,14 @@
 
 use std::time::Duration;
 
-use owo_git_domain::board::Agent;
 use owo_git_domain::plan::{Plan, period_name};
 use owo_git_domain::time::rfc3339;
 use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::Workspace;
-use super::plans::{AGENTS, FRESH};
+use super::plans::{FRESH, PROGRAMS};
+use super::programs::Program;
 use super::tools::Tool;
 use crate::ledger::now;
 
@@ -58,31 +58,18 @@ impl Workspace {
             .await
             .is_err();
         let now = now();
-        let rows: Vec<AgentQuota> = AGENTS
+        let rows: Vec<AgentQuota> = PROGRAMS
             .into_iter()
-            .filter_map(|(agent, id, name)| self.quota_of(agent, id, name, now, slow))
+            .filter_map(|program| self.quota_of(program, now, slow))
             .collect();
         json!(rows)
     }
 
-    fn quota_of(
-        &self,
-        agent: Agent,
-        id: &str,
-        name: &'static str,
-        now: i64,
-        slow: bool,
-    ) -> Option<AgentQuota> {
+    fn quota_of(&self, program: Program, now: i64, slow: bool) -> Option<AgentQuota> {
+        let id = program.id();
+        let name = program.name();
         let (plan, answer) = self.plan_row(id);
-        let program = self.program_of(agent);
-        let on_disk =
-            program.is_file() && (program.is_absolute() || program.components().count() > 1);
-        let installed = match &answer {
-            Some(Ok(_)) => true,
-            Some(Err(error)) => error.code != "agent_not_found",
-            None => on_disk,
-        };
-        if !installed {
+        if !self.plan_installed(program, &answer) {
             return None;
         }
         let read_at = (plan.checked_at > 0).then(|| rfc3339(plan.checked_at));

@@ -790,13 +790,14 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 取舍见 [ADR-0024](adr/0024-tools-over-mcp.md) 和 [ADR-0042](adr/0042-agents-ask-for-git.md)。
 
 - 工具只读，只有给外部智能体的 `request_git` 例外：它提出申请，由用户决定（5.77）。只读的有：状态、预演、冲突、看板、CI，历史和占用空间（5.75），以及各家订阅额度（5.130）。任务的令牌只在它运行时有效，只能看自己的项目；界面的令牌从不交给智能体，因为它能打开终端。
-- 用户自己开的智能体启动 `owo-git-agent mcp`，由它转发到服务，并告诉服务自己是谁、在哪个文件夹（5.74）。它们的设置里没有密钥和端口。Claude Code 和 Codex 由它们自己的命令修改；Antigravity 由本程序直接编辑 `~/.gemini/config/mcp_config.json` 中 `mcpServers.owo-git-agent` 一条（不启动 `agy`，时限 `timeoutSeconds: 1800`）。“设置 → MCP”最上面集中显示本程序自己的服务（`features/mcp/OwnServer.tsx`，FR-180）：已装智能体的连接开关（复用 `ToolsList` 和 `useAgentTools`）、折叠的 12 个工具清单（11 个只读、1 个 `request_git` 需用户同意）以及可复制的 `owo-git-agent mcp` 命令；下面的外部 MCP 服务加单独标题。能接上工具的程序用独立的 `ToolAgent`（`claude`、`codex`、`antigravity`），不给会落盘的 `domain::board::Agent` 加第三种。
+- 用户自己开的智能体启动 `owo-git-agent mcp`，由它转发到服务，并告诉服务自己是谁、在哪个文件夹（5.74）。它们的设置里没有密钥和端口。Claude Code 和 Codex 由它们自己的命令修改；Antigravity 由本程序直接编辑 `~/.gemini/config/mcp_config.json` 中 `mcpServers.owo-git-agent` 一条（不启动 `agy`，时限 `timeoutSeconds: 1800`）。“设置 → MCP”最上面集中显示本程序自己的服务（`features/mcp/OwnServer.tsx`，FR-180）：已装智能体的连接开关（复用 `ToolsList` 和 `useAgentTools`）、折叠的 12 个工具清单（11 个只读、1 个 `request_git` 需用户同意）以及可复制的 `owo-git-agent mcp` 命令；下面的外部 MCP 服务加单独标题。能接上工具的程序用独立的 `Program`（`workspace/programs.rs`，原 `ToolAgent`：`claude`、`codex`、`antigravity`），不给会落盘的 `domain::board::Agent` 加第三种。
 - 不允许云端的项目，工具一律拒绝：看板里有对话原文。
 - 外部的智能体在项目的某个工作目录里工作时，看到的是那个目录的分支和文件，不是主文件夹的（`place_around`，认得 5.65 的全部工作目录）。看板、许可和“别再问”按项目算。
 
 ### 5.42 订阅的额度（FR-74）
 
-- 订阅是一段时间里的百分比，会自己恢复，所以和余额（5.34）分开。Codex 来自 `account/rateLimits/read`；Claude Code 来自 `/usage` 附带的数据，它还没有用真实的订阅验证过。
+- 订阅是一段时间里的百分比，会自己恢复，所以和余额（5.34）分开。Codex 来自 `account/rateLimits/read`；Claude Code 来自 `/usage` 附带的数据，它还没有用真实的订阅验证过；Antigravity 来自 `agy usage --json`（`agents/antigravity.rs`），不花额度，与连接工具共用 `workspace/programs.rs` 的 `Program`，不给落盘的 `domain::board::Agent` 加取值。
+- **Antigravity 只读 `agy usage --json`**：`5h` 为 300 分钟、`weekly` 为 10080 分钟，`scope` 保留英文组名原文，`used` 由剩余比例往多用的方向取整（`ceil`），缺 `reset_time` 照收；看不懂的一格跳过，全都看不懂则报 `agent_failed`（不当作 0 或 100）。不运行会打印邮箱的 `agy login --status`，输出不进日志；退出码 1 暂报 `agent_failed` 并保留旧读数，避免猜错状态。没有 `kind` 和 `credits` 就不显示。通过 `agents::locate("agy", "OWO_GIT_AGENT_ANTIGRAVITY")` 查找（含 `~/.local/bin`），找不到就是没装（只装了桌面版的不算），不出现在列表和 `quotas` 里。
 - 查询要启动那两个程序，所以只在打开设置、或在这里用过任务之后才查，最多 10 分钟一次。在终端里换了账号的，点订阅列表下面的“重新查询”。
 - **Claude 桌面版有自己的登录**，命令行版用不到（2026-12-26 在 Linux 上核对：桌面版登录着，`claude auth status` 仍是未登录；官方文档没有写）。所以只登录了桌面版的人看不到额度，列表里直接写明原因。不去读桌面版保存的登录信息。两边用同一个账号时额度是同一份。
 - **是哪种订阅**：Codex 的 `account/read` 给出 `planType`，`lib/plans.ts` 换成人们熟悉的名称，不认识的不显示。Claude Code 没有接。
@@ -1815,7 +1816,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 部件是 `features/paces` 的 `Paces`，不依赖工位，按自己的宽度排；现在放在工位最上面，以后立体版的大屏用同一个 `PaceCard` 和 `PaceChart`。
 
 - **平时一行**：账号、已用多少、重置时约多少、一个标签。偏紧或报警时自己展开；用户展开或收起过就听用户的，直到有新的事：更糟了、升到很急、另一种额度或另一个账号也报警、下一期又报警（`isRowOpen` 按“哪一种额度、哪一期、哪一档”比）。缓下来以后，那次的选择作废。在设置里关掉提醒的订阅只写结果，不展开也不跳。
-- **每个账号一格，位置固定**，按名称排。一个账号有几种额度时先显示没看过的警报，再是最急的（很急排在会提前用完前面），一样急时显示最短的。点一下能切换，选了就停在那一种，直到有新的事（`shownOf`）。
+- **每个账号一格，位置固定**，按名称排。一个账号有几种额度时先显示没看过的警报，再是最急的（很急排在会提前用完前面），一样急时显示最短的。点一下能切换，选了就停在那一种，直到有新的事（`shownOf`）。Antigravity 有两组时保留英文组名原文，收起的一行同时写明周期和组名，卡片里拆成“组”和“周期”两组切换（`windowGroups`）；有三个及以上账号时，容器窄于 1200px 竖向排列（`data-many`）。
 - **颜色**：够用是绿标签，刚刚够是黄（和 Git 标签同一组黄），会提前用完和用完了是红。橙色留给要用户处理的事。每一档另有图标和文字，“没额度”的那段画斜线。
 - **图**：实线是读到的，点线是第一次读到之前按平均画的，虚线是预测，浅色的面是范围。点标的是最后一次读到的时刻。
 - **报警**：大数字变成倒数，90 分钟以内按秒走，更长的写小时或天。边上的光两秒亮暗一次，很急时一秒一次，字和底色不闪。只给一句做法，主按钮“看谁用得多”打开用量；还不能从这里停下智能体，所以没有“先停这几个”。
@@ -2659,10 +2660,10 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
   - 每个装在这台电脑上的智能体一条：`name`、`state`、`read_at` 和 `limits`（每项含 `length`、`scope`、`left_percent`、`resets_at`（RFC 3339 带时区 `Z`）、`lasts`）。不给账号、邮箱、金额、credits 和读数历史。
   - `lasts` 由 `Outlook::lasts` 翻译成 `enough`、`tight`、`runs_out_early`、`used_up`、`unclear`。读不到、没登录、不是订阅、走网关、没有上报、没查过时写明 `state`（`unreadable`、`signed_out`、`not_subscription`、`gateway`、`no_limits`、`unclear`），不写成 0，也不漏掉。
   - 复用 `Workspace::plans(false)` 的缓存与锁，不另起程序；同时请求只查一次。`Plans::tried` 记下上次尝试时间，失败或超时后不会连续重查。工具最多等 20 秒（电脑忙时启动那两个程序要很久），超时或失败时返回旧读数，标明 `state: "stale"`、`why` 和 `read_at`。从没查过的写 `unclear` 和 `never_read`，不替用户启动它；在“设置 → AI 服务”里点一次“重新查询”就有了。
-- **给自己留多少**（`domain/plan.rs`、`store/more.rs`）：Claude Code 和 Codex 各设两项，5 小时（默认 10%）和每周（默认 5%），整数 0 到 90，0 表示不留。和只管提醒的 `threshold` 分开，文案写明它是约定、不是锁，不会替用户停掉在别处运行的智能体。
-  - 存在 `plans.more.json`（ADR-0059），`plans.json` 结构不变；等于默认值时不存，读取时回到默认值。`PUT /plans/{agent}` 只传改了的字段，越界用 `bad_request` 拒绝。
-  - `quotas` 的 5 小时和每周条目带上 `keep` 和 `reached`（`left <= keep`）；其他长度不带。
-- **技能包**新增 `references/quota.md`（英文，不超过 3,500 字节），`SKILL.md` 只补工具表一行和指向它的一句：带队的派活前和每做完一块看一次 `quotas`、把保留线写进任务、看 `lasts`、快到线时停在完整一步（5 小时的等重置，每周的停下来问），超过订阅转 credits 前先问，Antigravity 用 `agy usage --json`。
+- **给自己留多少**（`domain/plan.rs`、`store/more.rs`）：Claude Code、Codex 和 Antigravity 各设两项，5 小时（默认 10%）和每周（默认 5%），整数 0 到 90，0 表示不留。和只管提醒的 `threshold` 分开，文案写明它是约定、不是锁，不会替用户停掉在别处运行的智能体。Antigravity 的设置窗口没有模型和档位，也没有派任务按钮，工具开关沿用 MCP 页的 `useAgentTools`。
+  - 存在 `plans.more.json`（ADR-0059），`plans.json` 结构不变（只多一个 `antigravity` 键，旧版本照样读得了）；等于默认值时不存，读取时回到默认值。`PUT /plans/{agent}` 接受 `Program`（`claude`、`codex`、`antigravity`），只传改了的字段，越界用 `bad_request` 拒绝。
+  - `quotas` 的 5 小时和每周条目带上 `keep` 和 `reached`（`left <= keep`）；其他长度不带。Antigravity 也列在 `quotas` 里，按组名填 `scope`。
+- **技能包**新增 `references/quota.md`（英文，不超过 3,500 字节），`SKILL.md` 只补工具表一行和指向它的一句：带队的派活前和每做完一块看一次 `quotas`、把保留线写进任务、看 `lasts`、快到线时停在完整一步（5 小时的等重置，每周的停下来问），超过订阅转 credits 前先问，Antigravity 已在 `quotas` 里，同一组共用一份额度。
 
 ## 6. 数据
 

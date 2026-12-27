@@ -96,6 +96,7 @@ export class World {
       CLAUDE_CONFIG_DIR: join(this.folder, 'claude'),
       OWO_GIT_AGENT_CLAUDE: '/no/claude',
       OWO_GIT_AGENT_CODEX: '/no/codex',
+      OWO_GIT_AGENT_ANTIGRAVITY: '/no/antigravity',
       OWO_GIT_AGENT_CHATGPT: 'http://127.0.0.1:1',
       OWO_GIT_AGENT_MCP_MARKET: 'http://127.0.0.1:1',
       ...this.env,
