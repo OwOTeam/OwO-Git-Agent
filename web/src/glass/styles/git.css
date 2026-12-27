@@ -4,6 +4,7 @@
 .raw{margin:0;max-height:200px;padding:var(--s2) var(--s3);overflow:auto;border-radius:var(--r1);background:var(--fill);font:400 var(--f2)/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
 .left h2,.right h2{font-size:var(--f4);line-height:1.35;overflow-wrap:anywhere} .left h3,.right h3{font-size:var(--f3)}
 .left.on-white .card:not(.window .card),.bare{background:none;box-shadow:none;padding:0} /* 左栏本身就是白底，再加卡片是多一层。从这里打开的弹窗也在左栏里面，它有自己的底，要卡片 */
+/* 空着的工位页只有这一组开关，没有框就像散落在底板上 */ .left.on-white .desks__start .card{padding:var(--s4);box-shadow:var(--edge)}
 .spin{animation:spin .9s linear infinite} @keyframes spin{to{transform:rotate(1turn)}} [data-motion=off] .spin{animation-duration:3s!important;animation-iteration-count:infinite!important}
 .state{display:grid;justify-items:center;align-content:center;gap:var(--s3);padding:var(--s10) var(--s4);text-align:center;text-wrap:balance} .state .glyph{width:48px;height:48px} .state h1,.state h2{font-size:var(--f5)} .state .raw{text-align:left}
 .full{display:grid;place-content:center;min-height:100dvh;padding:var(--s4);background:var(--ambient)} .full .card{max-width:560px}
