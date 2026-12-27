@@ -4,10 +4,10 @@ import type { GitOperation, Rehearsal } from './types';
 export type RequestWarning = 'published' | 'overwrites' | 'deletes_there' | 'discards' | 'final';
 
 /**
- * How a request ended, or `waiting`. `allowed` and `missed` are only for what an
- * agent runs itself: after a yes, or because something here did not work.
+ * How a request ended, or `waiting`. `allowed` and `unsaved` are only for what an
+ * agent runs itself: after a yes, or not at all because there was no backup.
  */
-export type RequestEnding = 'waiting' | 'done' | 'failed' | 'refused' | 'expired' | 'withdrawn' | 'not_possible' | 'allowed' | 'missed';
+export type RequestEnding = 'waiting' | 'done' | 'failed' | 'refused' | 'expired' | 'withdrawn' | 'not_possible' | 'allowed' | 'unsaved';
 
 export interface Requests {
   /** Goes up with every change. */
@@ -38,11 +38,16 @@ export interface GitRequest {
   held: boolean;
   /** The line starts other programs, too. */
   others: boolean;
+  /** Only the terminal knows in which folder a part of it runs. */
+  lost: boolean;
   /** Commands of Git that come after what the preview shows. */
   unseen: string[];
   warnings: RequestWarning[];
   /** Null if the user does not want to see it. */
   rehearsal: Rehearsal | null;
+  trouble: Trouble | null;
+  /** What the same line does in other projects or work trees. The answer is about all of it. */
+  also: RequestPart[];
   /** Counts how often it was shown. An answer names what it is about. */
   round: number;
   /** The project changed after the user agreed, so this is another question. */
@@ -50,6 +55,19 @@ export interface GitRequest {
   /** The user agreed, and it is being carried out. */
   working: boolean;
   ends: string;
+}
+
+/** Why there is no preview although there should be one. */
+export interface Trouble {
+  /** Name of the error. */
+  code: string;
+  detail: string;
+}
+
+/** The same as in the request itself, for a further project. */
+export interface RequestPart extends Pick<GitRequest, 'project' | 'project_name' | 'branch' | 'tree' | 'folder' | 'operation' | 'unseen' | 'rehearsal' | 'trouble'> {
+  /** Only its own commands, each on a line. */
+  command: string;
 }
 
 /** `never`: and the agent may not ask again in this project. Not for what a hook holds. */

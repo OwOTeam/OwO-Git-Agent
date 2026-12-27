@@ -36,6 +36,8 @@ export interface Visit {
   /** Only for a request to change something with Git, and how it stands. */
   operation: GitOperation | null;
   ended: RequestEnding | null;
+  /** Why it ended like that, if the user has to do something about it. In the words of the error. */
+  why: string | null;
   count: number;
   failed: number;
   /** It is happening, or was a moment ago. */

@@ -41,9 +41,12 @@ export interface Missed {
   /** For saying up to where the user has seen them. */
   seconds: number;
   agent: Agent;
-  project: string;
-  project_name: string;
+  /** Null if nobody knows where it ran. */
+  project: string | null;
+  project_name: string | null;
   operations: GitOperation[];
+  /** The list was full then. This is no line, but stands for all that came after it. */
+  full: boolean;
 }
 
 /** Says only where something has happened, not what. */

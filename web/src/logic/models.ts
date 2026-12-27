@@ -5,6 +5,7 @@ import { useI18n } from '../i18n';
 import { announceUsage } from '../lib/changed';
 import { useResource } from '../lib/useResource';
 import { isGateway, withNames } from './providers';
+import { useHeldNow } from './requests';
 import { useAction, useShell } from './shell';
 
 export function useProviders() {
@@ -88,13 +89,15 @@ export function useProviderForm(provider: Provider, onSaved: () => Promise<void>
 
 /** Stops the background service after a question. */
 export function useQuit() {
-  const { t } = useI18n();
+  const { t, number } = useI18n();
+  const heldNow = useHeldNow();
   const { confirm } = useShell();
   const { run } = useAction();
   return async () => {
+    const held = await heldNow();
     const agreed = await confirm({
       title: t('settings.quit'),
-      lines: [t('settings.quit_text')],
+      lines: [t('settings.quit_text'), ...(held ? [t('settings.quit_held', { count: held, number: number(held) })] : [])],
       confirm: t('settings.quit'),
       danger: true,
     });
