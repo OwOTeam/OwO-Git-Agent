@@ -21,8 +21,8 @@ export function useOutcome() {
   const words = useDeskWords([]);
   return (actor: WorkActor): Came => {
     const how = howOf(actor);
-    const { doing, waits = false } = actor.outcome ?? {};
-    const said = doing ? words.doing(doing, Date.now() / 1000) : '';
+    const { doing, state, waits = false } = actor.outcome ?? {};
+    const said = doing ? words.doing(doing, Date.now() / 1000, state) : '';
     const about = (label: string, why: string | null = null, hasNews = false): Came => ({ how, label, waits, why, hasNews });
     switch (how) {
       case 'working':

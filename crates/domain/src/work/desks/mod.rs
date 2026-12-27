@@ -15,6 +15,7 @@ pub mod merges;
 pub mod needs;
 mod now;
 pub mod outcome;
+mod question;
 mod spells;
 pub mod stays;
 mod turns;
@@ -121,7 +122,8 @@ pub enum Doing {
     /// The conversation is closed, or was left in the middle of a step.
     CutOff,
     Finished,
-    /// Its last words were a question.
+    /// Its last words were a question. If it was for the user, and an answer can
+    /// still come, the state is `YourTurn`.
     Asked {
         text: String,
     },
@@ -204,6 +206,8 @@ pub struct Seat<'a> {
     pub wants_permission: bool,
     /// What the user or the agent has written in front of the title.
     pub mark: Mark,
+    /// It works for whoever sent it, and gives its questions to that one.
+    pub is_helper: bool,
     pub now: i64,
 }
 

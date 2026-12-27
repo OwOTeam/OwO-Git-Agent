@@ -239,7 +239,7 @@ fn done_is_only_what_leaves_nothing_open() {
     assert_eq!(rests(vec![asked(0)], said()), done);
     assert_eq!(
         rests(vec![asked(0)], asks),
-        (State::Halted, Doing::Asked { text })
+        (State::YourTurn, Doing::Asked { text })
     );
     assert_eq!(rests(vec![planned(0, 3, None)], said()), done);
     // The last step is often left open.
@@ -288,10 +288,10 @@ fn an_answer_in_several_lines_ends_once() {
         ended(63, Closing::Stopped),
     ];
     let scene = Scene::new(Presence::Idle, vec![asked(0)], endings);
-    assert_eq!(scene.last(), (State::Halted, Doing::Asked { text }));
+    assert_eq!(scene.last(), (State::YourTurn, Doing::Asked { text }));
     assert_eq!(
         states(&scene.spells()),
-        [(0, State::Working), (62, State::Halted)]
+        [(0, State::Working), (62, State::YourTurn)]
     );
 }
 

@@ -26,7 +26,7 @@ export function CardBody({ desk, state, words }: Props) {
   const since = stateSince(desk.spells, at);
   const last = page?.said.findLast((quote) => Date.parse(quote.at) / 1000 <= at);
   const doing = words.now(spell, at);
-  const act = spell ? words.doing(spell.doing, at) : doing;
+  const act = spell ? words.doing(spell.doing, at, spell.state) : doing;
   return (
     <div className="desk-card__body">
       <p className="desk-card__line">

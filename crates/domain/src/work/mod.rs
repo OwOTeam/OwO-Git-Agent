@@ -234,13 +234,15 @@ fn once(acts: Vec<Arc<Act>>) -> Vec<Arc<Act>> {
 }
 
 /// Every act of an actor once, in the order of time. Nothing is said to run on
-/// if the conversation it belongs to is over.
-pub fn settle(acts: Vec<Arc<Act>>, presence: Presence) -> Vec<Arc<Act>> {
+/// if the conversation it belongs to is over. `keeps_question` leaves a question
+/// open all the same.
+pub fn settle(acts: Vec<Arc<Act>>, presence: Presence, keeps_question: bool) -> Vec<Arc<Act>> {
     let mut acts = once(acts);
     for act in &mut acts {
         // Nothing runs while it waits for an answer, but it still waits.
-        let goes_on = act.what.is_apart() || matches!(act.what, What::Questioned { .. });
-        if act.end == End::Running && !presence.lets_run(goes_on) {
+        let asks = matches!(act.what, What::Questioned { .. });
+        let goes_on = presence.lets_run(act.what.is_apart() || asks) || (asks && keeps_question);
+        if act.end == End::Running && !goes_on {
             Arc::make_mut(act).end = End::Unclear;
         }
     }

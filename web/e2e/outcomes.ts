@@ -12,7 +12,7 @@ export const ROWS = [
   { id: 'done', title: 'Export the invoices', label: 'Done', colour: 'green' },
   { id: 'nolist', title: 'Name the files', label: 'Done', colour: 'green' },
   { id: 'marked', title: 'Clean the folders', label: 'Done', colour: 'green' },
-  { id: 'asked', title: 'Choose the paper', label: 'Waits for your answer', colour: 'orange', why: 'Asked at the end: A4 or A5?' },
+  { id: 'asked', title: 'Choose the paper', label: 'Waits for your answer', colour: 'orange', why: 'Asks you: A4 or A5?' },
   { id: 'asks', title: 'Print both sides', label: 'Waits for your answer', colour: 'orange', why: 'Asks you: Shall I print on both sides?' },
   { id: 'left', title: 'Number the pages', label: 'Stopped with 3 steps left', colour: 'orange' },
   { id: 'wip', title: 'Draw the logo', label: 'Stopped, waits for you to go on', colour: 'orange' },

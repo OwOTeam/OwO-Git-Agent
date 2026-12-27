@@ -199,8 +199,14 @@ async fn a_team_sits_around_the_one_that_leads() {
     assert_eq!(last(&view, "lead:h7"), (State::Done, Doing::Finished));
     assert_eq!(at(&view, "lead:h7").title, "Find the lists");
     let text = "A4 or A5?".to_owned();
-    assert_eq!(last(&view, "alone"), (State::Halted, Doing::Asked { text }));
-    assert_eq!(view.needs, []);
+    let asked = Doing::Asked { text: text.clone() };
+    assert_eq!(last(&view, "alone"), (State::YourTurn, asked));
+    let needs: Vec<_> = view
+        .needs
+        .iter()
+        .map(|need| (&need.who[..], &need.wish))
+        .collect();
+    assert_eq!(needs, [("alone", &Wish::Question { text })]);
 
     let passed: Vec<_> = view
         .events
@@ -226,6 +232,7 @@ async fn a_team_sits_around_the_one_that_leads() {
         (Kind::Returned, "lead:h7", "lead"),
         (Kind::Told, "export", "lead"),
         (Kind::Told, "lead", "export"),
+        (Kind::Asked, "alone", ""),
     ];
     assert_eq!(passed, wanted);
 

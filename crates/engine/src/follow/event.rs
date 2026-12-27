@@ -15,7 +15,7 @@ use serde::Deserialize;
 use serde::de::IgnoredAny;
 use serde_json::Value;
 
-use crate::talks::{changed, server_tool, what};
+use crate::talks::{CODEX_ASKS, changed, server_tool, what};
 
 /// Whatever has no place in here is passed over while reading: what the user
 /// asked for, what a tool gave back, the last words of the agent.
@@ -107,7 +107,7 @@ fn deed(name: &str, input: &Value, folder: &Path) -> Deed {
     match name {
         "Read" | "Grep" | "Glob" | "LS" | "NotebookRead" => return Deed::Reads,
         "WebSearch" | "WebFetch" => return Deed::LooksUp,
-        "AskUserQuestion" => return Deed::Questions,
+        "AskUserQuestion" | CODEX_ASKS => return Deed::Questions,
         "ExitPlanMode" => return Deed::ShowsPlan,
         "TodoWrite" | "TaskCreate" | "TaskUpdate" | "update_plan" => return Deed::Plans,
         "apply_patch" => {
@@ -224,6 +224,7 @@ mod tests {
                     "AskUserQuestion",
                     json!({ "questions": [{ "question": SECRET }] }),
                 ),
+                (CODEX_ASKS, json!({ "questions": [{ "question": SECRET }] })),
                 ("mcp__a__b", json!({ "text": SECRET })),
                 (
                     "mcp__x__start_session",

@@ -81,7 +81,7 @@ test('a label says what it means, to the mouse, the keyboard and a screen reader
   const means = 'It has said its last words, but steps are left on its own list. Say a word, and it goes on.';
   await expect(name).toHaveAccessibleDescription(`Stopped with 3 steps left ${means}`);
   // What stands below the name is not read twice.
-  await expect(named(page, 'Choose the paper')).toHaveAccessibleDescription('Waits for your answer Asked at the end: A4 or A5?');
+  await expect(named(page, 'Choose the paper')).toHaveAccessibleDescription('Waits for your answer Asks you: A4 or A5?');
   await expect(named(page, 'Test the printer')).toHaveAccessibleDescription('Working');
 
   await labelIn(left).hover();

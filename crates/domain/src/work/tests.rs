@@ -39,14 +39,14 @@ fn one_act_in_several_records_counts_once() {
         vec![ended.clone(), begun.clone()],
     ] {
         assert_eq!(
-            settle(records, Presence::Busy),
+            settle(records, Presence::Busy, false),
             std::slice::from_ref(&ended)
         );
     }
     // Whoever else holds them sees what was there before.
     assert_eq!((begun.end, &begun.to), (End::Running, &None));
     // The second one says nothing new, so the first one is not copied.
-    let both = settle(vec![ended.clone(), begun], Presence::Busy);
+    let both = settle(vec![ended.clone(), begun], Presence::Busy, false);
     assert!(Arc::ptr_eq(&both[0], &ended));
 }
 
@@ -90,7 +90,7 @@ fn a_second_record_adds_only_what_it_knows() {
 fn nothing_runs_on_in_a_conversation_that_is_over() {
     let ends = |presence| {
         let acts = [ran("1", false), ran("2", true)].map(Arc::new);
-        let acts = settle(acts.to_vec(), presence);
+        let acts = settle(acts.to_vec(), presence, false);
         acts.iter().map(|act| act.end).collect::<Vec<_>>()
     };
     assert_eq!(ends(Presence::Busy), [End::Running, End::Running]);

@@ -295,7 +295,7 @@ async fn a_record_is_read_on_from_where_it_was_left() {
     it.open("long", "idle");
     let asked = |text: &str| {
         (
-            State::Halted,
+            State::YourTurn,
             Doing::Asked {
                 text: text.to_owned(),
             },

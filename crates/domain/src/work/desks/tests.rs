@@ -75,6 +75,7 @@ struct Scene {
     now: i64,
     mark: Mark,
     permission: bool,
+    is_helper: bool,
     /// What sent it, if it is a helper.
     call: Option<Act>,
 }
@@ -114,6 +115,7 @@ impl Scene {
             now: 3600,
             mark: Mark::None,
             permission: false,
+            is_helper: false,
             call: None,
         }
     }
@@ -130,6 +132,7 @@ impl Scene {
             stays: &self.stays,
             wants_permission: self.permission,
             mark: self.mark,
+            is_helper: self.is_helper,
             now: at(self.now),
         })
     }
@@ -167,4 +170,5 @@ mod around;
 mod marks;
 mod now;
 mod outcome;
+mod question;
 mod table;

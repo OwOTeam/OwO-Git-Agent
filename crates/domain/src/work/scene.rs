@@ -75,7 +75,9 @@ pub fn scene(records: &[Record], roots: &[PathBuf], now: i64) -> Vec<Played> {
             None => known(record),
         };
         let end = call.map(|(end, _)| *end).filter(|_| !is_back);
-        let mut acts = settle(record.log.acts.clone(), presence);
+        let keeps_question = record.helps.is_none()
+            && presence.keeps_question(record.agent, &record.log.active_at, now);
+        let mut acts = settle(record.log.acts.clone(), presence, keeps_question);
         let talk = record.helps.as_ref();
         let talk = talk.map_or(Some(record), |talk| ties.records.get(&talk[..]).copied());
         end_lost(

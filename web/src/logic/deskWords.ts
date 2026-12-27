@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import type { Desk, DeskDoing, DeskEvent, DeskNeed, DeskSpell, DeskWhy } from '../api/desks';
 import type { JobCategory } from '../api/work';
 import { useI18n } from '../i18n';
-import { deskOf, lastSeen, type ItemLook } from '../lib/desks';
+import { deskOf, lastSeen, type ItemLook, type SeatState } from '../lib/desks';
 import { modelName } from '../lib/modelName';
 import { momentText } from '../lib/moment';
 import { namesFor, nicknameFor, type Nickname } from '../lib/nicknames';
@@ -46,7 +46,7 @@ export function useDeskWords(desks: Desk[]) {
     return why === 'unknown' ? t('desks.failed', { what }) : t('desks.failed_why', { what, why: t(`desks.why_${why}`) });
   };
 
-  const doing = (one: DeskDoing, at: number): string => {
+  const doing = (one: DeskDoing, at: number, state?: SeatState): string => {
     switch (one.kind) {
       case 'runs':
         return one.note ? t('desks.does_runs', { what: one.note }) : t(`desks.does_runs_${one.category}`);
@@ -70,7 +70,8 @@ export function useDeskWords(desks: Desk[]) {
         // A hook does not tell the question, and the records do so a moment later.
         return one.text ? t('desks.does_asks', { text: one.text }) : t('desks.does_asks_plain');
       case 'asked':
-        return one.text ? t('desks.does_asked', { text: one.text }) : '';
+        // Now it waits for the user. Otherwise it is closed, or was not for the user.
+        return one.text ? t(state === 'your_turn' ? 'desks.does_asks' : 'desks.does_asked', { text: one.text }) : '';
       case 'watches':
       case 'edits':
       case 'calls':
@@ -102,7 +103,7 @@ export function useDeskWords(desks: Desk[]) {
     now: (spell: DeskSpell | null, at: number) => {
       if (!spell) return t('desks.does_nothing');
       const isAtWork = spell.state === 'working' && spell.step && spell.doing.kind !== 'silent' && spell.doing.kind !== 'waits_for';
-      return isAtWork ? spell.step! : doing(spell.doing, at);
+      return isAtWork ? spell.step! : doing(spell.doing, at, spell.state);
     },
     need: (need: DeskNeed): string => {
       switch (need.why) {

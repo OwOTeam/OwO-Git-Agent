@@ -8,7 +8,7 @@ use owo_git_domain::work::{End, What};
 use serde_json::Value;
 
 use super::super::super::tasks::TaskList;
-use super::super::tools::server_tool;
+use super::super::tools::{CODEX_ASKS, questioned, server_tool};
 use super::super::{is_full, texts};
 use super::Reader;
 use super::cells::{Over, answer};
@@ -34,6 +34,9 @@ impl Reader {
             return self.acts.begin(id, at, self.tasks.planned());
         }
         let input: Value = serde_json::from_str(input).unwrap_or_default();
+        if name == CODEX_ASKS {
+            return self.acts.begin(id, at, questioned(&input));
+        }
         match name {
             "wait" => {
                 if let Some(cell) = number(&input["cell_id"]) {
@@ -124,6 +127,7 @@ impl Reader {
                 let path = files.into_iter().next()?;
                 Some(What::Edited { folder: None, path })
             }
+            CODEX_ASKS => Some(questioned(&call.input)),
             tool => Some(match server_tool(tool) {
                 Some((server, tool)) => What::Called { server, tool },
                 None => What::Other {

@@ -20,7 +20,7 @@ fn a_title_that_says_it_goes_on_only_adds_to_the_records() {
     let text = "A4 or A5?".to_owned();
     assert_eq!(
         rests(vec![asked(0)], words(Some(&text))),
-        (State::Halted, Doing::Asked { text })
+        (State::YourTurn, Doing::Asked { text })
     );
     assert_eq!(
         rests(vec![planned(0, 1, None)], words(None)),

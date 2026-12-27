@@ -5,10 +5,7 @@
 use serde::Serialize;
 
 use super::{Doing, Spell, State};
-
-/// Seconds. Whatever has rested for longer waits for nobody any more. Otherwise
-/// a list would be full of old things that look urgent.
-const DAY: i64 = 24 * 3600;
+use crate::work::presence::DAY;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Outcome {

@@ -108,7 +108,7 @@ fn the_records_count_when_they_know_more() {
     // It ended with a question, which no hook tells.
     let text = "Which one?".to_owned();
     let mut ended = known();
-    ended[1] = spell(220, None, State::Halted, Doing::Asked { text });
+    ended[1] = spell(220, None, State::YourTurn, Doing::Asked { text });
     let rests = seen(Now::Rests { background: 0 }, 221, 221);
     assert_eq!(followed(ended.clone(), &rests, 220), (ended.clone(), true));
     // But a new turn has begun since.

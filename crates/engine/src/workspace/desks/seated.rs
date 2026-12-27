@@ -123,6 +123,7 @@ impl Workspace {
                 stays: &stays,
                 wants_permission: task == OwnTask::Waits,
                 mark,
+                is_helper,
                 now,
             });
             let own = heard

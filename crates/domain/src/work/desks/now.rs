@@ -129,7 +129,7 @@ fn is_gone(seen: &Seen, known: &Known) -> bool {
 /// It has come to rest, and the records say how.
 fn is_end(spell: &Spell) -> bool {
     match spell.doing {
-        Doing::WaitsFor { .. } | Doing::Watches { .. } => true,
+        Doing::WaitsFor { .. } | Doing::Watches { .. } | Doing::Asked { .. } => true,
         // Nothing came any more. That is no end.
         Doing::Silent { .. } | Doing::CutOff => false,
         _ => !matches!(

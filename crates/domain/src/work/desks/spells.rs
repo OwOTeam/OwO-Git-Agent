@@ -4,6 +4,7 @@
 use super::beside::{Beside, beside, changes};
 use super::doing::doing;
 use super::items::is_service;
+use super::question::asks_user;
 use super::turns::{Turn, turns};
 use super::{Doing, LOST, Mark, SILENT, Seat, Spell, State, Why};
 use crate::board::trash::Cause;
@@ -209,6 +210,9 @@ impl Making<'_> {
         let has_failed = self.seat.call.is_some_and(|call| call.end == End::Failed);
         if matches!(how, Closing::Said { .. }) && !has_failed {
             self.plan = self.plan.take().map(Plan::at_rest);
+        }
+        if let Some((state, doing)) = asks_user(self.seat, how, from, next.is_none()) {
+            return self.add(from, next, state, doing);
         }
         // Something ends, and from then on it is another picture.
         let first = self.changes.partition_point(|at| *at <= from);

@@ -80,12 +80,7 @@ pub fn what(name: &str, input: &Value) -> What {
             whom: None,
             helper: true,
         },
-        "AskUserQuestion" => {
-            let questions = input["questions"].as_array().into_iter().flatten();
-            let texts = questions.filter_map(|one| one["question"].as_str());
-            let text = quoted(&texts.collect::<Vec<_>>().join("\n"));
-            What::Questioned { text }
-        }
+        "AskUserQuestion" => questioned(input),
         // The user has to read the plan first.
         "ExitPlanMode" => What::Questioned {
             text: String::new(),
@@ -97,6 +92,17 @@ pub fn what(name: &str, input: &Value) -> What {
             name: name.to_owned(),
         },
     }
+}
+
+/// The tool of Codex that asks the user and waits for the answer.
+pub const CODEX_ASKS: &str = "request_user_input";
+
+/// What the user is asked. Both agents write it down in the same way.
+pub fn questioned(input: &Value) -> What {
+    let questions = input["questions"].as_array().into_iter().flatten();
+    let texts = questions.filter_map(|one| one["question"].as_str());
+    let text = quoted(&texts.collect::<Vec<_>>().join("\n"));
+    What::Questioned { text }
 }
 
 /// The parts of a name such as `mcp__github__list_issues`.

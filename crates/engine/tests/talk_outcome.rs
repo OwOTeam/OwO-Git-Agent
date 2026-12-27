@@ -183,12 +183,31 @@ async fn codex_says_as_much_as_its_record_does() {
         let file = format!("codex/sessions/2026/12/25/rollout-{id}.jsonl");
         it.write(Path::new(&file), &lines);
     }
+    let question = json!({ "id": "order", "header": "Order", "question": "By name or by date?", "options": [] });
+    let call = json!({
+        "type": "function_call", "name": "request_user_input", "namespace": "message_user",
+        "call_id": "q1", "arguments": json!({ "questions": [question] }).to_string(),
+    });
+    let lines = [
+        event(
+            100,
+            "session_meta",
+            json!({ "id": "tool", "cwd": it.repo.path }),
+        ),
+        message(100, "user", "Sort the list"),
+        event(90, "response_item", call),
+    ];
+    let file = Path::new("codex/sessions/2026/12/25/rollout-tool.jsonl");
+    it.write(file, &lines);
 
     let work = it.both_agree().await;
     assert_eq!(came(&work, "sorted"), (Doing::Finished, false));
     // It does not write down that it was closed, so the question still stands.
     let text = "Up or down?".to_owned();
     assert_eq!(came(&work, "size"), (Doing::Asked { text }, true));
+    // It has a tool of its own for this, and waits for the answer.
+    let text = "By name or by date?".to_owned();
+    assert_eq!(came(&work, "tool"), (Doing::Asks { text }, true));
 }
 
 /// Codex says that it is done with its turn, and a command of it still runs.

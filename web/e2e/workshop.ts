@@ -178,7 +178,7 @@ export function workshop(world: World) {
   });
   talk('guide', {
     title: '[WIP-Docs] Guide for the first start',
-    is: 'idle',
+    // It was closed, so nobody can answer its question there any more.
     lines: [user(113, told(works.guide)), uses(110, 'e1', 'Edit', { file_path: join(cwd, 'docs/guide.md') }), result(110, 'e1', 'ok'), ...reads(108, 54, 'er'), says(52, 'e2', 'The guide is written.\nShall the pictures be dark or light?')],
   });
   talk('typo', {

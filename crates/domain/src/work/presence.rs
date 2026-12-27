@@ -9,6 +9,10 @@ use crate::time::seconds;
 /// Whatever moved this recently, in seconds, can still go on.
 pub const STILL_GOING: i64 = 3600;
 
+/// Seconds. Whatever has rested for longer waits for nobody any more. Otherwise
+/// a list would be full of old things that look urgent.
+pub(super) const DAY: i64 = 24 * 3600;
+
 /// What the small file says that Claude Code keeps for every open conversation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Open {
@@ -82,6 +86,12 @@ impl Presence {
         }
     }
 
+    /// Whether a question can still be answered although nobody can say if the
+    /// conversation is open. The user may only have gone away for a while.
+    pub(super) fn keeps_question(self, agent: Agent, active_at: &str, now: i64) -> bool {
+        self.is_open(agent).is_none() && seconds(active_at).is_some_and(|at| now - at <= DAY)
+    }
+
     /// Whether something without an end can still run. `apart` means that the
     /// agent does not wait for it.
     pub(super) fn lets_run(self, apart: bool) -> bool {
@@ -128,6 +138,16 @@ mod tests {
             (Presence::Recent, Presence::Quiet)
         );
         assert_eq!(presence(Agent::Codex, None, "?", at), Presence::Quiet);
+    }
+
+    #[test]
+    fn a_question_stands_for_a_day_if_nobody_knows_whether_it_is_open() {
+        let at = seconds(AT).unwrap();
+        let keeps = |agent, later| Presence::Quiet.keeps_question(agent, AT, at + later);
+        assert!(keeps(Agent::Codex, 2 * 3600));
+        assert!(!keeps(Agent::Codex, DAY + 1));
+        // Claude Code writes down that it was closed.
+        assert!(!keeps(Agent::Claude, 60));
     }
 
     #[test]

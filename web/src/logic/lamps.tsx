@@ -124,7 +124,7 @@ export function useLampWords() {
     if (lamp.until !== null) return t('lamps.over', { agent });
     const now = clock();
     const does = () => {
-      const doing = desks.doing(lamp.doing, now);
+      const doing = desks.doing(lamp.doing, now, lamp.light === 'waits' ? 'your_turn' : undefined);
       // "Quiet for 8 min" says itself how long, and two times in one sentence contradict each other.
       if (lamp.doing.kind === 'silent') return t('lamps.does_plain', { agent, doing });
       return t('lamps.does', { agent, doing, time: desks.minutes(now - lamp.since) });
