@@ -323,6 +323,30 @@ test('shows the history of a file and who wrote its lines', async ({ page, world
   await expect(dialog(page)).toContainText('second');
 });
 
+test('the lines of a long file stand beside their numbers and their commit', async ({ page, world, ui }) => {
+  const repo = world.repo('code');
+  const line = (at: number) => `const value${at} = '${at % 9 ? 'short' : 'a long text '.repeat(30)}';`;
+  repo.write('a.ts', Array.from({ length: 120 }, (_, at) => line(at + 1)).join('\n'));
+  repo.commit('feat: add every value of the shop with a subject that is much longer than its column');
+  repo.write('a.ts', Array.from({ length: 120 }, (_, at) => (at === 39 ? "const other = 'x';" : line(at + 1))).join('\n'));
+  await open(page, world, [repo]);
+  await choose(page, page.getByRole('list', { name: 'Not staged' }).getByRole('listitem'), /blame/);
+  const lines = dialog(page).getByRole('region', { name: /^Who wrote each line/ });
+  const first = lines.getByRole('row').first();
+  await expect(first).toContainText('feat: add every value');
+  await check(page, `${ui}-blame-long`);
+  const [area, commit, code] = await Promise.all([lines, first.getByRole('rowheader'), first.locator('pre')].map((part) => part.boundingBox()));
+  // The commit has room for some words, and the code begins right after it, where everybody sees it.
+  expect(commit!.width).toBeGreaterThan(200);
+  expect(code!.x - commit!.x - commit!.width).toBeLessThan(80);
+  expect(code!.x).toBeLessThan(area!.x + area!.width / 2);
+  // Every number stands in the line that it counts.
+  const tops = (selector: string) => lines.locator(selector).evaluateAll((all) => all.map((part) => Math.round(part.getBoundingClientRect().top)));
+  const [numbers, texts] = [await tops('.origins-table__numbers > span'), await tops('.origins-table__numbers + td pre')];
+  expect(new Set(numbers).size).toBe(120);
+  expect(texts.map((top, at) => Math.abs(top - numbers[[0, 39, 40][at]!]!) <= 2)).toEqual([true, true, true]);
+});
+
 test('compares two branches', async ({ page, world }) => {
   const repo = shared(world);
   repo.git('switch', '-q', '-c', 'topic', 'HEAD~2');
