@@ -18,16 +18,32 @@ pub fn tokens(usage: &Value) -> Tokens {
 
 pub fn windows(limits: &Value) -> Vec<Window> {
     let scope = limits["limitName"].as_str().map(str::to_owned);
+    let used = used(limits);
     [&limits["primary"], &limits["secondary"]]
         .into_iter()
-        .filter(|window| window.is_object())
-        .map(|window| Window {
+        .zip(used)
+        .filter(|(window, _)| window.is_object())
+        .map(|(window, used)| Window {
             minutes: window["windowDurationMins"].as_i64(),
             scope: scope.clone(),
-            used: window["usedPercent"].as_u64().unwrap_or(0).min(100) as u8,
+            used: used.unwrap_or(0).min(100) as u8,
             resets_at: window["resetsAt"].as_i64(),
         })
         .collect()
+}
+
+/// Percent of both windows. A limit can be reached at 99 already: Codex refuses
+/// to go on and says so in another field, but not which of the two it is. It is
+/// the fuller one.
+fn used(limits: &Value) -> [Option<u64>; 2] {
+    let mut used = ["primary", "secondary"].map(|name| limits[name]["usedPercent"].as_u64());
+    if limits["rateLimitReachedType"] == "rate_limit_reached" {
+        let most = used.iter().flatten().max().copied();
+        for one in used.iter_mut().filter(|one| one.is_some() && **one == most) {
+            *one = Some(100);
+        }
+    }
+    used
 }
 
 /// Only if there are some. A number of them, not an amount of money.
@@ -62,8 +78,8 @@ impl Known {
     }
 
     pub fn see(&mut self, limits: &Value) {
-        for (name, used) in ["primary", "secondary"].iter().zip(&mut self.used) {
-            *used = limits[name]["usedPercent"].as_u64().or(*used);
+        for (new, known) in used(limits).into_iter().zip(&mut self.used) {
+            *known = new.or(*known);
         }
         if limits["credits"].is_object() {
             self.credits = Some(credits(limits).is_some());
@@ -98,6 +114,25 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn a_reached_limit_has_nothing_left_whatever_the_percentage_says() {
+        let limits = |first: u64, second: u64, reached: Value| {
+            json!({ "primary": { "usedPercent": first, "windowDurationMins": 300 },
+                "secondary": { "usedPercent": second, "windowDurationMins": 10080 },
+                "rateLimitReachedType": reached })
+        };
+        let used = |limits: Value| -> Vec<u8> { windows(&limits).iter().map(|w| w.used).collect() };
+        assert_eq!(used(limits(99, 40, json!("rate_limit_reached"))), [100, 40]);
+        assert_eq!(used(limits(12, 99, json!("rate_limit_reached"))), [12, 100]);
+        // Nearly, but not yet. And a workspace without credits says nothing about the limits.
+        assert_eq!(used(limits(99, 40, Value::Null)), [99, 40]);
+        let other = json!("workspace_member_credits_depleted");
+        assert_eq!(used(limits(99, 40, other)), [99, 40]);
+        let mut known = Known::new(true);
+        known.see(&limits(99, 40, json!("rate_limit_reached")));
+        assert_eq!(known.is_beyond(false), Some(true));
+    }
 
     #[test]
     fn credits_pay_when_a_limit_is_reached() {

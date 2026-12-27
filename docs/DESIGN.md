@@ -808,7 +808,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 
 ### 5.42 订阅的额度（FR-74）
 
-- 订阅是一段时间里的百分比，会自己恢复，所以和余额（5.34）分开。Codex 来自 `account/rateLimits/read`；Claude Code 来自 `/usage` 附带的数据，它还没有用真实的订阅验证过；Antigravity 来自 `agy usage --json`（`agents/antigravity.rs`），不花额度，与连接工具共用 `workspace/programs.rs` 的 `Program`，不给落盘的 `domain::board::Agent` 加取值。
+- 订阅是一段时间里的百分比，会自己恢复，所以和余额（5.34）分开。Codex 来自 `account/rateLimits/read`（它说已经到上限时，即 `rateLimitReachedType` 是 `rate_limit_reached`，用得最多的那一项算用完，不管百分比是不是还差一点）；Claude Code 来自 `/usage` 附带的数据，它还没有用真实的订阅验证过；Antigravity 来自 `agy usage --json`（`agents/antigravity.rs`），不花额度，与连接工具共用 `workspace/programs.rs` 的 `Program`，不给落盘的 `domain::board::Agent` 加取值。
 - **Antigravity 只读 `agy usage --json`**：`5h` 为 300 分钟、`weekly` 为 10080 分钟，`scope` 保留英文组名原文，`used` 由剩余比例往多用的方向取整（`ceil`），缺 `reset_time` 照收；看不懂的一格跳过，全都看不懂则报 `agent_failed`（不当作 0 或 100）。不运行会打印邮箱的 `agy login --status`，输出不进日志；退出码 1 暂报 `agent_failed` 并保留旧读数，避免猜错状态。没有 `kind` 和 `credits` 就不显示。通过 `agents::locate("agy", "OWO_GIT_AGENT_ANTIGRAVITY")` 查找（含 `~/.local/bin`），找不到就是没装（只装了桌面版的不算），不出现在列表和 `quotas` 里。
 - 查询要启动那两个程序，所以只在打开设置、或在这里用过任务之后才查，最多 10 分钟一次。在终端里换了账号的，点订阅列表下面的“重新查询”。
 - **Claude 桌面版有自己的登录**，命令行版用不到（2026-12-26 在 Linux 上核对：桌面版登录着，`claude auth status` 仍是未登录；官方文档没有写）。所以只登录了桌面版的人看不到额度，列表里直接写明原因。不去读桌面版保存的登录信息。两边用同一个账号时额度是同一份。
