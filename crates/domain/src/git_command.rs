@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use crate::trial;
 
 pub use front::{brings_nothing, places};
-pub use inline::{Change, Found, InLine, Shell, git_in, reads_input, spelled_out};
+pub use inline::{Change, Found, InLine, Shell, git_from, git_in, reads_input, spelled_out};
 use lists::{ALONE, BRANCH_LISTS, CHANGES, LOOKING, LOOKS, TAG_LISTS, WITH_VALUE};
 pub use moves::{moves, pushes_all, pushes_to, replaces};
 use options::{

@@ -1,44 +1,73 @@
-//! Goes through a line once, letter by letter, the way a shell does.
+//! Goes through a line once, letter by letter, the way a shell does. What a
+//! command means is in `runs.rs`.
 
-use super::pieces::{Command, Mark, Target, Word};
-use super::words::{BLANK, QUIET, RESERVED, SHELLS, STARTERS, has_signs, is_plain, name_of, up_to};
-use super::{Found, InLine, read};
-use crate::work::line::is_assignment;
+use super::pieces::{Command, Mark, Place, Target};
+use super::words::{has_signs, is_plain, names_git, up_to};
+use super::{Found, InLine, Shell};
 
 /// Brackets inside of brackets. Nobody writes more, and each needs memory.
 const DEEPEST: usize = 40;
+
+/// How a line is read, also one inside of another.
+#[derive(Clone, Copy)]
+pub(super) struct Manner<'a> {
+    pub shell: Shell,
+    /// What `~` stands for, if that is known.
+    pub home: Option<&'a str>,
+}
+
 pub(super) struct Reader<'a> {
-    line: &'a str,
-    at: usize,
-    depth: usize,
+    pub(super) line: &'a str,
+    pub(super) at: usize,
+    pub(super) manner: Manner<'a>,
+    pub(super) depth: usize,
     level: usize,
-    commands: Vec<(InLine, Option<usize>)>,
-    folders: Vec<String>,
-    /// Whether the next command runs, and where, does not depend on anything.
-    certain: bool,
-    alone: bool,
+    pub(super) commands: Vec<(InLine, Option<usize>)>,
+    pub(super) place: Place,
+    /// Where `popd` goes back to.
+    pub(super) places: Vec<Place>,
+    /// Whether the next command runs does not depend on anything.
+    pub(super) certain: bool,
+    pub(super) alone: bool,
     /// Texts that begin on the next line.
-    marks: Vec<Mark>,
-    texts: Vec<Option<String>>,
+    pub(super) marks: Vec<Mark>,
+    pub(super) texts: Vec<Option<String>>,
+    /// From here on, the shell reads something else than what was read here.
+    unread: Option<usize>,
+    /// Where the row of commands begins that are connected by `|`.
+    pub(super) row: usize,
+    /// Between `((` and `))`, where `<<` only counts.
+    counts: bool,
 }
 
 impl<'a> Reader<'a> {
-    pub fn new(line: &'a str, depth: usize) -> Self {
+    pub fn new(line: &'a str, manner: Manner<'a>, depth: usize) -> Self {
         Reader {
             line,
             at: 0,
+            manner,
             depth,
             level: 0,
             commands: Vec::new(),
-            folders: Vec::new(),
+            place: Place::default(),
+            places: Vec::new(),
             certain: true,
             alone: true,
             marks: Vec::new(),
             texts: Vec::new(),
+            unread: None,
+            row: 0,
+            counts: false,
         }
     }
 
-    pub fn found(self) -> Found {
+    pub fn found(mut self) -> Found {
+        if let Some(from) = self.unread {
+            self.alone = false;
+            if names_git(&self.line[from..]) {
+                self.add_unread();
+            }
+        }
         let texts = self.texts;
         let commands = self.commands.into_iter().map(|(command, text)| InLine {
             input: text.and_then(|text| texts.get(text).cloned().flatten()),
@@ -50,50 +79,88 @@ impl<'a> Reader<'a> {
         }
     }
 
-    fn rest(&self) -> &'a str {
+    /// Something with Git is there, but nobody can say what.
+    pub(super) fn add_unread(&mut self) {
+        self.alone = false;
+        self.commands.push((InLine::unread(), None));
+    }
+
+    /// The end of something is missing, so it was no beginning either.
+    pub(super) fn lose(&mut self, from: usize) {
+        self.unread = Some(self.unread.map_or(from, |other| other.min(from)));
+    }
+
+    /// Goes one step further in, unless that is too deep.
+    pub(super) fn deep(&mut self, read: impl FnOnce(&mut Self)) {
+        if self.level == DEEPEST {
+            self.lose(self.at);
+            self.at = self.line.len();
+            self.certain = false;
+            return;
+        }
+        self.level += 1;
+        read(self);
+        self.level -= 1;
+    }
+
+    pub(super) fn rest(&self) -> &'a str {
         &self.line[self.at..]
     }
 
-    fn next(&mut self) -> Option<char> {
+    pub(super) fn next(&mut self) -> Option<char> {
         let letter = self.rest().chars().next()?;
         self.at += letter.len_utf8();
         Some(letter)
     }
 
-    fn take(&mut self, words: &str) -> bool {
+    pub(super) fn take(&mut self, words: &str) -> bool {
         let is_there = self.rest().starts_with(words);
         self.at += if is_there { words.len() } else { 0 };
         is_there
     }
 
+    pub(super) fn is_power(&self) -> bool {
+        self.manner.shell == Shell::PowerShell
+    }
+
     /// Reads up to `end`, and over it.
     pub fn commands(&mut self, end: Option<char>) {
+        let start = self.at;
+        let mut is_whole = end.is_none();
         let mut command = Command::default();
         while let Some(letter) = self.next() {
             if Some(letter) == end {
+                is_whole = true;
                 break;
             }
             match letter {
+                _ if self.is_power() && self.other_rules(letter, &mut command) => {}
                 ' ' | '\t' => self.end_word(&mut command),
                 '\n' => {
-                    self.end(&mut command);
+                    self.end_row(&mut command);
                     self.skip_texts();
+                    self.row = self.at;
                 }
-                ';' => self.end(&mut command),
-                '&' if self.take("&") => self.end(&mut command),
+                ';' => self.end_row(&mut command),
+                '&' if self.take("&") => self.end_row(&mut command),
                 // `&>` sends the output somewhere, and ends nothing.
                 '&' if self.rest().starts_with('>') => self.end_word(&mut command),
                 '|' if self.take("|") => {
-                    self.end(&mut command);
+                    self.end_row(&mut command);
                     self.certain = false;
                 }
-                '&' | '|' => {
+                '&' => {
+                    self.end_row(&mut command);
+                    self.alone = false;
+                }
+                '|' => {
                     self.end(&mut command);
                     self.alone = false;
                 }
                 '(' => {
+                    let counts = self.counts || self.rest().starts_with('(');
                     self.end(&mut command);
-                    self.inner(')');
+                    self.inner(')', counts);
                 }
                 // Of a `case`, for example.
                 ')' => {
@@ -104,6 +171,7 @@ impl<'a> Reader<'a> {
                     let end = self.rest().find('\n');
                     self.at = end.map_or(self.line.len(), |end| self.at + end);
                 }
+                '<' | '>' if self.counts => command.push(letter, true),
                 '<' | '>' => self.redirect(&mut command, letter),
                 '\\' => match self.next() {
                     // It only joins two lines.
@@ -112,146 +180,76 @@ impl<'a> Reader<'a> {
                         command.push(letter, letter.is_control());
                         command.word().quoted = true;
                     }
-                    None => command.odd(),
+                    None => command.odd(""),
                 },
                 '\'' => self.literal(&mut command),
                 '"' => self.quoted(&mut command),
-                '$' => self.replaced(&mut command),
+                '$' => self.replaced(&mut command, false),
                 '`' => {
-                    self.inner('`');
-                    command.odd();
+                    self.inner('`', false);
+                    command.odd("$()");
                 }
-                other => {
-                    let before = command.word.as_ref().map(|word| &word.text[..]);
-                    let odd = !is_plain(other, before);
-                    command.push(other, odd);
-                }
+                other => self.plain(other, &mut command),
             }
         }
         self.end(&mut command);
+        if !is_whole {
+            self.lose(start);
+        }
+    }
+
+    fn plain(&mut self, letter: char, command: &mut Command) {
+        let ends = |c: char| c.is_whitespace() || "/;&|()<>".contains(c);
+        if letter == '~'
+            && command.word.is_none()
+            && let Some(home) = self.manner.home
+            && (self.rest().is_empty() || self.rest().starts_with(ends))
+        {
+            command.word().text.push_str(home);
+            return;
+        }
+        let before = command.word.as_ref().map(|word| &word.text[..]);
+        let odd = !is_plain(letter, before);
+        command.push(letter, odd);
     }
 
     /// Commands in brackets. A `cd` in there does not count outside.
-    fn inner(&mut self, end: char) {
+    pub(super) fn inner(&mut self, end: char, counts: bool) {
         self.alone = false;
-        if self.level == DEEPEST {
-            self.at = self.line.len();
-            self.certain = false;
-            return;
-        }
-        self.level += 1;
-        let (folders, certain) = (self.folders.clone(), self.certain);
-        self.commands(Some(end));
-        (self.folders, self.certain) = (folders, certain);
-        self.level -= 1;
-    }
-
-    fn literal(&mut self, command: &mut Command) {
-        command.word().quoted = true;
-        let rest = self.rest();
-        let end = rest.find('\'');
-        command
-            .word()
-            .text
-            .push_str(&rest[..end.unwrap_or(rest.len())]);
-        command.word().odd |= end.is_none();
-        self.at += end.map_or(rest.len(), |end| end + 1);
-    }
-
-    /// Between double quotes.
-    fn quoted(&mut self, command: &mut Command) {
-        command.word().quoted = true;
-        loop {
-            match self.next() {
-                Some('"') => return,
-                None => return command.odd(),
-                Some('\\') => match self.rest().chars().next() {
-                    Some(letter @ ('$' | '`' | '"' | '\\')) => {
-                        self.next();
-                        command.push(letter, false);
-                    }
-                    Some('\n') => {
-                        self.next();
-                    }
-                    _ => command.push('\\', false),
-                },
-                Some('$') => match self.message() {
-                    Some(message) => command.word().text.push_str(message),
-                    None if self.rest().starts_with('\'') => command.push('$', true),
-                    None => self.replaced(command),
-                },
-                Some('`') => {
-                    self.inner('`');
-                    command.odd();
-                }
-                Some(letter) => {
-                    let odd = letter.is_control() && !matches!(letter, '\n' | '\t');
-                    command.push(letter, odd);
-                }
-            }
-        }
-    }
-
-    /// Behind a `$`, where the shell puts something else.
-    fn replaced(&mut self, command: &mut Command) {
-        command.odd();
-        if self.take("(") {
-            self.inner(')');
-        } else if self.take("{") {
-            let end = self.rest().find('}');
-            self.at = end.map_or(self.line.len(), |end| self.at + end + 1);
-        } else if self.take("'") {
-            // Here, a quote can stand behind a `\`.
-            while let Some(letter) = self.next() {
-                match letter {
-                    '\'' => return,
-                    '\\' => {
-                        self.next();
-                    }
-                    _ => command.push(letter, true),
-                }
-            }
-        } else {
-            command.push('$', true);
-        }
-    }
-
-    /// `$(cat <<'EOF'`, the way agents write a long message. The shell puts the
-    /// text there as it is, without the last ends of lines.
-    fn message(&mut self) -> Option<&'a str> {
-        let blank = |text: &'a str| text.trim_start_matches(BLANK);
-        let rest = blank(self.rest().strip_prefix('(')?).strip_prefix("cat")?;
-        let rest = blank(blank(rest).strip_prefix("<<")?);
-        let quote = rest.chars().next().filter(|first| "'\"".contains(*first));
-        let (mark, rest) = match quote {
-            Some(quote) => rest[1..].split_once(quote)?,
-            None => rest.split_at(rest.find(|c: char| !c.is_ascii_alphanumeric() && c != '_')?),
-        };
-        let rest = blank(rest).strip_prefix('\n')?;
-        let (text, rest) = up_to(rest, mark, false).filter(|_| !mark.is_empty())?;
-        let rest = rest.trim_start().strip_prefix(')')?;
-        if quote.is_none() && has_signs(text) {
-            return None;
-        }
-        self.at = self.line.len() - rest.len();
-        Some(text.trim_end_matches('\n'))
+        let before = (self.place.clone(), self.places.clone());
+        let (certain, row) = (self.certain, self.row);
+        let outer = std::mem::replace(&mut self.counts, counts);
+        self.row = self.at;
+        self.deep(|own| {
+            own.commands(Some(end));
+            own.certain = certain;
+        });
+        (self.place, self.places) = before;
+        (self.row, self.counts) = (row, outer);
     }
 
     /// `2>&1`, `>> file`, `<<EOF`.
     fn redirect(&mut self, command: &mut Command, sign: char) {
-        // The number in front says which output it is.
-        let is_number = |word: &mut Word| {
-            !word.text.is_empty() && word.text.bytes().all(|byte| byte.is_ascii_digit())
-        };
-        command.word.take_if(is_number);
+        // A number in front says which output it is, unless it has quotes. For zsh,
+        // more than one digit is a word, and for bash it is not.
+        if let Some(word) = &mut command.word
+            && !word.quoted
+            && !word.odd
+            && is_number(&word.text)
+        {
+            match word.text.len() {
+                1 => command.word = None,
+                _ => word.odd = true,
+            }
+        }
         self.end_word(command);
         if self.take("(") {
-            self.inner(')');
-            return command.odd();
+            self.inner(')', false);
+            return command.odd("");
         }
         let is_input = sign == '<';
         command.target = Some(if is_input && self.take("<<") {
-            Target::Input
+            Target::Word
         } else if is_input && self.take("<-") {
             Target::Mark { tabs: true }
         } else if is_input && self.take("<") {
@@ -272,16 +270,22 @@ impl<'a> Reader<'a> {
         };
         match command.target.take() {
             None => command.words.push(word),
-            Some(Target::Stream) if word.text.bytes().all(|byte| byte.is_ascii_digit()) => {}
-            Some(Target::File) if word.text == "/dev/null" => {}
+            // What the shell puts behind it can be the rest of the name of a file.
+            Some(Target::Stream) if !word.odd && is_number(&word.text) => {}
+            Some(Target::File) if !word.odd && word.text == "/dev/null" => {}
             Some(Target::File | Target::Stream | Target::Input) => self.alone = false,
+            Some(Target::Word) => {
+                self.alone = false;
+                command.input.said = Some(word);
+            }
             Some(Target::Mark { tabs }) => {
-                command.text = Some(self.texts.len());
+                command.input.text = Some(self.texts.len());
                 self.marks.push(Mark {
                     word: word.text,
                     literal: word.quoted,
                     tabs,
                     text: self.texts.len(),
+                    runs: None,
                 });
                 self.texts.push(None);
             }
@@ -292,93 +296,40 @@ impl<'a> Reader<'a> {
     fn skip_texts(&mut self) {
         for mark in std::mem::take(&mut self.marks) {
             let found = up_to(self.rest(), &mark.word, mark.tabs);
+            if found.is_none() {
+                self.lose(self.at);
+            }
             // Without the mark, it goes on to the end.
             let (text, rest) = found.unwrap_or((self.rest(), ""));
             self.at = self.line.len() - rest.len();
             // In such a text, the shell runs what stands in `$(…)`.
             let is_known = mark.literal || !has_signs(text);
             self.alone &= is_known;
+            if let Some(mut around) = mark.runs {
+                around.certain &= is_known && !mark.tabs;
+                self.deeper(text, self.manner.shell, &around);
+            } else if !is_known {
+                self.put_in(text);
+            }
             if is_known && found.is_some() && !mark.tabs {
                 self.texts[mark.text] = Some(text.to_owned());
             }
         }
     }
 
-    fn end(&mut self, command: &mut Command) {
-        self.end_word(command);
-        let Command { words, text, .. } = std::mem::take(command);
-        let mut words = &words[..];
-        let mut certain = true;
-        while let Some((first, rest)) = words.split_first() {
-            let name = name_of(&first.text);
-            if is_assignment(&first.text) {
-                certain &= !first.odd && QUIET.contains(&&first.text[..]);
-                self.alone &= certain;
-                words = rest;
-            } else if RESERVED.contains(&name) {
-                (self.certain, self.alone) = (false, false);
-                words = rest;
-            } else if name == "git" {
-                self.alone &= first.text == "git";
-                let certain = certain && self.certain && words.iter().all(|word| !word.odd);
-                let command = InLine {
-                    args: rest.iter().map(|word| word.text.clone()).collect(),
-                    input: None,
-                    folders: self.folders.clone(),
-                    certain,
-                };
-                return self.commands.push((command, text));
-            } else if STARTERS.contains(&name) {
-                (certain, self.alone) = (false, false);
-                let runs = |word: &Word| {
-                    let name = name_of(&word.text);
-                    name == "git" || SHELLS.contains(&name)
-                };
-                let start = rest.iter().position(runs);
-                words = &rest[start.unwrap_or(rest.len())..];
-            } else if name == "cd" {
-                return match rest {
-                    [folder] if !folder.odd && !folder.text.starts_with('-') => {
-                        self.folders.push(folder.text.clone());
-                    }
-                    _ => self.certain = false,
-                };
-            } else {
-                self.alone = false;
-                if SHELLS.contains(&name) {
-                    // `-c`, or together with others, such as `-lc`.
-                    let gets_line = |word: &Word| {
-                        let letters = word.text.strip_prefix('-');
-                        letters.is_some_and(|all| !all.starts_with('-') && all.ends_with('c'))
-                    };
-                    let at = rest.iter().position(gets_line);
-                    if let Some(line) = at.and_then(|at| rest.get(at + 1)) {
-                        self.deeper(&line.text, certain && !line.odd);
-                    }
-                } else if name == "eval" {
-                    let words: Vec<&str> = rest.iter().map(|word| &word.text[..]).collect();
-                    self.deeper(&words.join(" "), false);
-                }
-                return;
-            }
-        }
+    /// Ends the command, and with it everything that hands something on to it.
+    pub(super) fn end_row(&mut self, command: &mut Command) {
+        self.end(command);
+        self.row = self.at;
     }
 
-    /// Another line inside of this one.
-    fn deeper(&mut self, line: &str, certain: bool) {
-        if self.depth == 0 {
-            return;
-        }
-        let certain = certain && self.certain;
-        for mut command in read(line, self.depth - 1).commands {
-            command.certain &= certain;
-            command.folders.splice(0..0, self.folders.iter().cloned());
-            // Its input is known already, or it is not.
-            let text = command.input.take().map(|input| {
-                self.texts.push(Some(input));
-                self.texts.len() - 1
-            });
-            self.commands.push((command, text));
-        }
+    fn end(&mut self, command: &mut Command) {
+        self.end_word(command);
+        let Command { words, input, .. } = std::mem::take(command);
+        self.run(&words, &input, self.here(true, false));
     }
+}
+
+fn is_number(text: &str) -> bool {
+    !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit())
 }

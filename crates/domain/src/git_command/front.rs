@@ -15,7 +15,7 @@ const QUIET: [&str; 7] = [
     "--paginate",
 ];
 
-fn is_place(word: &str) -> bool {
+pub(super) fn is_place(word: &str) -> bool {
     let option = word.split_once('=').map_or(word, |(option, _)| option);
     PLACES.contains(&option)
 }
