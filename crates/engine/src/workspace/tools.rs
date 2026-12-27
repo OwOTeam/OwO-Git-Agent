@@ -117,6 +117,10 @@ impl Workspace {
                 let folder = task.tree.map_or(own, |tree| tree.folder);
                 self.look(&repo, &Git::new(folder), name, input).await
             }
+            Caller::Outside(visitor) if name == QUOTAS.name => {
+                check_call(name, input)?;
+                self.quotas_outside(visitor).await
+            }
             Caller::Outside(visitor) => {
                 let folder = Path::new(input["folder"].as_str().unwrap_or_default());
                 let (repo, place) = self.place_around(folder).unzip();

@@ -139,6 +139,12 @@ test('says where an agent was, and puts that folder on the list', async ({ page,
   await expect(till).toContainText('This folder belongs to a project on the list by now');
   await expect(till.getByRole('button')).toHaveCount(0);
   expect((await call(page, 'GET', '/projects')).projects.map((project: { name: string }) => project.name)).toEqual(['shop', 'till']);
+
+  // What is left of the subscriptions belongs to no project, so any folder will do.
+  expect((await (await claude(page, world, new Repo(above))).use('quotas')).failed).toBe(false);
+  const quotas = lines.filter({ hasText: 'Looking at the subscription quotas' });
+  await expect(quotas).toHaveCount(1, { timeout: 10_000 });
+  await expect(quotas).not.toContainText(above);
 });
 
 test('the notice can be switched off, and goes by itself', async ({ page, world }) => {

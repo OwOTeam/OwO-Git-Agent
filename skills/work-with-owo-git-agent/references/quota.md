@@ -1,8 +1,9 @@
 # Subscription quotas in detail
 
-`quotas` only reads and takes no arguments. It reports each installed agent's subscription limits: `length`, `scope`
-(when tied to one model), `left_percent`, `resets_at` (with timezone), `lasts` (`enough`, `tight`, `runs_out_early`,
-`used_up`, `unclear`), `read_at`, and for 5-hour and weekly limits the user's reserve line (`keep` and `reached`).
+`quotas` only reads, takes no arguments, and answers in every folder, also outside of projects. It reports each installed
+agent's subscription limits: `length`, `scope` (when tied to one model), `left_percent`, `resets_at` (with timezone),
+`lasts` (`enough`, `tight`, `runs_out_early`, `used_up`, `unclear`), `read_at`, and for 5-hour and weekly limits the
+user's reserve line (`keep` and `reached`).
 
 ## What reserve to keep
 

@@ -2,10 +2,12 @@
 //! agent's subscription and the user's reserve line, without accounts, emails,
 //! money or reading history.
 
+use std::path::Path;
 use std::time::Duration;
 
 use owo_git_domain::plan::{Plan, period_name};
 use owo_git_domain::time::rfc3339;
+use owo_git_domain::visits::Visitor;
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -13,6 +15,7 @@ use super::Workspace;
 use super::plans::{FRESH, PROGRAMS};
 use super::programs::Program;
 use super::tools::Tool;
+use crate::error::{EngineError, Result};
 use crate::ledger::now;
 
 /// Asking takes a second or two, and far longer on a busy computer. After that the
@@ -53,6 +56,21 @@ struct LimitQuota {
 }
 
 impl Workspace {
+    /// The quotas belong to the user and to no project, so every folder will do,
+    /// also one whose project allows no cloud model. The owner wants it like this
+    /// (2026-12-27). A pause still counts.
+    pub(super) async fn quotas_outside(&self, visitor: &Visitor) -> Result<String> {
+        let refused = self.visits_paused().then_some("agents_paused");
+        // Its folder is nobody's business here.
+        let call = self.note_visit(visitor, None, Path::new(""), QUOTAS.name, refused);
+        if let Some(code) = refused {
+            return Err(EngineError::code(code));
+        }
+        let answer = self.agent_quotas().await;
+        call.ended(false);
+        Ok(serde_json::to_string_pretty(&answer).unwrap_or_default())
+    }
+
     pub(super) async fn agent_quotas(&self) -> Value {
         let slow = tokio::time::timeout(QUOTA_WAIT, self.plans(false))
             .await

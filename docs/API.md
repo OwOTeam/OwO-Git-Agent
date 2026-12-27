@@ -344,7 +344,7 @@
 | `POST /agents/visits/allow` | `{ project, name }`：让这个智能体在这个项目里再申请 |
 | `GET /agents/requests?after=` | 正在等用户决定的 Git 操作，附预演。`held` 表示是钩子拦下的，同意后由智能体自己运行，`command` 是整行；`others` 表示这一行还会启动别的程序，`lost` 表示有一部分在哪个文件夹运行要到运行时才知道，`unseen` 是预演里没有的后续命令。没能预演时 `trouble` 写原因。同一行还会改动别的项目或工作树时，它们在 `also` 里，各有自己的预演；回答一次算全部。带上次的 `version` 时，有变化才回答，最长 25 秒 |
 | `POST /agents/requests/{id}` | `{ decision, round, reason? }`，`decision` 是 `agree`、`no` 或 `never`（钩子拦下的不能用）。`round` 是看到的那一次；内容已经换了得到 `git_outdated_view`，智能体已经不等了得到 `request_over`，另一个窗口先同意了得到 `request_agreed`。回答后马上返回，结局看 `/agents/visits` |
-| `POST /mcp` | 给智能体的工具，一条 JSON-RPC 消息换一条回答。只读工具有 `project_status`、`preview_integration`、`conflicts`、`board`、`ci_runs`、`ci_log`、`commits`、`show_commit`、`line_history`、`disk_usage`、`quotas`；外部智能体另有 `request_git`。谁在调用写在 `params._meta`：`io.modelcontextprotocol/clientInfo` 和 `owo-git-agent/connection`，由 `owo-git-agent mcp` 填写。暂停时用工具一律得到 `isError` 和原因。`request_git` 会等用户决定，最多 10 分钟；断开连接就收回申请 |
+| `POST /mcp` | 给智能体的工具，一条 JSON-RPC 消息换一条回答。只读工具有 `project_status`、`preview_integration`、`conflicts`、`board`、`ci_runs`、`ci_log`、`commits`、`show_commit`、`line_history`、`disk_usage`、`quotas`；外部智能体另有 `request_git`。谁在调用写在 `params._meta`：`io.modelcontextprotocol/clientInfo` 和 `owo-git-agent/connection`，由 `owo-git-agent mcp` 填写。外部智能体在任何文件夹里都能用 `quotas`，其他工具只在列表里允许云端模型的项目中回答。暂停时用工具一律得到 `isError` 和原因。`request_git` 会等用户决定，最多 10 分钟；断开连接就收回申请 |
 | `POST /git-wishes` | 智能体想改动 Git，只接受运行中的任务的令牌。最多等 100 秒，回答 `go`、`no` 或 `wait`；`wait` 时用同样的内容再问一次 |
 
 `GET /usage` 加上 `agents=true` 时统计任务，否则统计模型。在别处进行的对话两边都不算，见 `GET /usage/talks`。

@@ -2671,7 +2671,8 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 
 ### 5.130 让智能体集中看到并管好几家的额度（FR-181）
 
-- **只读工具 `quotas`**（`workspace/quotas.rs`），没有参数，加入 `TOOLS` 和 `FREE_TOOLS`，外部智能体、本程序派出的任务和“问 AI”共用现有门槛（暂停时、项目不允许云端时照旧拒绝）。
+- **只读工具 `quotas`**（`workspace/quotas.rs`），没有参数，加入 `TOOLS` 和 `FREE_TOOLS`，外部智能体、本程序派出的任务和“问 AI”都能用。
+  - **外部智能体在任何文件夹里都能看**（`quotas_outside`，所有者 2026-12-27 定）：额度是使用者自己的，跟项目无关，所以文件夹不在项目列表里、那个项目不允许云端模型时也照样回答，清单里只写“看了订阅额度”，不写项目和文件夹。按了“暂停外部智能体”就拒绝。其他工具照旧只给列表里允许云端模型的项目。以前带队的智能体开在上一级文件夹里就查不到，没法守住保留线。
   - 每个装在这台电脑上的智能体一条：`name`、`state`、`read_at` 和 `limits`（每项含 `length`、`scope`、`left_percent`、`resets_at`（RFC 3339 带时区 `Z`）、`lasts`）。不给账号、邮箱、金额、credits 和读数历史。
   - `lasts` 由 `Outlook::lasts` 翻译成 `enough`、`tight`、`runs_out_early`、`used_up`、`unclear`。读不到、没登录、不是订阅、走网关、没有上报、没查过时写明 `state`（`unreadable`、`signed_out`、`not_subscription`、`gateway`、`no_limits`、`unclear`），不写成 0，也不漏掉。
   - 复用 `Workspace::plans(false)` 的缓存与锁，不另起程序；同时请求只查一次。`Plans::tried` 记下上次尝试时间，失败或超时后不会连续重查。工具最多等 20 秒（电脑忙时启动那两个程序要很久），超时或失败时返回旧读数，标明 `state: "stale"`、`why` 和 `read_at`。从没查过的写 `unclear` 和 `never_read`，不替用户启动它；在“设置 → AI 服务”里点一次“重新查询”就有了。

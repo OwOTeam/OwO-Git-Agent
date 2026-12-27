@@ -66,6 +66,8 @@ const ELSEWHERE = 'unknown_project';
 /** All other words for what it did say it already. */
 const needsWord = ({ refused, tool }: Visit) => refused !== null && refused !== ELSEWHERE && tool === 'request_git';
 
+const way = ({ refused, now }: Visit) => (refused ? 'tried' : now ? 'doing' : 'did');
+
 /** What to call an agent and what it does. */
 export function useVisitWords() {
   const { t } = useI18n();
@@ -79,11 +81,12 @@ export function useVisitWords() {
         if (what) return t('visits.tried_elsewhere', { what });
         return operation ? t('visits.asked_elsewhere', { operation }) : t('visits.asked_something_elsewhere');
       }
+      // They belong to the user, wherever the agent was.
+      if (visit.tool === 'quotas') return t(`visits.${way(visit)}_any`, { what });
       const project = visit.project ?? visit.elsewhere?.folder ?? t('visits.removed_project');
       if (operation) return t('visits.asked', { project, operation });
       if (!what) return t('visits.asked_something', { project });
-      const values = { project, what };
-      return t(visit.refused ? 'visits.tried' : visit.now ? 'visits.doing' : 'visits.did', values);
+      return t(`visits.${way(visit)}`, { project, what });
     };
     return {
       name,

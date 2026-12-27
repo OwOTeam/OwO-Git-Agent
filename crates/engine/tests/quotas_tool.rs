@@ -359,32 +359,39 @@ case "$1" in auth) echo '{{"loggedIn":true,"authMethod":"claude.ai"}}';; *) exit
 }
 
 #[tokio::test]
-async fn refuses_when_paused_or_project_forbids_cloud() {
+async fn answers_in_every_folder_unless_paused() {
     let home = tempfile::tempdir().unwrap();
     let claude = fake_claude(home.path());
     signed_in_claude(home.path(), 10, 10, now() + 3 * HOUR);
-    let local = world(&claude, Path::new("/no/codex"), AiPolicy::LocalOnly).await;
-    assert_eq!(
-        ask(&local.workspace, &local.repo).await,
-        Err("ai_local_only")
-    );
+    let world = world(&claude, Path::new("/no/codex"), AiPolicy::LocalOnly).await;
+    let caller = Caller::Outside(Visitor::new("one", "claude-code", ""));
+    let uses = async |tool: &str, folder: &Path| {
+        let input = json!({ "folder": folder });
+        let answer = world.workspace.use_tool(&caller, tool, &input).await;
+        answer.map_err(|error| error.code)
+    };
 
-    let ask_ws = world(&claude, Path::new("/no/codex"), AiPolicy::Ask).await;
-    assert_eq!(
-        ask(&ask_ws.workspace, &ask_ws.repo).await,
-        Err("ai_consent_needed")
-    );
+    // They say nothing about the project, and need none.
+    let nowhere = home.path();
+    for folder in [&world.repo.path, nowhere] {
+        let rows: Value = serde_json::from_str(&uses("quotas", folder).await.unwrap()).unwrap();
+        assert_eq!(rows[0]["limits"][0]["left_percent"], 90);
+    }
+    // Everything else is as closed as before.
+    let board = uses("board", &world.repo.path).await;
+    assert_eq!(board, Err("ai_local_only"));
+    assert_eq!(uses("board", nowhere).await, Err("unknown_project"));
 
-    let allowed = world(&claude, Path::new("/no/codex"), AiPolicy::Allow).await;
-    allowed
-        .workspace
-        .change_visits(VisitsChange {
-            paused: Some(true),
-            shown: None,
-        })
-        .unwrap();
-    assert_eq!(
-        ask(&allowed.workspace, &allowed.repo).await,
-        Err("agents_paused")
-    );
+    let lines = world.workspace.visits().visits;
+    let quotas = lines.last().unwrap();
+    assert_eq!((quotas.tool, quotas.count), (Some("quotas"), 2));
+    assert_eq!((quotas.refused, quotas.failed), (None, 0));
+    assert!(quotas.project.is_none() && quotas.elsewhere.is_none());
+
+    let pause = VisitsChange {
+        paused: Some(true),
+        shown: None,
+    };
+    world.workspace.change_visits(pause).unwrap();
+    assert_eq!(uses("quotas", nowhere).await, Err("agents_paused"));
 }
