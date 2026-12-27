@@ -29,11 +29,11 @@ test('MCP settings manage this program own server and connect Antigravity', asyn
   await expect(page.getByRole('button', { name: 'Open “AI services”' })).toBeVisible();
   await expect(page.getByText('owo-git-agent mcp')).toBeVisible();
 
-  // Folded tool list shows all 11 tools: 10 read-only and 1 needing consent.
-  await page.getByText('11 tools provided').click();
-  const toolList = page.getByRole('list', { name: '11 tools provided' });
-  await expect(toolList.getByRole('listitem')).toHaveCount(11);
-  await expect(toolList.getByText('Read-only')).toHaveCount(10);
+  // Folded tool list shows all 12 tools: 11 read-only and 1 needing consent.
+  await page.getByText('12 tools provided').click();
+  const toolList = page.getByRole('list', { name: '12 tools provided' });
+  await expect(toolList.getByRole('listitem')).toHaveCount(12);
+  await expect(toolList.getByText('Read-only')).toHaveCount(11);
   await expect(toolList.getByText('Needs your consent')).toHaveCount(1);
   await expect(toolList).toContainText('request_git');
 

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api } from '../api/client';
-import type { AgentModel, Plan, PlanWindow } from '../api/types';
+import type { AgentModel, Plan, PlanChange, PlanWindow } from '../api/types';
 import { useI18n } from '../i18n';
 import { lacksName, withModel } from '../lib/agentModels';
 import { useUsageChanged } from '../lib/changed';
@@ -134,27 +134,55 @@ export function useRefreshPlans() {
   return { refresh, busy: busy !== null };
 }
 
-/** When to warn, and the model for its tasks. */
+/** Whole percent from 0 to 90, or null if the text is not valid. */
+export function parseKeep(text: string): number | null {
+  const trimmed = text.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const value = Number(trimmed);
+  return value >= 0 && value <= 90 ? value : null;
+}
+
+/** When to warn, what to keep back for the user, and the model for its tasks. */
 export function usePlanForm(plan: Plan, onDone: () => void) {
   const { t } = useI18n();
   const { notify, settings, saveSettings } = useShell();
   const { reload } = usePlans();
   const { busy, run } = useAction();
-  const [threshold, setThreshold] = useState(plan.watched ? plan.threshold : 0);
+  const initialThreshold = plan.watched ? plan.threshold : 0;
+  const [threshold, setThreshold] = useState(initialThreshold);
+  const [keepSession, setKeepSession] = useState(String(plan.keep_session));
+  const [keepWeek, setKeepWeek] = useState(String(plan.keep_week));
   const [model, setModel] = useState<AgentModel | null>(settings.agent_models?.[plan.agent] ?? null);
+  const sessionValue = parseKeep(keepSession);
+  const weekValue = parseKeep(keepWeek);
+  const keepSessionBad = sessionValue === null;
+  const keepWeekBad = weekValue === null;
   return {
     threshold,
     setThreshold,
+    keepSession,
+    setKeepSession,
+    keepSessionBad,
+    keepWeek,
+    setKeepWeek,
+    keepWeekBad,
     model,
     setModel,
     busy: busy !== null,
     save: () =>
       run('save', async () => {
-        if (lacksName(model)) return;
+        if (lacksName(model) || sessionValue === null || weekValue === null) return;
         const before = settings.agent_models?.[plan.agent] ?? null;
         if (!sameContent(model, before)) await saveSettings((now) => ({ agent_models: withModel(now.agent_models, plan.agent, model) }));
-        const watched = threshold > 0;
-        await api.put(`/plans/${plan.agent}`, { watched, threshold: watched ? threshold : null });
+        const change: PlanChange = {};
+        if (threshold !== initialThreshold) {
+          const watched = threshold > 0;
+          change.watched = watched;
+          change.threshold = watched ? threshold : null;
+        }
+        if (sessionValue !== plan.keep_session) change.keep_session = sessionValue;
+        if (weekValue !== plan.keep_week) change.keep_week = weekValue;
+        if (Object.keys(change).length > 0) await api.put(`/plans/${plan.agent}`, change);
         await reload();
         notify({ tone: 'ok', title: t('quota.saved', { name: plan.name }) });
         onDone();

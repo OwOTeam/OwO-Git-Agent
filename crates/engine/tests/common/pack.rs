@@ -90,7 +90,12 @@ impl World {
             .or_else(|_| std::fs::remove_dir(&place))
             .unwrap();
         std::fs::create_dir_all(place.join("references")).unwrap();
-        for name in ["SKILL.md", "references/board.md", "references/git.md"] {
+        for name in [
+            "SKILL.md",
+            "references/board.md",
+            "references/git.md",
+            "references/quota.md",
+        ] {
             std::fs::copy(self.source().join(name), place.join(name)).unwrap();
         }
     }

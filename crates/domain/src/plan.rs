@@ -8,6 +8,12 @@ use crate::usage::Paid;
 
 /// Without a choice of the user: warn when a fifth is left.
 const USUAL_THRESHOLD: u8 = 20;
+/// Period lengths for which the user can reserve a share.
+pub const FIVE_HOURS: i64 = 5 * 60;
+pub const WEEK: i64 = 7 * 24 * 60;
+pub const USUAL_KEEP_SESSION: u8 = 10;
+pub const USUAL_KEEP_WEEK: u8 = 5;
+pub const MAX_KEEP: u8 = 90;
 
 /// One limit of a subscription, such as "per week".
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -113,6 +119,11 @@ pub struct Plan {
     /// ADR-0059.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub credits: Option<Credits>,
+    /// Percent kept back for the user, in `plans.more.json` (ADR-0059).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub keep_session: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub keep_week: Option<u8>,
     /// Seconds since 1970, or zero.
     pub checked_at: i64,
 }
@@ -120,6 +131,29 @@ pub struct Plan {
 impl Plan {
     pub fn threshold(&self) -> u8 {
         self.threshold.unwrap_or(USUAL_THRESHOLD)
+    }
+
+    pub fn keep_session(&self) -> u8 {
+        self.keep_session.unwrap_or(USUAL_KEEP_SESSION)
+    }
+
+    pub fn keep_week(&self) -> u8 {
+        self.keep_week.unwrap_or(USUAL_KEEP_WEEK)
+    }
+
+    /// Share kept back for this limit, only for five hours and a week.
+    pub fn keep_for(&self, window: &Window) -> Option<u8> {
+        match window.minutes {
+            Some(FIVE_HOURS) => Some(self.keep_session()),
+            Some(WEEK) => Some(self.keep_week()),
+            _ => None,
+        }
+    }
+
+    /// Whether what is left has reached the share kept back for the user.
+    pub fn reached(&self, window: &Window, now: i64) -> Option<bool> {
+        let keep = self.keep_for(window)?;
+        Some(window.left(now) <= keep)
     }
 
     /// Takes over some of the limits. The others stay as they were.
@@ -149,6 +183,18 @@ impl Plan {
             return self.credits.is_some().then_some(true);
         }
         Some(false)
+    }
+}
+
+/// Short name of a limit period for agents.
+pub fn period_name(minutes: Option<i64>) -> String {
+    match minutes {
+        Some(FIVE_HOURS) => "5h".to_owned(),
+        Some(WEEK) => "week".to_owned(),
+        Some(m) if m > 0 && m % (24 * 60) == 0 => format!("{}d", m / (24 * 60)),
+        Some(m) if m > 0 && m % 60 == 0 => format!("{}h", m / 60),
+        Some(m) if m > 0 => format!("{m}m"),
+        _ => "unclear".to_owned(),
     }
 }
 
@@ -243,5 +289,66 @@ mod tests {
         let window = window(100, Some(1_000));
         assert_eq!((window.left(999), window.left(1_000)), (0, 100));
         assert_eq!(Plan::default().level(&window, 1_000), Level::Ok);
+    }
+
+    #[test]
+    fn keeps_a_share_only_for_five_hours_and_a_week() {
+        let mut plan = Plan::default();
+        assert_eq!((plan.keep_session(), plan.keep_week()), (10, 5));
+        let five = window(90, Some(1_000));
+        assert_eq!(
+            (plan.keep_for(&five), plan.reached(&five, 0)),
+            (Some(10), Some(true))
+        );
+        assert_eq!(plan.reached(&window(89, Some(1_000)), 0), Some(false));
+        assert_eq!(plan.reached(&five, 1_000), Some(false));
+
+        let week = Window {
+            minutes: Some(WEEK),
+            ..window(95, None)
+        };
+        assert_eq!(
+            (plan.keep_for(&week), plan.reached(&week, 0)),
+            (Some(5), Some(true))
+        );
+
+        let month = Window {
+            minutes: Some(43_200),
+            ..window(99, None)
+        };
+        assert_eq!(
+            (plan.keep_for(&month), plan.reached(&month, 0)),
+            (None, None)
+        );
+        let unknown = Window {
+            minutes: None,
+            ..window(99, None)
+        };
+        assert_eq!(
+            (plan.keep_for(&unknown), plan.reached(&unknown, 0)),
+            (None, None)
+        );
+
+        plan.keep_session = Some(0);
+        assert_eq!(plan.reached(&window(95, None), 0), Some(false));
+        assert_eq!(plan.reached(&window(100, None), 0), Some(true));
+        plan.keep_week = Some(25);
+        assert_eq!(
+            plan.reached(
+                &Window {
+                    minutes: Some(WEEK),
+                    ..window(75, None)
+                },
+                0
+            ),
+            Some(true)
+        );
+        assert_eq!(period_name(Some(FIVE_HOURS)), "5h");
+        assert_eq!(period_name(Some(WEEK)), "week");
+        assert_eq!(period_name(Some(43_200)), "30d");
+        assert_eq!(period_name(Some(60)), "1h");
+        assert_eq!(period_name(Some(45)), "45m");
+        assert_eq!(period_name(Some(0)), "unclear");
+        assert_eq!(period_name(None), "unclear");
     }
 }

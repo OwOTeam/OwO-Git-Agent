@@ -79,14 +79,20 @@ export function AgentWindow({ plan, onClose }: { plan: Plan; onClose: () => void
   const form = usePlanForm(plan, onClose);
   const tools = useAgentTools();
   const steps = [...new Set([0, 10, 20, 30, 50, form.threshold])].sort((a, b) => a - b);
+  const keepBad = form.keepSessionBad || form.keepWeekBad;
+  const cannotSave = lacksName(form.model) || keepBad;
   return (
     <Window
       title={plan.name}
       onClose={onClose}
       footer={
         <>
-          {lacksName(form.model) && <span className={names.muted}>{t('model.name_missing')}</span>}
-          <Button kind="primary" busy={form.busy} disabled={lacksName(form.model)} onClick={() => void form.save()}>
+          {lacksName(form.model) ? (
+            <span className={names.muted}>{t('model.name_missing')}</span>
+          ) : (
+            keepBad && <span className={names.muted}>{t('plan.keep_invalid')}</span>
+          )}
+          <Button kind="primary" busy={form.busy} disabled={cannotSave} onClick={() => void form.save()}>
             {t('common.save')}
           </Button>
         </>
@@ -109,7 +115,7 @@ export function AgentWindow({ plan, onClose }: { plan: Plan; onClose: () => void
         </>
       )}
       {plan.installed && <ModelFields agent={plan.agent} value={form.model} onChange={form.setModel} />}
-      <Field label={t('plan.warn_at')}>
+      <Field label={t('plan.warn_at')} hint={t('plan.warn_hint')}>
         <select className={names.input} value={form.threshold} onChange={(event) => form.setThreshold(Number(event.target.value))}>
           {steps.map((percent) => (
             <option key={percent} value={percent}>
@@ -117,6 +123,32 @@ export function AgentWindow({ plan, onClose }: { plan: Plan; onClose: () => void
             </option>
           ))}
         </select>
+      </Field>
+      <Field label={t('plan.keep_session')} hint={form.keepSessionBad ? t('plan.keep_invalid') : undefined}>
+        <input
+          className={names.input}
+          type="number"
+          min={0}
+          max={90}
+          step={1}
+          inputMode="numeric"
+          aria-invalid={form.keepSessionBad || undefined}
+          value={form.keepSession}
+          onChange={(event) => form.setKeepSession(event.target.value)}
+        />
+      </Field>
+      <Field label={t('plan.keep_week')} hint={form.keepWeekBad ? t('plan.keep_invalid') : t('plan.keep_hint')}>
+        <input
+          className={names.input}
+          type="number"
+          min={0}
+          max={90}
+          step={1}
+          inputMode="numeric"
+          aria-invalid={form.keepWeekBad || undefined}
+          value={form.keepWeek}
+          onChange={(event) => form.setKeepWeek(event.target.value)}
+        />
       </Field>
       {/* Counts at once, unlike what is saved below. */}
       <Choice label={t('plan.tools', { name: plan.name })} hint={t('plan.tools_text')}>

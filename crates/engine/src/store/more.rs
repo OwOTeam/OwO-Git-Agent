@@ -88,16 +88,22 @@ pub fn split_projects(file: &Path, repos: &[RepoEntry]) -> Result<Vec<RepoEntry>
 #[derive(Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 struct MoreOfPlan {
+    #[serde(skip_serializing_if = "Option::is_none")]
     credits: Option<Credits>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    keep_session: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    keep_week: Option<u8>,
 }
 
 pub fn read_plans(file: &Path) -> Result<BTreeMap<String, Plan>> {
     let mut plans: BTreeMap<String, Plan> = read_json(file)?.unwrap_or_default();
     let more: BTreeMap<String, MoreOfPlan> = read_json(&second(file))?.unwrap_or_default();
     for (id, own) in more {
-        if let Some(plan) = plans.get_mut(&id) {
-            plan.credits = own.credits;
-        }
+        let plan = plans.entry(id).or_default();
+        plan.credits = own.credits;
+        plan.keep_session = own.keep_session;
+        plan.keep_week = own.keep_week;
     }
     Ok(plans)
 }
@@ -106,9 +112,13 @@ pub fn write_plans(file: &Path, plans: &BTreeMap<String, Plan>) -> Result<()> {
     let mut first = plans.clone();
     let mut more = BTreeMap::new();
     for (id, plan) in &mut first {
-        if let Some(credits) = plan.credits.take() {
-            let credits = Some(credits);
-            more.insert(id.clone(), MoreOfPlan { credits });
+        let own = MoreOfPlan {
+            credits: plan.credits.take(),
+            keep_session: plan.keep_session.take(),
+            keep_week: plan.keep_week.take(),
+        };
+        if own != MoreOfPlan::default() {
+            more.insert(id.clone(), own);
         }
     }
     write_second(&second(file), &more)?;
@@ -168,5 +178,27 @@ mod tests {
         write_second(&file, &MoreSettings::default()).unwrap();
         let read: Option<MoreSettings> = read_json(&file).unwrap();
         assert_eq!(read, Some(MoreSettings::default()));
+    }
+
+    #[test]
+    fn keeps_plan_reserves_only_in_the_second_file() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("plans.json");
+        let mut plans = BTreeMap::new();
+        plans.insert("claude".to_owned(), Plan::default());
+        write_plans(&file, &plans).unwrap();
+        assert!(!second(&file).exists());
+        let first = std::fs::read_to_string(&file).unwrap();
+        assert!(!first.contains("keep_session") && !first.contains("keep_week"));
+
+        let claude = plans.get_mut("claude").unwrap();
+        claude.keep_session = Some(0);
+        claude.keep_week = Some(15);
+        write_plans(&file, &plans).unwrap();
+        let first = std::fs::read_to_string(&file).unwrap();
+        assert!(!first.contains("keep_session") && !first.contains("keep_week"));
+        let read = read_plans(&file).unwrap();
+        assert_eq!(read["claude"].keep_session, Some(0));
+        assert_eq!(read["claude"].keep_week, Some(15));
     }
 }

@@ -9,11 +9,23 @@
 
 ### 新增
 
+- **智能体可以自己查各家订阅还剩多少了。** 外部智能体、从本程序派出的任务和“问 AI”都能调用只读的 `quotas` 工具，看到每个已安装智能体的剩余百分比、重置时间（带时区）、按当前速度撑不撑得到，以及你留给自己的那条线。不含账号、邮箱、金额和读数历史；读不到、没登录、不是订阅会写明原因，不写成 0。
+  - 在“设置 → AI 服务”里点开 Claude Code 或 Codex 的设置窗口，可以分别为 5 小时额度（默认 10%）和每周额度（默认 5%）设定“给自己留多少”（0 到 90，0 表示不留）。它和提醒线分开，是给智能体看的约定，不是锁。
+  - 通用技能包新增了额度的配合规则：带队的派活前和每做完一块看一次，快到线时停在完整的一步。
+
+### English summary
+
+- Agents and “Ask AI” can now call the read-only `quotas` tool to see what is left of each installed agent's subscription, when it resets (with timezone), whether it lasts at the current speed, and the share you keep back for yourself. It leaves out accounts, emails, money and reading history, and states plainly when limits cannot be read, are signed out, or come from an API key instead of writing 0.
+- Under Settings → AI services, each agent window lets you set how much to keep for yourself on the 5-hour limit (default 10%) and the weekly limit (default 5%), from 0 to 90. This is an agreement read by agents, not a lock, and stays separate from the warning threshold.
+- The built-in skill pack adds quota rules: the lead checks `quotas` before handing out work and after each piece, and stops at a complete step near the reserve.
+
+### 新增
+
 - **技能页认得 Antigravity 了。** 只装了 Antigravity 的电脑不再被误认成 Gemini CLI；两者同时安装时会分开列出。
   - 关掉技能会写进它自己的 `~/.gemini/config/skills.json`（只改 `exclude`，其他内容一字不动）。按项目关时写进项目的 `.agents/skills.json`，界面会提醒它进入 Git 并影响其他人。
   - 自带的通用技能包要装给所有项目，Antigravity 才看得到（它会忽略项目里指向外面的链接）。按项目安装时不再把它列进去，技能页里也不把项目里指向外面的链接算成它的。
 - **“设置 → MCP”里现在能管本程序自己的服务，并能一键接上 Antigravity。**
-  - 最上面新增“本程序自己的服务”：一键接上或断开 Claude Code、Codex 和 Antigravity，折叠清单里列出 11 个工具（10 个只读，1 个要你同意），下面还有可以复制的命令 `owo-git-agent mcp`，方便其他支持 MCP 的程序接入。原有连向外部服务的内容移到下面的标题下，原有入口都保留。
+  - 最上面新增“本程序自己的服务”：一键接上或断开 Claude Code、Codex 和 Antigravity，折叠清单里列出 12 个工具（11 个只读，1 个要你同意），下面还有可以复制的命令 `owo-git-agent mcp`，方便其他支持 MCP 的程序接入。原有连向外部服务的内容移到下面的标题下，原有入口都保留。
   - 接上 Antigravity 时只改 `~/.gemini/config/mcp_config.json` 里的 `owo-git-agent` 一条（时限 30 分钟），不启动 `agy`，其他内容一字不动；读不懂就不写，断开后恢复原样。Antigravity 默认每次用工具都问你，可在它的设置里放行 `mcp(owo-git-agent/*)`；申请 Git 操作仍要在本程序里同意。
 - 新建 GitHub 仓库后首次推送、推送标签、下载 Wiki 和更新子模块时也能看到进度。一次更新多个子模块时，会显示正在处理第几个。
 - **一个项目从头到尾用了多少 token**，在看板 → 对话的最上面：
@@ -32,7 +44,7 @@
 ### English summary
 
 - The Skills page now recognizes Antigravity apart from Gemini CLI: only installed agents are shown, toggling writes `~/.gemini/config/skills.json` (only `exclude`, leaving everything else untouched), and project toggles write `.agents/skills.json` with a note that it goes into Git and affects others. Antigravity ignores project symlinks pointing outside the project, so the built-in skill pack must be installed for all projects for Antigravity to see it; project installs no longer list it and say why, and the Skills page skips outside symlinks for it.
-- Settings → MCP now manages this program's own MCP server at the top and can connect Antigravity in one click (editing only `mcpServers.owo-git-agent` in `~/.gemini/config/mcp_config.json` with a 30-minute timeout, never launching `agy`, leaving everything else byte-for-byte intact and refusing unreadable files). A folded list shows all 11 tools (10 read-only, 1 needing your consent), and `owo-git-agent mcp` can be copied for other MCP-capable programs. External servers stay below under their own heading.
+- Settings → MCP now manages this program's own MCP server at the top and can connect Antigravity in one click (editing only `mcpServers.owo-git-agent` in `~/.gemini/config/mcp_config.json` with a 30-minute timeout, never launching `agy`, leaving everything else byte-for-byte intact and refusing unreadable files). A folded list shows all 12 tools (11 read-only, 1 needing your consent), and `owo-git-agent mcp` can be copied for other MCP-capable programs. External servers stay below under their own heading.
 - Agents in your own terminal can ask you before they change something with Git. Claude Code or Codex stops, you see the whole command and its preview here, and it goes on only after your yes. A “no” can carry a sentence for the agent. It is off until you connect an agent and choose projects under Settings → AI services.
 - It waits for up to 10 minutes, and no answer counts as “no”. While this program is closed, commands run as before, and the next time you open it you see which ones. This is a reminder, not a lock: Git inside scripts gets past it.
 

@@ -37,6 +37,7 @@ Look for tools of a server named `owo` or `owo-git-agent`. All except `request_g
 | `ci_runs`, `ci_log` | on failed CI: latest runs, and the end of a job's log |
 | `line_history`, `commits`, `show_commit` | before changing unclear code: who changed it, in which commit, and why |
 | `disk_usage` | when disk is full: what takes space and what can usually be rebuilt |
+| `quotas` | before handing out work and after each piece: what is left, resets, pace, and what the user keeps back |
 | `request_git` | outside agents only: ask the user to preview and run a Git command |
 
 - `disk_usage` only reports. List items and sizes and wait for a yes before deleting anything.
@@ -106,6 +107,8 @@ not alert the user (only permission prompts do). Handle them in the parent. Deta
 
 - Check `git worktree list`, `git status` and in-progress cards first. Never edit, commit, stash, format or delete
   changes you did not make.
+- Whoever hands out work checks `quotas` before it and after each piece, and stops at the share the user keeps back:
+  [references/quota.md](references/quota.md).
 - Use your own work tree and branch for parallel work, and list touched files in the plan. Editing the same file in the
   same folder shows orange to the user; if warned, stop and agree who goes first.
 - Queue builds and tests: `owo-git-agent queue -- cargo test` (preserves output and exit code; run in the background).

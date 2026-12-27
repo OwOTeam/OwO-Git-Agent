@@ -10,5 +10,6 @@ export const TOOLS: readonly { id: string; label: string; about: string; asks?: 
   { id: 'show_commit', label: 'looked.show_commit', about: 'mcp.tool_show_commit' },
   { id: 'line_history', label: 'looked.line_history', about: 'mcp.tool_line_history' },
   { id: 'disk_usage', label: 'looked.disk_usage', about: 'mcp.tool_disk_usage' },
+  { id: 'quotas', label: 'looked.quotas', about: 'mcp.tool_quotas' },
   { id: 'request_git', label: 'mcp.tool_request_git_name', about: 'mcp.tool_request_git', asks: true },
 ];

@@ -81,6 +81,19 @@ struct Ahead {
     cut: Option<u8>,
 }
 
+impl Outlook {
+    /// How it turns out, in plain words for an agent.
+    pub fn lasts(&self) -> &'static str {
+        match self.mood {
+            Mood::Enough => "enough",
+            Mood::Tight => "tight",
+            Mood::Short => "runs_out_early",
+            Mood::Empty => "used_up",
+            Mood::Unclear => "unclear",
+        }
+    }
+}
+
 impl Track {
     pub fn outlook(&self, now: i64) -> Outlook {
         let starts_at = self.period().map(|(start, _)| start);

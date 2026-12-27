@@ -29,6 +29,7 @@ async fn agents_that_read_the_same_folder_share_one_link() {
     for folder in [CLAUDE, COMMON] {
         assert_eq!(world.state(folder).await, CopyState::Current);
         assert!(world.here(folder).join("references/board.md").is_file());
+        assert!(world.here(folder).join("references/quota.md").is_file());
         assert!(!main_file(&world.here(folder)).contains("checksum: none"));
     }
     // The page with all skills shows it like any other.

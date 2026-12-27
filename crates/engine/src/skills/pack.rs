@@ -30,10 +30,11 @@ macro_rules! file {
     };
 }
 
-const FILES: [(&str, &str); 3] = [
+const FILES: [(&str, &str); 4] = [
     file!("SKILL.md"),
     file!("references/board.md"),
     file!("references/git.md"),
+    file!("references/quota.md"),
 ];
 
 /// What is offered, and where it is already.

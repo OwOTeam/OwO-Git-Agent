@@ -5,7 +5,9 @@ use std::sync::Mutex;
 
 use owo_git_domain::board::Agent;
 use owo_git_domain::pace::Outlook;
-use owo_git_domain::plan::{Credits, Plan, Window, is_personal};
+use owo_git_domain::plan::{
+    Credits, MAX_KEEP, Plan, USUAL_KEEP_SESSION, USUAL_KEEP_WEEK, Window, is_personal,
+};
 use owo_git_domain::quota::Level;
 use owo_git_domain::time::rfc3339;
 use serde::{Deserialize, Serialize};
@@ -18,8 +20,8 @@ use crate::ledger::now;
 use crate::store::{Home, read_plans, write_plans};
 
 /// Asking starts a program, which takes a second or two.
-const FRESH: i64 = 10 * 60;
-const AGENTS: [(Agent, &str, &str); 2] = [
+pub(super) const FRESH: i64 = 10 * 60;
+pub(super) const AGENTS: [(Agent, &str, &str); 2] = [
     (Agent::Codex, "codex", "Codex"),
     (Agent::Claude, "claude", "Claude Code"),
 ];
@@ -27,9 +29,11 @@ const AGENTS: [(Agent, &str, &str); 2] = [
 pub(super) struct Plans {
     file: std::path::PathBuf,
     all: Mutex<BTreeMap<String, Plan>>,
-    paces: Paces,
+    pub(super) paces: Paces,
     /// Alarms whose time had come, each by its subscription and its reset.
     overdue: Mutex<BTreeSet<(String, i64)>>,
+    /// When each agent was last asked, including failed or timed-out tries.
+    tried: Mutex<BTreeMap<String, i64>>,
     /// The last answer, or why there was none. Not kept over a restart.
     accounts: Mutex<BTreeMap<String, Result<Account>>>,
     /// The programs are asked once, however many windows want to know.
@@ -43,6 +47,7 @@ impl Plans {
             all: Mutex::new(read_plans(&file)?),
             paces: Paces::open(home),
             overdue: Mutex::default(),
+            tried: Mutex::default(),
             accounts: Mutex::default(),
             asking: tokio::sync::Mutex::default(),
             file,
@@ -115,6 +120,9 @@ pub struct PlanView {
     /// Percent that is left when the warning comes.
     pub threshold: u8,
     pub own_threshold: bool,
+    /// Percent kept back for the user, for five hours and for a week.
+    pub keep_session: u8,
+    pub keep_week: u8,
     pub windows: Vec<WindowView>,
     /// What pays once the subscription is used up. `None` if there is nothing,
     /// or if nobody says so.
@@ -135,12 +143,15 @@ pub struct WindowView {
     pub pace: Outlook,
 }
 
-#[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
 pub struct PlanChange {
-    pub watched: bool,
-    /// `None` goes back to a fifth.
+    pub watched: Option<bool>,
+    /// `None` goes back to a fifth when `watched` is sent; left alone otherwise.
     pub threshold: Option<u8>,
+    /// Percent kept back for the user, 0 to 90.
+    pub keep_session: Option<u8>,
+    pub keep_week: Option<u8>,
 }
 
 impl Workspace {
@@ -154,9 +165,13 @@ impl Workspace {
             let checked = lock(&self.plans.all)
                 .get(id)
                 .map_or(0, |plan| plan.checked_at);
+            let tried = lock(&self.plans.tried).get(id).copied().unwrap_or(0);
             // Whoever never used an agent here does not want it to be started.
             let known = lock(&self.plans.accounts).contains_key(id);
-            checked > 0 && (!known || now() - checked > FRESH || self.plans.is_overdue(id))
+            checked > 0
+                && ((!known && tried == 0)
+                    || now() - checked.max(tried) > FRESH
+                    || self.plans.is_overdue(id))
         };
         let ask = async |(agent, id, _): (Agent, &str, &str)| {
             if refresh || old(id) {
@@ -187,6 +202,7 @@ impl Workspace {
     }
 
     async fn ask_plan(&self, agent: Agent, id: &str) -> Result<()> {
+        lock(&self.plans.tried).insert(id.to_owned(), now());
         // A project could bring settings of its own.
         let folder = &self.home.data;
         std::fs::create_dir_all(folder)?;
@@ -233,14 +249,20 @@ impl Workspace {
         })
     }
 
+    /// Stored plan and last in-memory answer, without starting the agent.
+    pub(super) fn plan_row(&self, id: &str) -> (Plan, Option<Result<Account>>) {
+        let plan = lock(&self.plans.all).get(id).cloned().unwrap_or_default();
+        let answer = lock(&self.plans.accounts).get(id).cloned();
+        (plan, answer)
+    }
+
     /// `chatgpt` is the address of the account whose plan answers questions.
     fn plan_view(
         &self,
         (agent, id, name): (Agent, &str, &'static str),
         chatgpt: Option<&str>,
     ) -> PlanView {
-        let plan = lock(&self.plans.all).get(id).cloned().unwrap_or_default();
-        let answer = lock(&self.plans.accounts).get(id).cloned();
+        let (plan, answer) = self.plan_row(id);
         let error = answer.as_ref().and_then(|answer| answer.as_ref().err());
         let error = error.map(|error| error.code);
         let account = answer.and_then(Result::ok).unwrap_or_default();
@@ -265,6 +287,8 @@ impl Workspace {
             watched: !plan.off,
             threshold: plan.threshold(),
             own_threshold: plan.threshold.is_some(),
+            keep_session: plan.keep_session(),
+            keep_week: plan.keep_week(),
             windows: windows.collect(),
             credits: plan.credits,
             checked_at: (plan.checked_at > 0).then(|| rfc3339(plan.checked_at)),
@@ -276,11 +300,30 @@ impl Workspace {
         if change.threshold.is_some_and(|percent| percent > 99) {
             return Err(EngineError::new("bad_request", "threshold"));
         }
+        if change
+            .keep_session
+            .is_some_and(|percent| percent > MAX_KEEP)
+        {
+            return Err(EngineError::new("bad_request", "keep_session"));
+        }
+        if change.keep_week.is_some_and(|percent| percent > MAX_KEEP) {
+            return Err(EngineError::new("bad_request", "keep_week"));
+        }
         let known = AGENTS.into_iter().find(|(other, _, _)| *other == agent);
         let known = known.ok_or_else(|| EngineError::new("bad_request", "agent"))?;
         self.plans.change(known.1, |plan| {
-            plan.off = !change.watched;
-            plan.threshold = change.threshold;
+            if let Some(watched) = change.watched {
+                plan.off = !watched;
+                plan.threshold = change.threshold;
+            } else if let Some(threshold) = change.threshold {
+                plan.threshold = Some(threshold);
+            }
+            if let Some(percent) = change.keep_session {
+                plan.keep_session = (percent != USUAL_KEEP_SESSION).then_some(percent);
+            }
+            if let Some(percent) = change.keep_week {
+                plan.keep_week = (percent != USUAL_KEEP_WEEK).then_some(percent);
+            }
         })?;
         let chatgpt = self.chatgpt_payer().await;
         Ok(self.plan_view(known, chatgpt.as_deref()))
