@@ -132,8 +132,10 @@ impl World {
 }
 
 async fn ended(told: Told) -> Result<Answer, EngineError> {
-    let told = tokio::time::timeout(PATIENCE, told).await;
-    told.expect("the line still waits").unwrap()
+    match tokio::time::timeout(PATIENCE, told).await {
+        Ok(told) => told.unwrap(),
+        Err(_) => panic!("the line still waits"),
+    }
 }
 
 async fn verdict(told: Told) -> Verdict {
@@ -172,7 +174,7 @@ async fn the_agent_goes_on_only_after_a_yes() {
 
 #[tokio::test]
 async fn a_no_and_silence_stop_the_line() {
-    let world = world_with(|workspace| workspace.with_hold_limit(3)).await;
+    let world = world().await;
     let told = world.runs(COMMIT);
     let request = world.shown(1).await;
     // An agent can always run something in its own terminal.
@@ -184,6 +186,9 @@ async fn a_no_and_silence_stop_the_line() {
     assert!(reason.contains("They wrote: \"In English\"."), "{reason}");
     assert_eq!(world.ended(), Some(Ending::Refused));
 
+    // The time begins before the preview. If that took longer on a busy computer,
+    // nobody would ever see the question.
+    let world = world_with(|workspace| workspace.with_hold_limit(10)).await;
     let told = world.runs(COMMIT);
     let request = world.shown(1).await;
     let Verdict::No { reason } = verdict(told).await else {
