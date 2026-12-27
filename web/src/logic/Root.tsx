@@ -17,6 +17,7 @@ import { Crash } from './Crash';
 import { DesktopLink } from './desktop';
 import { GuideProvider } from './guide';
 import { LampsProvider } from './lamps';
+import { useChatProjects } from './openAssistant';
 import { OpenFileProvider } from './openFile';
 import { PaceWarnings } from './pace';
 import { PlanProvider } from './plans';
@@ -147,6 +148,7 @@ function Loaded({ parts, settings, onSettings, startProject }: LoadedProps) {
   const trees = list.data?.trees ?? NO_TREES;
   const ofOthers = list.data?.parts ?? NO_PARTS;
   const folders = useMemo(() => [...(list.data?.projects ?? []), ...trees.map((tree) => tree.project)], [list.data, trees]);
+  useChatProjects(projects, trees, select);
   // A project that was just added is not in the answer yet.
   const { reload: reloadStandings } = standings;
   useEffect(() => {

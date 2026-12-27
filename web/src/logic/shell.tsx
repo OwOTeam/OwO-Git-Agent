@@ -59,7 +59,7 @@ export interface Shell {
   /** Unfolds the details of a message or folds them up. Meanwhile it does not go away. */
   unfold: (notice: Notice, open: boolean) => void;
   /** Reports a problem. With `again`, it offers to repeat what failed. */
-  fail: (error: unknown, again?: () => void) => number | undefined;
+  fail: (error: unknown, again?: () => void, note?: string) => number | undefined;
   /** Asks in a dialog and resolves to true if the user agrees. */
   confirm: (question: Question) => Promise<boolean>;
   /** The same with something to enter or choose. `null` means cancelled. */
@@ -191,7 +191,7 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
   );
 
   const fail = useCallback(
-    (reason: unknown, again?: () => void) => {
+    (reason: unknown, again?: () => void, note?: string) => {
       const error: ApiError = toApiError(reason);
       if (error.code === 'cancelled') return undefined;
       const trace = error.traceId && t('common.trace', { id: error.traceId });
@@ -204,6 +204,7 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
       return notify({
         tone: 'problem',
         title: explain(error),
+        note,
         detail: [error.detail, trace].filter(Boolean).join('\n\n'),
         action,
       });

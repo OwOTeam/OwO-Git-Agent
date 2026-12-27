@@ -32,6 +32,7 @@ export type Consent = 'no' | 'once' | 'always';
 
 /** What a streamed answer reports besides its text. */
 export type AssistEvent =
+  | { type: 'model'; local: boolean }
   | { type: 'tool'; used: Used }
   | { type: 'tool_ended'; outcome: UseOutcome }
   | { type: 'asks'; id: string; question: ChatQuestion }

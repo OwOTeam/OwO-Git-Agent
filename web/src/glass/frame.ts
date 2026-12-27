@@ -1,8 +1,8 @@
 import { createContext, useContext } from 'react';
-import type { useAssistant } from '../logic/assistant';
+import type { Project } from '../api/types';
 
 interface Frame {
-  assistant: ReturnType<typeof useAssistant>;
+  project: Project;
   /** The left side is a conversation at the moment. */
   asking: boolean;
   /** Shows the right side where only one side fits. */

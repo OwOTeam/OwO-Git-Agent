@@ -122,7 +122,7 @@ test('a message goes on being written while another project is open, and can be 
   expect(shop.git('log', '--oneline', '--all')).not.toContain('first file');
 });
 
-test('a question that was not answered yet is still there after another project was open', async ({ page, world, model }) => {
+test('a new draft survives while an earlier question is answered in another project', async ({ page, world, model }) => {
   const shop = world.repo('shop');
   shop.write('a.txt', '1\n');
   const other = world.repo('other');
@@ -136,12 +136,16 @@ test('a question that was not answered yet is still there after another project 
   await page.getByLabel('Your question').fill('What is new?');
   await page.keyboard.press('Enter');
   await expect(page.getByText('There is one')).toBeVisible();
+  await page.getByLabel('Your question').fill('What next?');
   await page.getByRole('button', { name: /^other/ }).first().click();
-  await expect.poll(() => model.left).toBe(1);
+  await expect(page.getByLabel('Your question')).toHaveCount(0);
   release();
+  await expect(page.getByText('The answer for shop is ready')).toBeVisible();
   await page.getByRole('button', { name: /^shop/ }).first().click();
   if (!(await page.getByLabel('Your question').isVisible())) await page.getByRole('button', { name: 'Ask AI' }).click();
-  await expect(page.getByLabel('Your question')).toHaveValue('What is new?');
+  await expect(page.getByText('There is one new file.')).toBeVisible();
+  await expect(page.getByLabel('Your question')).toHaveValue('What next?');
+  expect(model.left).toBe(0);
 });
 
 test('leaving a changed line asks first', async ({ page, world }) => {

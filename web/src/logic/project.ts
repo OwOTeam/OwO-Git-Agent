@@ -7,6 +7,7 @@ import { announce, useChanged } from '../lib/changed';
 import { sameContent, useResource } from '../lib/useResource';
 import { useGoToCommit } from './goto';
 import { useHandover } from './handover';
+import { wantsAssistant } from './openAssistant';
 import { useOnlyDesksOf, useOpenDesks, wantsDesks } from './openDesks';
 import { useOpenTab } from './openTab';
 import { useFetchOf, usePullOf } from './pull';
@@ -51,10 +52,10 @@ export function useProject(
   const words = useTransferWords();
   // Tasks and the board belong to the project, whichever of its folders is open.
   const home = useFamily().home(project).id;
-  /** Somebody clicked the lamp of a project that was not open. What has been there before does not come in between. */
-  const [came] = useState(() => (wantsDesks(home) ? { fileAt: file?.at } : null));
+  /** A lamp or an answer brought us here. A previous file or conflict must not cover it. */
+  const [came] = useState(() => (wantsDesks(home) || wantsAssistant(project.id) ? { fileAt: file?.at } : null));
   useOnlyDesksOf(home);
-  const [chosen, setTab] = useState<Tab>(came ? 'board' : 'changes');
+  const [chosen, setTab] = useState<Tab>(() => (wantsDesks(home) ? 'board' : 'changes'));
   /** Branch whose merge or rebase is being considered. */
   const [source, setSource] = useState<string | null>(null);
   const base = `/projects/${project.id}`;

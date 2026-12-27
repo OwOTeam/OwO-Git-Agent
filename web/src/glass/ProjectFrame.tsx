@@ -19,7 +19,7 @@ import type { Project, Standing, Summary } from '../api/types';
 import { useI18n } from '../i18n';
 import { TerminalDock } from '../features/terminal/Dock';
 import { onTabKeys } from '../lib/tabKeys';
-import { useAssistant } from '../logic/assistant';
+import { useOpenAssistant } from '../logic/openAssistant';
 import { FileView } from '../features/files/FileView';
 import { GitHubView } from '../features/github/GitHubView';
 import { LeakBar } from '../features/leaks/LeakBar';
@@ -73,7 +73,6 @@ interface Props {
 export function ProjectFrame({ project, summary, standing, onChanged, covered, sideToggle, file, onCloseFile }: Props) {
   const { t } = useI18n();
   const state = useProject(project, summary, onChanged, file);
-  const assistant = useAssistant(project);
   const { terminals, showTerminal } = useTools();
   // The board and the tasks are the same in every folder.
   const home = useFamily().home(project);
@@ -102,6 +101,10 @@ export function ProjectFrame({ project, summary, standing, onChanged, covered, s
   }, []);
   // The board can be open already, below a conversation that covers it.
   useOpenDesks(home.id, showLeft);
+  useOpenAssistant(project.id, () => {
+    setAsking(true);
+    setSee('left');
+  });
   const go = (next: Tab) => {
     if (next !== 'branches') setSource(null);
     setTab(next);
@@ -183,7 +186,7 @@ export function ProjectFrame({ project, summary, standing, onChanged, covered, s
           }
         />
         <div className="body" inert={covered}>
-          <FrameProvider value={{ assistant, asking, showRight: () => setSee('right') }}>
+          <FrameProvider value={{ project, asking, showRight: () => setSee('right') }}>
             {!common && (
               <Columns
                 left={status.error ? <Problem error={status.error} onRetry={status.reload} /> : <Loading />}

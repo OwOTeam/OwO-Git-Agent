@@ -55,6 +55,7 @@ impl Workspace {
         mut request: Request,
         progress: &ProgressSender,
     ) -> Result<Answered> {
+        tell(progress, Progress::Model { local: model.local }).await?;
         let (offers, missing) = self.offers(repo).await;
         request.tools = specs(&offers);
         let mut turn = Turn {

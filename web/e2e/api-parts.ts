@@ -22,6 +22,7 @@ export async function useHelpers(api: Client, on: On, id: string, model: Model) 
     kinds.push(line.type);
     if (line.type === 'asks') await api.call('post', '/chat-questions/{question}', { question: String(line.id) }, { consent: 'once' });
   });
+  expect(kinds[0]).toBe('model');
   expect(kinds.filter((kind) => kind === 'asks')).toHaveLength(2);
   expect(kinds).toContain('changed');
   expect(answer.data.result.used).toHaveLength(3);

@@ -517,9 +517,10 @@
 {"type":"done","result":…}
 ```
 
-`/chat` 还会报告模型在做什么：
+`/chat` 先报告实际使用的模型是否留在本机或内网（`local`），再报告它在做什么。经本机转到云端的也算云端。
 
 ```
+{"type":"model","local":true}
 {"type":"tool","used":{"tool":"read_file","about":"src/main.rs","server":null,"outcome":"running"}}
 {"type":"tool_ended","outcome":"done"}
 {"type":"asks","id":"…","question":{"kind":"git","operation":"commit","command":"git commit …","rehearsal":{…}}}

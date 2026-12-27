@@ -194,6 +194,7 @@
 | FR-184 | 长文件清单统一为列表或文件夹视图，可按路径搜索；搜索时批量停止跟踪、暂存和取消暂存只处理匹配项，并标明数量 | `features/files/PathList.tsx`、`PathSearch.tsx`、`ChangeLists.tsx`、`features/ignore/Rules.tsx`、`logic/changedTree.ts` | `pathLists.test`、`path-lists.spec` |
 | FR-185 | 两套界面的文本框、对话正文和摘录显示代码与命令的颜色，保留原生输入行为 | `features/WritingField.tsx`、`features/code.tsx`、`lib/textCode.ts`、`lib/codeBlocks.ts`、`domain/board/leftover.rs` | `textCode.test`、`writing-colours.spec`、`ask.spec`、`board.spec` |
 | FR-186 | 让 AI 写的内容切换页面或项目后接着写，随时能停；写提交说明时不能提交，也不能改动已暂存的内容 | `logic/writer.ts`、`features/WriteWithAi.tsx`、`logic/changes.ts`、`logic/conflicts.ts`、`logic/integration.ts` | `kept.spec` |
+| FR-188 | “问 AI”按项目接着写，切走后写好或等同意时能从提示回到原对话，收回许可会停 | `logic/assistant.ts`、`logic/chatAnswers.ts`、`logic/openAssistant.ts`、`workspace/chats/answer.rs` | `chatAnswers.test`、`ask-goes-on.spec`、`kept.spec`、`api.spec` |
 
 编号 FR-39 和章节 5.18、5.19 没有使用过，不补。
 
@@ -2720,7 +2721,15 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 - **切走不丢**：正在写的内容属于整个页面，不属于某个视图（`logic/writer.ts` 的 `useWriter`，按用途取名，同一个名字同时只有一份）。切到别的视图或项目时接着写，回来看到写到哪了。写提交说明时人不在，写完就存成这个项目的草稿，并提示“……的提交说明写好了”。刷新和自动更新会等它写完。
 - **能停**：开始之后，同一个按钮变成“停止”（`features/WriteWithAi.tsx`），从哪儿回来都能按；双击的第二下不算。停止会断开请求，不再计费。没写完的不留，恢复成原来的内容。
 - **写提交说明期间**：输入框只读，因为后面的文字会盖掉这时打的字。提交、暂存、取消暂存（全部、文件夹、单个文件、一段、右键菜单）和直接修改已暂存的内容都不能用，指上去写明原因：它描述的正是已暂存的内容，变了就对不上。放弃未暂存的改动不受影响。
-- **同样处理的**：冲突的建议也接着写、能停。集成预演里的解释属于那个窗口，关掉就停。“问 AI”离开项目时仍会停下，但问题留在输入框里。
+- **同样处理的**：冲突的建议也接着写、能停。集成预演里的解释属于那个窗口，关掉就停。“问 AI”切走后也接着写，见 5.136。
+
+### 5.136 “问 AI”切走后接着写（FR-188）
+
+- 一个窗口里，每个项目同时写一份回答，几个项目可以一起写。`logic/chatAnswers.ts` 按 `useFamily().home(project).id` 记住对话、写出的字、查过的地方和还没答复的询问。工作目录共用它们和输入框，但查代码、提议 Git 操作仍在发问的目录。
+- 两套界面用 `useSyncExternalStore` 取同一份内容。切到别的项目或视图、关掉面板，都只改变谁在看。发送时记下当时的对话和消息，第一轮写完才有对话编号。和以前一样，写时不能另开对话。之前点过的旧对话这时才读完，或停掉的回答这时才送到，都不再显示。
+- 面板没显示时，写好提示一次。要用工具时等用户同意或拒绝，每个询问编号只提醒一次。点“去看看”回到原工作目录的对话，目录不在了就回主项目。服务的 `workspace/chats/questions.rs` 没有等待时限，断开或服务退出后询问作废。
+- 停止或出错，问题放回原项目的 `question:<项目编号>`，有新输入就保留新输入。人不在时，出错提示带项目名。
+- 点“停止”、移除项目、收回 AI 许可、关窗口或重新加载都会断开请求。改成只准本地模型时，只停云端回答。服务在 `model` 事件里说明这个模型实际在哪运行，本地转到云端也算云端。写到一半和等同意时都用 `keepsText` 登记，更新前照常提醒。
 
 ## 6. 数据
 

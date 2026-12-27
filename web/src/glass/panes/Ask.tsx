@@ -8,6 +8,7 @@ import { Looked } from '../../features/chats/Looked';
 import { ModelButton, SourceLine } from '../../features/chats/ModelPicker';
 import { Progress } from '../../features/chats/Progress';
 import { useI18n } from '../../i18n';
+import { useAssistant } from '../../logic/assistant';
 import { Bar } from '../Bar';
 import { useFrame } from '../frame';
 import { Btn, Icon, IconBtn, Statement } from '../kit';
@@ -15,7 +16,7 @@ import { Btn, Icon, IconBtn, Statement } from '../kit';
 /** A conversation in place of the list. What is shown on the right stays. */
 export function Ask() {
   const { t } = useI18n();
-  const { assistant } = useFrame();
+  const assistant = useAssistant(useFrame().project);
   const { messages, question, setQuestion, answer, ask, stop, start, ideas, listed, setListed, current, live } = assistant;
   const pane = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);

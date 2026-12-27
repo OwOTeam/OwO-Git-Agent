@@ -1,105 +1,62 @@
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useSyncExternalStore } from 'react';
 import { api } from '../api/client';
-import type { Answered, AssistEvent, Chat, ChatMessage, ChatQuestion, ChatSummary, Consent, Project, Used } from '../api/types';
+import type { Answered, Chat, ChatSummary, Consent, Project } from '../api/types';
 import { useI18n } from '../i18n';
 import { announce } from '../lib/changed';
 import { useKept } from '../lib/kept';
 import { useResource } from '../lib/useResource';
+import { answersFor } from './chatAnswers';
+import { chatNotices } from './openAssistant';
 import { useAction, useShell } from './shell';
+import { useFamily } from './trees';
 
-/** What the model has looked up so far, and what it wants to know. */
-export interface Live {
-  used: Used[];
-  /** With the answer, once the user has given one. It stays until the model goes on. */
-  asked: { id: string; question: ChatQuestion; answer?: Consent } | null;
-}
-
-const NOTHING: Live = { used: [], asked: null };
+export type { Live } from './chatAnswers';
 
 /** Questions about the project. The model looks things up by itself, and asks before it does anything. */
 export function useAssistant(project: Project) {
   const { t, language } = useI18n();
-  const { assist, ask: askUser, confirm, fail, notify } = useShell();
+  const { assist, ask: askUser, confirm, fail, notify, dismiss } = useShell();
   const { busy, run } = useAction();
-  const base = `/projects/${project.id}/chats`;
-  const chats = useResource(base, () => api.get<ChatSummary[]>(base));
-  /** The conversation that goes on. `null` until the first answer. */
-  const [current, setCurrent] = useState<ChatSummary | null>(null);
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  // Leaving the project stops the answer. The question is still there when somebody comes back.
-  const [question, setQuestion] = useKept(`question:${project.id}`, '');
-  /** Text of the answer that is being written, or `null`. */
-  const [answer, setAnswer] = useState<string | null>(null);
-  const [live, setLive] = useState<Live>(NOTHING);
-  /** The list of earlier conversations takes the place of the current one. */
-  const [listed, setListed] = useState(false);
-  const running = useRef<AbortController | null>(null);
-  useEffect(() => () => running.current?.abort(), []);
+  const home = useFamily().home(project);
+  const base = `/projects/${home.id}/chats`;
+  const answers = answersFor(home.id);
+  const { messages, current, answer, live, listed, saved } = useSyncExternalStore(answers.subscribe, answers.read);
+  const chats = useResource(`${base}:${saved}`, () => api.get<ChatSummary[]>(base));
+  const [question, setQuestion] = useKept(`question:${home.id}`, '');
 
-  const ask = async (text: string) => {
-    if (!text.trim() || answer !== null) return;
-    const next: ChatMessage[] = [...messages, { speaker: 'user', text: text.trim() }];
-    const controller = new AbortController();
-    running.current = controller;
-    setMessages(next);
-    setQuestion('');
-    setAnswer('');
-    setLive(NOTHING);
-    const onEvent = (event: AssistEvent) => {
-      if (event.type === 'tool') setLive(({ used }) => ({ used: [...used, event.used], asked: null }));
-      else if (event.type === 'tool_ended') {
-        setLive(({ used }) => ({ used: used.map((item, at) => (at === used.length - 1 ? { ...item, outcome: event.outcome } : item)), asked: null }));
-      } else if (event.type === 'asks') setLive(({ used }) => ({ used, asked: { id: event.id, question: event.question } }));
-      else if (event.type === 'changed') announce(project.id);
+  useLayoutEffect(() => {
+    const see = () => answers.visible(!document.hidden);
+    see();
+    document.addEventListener('visibilitychange', see);
+    return () => {
+      document.removeEventListener('visibilitychange', see);
+      answers.visible(false);
     };
-    // Without an answer the question goes back into the field.
-    const giveBack = () => {
-      setMessages(messages);
-      setQuestion(text);
-    };
-    try {
-      const body = { chat: current?.id ?? null, text: text.trim(), language };
-      const reply = await assist<Answered>(project, 'chat', body, setAnswer, controller.signal, onEvent);
-      if (reply) {
-        setMessages([...next, { speaker: 'assistant', text: reply.text, source: reply.source, used: reply.used }]);
-        setCurrent(reply.chat);
-        void chats.reload();
-      } else giveBack();
-    } catch (error) {
-      giveBack();
-      fail(error);
-    } finally {
-      running.current = null;
-      setAnswer(null);
-      setLive(NOTHING);
-    }
-  };
+  }, [answers]);
+
+  const ask = (text: string) =>
+    answers.ask({
+      text,
+      policy: home.ai_policy,
+      draft: setQuestion,
+      write: (chat, show, signal, hear) =>
+        assist<Answered>(project, 'chat', { chat, text: text.trim(), language }, show, signal, hear),
+      changed: () => void announce(project.id),
+      ...chatNotices(home, project.id, t, { notify, dismiss, fail }),
+    });
+
   const decide = (consent: Consent) => {
     const { asked } = live;
     if (!asked || asked.answer) return Promise.resolve(false);
-    return run(consent, async () => {
-      await api.post(`/chat-questions/${asked.id}`, { consent });
-      // The next question can be here already.
-      setLive((now) => (now.asked?.id === asked.id ? { ...now, asked: { ...now.asked, answer: consent } } : now));
-    });
-  };
-  const start = () => {
-    setCurrent(null);
-    setMessages([]);
-    setListed(false);
+    return run(consent, () => answers.decide(asked.id, consent, () => api.post(`/chat-questions/${asked.id}`, { consent })));
   };
   const open = (chat: ChatSummary) =>
-    run('open', async () => {
-      const found = await api.get<Chat>(`${base}/${chat.id}`);
-      setCurrent(chat);
-      setMessages(found.messages);
-      setListed(false);
-    });
+    run('open', () => answers.open(chat, async () => (await api.get<Chat>(`${base}/${chat.id}`)).messages));
   const change = (chat: ChatSummary, part: Partial<Pick<ChatSummary, 'title' | 'archived'>>) =>
     run('change', async () => {
       const { title, archived } = { ...chat, ...part };
       const changed = await api.put<ChatSummary>(`${base}/${chat.id}`, { title, archived });
-      if (current?.id === chat.id) setCurrent(changed);
+      answers.changed(changed);
       await chats.reload();
     });
   const rename = async (chat: ChatSummary) => {
@@ -131,10 +88,7 @@ export function useAssistant(project: Project) {
     if (!agreed) return;
     await run('delete', async () => {
       await api.remove(`${base}/${chat.id}`);
-      if (current?.id === chat.id) {
-        setCurrent(null);
-        setMessages([]);
-      }
+      answers.removed(chat.id);
       await chats.reload();
       notify({ tone: 'ok', title: t('chats.deleted') });
     });
@@ -147,15 +101,15 @@ export function useAssistant(project: Project) {
     answer,
     live,
     decide,
-    deciding: live.asked?.answer ?? busy,
+    deciding: live.asked?.answer ?? null,
     ask,
-    stop: () => running.current?.abort(),
-    start,
+    stop: answers.stop,
+    start: answers.start,
     ideas: ['summary', 'next', 'risk'].map((name) => t(`assistant.idea_${name}`)),
     chats,
     current,
     listed,
-    setListed,
+    setListed: answers.setListed,
     open,
     rename,
     setArchived,

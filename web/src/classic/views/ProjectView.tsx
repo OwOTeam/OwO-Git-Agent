@@ -33,6 +33,7 @@ import { TasksView } from '../../features/tasks/TasksView';
 import { TreeMark } from '../../features/trees/Trees';
 import { WikiView } from '../../features/wiki/WikiView';
 import { useTools } from '../../logic/tools';
+import { useOpenAssistant } from '../../logic/openAssistant';
 import { useFamily } from '../../logic/trees';
 import { useBrings } from '../../parts/useBrings';
 import { useTabRow } from '../../parts/useTabRow';
@@ -77,6 +78,7 @@ interface Props {
 export function ProjectView({ project, summary, standing, onChanged, onMenu, covered, file, onCloseFile }: Props) {
   const { t } = useI18n();
   const [assistant, setAssistant] = useState(false);
+  useOpenAssistant(project.id, () => setAssistant(true));
   const state = useProject(project, summary, onChanged, file);
   const phone = useMedia('(max-width: 649px)');
   const { first, more } = phone ? splitTabs(state.tabs) : { first: state.tabs, more: [] };

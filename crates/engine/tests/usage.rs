@@ -10,7 +10,7 @@ use owo_git_domain::prices::Price;
 use owo_git_domain::time::rfc3339;
 use owo_git_domain::usage::{Feature, Tokens};
 use owo_git_domain::zone::Zone;
-use owo_git_engine::ai::{Connection, connect, find_provider};
+use owo_git_engine::ai::{Connection, Progress, connect, find_provider};
 use owo_git_engine::ledger::{Ledger, now};
 use owo_git_engine::store::Home;
 use owo_git_engine::workspace::{ProviderChange, Workspace};
@@ -182,10 +182,14 @@ async fn failed_and_stopped_requests_are_counted_when_they_reached_the_model() {
     use_as_default(&workspace, "ollama");
     let repo = TestRepo::new();
     let id = workspace.add(&repo.path).await.unwrap().id;
-    let (progress, events) = mpsc::channel(1);
-    drop(events);
-    let stopped = workspace.ask_about(&id, None, "Why?", Language::English, &progress);
-    assert_eq!(stopped.await.unwrap_err().code, "cancelled");
+    let (progress, mut events) = mpsc::channel(1);
+    let ask = workspace.ask_about(&id, None, "Why?", Language::English, &progress);
+    // Leave after learning where it runs, before receiving any of the text.
+    let leave = async move {
+        assert_eq!(events.recv().await, Some(Progress::Model { local: true }));
+    };
+    let (stopped, ()) = tokio::join!(ask, leave);
+    assert_eq!(stopped.unwrap_err().code, "cancelled");
     let usage = workspace.usage(1, &Zone::default(), false).unwrap();
     assert_eq!(usage.total.requests, 2);
     assert_eq!(usage.projects.len(), 2);

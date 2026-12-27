@@ -4151,6 +4151,25 @@
            "type": "object",
            "additionalProperties": false,
            "required": [
+            "type",
+            "local"
+           ],
+           "properties": {
+            "type": {
+             "type": "string",
+             "enum": [
+              "model"
+             ]
+            },
+            "local": {
+             "type": "boolean"
+            }
+           }
+          },
+          {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
             "type"
            ],
            "properties": {

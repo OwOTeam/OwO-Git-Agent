@@ -72,6 +72,10 @@ pub struct Request {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Progress {
+    /// Where this chat actually runs, including models passed on by a local server.
+    Model {
+        local: bool,
+    },
     /// The model is thinking and has not written anything yet.
     Thinking,
     Text {
