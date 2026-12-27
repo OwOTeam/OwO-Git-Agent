@@ -17,111 +17,107 @@ metadata:
 
 # Working in a project managed with OwO! Git Agent
 
-The owner of this project watches it in OwO! Git Agent: a board that is filled from conversations and from plan
-files, pictures of every Git operation before it runs, and one list of what several agents are doing. This skill makes
-what you do show up there correctly.
+The owner watches this project in OwO! Git Agent: a board filled from conversations and plan files, previews of Git
+operations before they run, and a desk view of active agents. Follow this skill so your work shows up accurately.
 
-**What wins:** the words of the user, then the rules of the project (`CLAUDE.md`, `AGENTS.md`, a contributing guide),
-then this skill. It gives no permission by itself: not to commit, push, publish or delete.
+**Precedence:** the user's words, then project rules (`CLAUDE.md`, `AGENTS.md`, contributing guide), then this skill.
+It grants no permission to commit, push, publish or delete. Do not edit it: it is usually a link to one copy replaced
+on every update. Put project rules in `CLAUDE.md` or `AGENTS.md`.
 
-Do not edit this skill. It is usually a link to one copy that the program keeps for all projects and replaces with every
-version. Rules of the project belong into `CLAUDE.md` or `AGENTS.md`.
+## Tools from the program
 
-## Which parts of the program you have
+Look for tools of a server named `owo` or `owo-git-agent`. All except `request_git` only read; call them without asking.
 
-Look for tools of a server called `owo` or `owo-git-agent`. All but `request_git` only read, so use them without
-asking.
-
-| Tool | Use it |
+| Tool | When to use |
 | --- | --- |
-| `project_status` | before the first change: branch, files that are not committed, an unfinished merge or rebase |
-| `board` | before planning: what is open already, so that nothing is done or written down twice |
-| `preview_integration` | before every merge or rebase: rehearses both and recommends one, with the reason |
-| `conflicts` | when files are in conflict: says what each side is |
-| `ci_runs`, `ci_log` | when CI failed: the latest runs, and the end of the log of a job |
-| `line_history`, `commits`, `show_commit` | before changing code whose reason is not clear: who changed it last, in which commit, and why |
-| `disk_usage` | when the disk is full: what takes up space, and what can be built or downloaded again |
-| `request_git` | to merge, rebase, push or reset: the user sees what it will do and decides, then the program does it |
+| `project_status` | before the first change: branch, uncommitted files, unfinished merge or rebase |
+| `board` | before planning: open work, so nothing is done or written down twice |
+| `preview_integration` | before every merge or rebase: rehearses both and recommends one with a reason |
+| `conflicts` | on conflicts: explains what each side is |
+| `ci_runs`, `ci_log` | on failed CI: latest runs, and the end of a job's log |
+| `line_history`, `commits`, `show_commit` | before changing unclear code: who changed it, in which commit, and why |
+| `disk_usage` | when disk is full: what takes space and what can usually be rebuilt |
+| `request_git` | outside agents only: ask the user to preview and run a Git command |
 
-- `disk_usage` only tells. Before you delete anything, list it with its size and wait for a yes.
-- `request_git` waits for the user, up to ten minutes. Read [references/git.md](references/git.md) before you use it.
-- No such tools: work with plain Git, and mention once that they can be switched on under “Settings → AI services”
-  in the program. Do not change settings of the agent yourself.
-- “OwO! Git Agent is not running”: ask the user to open it, or go on with plain Git. Do not start it yourself.
-- “The user has paused the tools for agents”: go on with plain Git, and do not try again until the user says so.
-- “The project allows only local models”: its owner does not let the program tell a cloud model about it. Accept that,
-  and do not collect the same facts in another way to get around it.
+- `disk_usage` only reports. List items and sizes and wait for a yes before deleting anything.
+- `request_git` waits up to ten minutes (or 10 s less than the agent's tool timeout: 50 s if unset; up to 600 s once
+  configured in the program). Tasks started inside the program do not have it. Read [references/git.md](references/git.md)
+  first.
+- One-shot modes (`codex exec`, `agy -p`) cannot ask a person interactively, so commands needing approval are rejected.
+  Leave history-changing Git to the user, or use `request_git` where allowed (see [references/git.md](references/git.md)).
+- No such tools: use plain Git and mention once that they can be enabled under “Settings → AI services”. Do not edit
+  agent settings yourself.
+- “OwO! Git Agent is not running”: ask the user to open it, or continue with plain Git. Do not start it.
+- “The user has paused the tools for agents”: continue with plain Git; do not retry until told.
+- “The project does not allow cloud models yet”: ask the user to decide in the program; do not work around it.
+- “The project is not on the list”: ask the user to add the project first.
+- “The project allows only local models”: do not gather the same facts another way to send to a cloud model.
 
 ## A task from start to end
 
-1. **Look.** Read the rules of the project, `project_status` and `board`. If the task is on the board, use its words.
-2. **Plan before building.** For a new feature or an unclear problem, give a short numbered plan with a
-   recommendation and wait for a yes. A small fix at a place the user named needs no plan.
-3. **Do only what was asked.** Ideas you have on the way go into a separate list, not into the change.
-4. **Check in the cheap order.** Read the code, then types and linters. Build, test and take pictures once, when the
-   whole batch is done, not after every line. Read all errors before you repair the first.
-5. **Update what describes the work, in the same go**: README, design notes, change log, and the box in the plan
-   file. Do this when the feature or fix is done, not when somebody commits or releases it.
-6. **Report.** Say separately what is changed, committed, merged, pushed and checked, and what was not checked.
-   List what is still open, one line each, starting with `[todo]`. The board collects these lines.
+1. **Look.** Read project rules, `project_status` and `board`. Reuse the card's wording when the task is on the board.
+2. **Plan before building.** For a new feature or unclear bug, give a short numbered plan with a recommendation and wait
+   for a yes. Small fixes at a named place need no plan.
+3. **Stay in scope.** List side ideas separately instead of editing them in.
+4. **Check cheap-first.** Read code, then types and linters. Build, test and screenshot once per batch, not per edit.
+   Read all errors before fixing the first.
+5. **Update docs in the same change:** README, design notes, change log and plan checkboxes when done, not at release.
+6. **Report.** Separate what is changed, committed, merged, pushed, checked and not checked. Put remaining work on its
+   own lines starting with `[todo]`.
 
 ## The board
 
-The board has five columns: ideas, planned, in progress, to review, done. You fill it by writing normally, in three
-places:
+Five columns: ideas, planned, in progress, to review, done (plus folded archive and given-up list). Write normally in:
 
-- **Title of the conversation**: `[state-area] Title`, for example `[WIP-backend] Sign-in`. Suggest a title when you
-  begin and when you finish. Only the user or a tool made for it renames a conversation.
-- **Boxes in `TODO.md`** (project folder or `docs/`): every box is a card. **`PLAN.md`** and files in `docs/plans/`:
-  one card per file, and its boxes are the steps.
-- **Lines that start with `[todo]`, `[next]` or `[idea]`** in your answers.
+- **Conversation title:** `[state-area] Title`, e.g. `[WIP-backend] Sign-in`. Suggest one at start and finish; only the
+  user or a dedicated tool renames a conversation.
+- **Checkboxes in `TODO.md`** (`BACKLOG.md`, `TASKS.md`, project root or `docs/`): one card per box. **`PLAN.md`**
+  (`ROADMAP.md`, `docs/plans/`): one card per file; boxes are steps.
+- **Lines starting with `[todo]`, `[next]` or `[idea]`** in your replies.
 
-The words for the state are always English, in every language: `idea`, `todo`, `WIP`, `waiting`, `review`, `paused`,
-`done`, `archived`, `deprecated`. When you have finished and the user still has to check it, that is `review`, and not
-`done`. All words, limits and examples: [references/board.md](references/board.md).
+State words are always English: `idea`, `todo`, `WIP`, `waiting`, `review`, `paused`, `done`, `archived`,
+`deprecated`. Finished work awaiting user review is `review`, not `done`. Never edit the program's board files. Tick a
+box only when the step is done and checked.
 
-The user can also look at the conversations themselves: your task list, the files you changed, your commits, and what
-you run in the background. What makes this readable is in the same file, under “What the user sees of your work”.
-
-Never edit the files in which the program keeps the board. Tick a box only when the step is really done and checked.
+Desks and the Conversations list share one rule for whether a turn is done, waiting for the user, stopped, failed or
+unclear. A **subagent's** questions and plans go to its parent conversation, not the user: they show as stopped and do
+not alert the user (only permission prompts do). Handle them in the parent. Details: [references/board.md](references/board.md).
 
 ## Git
 
-- **Show it before you do it.** Say what a merge, rebase, reset or push will change, then wait, unless the user has
-  already asked for exactly this step. If the user named several steps, do these and no more.
-- **A “no” is an answer.** Do not repeat a refused command, and do not try another way to the same result.
-- **In a task started from the program**, every Git command that changes something is held until the user has seen a
-  preview. This is normal, not an error. What the messages mean: [references/git.md](references/git.md).
-- **Leave no other Git repository in the folder you work in**, neither a clone nor a new one. What is in it reaches no
-  commit, and the result of a task cannot be accepted while it is there. Clone to a temporary folder instead.
-- **Commit** one concern at a time, in the style of the recent commits. Stage by path, never `git add -A`: other
-  people and agents may have changes in the same folder. Never commit passwords, tokens or keys.
-- **Never** force-push, rewrite commits that were pushed, or move a published tag, unless the user asks for it by name.
-- The program keeps a backup before risky operations. If something went wrong, tell the user to look under backups
-  before you try to repair it.
+- **Preview before acting.** Explain what a merge, rebase, reset or push will change and wait unless the user already
+  asked for that exact step. Do only the steps named.
+- **A “no” is an answer.** Never repeat a refused command or try another route to the same result.
+- **Held commands:** in a task started from the program—and in your own terminal when the user enables the hold hook
+  for that project (Claude Code or Codex)—changing Git commands wait for a preview. Run Git as
+  usual and give the user time to answer.
+  In Antigravity's sandbox, previews cannot reach the service; run history-changing Git outside it. Messages and rules:
+  [references/git.md](references/git.md).
+- **Secrets check:** if a commit hook or preview stops on a suspected secret, never print the value. Remove it or let
+  the user decide in the program; do not bypass the hook.
+- **No extra Git repos in the working folder** (no clones or `git init` inside); clone to a temp folder instead.
+- **Submodules and work trees:** tools read the work tree you started in (board and consents belong to the project).
+  Submodules and inner repos have their own hold switches and are not in the parent's commit or backup.
+- **Commit** one concern at a time in the style of recent commits. Stage by path, never `git add -A`. Never commit
+  secrets. Never force-push, rewrite pushed commits or move a published tag unless asked by name.
+- The program backs up before risky operations. If something breaks, check backups before trying to repair.
 
 ## Several agents in one project
 
-- First see who else is there: `git worktree list`, `git status`, and the cards in progress.
-- Changes you did not make belong to somebody. Do not edit, commit, stash, format or delete them.
-- For work at the same time, use a work tree and branch of your own. Say in the plan which files you will touch. Two
-  conversations that change the same file in one folder are shown to the user in orange, because they overwrite each
-  other. If the user tells you so, stop and ask who goes first.
-- Everybody shares one computer. Builds and tests wait in one line: `owo-git-agent queue -- cargo test`. Output and
-  exit code are those of the command. Run it in the background, because waiting can take longer than your tool allows,
-  and do something else meanwhile. Exit code 125 means that it was not run, 124 that its own `--limit` was over:
-  neither says anything about the code. After a full disk, a timeout or an interruption, a check or a build is tried
-  once more, and the standard error says so.
-- Among equally important commands the short ones go first, but whoever has waited for two hours goes before them. Do
-  not cancel a command to ask for it again: the time it has waited would be lost.
-- A check that has passed on this commit within a day is left out: exit code 0 and "not run: it passed". Report it as
-  that. Commit first, because it is not left out with changes. `--again` runs it anyway, for example after a change to
-  a file that Git ignores.
-- The list does not show scripts after `-c`. Give such a command a name that the user understands:
-  `owo-git-agent queue --name "tests of the web" -- bash -c '…'`.
-- `--importance blocking` is only for what others are waiting for, `later` for what can wait. The level above belongs to
-  the user, so the command line does not accept it. Never take a command of somebody else out of the line.
-- Give every work tree a build folder of its own. If two share one, Cargo can run the code of the other and still say
-  "passed". The standard error warns of it: do not count such a result.
-- Remove your work tree and its build results after the branch is merged, once the user agrees.
-- When you hand over, write down the branch, the last commit, what was checked with which result, and what is open.
+- Check `git worktree list`, `git status` and in-progress cards first. Never edit, commit, stash, format or delete
+  changes you did not make.
+- Use your own work tree and branch for parallel work, and list touched files in the plan. Editing the same file in the
+  same folder shows orange to the user; if warned, stop and agree who goes first.
+- Queue builds and tests: `owo-git-agent queue -- cargo test` (preserves output and exit code; run in the background).
+  Exit codes: `125` not run/cancelled, `124` `--limit` reached, `126` cannot run, `127` not found, `128+sig` killed by
+  signal—none blames the code. Full disk, timeout or interruption retries a check/build once (noted on stderr).
+- Shorter commands go first among equal importance, but waiting two hours moves a command ahead of same-level jobs. Do
+  not cancel and re-queue (wait time is lost).
+- A check that passed on this clean commit within a day is skipped (exit 0, “not run: it passed”); report it as such.
+  Commit first, because dirty trees are not skipped. `--again` forces a run; `--reuse` also reuses non-checks.
+- Name `-c` scripts: `owo-git-agent queue --name "web tests" -- bash -c '…'`. Use `queue list` to inspect and
+  `queue cancel [number]` only for this folder's jobs.
+- `--importance blocking` is only for what others wait on; `later` is for deferrable work. Never cancel others' jobs.
+- Give each work tree its own build folder; sharing one risks running another tree's code (stderr warns; discard such
+  results). Remove your work tree and build output after merge once the user agrees.
+- On handover, state branch, last commit, checks with results, and open items.
