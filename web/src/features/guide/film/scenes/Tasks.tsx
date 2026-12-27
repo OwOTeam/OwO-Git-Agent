@@ -2,6 +2,7 @@ import { Check, Play, Undo2 } from 'lucide-react';
 import { useI18n } from '../../../../i18n';
 import { AGENT_NAMES } from '../../../../logic/agents';
 import { useKit } from '../../../../parts/kit';
+import { Command } from '../../../code';
 import { TaskMark } from '../../../tasks/TasksView';
 import '../../../tasks/tasks.css';
 import { Asked, Frame, Told, type SceneProps } from '../parts';
@@ -74,7 +75,7 @@ export function TasksScene({ step, beat }: SceneProps) {
           {course.map(({ name, about }) => (
             <p key={about} className="task__tool film-in">
               <span className={names.muted}>{t(`task.${name}`)}</span>
-              <code>{about}</code>
+              <code>{name === 'tool_command' ? <Command text={about} /> : about}</code>
             </p>
           ))}
           {!isReady && <Loading label={t('task.working')} />}

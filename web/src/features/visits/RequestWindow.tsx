@@ -3,6 +3,7 @@ import type { GitRequest, RequestPart } from '../../api/requests';
 import { useI18n } from '../../i18n';
 import { useRequest, useRequestWords } from '../../logic/requests';
 import { useKit } from '../../parts/kit';
+import { Command } from '../code';
 import { WhatItDoes } from '../rehearsal/RehearsalView';
 import './visits.css';
 
@@ -59,7 +60,9 @@ export function RequestWindow({ id, onClose }: { id: string; onClose: () => void
           <Left seconds={state.left} />
         </p>
       )}
-      <pre className={`${names.raw} request__command`}>{request.command}</pre>
+      <pre className={`${names.raw} request__command`}>
+        <Command text={request.command} />
+      </pre>
       {(warnings.length > 0 || request.others || request.lost) && (
         <ul className="request__warnings">
           {warnings.map((warning) => (
@@ -84,7 +87,9 @@ export function RequestWindow({ id, onClose }: { id: string; onClose: () => void
         <section key={index} className="request__also" aria-label={t('request.also', { project: part.project_name })}>
           <p>{t('request.also', { project: part.project_name })}</p>
           <Where part={part} />
-          <pre className={`${names.raw} request__command`}>{part.command}</pre>
+          <pre className={`${names.raw} request__command`}>
+            <Command text={part.command} />
+          </pre>
           <Shown part={part} live={!working} />
         </section>
       ))}
@@ -128,7 +133,9 @@ function Shown({ part, live }: { part: RequestPart; live: boolean }) {
       {unseen.length > 0 && (
         <section aria-label={t('request.unseen')}>
           <p>{t('request.unseen')}</p>
-          <pre className={`${names.raw} request__command`}>{unseen.join('\n')}</pre>
+          <pre className={`${names.raw} request__command`}>
+            <Command text={unseen.join('\n')} />
+          </pre>
         </section>
       )}
     </>

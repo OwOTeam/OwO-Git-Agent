@@ -2,11 +2,13 @@ import { ArrowUpToLine, ListOrdered, Pause, Play, Square, X } from 'lucide-react
 import { Fragment } from 'react';
 import type { QueueEntry, QueueState } from '../../api/queue';
 import { useI18n } from '../../i18n';
+import { commandWords } from '../../lib/commandColours';
 import { hasStarted, runs } from '../../lib/queue';
 import { useQueue, useQueueCourse } from '../../logic/queue';
 import { Gliding } from '../../parts/Gliding';
 import { useKit } from '../../parts/kit';
 import { MESSAGES, RESULTS, type Look } from '../../parts/results';
+import { Pieces } from '../code';
 import { QueuePrefix } from './QueuePrefix';
 import './queue.css';
 
@@ -69,10 +71,12 @@ function Item({ entry, queue, first }: { entry: QueueEntry; queue: ReturnType<ty
     <li className="queue__item">
       <div className="queue__head">
         <code data-copyable>
-          {command.split(' ').map((word, at) => (
+          {commandWords(command).map((word, at) => (
             <Fragment key={at}>
               {at > 0 && ' '}
-              <span>{word}</span>
+              <span>
+                <Pieces pieces={word} />
+              </span>
             </Fragment>
           ))}
         </code>

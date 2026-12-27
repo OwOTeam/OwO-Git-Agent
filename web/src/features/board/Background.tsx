@@ -7,7 +7,7 @@ import { talkName } from '../../logic/cardWords';
 import { useBesideLine, useClock } from '../../logic/conversations';
 import { useKit } from '../../parts/kit';
 import { STEPS, type Look } from '../../parts/results';
-import { Code } from '../code';
+import { Command } from '../code';
 import { Presence } from './Presence';
 import { Thing, Things } from './Things';
 import './talks.css';
@@ -173,7 +173,7 @@ function Job({ job }: { job: WorkJob }) {
         {job.command && (
           <Disclose summary={t('talks.job_command')}>
             <pre className={names.raw}>
-              <Code text={job.command} path="command.sh" />
+              <Command text={job.command} />
             </pre>
           </Disclose>
         )}

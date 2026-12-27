@@ -7,6 +7,7 @@ import type { ToolServersState } from '../../logic/servers';
 import { Gliding } from '../../parts/Gliding';
 import { useKit } from '../../parts/kit';
 import { Tick } from '../../parts/Tick';
+import { Command } from '../code';
 import { MarketServerWindow } from './MarketServerWindow';
 import { RunWindow } from './RunWindow';
 import { ServerWindow } from './ServerWindow';
@@ -81,7 +82,7 @@ function Row({ server, state, onOpen }: { server: ToolServer; state: ToolServers
           {news?.kind === 'unknown' && <Tag tone="over">{t('mcp.unknown_news')}</Tag>}
           {fresh && <Tag tone="over">{t(starting ? 'mcp.runs_first' : 'mcp.never_ran')}</Tag>}
         </span>
-        <span className={names.muted}>{program ? reach.line : reach.url}</span>
+        <span className={names.muted}>{program ? <Command text={reach.line} /> : reach.url}</span>
         <span className={names.muted}>{origin ? t('mcp.from_market', { version: origin.version }) : t('mcp.from_hand')}</span>
       </span>
       <span className="mcp-end">

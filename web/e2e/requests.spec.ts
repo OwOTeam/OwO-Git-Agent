@@ -42,6 +42,9 @@ test('the user sees what an agent wants, and this program does it', async ({ pag
   const told = agent.asks(COMMIT);
   await expect(window(page)).toBeVisible();
   await expect(window(page)).toContainText("git commit -m 'fix: price'");
+  const command = window(page).locator('.request__command');
+  await expect(command.locator('.code-title')).toHaveText(['git', 'commit']);
+  await expect(command.locator('.code-string')).toHaveText("'fix: price'");
   await expect(window(page)).toContainText('shop');
   await expect(window(page)).toContainText('Waits for');
   // Return and a click that was already on its way must not agree to anything.

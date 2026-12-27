@@ -6,5 +6,5 @@ const PREFIX = 'owo-git-agent queue --';
 /** What to write before a command so that it waits for its turn. */
 export function QueuePrefix() {
   const { t } = useI18n();
-  return <Address text={`${PREFIX} ${t('queue.your_command')}`} label={t('queue.copy')} copied={`${PREFIX} `} />;
+  return <Address command text={`${PREFIX} ${t('queue.your_command')}`} label={t('queue.copy')} copied={`${PREFIX} `} />;
 }

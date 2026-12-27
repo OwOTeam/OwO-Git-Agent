@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { FileDiff } from '../api/types';
 import { useI18n } from '../i18n';
+import { commandPieces } from '../lib/commandColours';
 import type { DiffColours } from '../lib/diffColours';
 import type { Piece } from '../lib/highlight';
 import type { Job } from '../lib/highlightWorker';
@@ -44,6 +45,11 @@ export function Pieces({ pieces }: { pieces: Piece[] }) {
       piece.text
     ),
   );
+}
+
+/** A line for a shell, exactly as it is. Its colours are there at once, and somebody who copies it gets the text. */
+export function Command({ text }: { text: string }) {
+  return <Pieces pieces={useMemo(() => commandPieces(text), [text])} />;
 }
 
 /** Says why there are no colours, where one would expect them. */

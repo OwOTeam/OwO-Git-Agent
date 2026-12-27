@@ -8,6 +8,7 @@ import { useKit } from '../../parts/kit';
 import { RESULTS, STEPS } from '../../parts/results';
 import { isAsChosen, lacksName } from '../../lib/agentModels';
 import { Answer } from '../chats/Answer';
+import { Command } from '../code';
 import { ChangedFiles } from '../files/ChangedFiles';
 import { CheckWaits } from '../queue/CheckWaits';
 import { RehearsalView } from '../rehearsal/RehearsalView';
@@ -119,7 +120,7 @@ function Step({ project, step, task, control, last }: { project: Project; step: 
       return (
         <p className="task__tool">
           <span className={names.muted}>{name(step.name, t)}</span>
-          <code title={step.about}>{step.about}</code>
+          <code title={step.about}>{runs(step.name) ? <Command text={step.about} /> : step.about}</code>
           {step.outcome !== 'done' && (
             <Tag {...STEPS[step.outcome]}>{t(`task.outcome_${step.outcome}`)}</Tag>
           )}
@@ -134,7 +135,7 @@ function Step({ project, step, task, control, last }: { project: Project; step: 
             <strong>{t(title, { agent: AGENT_NAMES[task.agent] })}</strong>{' '}
             <span className={names.muted}>{name(step.name, t)}</span>
           </p>
-          <pre className={names.raw}>{step.about}</pre>
+          <pre className={names.raw}>{runs(step.name) ? <Command text={step.about} /> : step.about}</pre>
           {open && (
             <div className={names.row}>
               <Button
@@ -165,7 +166,9 @@ function Step({ project, step, task, control, last }: { project: Project; step: 
     case 'check': {
       const line = (
         <>
-          {t('check.title')} <code>{step.command}</code>
+          {t('check.title')} <code>
+            <Command text={step.command} />
+          </code>
         </>
       );
       return (
@@ -197,6 +200,8 @@ function Step({ project, step, task, control, last }: { project: Project; step: 
       );
   }
 }
+
+const runs = (tool: string) => ['command', 'Bash', 'PowerShell'].includes(tool);
 
 /** Tools have names of their own. The usual ones are said in plain words. */
 function name(tool: string, t: (key: string) => string) {

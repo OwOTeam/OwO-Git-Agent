@@ -37,7 +37,7 @@ export function MissingTool({ system, busy, onLook }: MissingToolProps) {
       {command && (
         <div className="setup-command">
           <p>{t('github.install_with')}</p>
-          <Address text={command} label={t('github.copy_command')} />
+          <Address command text={command} label={t('github.copy_command')} />
         </div>
       )}
       <div className={names.row}>

@@ -1,3 +1,4 @@
+import { commandPieces } from './commandColours';
 import { guessLanguage, highlight, languageOf, tooLong } from './highlight';
 
 /** Gives the blocks of code in a cleaned text their colours. `note` stands where that takes too long. */
@@ -17,7 +18,8 @@ export function colourBlocks(part: DocumentFragment, note: string) {
     const language = name ? languageOf(name) : guessLanguage(text);
     if (!language) continue;
     code.replaceChildren(
-      ...highlight(text, language).map((piece) => {
+      // The library knows only the words of the shell itself, not `git` or `npm`.
+      ...(/^(bash|sh)$/.test(language) ? commandPieces(text) : highlight(text, language)).map((piece) => {
         if (!piece.kind) return piece.text;
         const span = document.createElement('span');
         span.className = `code-${piece.kind}`;

@@ -6,6 +6,7 @@ import { useI18n } from '../../i18n';
 import { keysOf, RUNNER_PAGES, shortAddress } from '../../lib/mcp';
 import { useKit } from '../../parts/kit';
 import { OutLink } from '../../parts/OutLink';
+import { Command } from '../code';
 
 /** What an entry says about itself. The directory is in English. */
 export function About({ text }: { text: string }) {
@@ -73,11 +74,11 @@ export function Lacking({ runner }: { runner: Runner }) {
 }
 
 /** A command or an address, exactly as it is. Long ones break, so that nothing is hidden at the side. */
-export function Exact({ label, text }: { label: string; text: string }) {
+export function Exact({ label, text, isLine = false }: { label: string; text: string; isLine?: boolean }) {
   const { names } = useKit();
   return (
     <pre className={`${names.raw} mcp-command`} role="group" aria-label={label}>
-      {text}
+      {isLine ? <Command text={text} /> : text}
     </pre>
   );
 }
@@ -93,7 +94,7 @@ export function Whole({ label, shown }: { label: string; shown: McpShown }) {
   const { t } = useI18n();
   return (
     <>
-      <Exact label={label} text={shown.place} />
+      <Exact label={label} text={shown.place} isLine={!/^https?:/i.test(shown.place)} />
       {shown.with.length > 0 && <Exact label={t('mcp.with')} text={shown.with.join('\n')} />}
     </>
   );

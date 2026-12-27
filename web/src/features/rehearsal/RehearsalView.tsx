@@ -3,6 +3,7 @@ import type { Traces } from '../../api/taskTypes';
 import type { GitOperation, Rehearsal } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { useKit } from '../../parts/kit';
+import { Command } from '../code';
 import { Facts, hasPictures, Pictures } from './Pictures';
 import '../tasks/tasks.css';
 import './rehearsal.css';
@@ -37,7 +38,9 @@ export function RehearsalView({ step, agent, busy, onAnswer }: Props) {
   });
   const body = (
     <>
-      <pre className={names.raw}>{command}</pre>
+      <pre className={names.raw}>
+        <Command text={command} />
+      </pre>
       <WhatItDoes rehearsal={rehearsal} operation={operation} live={open} />
     </>
   );
