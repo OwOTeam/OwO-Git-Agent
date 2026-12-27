@@ -19,7 +19,7 @@ directories = "6.0.0"
 # Size of the disk. The standard library cannot tell it.
 fs4 = { version = "1.1.1", default-features = false }
 getrandom = "0.4.4"
-keyring = "4.2.0"
+keyring-core = "1.1.1"
 # Conversations of Codex are packed. Written in Rust, so no C compiler is needed.
 ruzstd = "0.9.1"
 # How far the clock of the user was ahead on each day (ADR-0075). Linux and macOS
@@ -64,6 +64,17 @@ reqwest = { version = "0.13.5", default-features = false, features = ["native-tl
 [target.'cfg(not(any(windows, target_os = "macos")))'.dependencies]
 anthropic = { version = "0.5.0", default-features = false, features = ["rustls"] }
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "json", "stream", "http2"] }
+
+# The keyring of each system. The crate `keyring` puts the same three together, but
+# its last version brings the one for Linux with a hole (RUSTSEC-2026-0724).
+[target.'cfg(windows)'.dependencies]
+windows-native-keyring-store = "1.1.0"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+apple-native-keyring-store = { version = "1.0.3", features = ["keychain"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus-secret-service-keyring-store = { version = "2.0.0", features = ["crypto-rust"] }
 
 [lints]
 workspace = true

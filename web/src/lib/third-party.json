@@ -15,6 +15,13 @@
    "part": "service"
   },
   {
+   "name": "apple-native-keyring-store",
+   "version": "1.0.3",
+   "license": "MIT OR Apache-2.0",
+   "url": "https://github.com/open-source-cooperative/apple-native-keyring-store",
+   "part": "service"
+  },
+  {
    "name": "async-trait",
    "version": "0.1.92",
    "license": "MIT OR Apache-2.0",
@@ -162,10 +169,10 @@
    "part": "service"
   },
   {
-   "name": "keyring",
-   "version": "4.2.0",
+   "name": "keyring-core",
+   "version": "1.1.1",
    "license": "MIT OR Apache-2.0",
-   "url": "https://github.com/open-source-cooperative/keyring-rs",
+   "url": "https://github.com/open-source-cooperative/keyring-core",
    "part": "service"
   },
   {
@@ -435,6 +442,13 @@
    "part": "service"
   },
   {
+   "name": "windows-native-keyring-store",
+   "version": "1.1.0",
+   "license": "MIT OR Apache-2.0",
+   "url": "https://github.com/open-source-cooperative/windows-native-keyring-store",
+   "part": "service"
+  },
+  {
    "name": "@xterm/addon-fit",
    "version": "0.11.0",
    "license": "MIT",
@@ -447,6 +461,13 @@
    "license": "MIT",
    "url": "https://github.com/xtermjs/xterm.js",
    "part": "interface"
+  },
+  {
+   "name": "zbus-secret-service-keyring-store",
+   "version": "2.0.0",
+   "license": "MIT OR Apache-2.0",
+   "url": "https://github.com/open-source-cooperative/zbus-secret-service-keyring-store",
+   "part": "service"
   },
   {
    "name": "zip",
@@ -535,13 +556,6 @@
    "part": "service"
   },
   {
-   "name": "apple-native-keyring-store",
-   "version": "1.0.3",
-   "license": "MIT OR Apache-2.0",
-   "url": "https://github.com/open-source-cooperative/apple-native-keyring-store",
-   "part": "service"
-  },
-  {
    "name": "arraydeque",
    "version": "0.5.1",
    "license": "MIT OR Apache-2.0",
@@ -549,73 +563,10 @@
    "part": "service"
   },
   {
-   "name": "async-broadcast",
-   "version": "0.7.2",
-   "license": "MIT OR Apache-2.0",
-   "url": "https://github.com/smol-rs/async-broadcast",
-   "part": "service"
-  },
-  {
-   "name": "async-channel",
-   "version": "2.5.0",
-   "license": "Apache-2.0 OR MIT",
-   "url": "https://github.com/smol-rs/async-channel",
-   "part": "service"
-  },
-  {
    "name": "async-compression",
    "version": "0.4.54",
    "license": "MIT OR Apache-2.0",
    "url": "https://github.com/Nullus157/async-compression",
-   "part": "service"
-  },
-  {
-   "name": "async-executor",
-   "version": "1.14.1",
-   "license": "Apache-2.0 OR MIT",
-   "url": "https://github.com/smol-rs/async-executor",
-   "part": "service"
-  },
-  {
-   "name": "async-io",
-   "version": "2.7.0",
-   "license": "Apache-2.0 OR MIT",
-   "url": "https://github.com/smol-rs/async-io",
-   "part": "service"
-  },
-  {
-   "name": "async-lock",
-   "version": "3.5.0",
-   "license": "Apache-2.0 OR MIT",
-   "url": "https://github.com/smol-rs/async-lock",
-   "part": "service"
-  },
-  {
-   "name": "async-process",
-   "version": "2.6.0",
-   "license": "Apache-2.0 OR MIT",
-   "url": "https://github.com/smol-rs/async-process",
-   "part": "service"
-  },
-  {
-   "name": "async-recursion",
-   "version": "1.2.0",
-   "license": "MIT OR Apache-2.0",
-   "url": "https://github.com/dcchut/async-recursion",
-   "part": "service"
-  },
-  {
-   "name": "async-signal",
-   "version": "0.2.15",
-   "license": "Apache-2.0 OR MIT",
-   "url": "https://github.com/smol-rs/async-signal",
-   "part": "service"
-  },
-  {
-   "name": "async-task",
-   "version": "4.8.0",
-   "license": "Apache-2.0 OR MIT",
-   "url": "https://github.com/smol-rs/async-task",
    "part": "service"
   },
   {
@@ -672,13 +623,6 @@
    "version": "0.4.2",
    "license": "MIT OR Apache-2.0",
    "url": "https://github.com/RustCrypto/utils",
-   "part": "service"
-  },
-  {
-   "name": "blocking",
-   "version": "1.7.0",
-   "license": "Apache-2.0 OR MIT",
-   "url": "https://github.com/smol-rs/blocking",
    "part": "service"
   },
   {
@@ -955,13 +899,6 @@
    "part": "service"
   },
   {
-   "name": "concurrent-queue",
-   "version": "2.5.0",
-   "license": "Apache-2.0 OR MIT",
-   "url": "https://github.com/smol-rs/concurrent-queue",
-   "part": "service"
-  },
-  {
    "name": "const-oid",
    "version": "0.10.3",
    "license": "Apache-2.0 OR MIT",
@@ -1123,20 +1060,6 @@
    "part": "service"
   },
   {
-   "name": "enumflags2",
-   "version": "0.7.12",
-   "license": "MIT OR Apache-2.0",
-   "url": "https://github.com/meithecatte/enumflags2",
-   "part": "service"
-  },
-  {
-   "name": "enumflags2_derive",
-   "version": "0.7.12",
-   "license": "MIT OR Apache-2.0",
-   "url": "https://github.com/meithecatte/enumflags2",
-   "part": "service"
-  },
-  {
    "name": "equivalent",
    "version": "1.0.3",
    "license": "Apache-2.0 OR MIT",
@@ -1148,20 +1071,6 @@
    "version": "0.3.15",
    "license": "MIT OR Apache-2.0",
    "url": "https://github.com/lambda-fairy/rust-errno",
-   "part": "service"
-  },
-  {
-   "name": "event-listener",
-   "version": "5.4.2",
-   "license": "Apache-2.0 OR MIT",
-   "url": "https://github.com/smol-rs/event-listener",
-   "part": "service"
-  },
-  {
-   "name": "event-listener-strategy",
-   "version": "0.5.4",
-   "license": "Apache-2.0 OR MIT",
-   "url": "https://github.com/smol-rs/event-listener-strategy",
    "part": "service"
   },
   {
@@ -1242,13 +1151,6 @@
    "part": "service"
   },
   {
-   "name": "futures-lite",
-   "version": "2.7.0",
-   "license": "Apache-2.0 OR MIT",
-   "url": "https://github.com/smol-rs/futures-lite",
-   "part": "service"
-  },
-  {
    "name": "futures-macro",
    "version": "0.3.34",
    "license": "MIT OR Apache-2.0",
@@ -1309,13 +1211,6 @@
    "version": "0.5.0",
    "license": "MIT OR Apache-2.0",
    "url": "https://github.com/withoutboats/heck",
-   "part": "service"
-  },
-  {
-   "name": "hermit-abi",
-   "version": "0.5.3",
-   "license": "MIT OR Apache-2.0",
-   "url": "https://github.com/hermit-os/hermit-rs",
    "part": "service"
   },
   {
@@ -1582,13 +1477,6 @@
    "version": "0.3.107",
    "license": "MIT OR Apache-2.0",
    "url": "https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/js-sys",
-   "part": "service"
-  },
-  {
-   "name": "keyring-core",
-   "version": "1.1.0",
-   "license": "MIT OR Apache-2.0",
-   "url": "https://github.com/open-source-cooperative/keyring-core",
    "part": "service"
   },
   {
@@ -2299,13 +2187,6 @@
    "part": "service"
   },
   {
-   "name": "parking",
-   "version": "2.2.1",
-   "license": "Apache-2.0 OR MIT",
-   "url": "https://github.com/smol-rs/parking",
-   "part": "service"
-  },
-  {
    "name": "pbkdf2",
    "version": "0.13.0",
    "license": "MIT OR Apache-2.0",
@@ -2317,20 +2198,6 @@
    "version": "0.2.19",
    "license": "Apache-2.0 OR MIT",
    "url": "https://github.com/taiki-e/pin-project-lite",
-   "part": "service"
-  },
-  {
-   "name": "piper",
-   "version": "0.2.5",
-   "license": "MIT OR Apache-2.0",
-   "url": "https://github.com/smol-rs/piper",
-   "part": "service"
-  },
-  {
-   "name": "polling",
-   "version": "3.12.0",
-   "license": "Apache-2.0 OR MIT",
-   "url": "https://github.com/smol-rs/polling",
    "part": "service"
   },
   {
@@ -2366,13 +2233,6 @@
    "version": "1.6.0",
    "license": "CC0-1.0 OR MIT-0",
    "url": "https://github.com/hasenbanck/ppmd-rust",
-   "part": "service"
-  },
-  {
-   "name": "proc-macro-crate",
-   "version": "3.5.0",
-   "license": "MIT OR Apache-2.0",
-   "url": "https://github.com/bkchr/proc-macro-crate",
    "part": "service"
   },
   {
@@ -2580,9 +2440,9 @@
   },
   {
    "name": "secret-service",
-   "version": "5.2.0",
+   "version": "6.0.0",
    "license": "MIT OR Apache-2.0",
-   "url": "https://github.com/hwchen/secret-service-rs",
+   "url": "https://github.com/open-source-cooperative/secret-service-rs",
    "part": "service"
   },
   {
@@ -3237,13 +3097,6 @@
    "part": "service"
   },
   {
-   "name": "windows-native-keyring-store",
-   "version": "1.1.0",
-   "license": "MIT OR Apache-2.0",
-   "url": "https://github.com/open-source-cooperative/windows-native-keyring-store",
-   "part": "service"
-  },
-  {
    "name": "windows-registry",
    "version": "0.101.0",
    "license": "MIT OR Apache-2.0",
@@ -3385,28 +3238,21 @@
   },
   {
    "name": "zbus",
-   "version": "5.19.0",
+   "version": "6.9.0",
    "license": "MIT",
    "url": "https://github.com/z-galaxy/zbus/",
-   "part": "service"
-  },
-  {
-   "name": "zbus-secret-service-keyring-store",
-   "version": "1.0.1",
-   "license": "MIT OR Apache-2.0",
-   "url": "https://github.com/open-source-cooperative/zbus-secret-service-keyring-store",
    "part": "service"
   },
   {
    "name": "zbus_macros",
-   "version": "5.19.0",
+   "version": "6.9.0",
    "license": "MIT",
    "url": "https://github.com/z-galaxy/zbus/",
    "part": "service"
   },
   {
-   "name": "zbus_names",
-   "version": "4.3.5",
+   "name": "zbus_utils",
+   "version": "6.2.0",
    "license": "MIT",
    "url": "https://github.com/z-galaxy/zbus/",
    "part": "service"
@@ -3482,24 +3328,17 @@
    "part": "service"
   },
   {
-   "name": "zvariant",
-   "version": "5.15.1",
+   "name": "zocket",
+   "version": "0.2.2",
    "license": "MIT",
-   "url": "https://github.com/z-galaxy/zbus/",
+   "url": "https://github.com/z-galaxy/zocket",
    "part": "service"
   },
   {
-   "name": "zvariant_derive",
-   "version": "5.15.1",
+   "name": "zruntime",
+   "version": "0.2.5",
    "license": "MIT",
-   "url": "https://github.com/z-galaxy/zbus/",
-   "part": "service"
-  },
-  {
-   "name": "zvariant_utils",
-   "version": "4.2.0",
-   "license": "MIT",
-   "url": "https://github.com/z-galaxy/zbus/",
+   "url": "https://github.com/z-galaxy/zruntime",
    "part": "service"
   }
  ]

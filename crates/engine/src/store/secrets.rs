@@ -3,6 +3,7 @@
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+use std::sync::LazyLock;
 
 use serde::{Deserialize, Serialize};
 
@@ -90,14 +91,31 @@ impl SecretStore {
     }
 }
 
+/// Whether the keyring of this system can be reached. Asked once.
+static KEYRING: LazyLock<bool> = LazyLock::new(|| connect().is_ok());
+
+fn connect() -> keyring_core::Result<()> {
+    #[cfg(windows)]
+    let store = windows_native_keyring_store::Store::new()?;
+    #[cfg(target_os = "macos")]
+    let store = apple_native_keyring_store::keychain::Store::new()?;
+    #[cfg(target_os = "linux")]
+    let store = zbus_secret_service_keyring_store::Store::new()?;
+    keyring_core::set_default_store(store);
+    Ok(())
+}
+
 /// The keyring library waits for the system, so it runs on its own thread.
 async fn with_entry<T: Send + 'static>(
     id: &str,
-    action: impl FnOnce(&keyring::Entry) -> keyring::Result<T> + Send + 'static,
+    action: impl FnOnce(&keyring_core::Entry) -> keyring_core::Result<T> + Send + 'static,
 ) -> Result<T> {
     let id = id.to_owned();
     tokio::task::spawn_blocking(move || {
-        keyring::Entry::new(SERVICE, &id).and_then(|entry| action(&entry))
+        if !*KEYRING {
+            return Err(keyring_core::Error::NoDefaultStore);
+        }
+        keyring_core::Entry::new(SERVICE, &id).and_then(|entry| action(&entry))
     })
     .await
     .map_err(|error| EngineError::broken("keyring_failed", &error))?
