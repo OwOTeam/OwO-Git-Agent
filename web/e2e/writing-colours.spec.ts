@@ -1,8 +1,8 @@
 import { realpathSync } from 'node:fs';
 import type { CDPSession, Locator } from '@playwright/test';
-import de from '../src/i18n/de.json';
-import en from '../src/i18n/en.json';
-import zh from '../src/i18n/zh-CN.json';
+import de from '../src/i18n/de.json' with { type: 'json' };
+import en from '../src/i18n/en.json' with { type: 'json' };
+import zh from '../src/i18n/zh-CN.json' with { type: 'json' };
 import { conversations, list, user, uses } from './atWork';
 import { settled } from './checks';
 import { needs, showDesks, teller } from './workshop';
