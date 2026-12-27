@@ -166,7 +166,7 @@ for (const look of [
     await expect(dialog(page).getByRole('checkbox')).toHaveCount(2);
     await check(page, name('2-rules'));
     await primary().click();
-    await expect(dialog(page).getByRole('list')).toContainText('src/a page.ts');
+    await expect(dialog(page).getByRole('list').getByTitle('src/a page.ts')).toBeVisible();
     await check(page, name('3-files'));
     await dialog(page).locator('footer button').first().click();
     await expect(page.locator('.takeover-hint')).toBeVisible();

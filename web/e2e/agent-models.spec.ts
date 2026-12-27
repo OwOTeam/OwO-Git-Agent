@@ -175,7 +175,7 @@ test('lists the models before a project has allowed agents, without starting one
   await start(page, world, 'ask');
   // The project could have a default of its own, which nobody has read.
   await expect(shown(page)).toHaveText('Default (usually GPT-5.5 · medium)');
-  await expect(model(page).getByRole('group', { name: 'Models of Codex' }).locator('option')).toHaveText(['GPT-5.5', 'GPT-5.5-MINI']);
+  await expect(model(page).locator('optgroup[label="Models of Codex"] option')).toHaveText(['GPT-5.5', 'GPT-5.5-MINI']);
   expect(new Set(asked)).toEqual(new Set(['']));
   await check(page, `${ui}-models-before-consent`);
 });

@@ -39,11 +39,13 @@ function glyphs(scope: Node): Glyph[] {
     let at = 0;
     for (const text of node.textContent ?? '') {
       const end = at + text.length;
-      if (/\S/u.test(text)) {
+      // The mark that keeps the last empty line open has no glyph.
+      if (/[^\s\u200b]/u.test(text)) {
         range.setStart(node, at);
         range.setEnd(node, end);
         const { x, y, width, height } = range.getBoundingClientRect();
-        result.push({ text, x, y, width, height });
+        // The placeholder stays in the text layer, but takes no room.
+        if (width || height) result.push({ text, x, y, width, height });
       }
       at = end;
     }
@@ -198,7 +200,7 @@ test('conversation excerpts colour commands in the goal, the map and the desk qu
   await ways.getByRole('button', { name: 'Timeline' }).click();
   await expect(page.locator('.timeline__who').getByRole('button', { name, exact: true }).locator('code')).toHaveText('git status');
 
-  await showDesks(page, 'en', 'flat');
+  await showDesks(page, 'en', 'flat', name);
   await expect(needs(page).locator('code .code-title')).toHaveText(['git', 'status']);
 });
 
