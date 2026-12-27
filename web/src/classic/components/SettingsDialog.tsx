@@ -8,6 +8,7 @@ import { About } from '../../features/about/About';
 import { Feedback } from '../../features/Feedback';
 import { useBrings } from '../../parts/useBrings';
 import { useTabRow } from '../../parts/useTabRow';
+import { Permissions, type ProjectList } from '../../features/Permissions';
 import { SigningSettings } from '../../features/SigningSettings';
 import { TalkSourceSettings } from '../../features/board/TalkSources';
 import { DesktopSettings } from '../../features/DesktopSettings';
@@ -26,12 +27,13 @@ import { UpdateSettings } from '../../features/UpdateSettings';
 import { Button, Dialog, Field } from './ui';
 
 interface Props {
+  list: ProjectList;
   section: SettingsSection;
   onSection: (section: SettingsSection) => void;
   onClose: () => void;
 }
 
-export function SettingsDialog({ section, onSection, onClose }: Props) {
+export function SettingsDialog({ list, section, onSection, onClose }: Props) {
   const { t } = useI18n();
   const row = useTabRow(section);
   return (
@@ -58,6 +60,7 @@ export function SettingsDialog({ section, onSection, onClose }: Props) {
         {section === 'skills' && <SkillsSettings />}
         {section === 'mcp' && <McpSettings />}
         {section === 'board' && <TalkSourceSettings />}
+        {section === 'permissions' && <Permissions list={list} />}
         {section === 'feedback' && <Feedback />}
         {section === 'about' && <About />}
       </div>

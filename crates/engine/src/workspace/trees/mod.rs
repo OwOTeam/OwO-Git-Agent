@@ -132,7 +132,7 @@ impl Workspace {
     pub(super) fn update_parent(&self, entry: RepoEntry) -> Result<RepoEntry> {
         let parent = self.project(&entry.id)?;
         let (folder, wanted) = (PathBuf::from(&entry.path), parent.clone());
-        let updated = lock(&self.registry).update(RepoEntry {
+        let updated = self.update_listed(RepoEntry {
             id: wanted.id,
             path: wanted.path,
             name: wanted.name,

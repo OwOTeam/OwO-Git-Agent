@@ -2,10 +2,12 @@ import { Bot, FolderPlus } from 'lucide-react';
 import type { RequestEnding } from '../../api/requests';
 import type { Visit } from '../../api/visits';
 import { useI18n } from '../../i18n';
+import { needsPermission } from '../../lib/permissions';
 import { useAddElsewhere, useVisits, useVisitWords } from '../../logic/visits';
 import { useKit } from '../../parts/kit';
 import { RESULTS, STEPS, type Look } from '../../parts/results';
 import { Tick } from '../../parts/Tick';
+import { PermissionLink } from '../PermissionLink';
 import { FollowedList } from '../follow/FollowedList';
 import { HeldProjects } from '../holding/HeldProjects';
 import './visits.css';
@@ -32,7 +34,7 @@ export function VisitsWindow({ onClose }: { onClose: () => void }) {
           ) : (
             <ul className="visits" aria-label={t('visits.title')}>
               {data.visits.map((visit) => (
-                <Line key={visit.id} visit={visit} />
+                <Line key={visit.id} visit={visit} onClose={onClose} />
               ))}
             </ul>
           )}
@@ -125,7 +127,7 @@ function AddButton({ folder }: { folder: string }) {
   );
 }
 
-function Line({ visit }: { visit: Visit }) {
+function Line({ visit, onClose }: { visit: Visit; onClose: () => void }) {
   const { t, ago, dateTime, number } = useI18n();
   const { Tag, names } = useKit();
   const { name, did, why } = useVisitWords();
@@ -145,6 +147,9 @@ function Line({ visit }: { visit: Visit }) {
           </>
         )}
         {elsewhere?.place === 'not_listed' && <AddButton folder={elsewhere.folder} />}
+        {needsPermission(visit.refused) && (
+          <span className="visits__act"><PermissionLink onClose={onClose} /></span>
+        )}
       </span>
       <span className="visits__side">
         {visit.ended ? (

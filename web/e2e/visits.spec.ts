@@ -111,8 +111,12 @@ test('says why an agent got nothing', async ({ page, world }) => {
   await notice(page).click({ timeout: 10_000 });
   const lines = list(page).getByRole('listitem');
   await expect(lines.first()).toContainText('Was not shown the board: its folder is not among your projects');
-  await expect(lines.last()).toContainText('Was not shown the board of shop · This project does not allow cloud models. You can change that in the project settings');
+  await expect(lines.last()).toContainText('Was not shown the board of shop · This project allows only local models.');
   await expect(lines.getByText('Refused')).toHaveCount(2);
+  await lines.last().getByRole('button', { name: 'Manage project permissions' }).click();
+  await expect(list(page)).toHaveCount(0);
+  const permissions = page.getByRole('tabpanel', { name: 'Permissions' });
+  await expect(permissions.getByRole('combobox', { name: /Cloud models.*shop/ })).toHaveValue('local_only');
 });
 
 test('says where an agent was, and puts that folder on the list', async ({ page, world }, info) => {

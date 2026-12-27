@@ -7,6 +7,7 @@ import { dayBefore, deskOf, eventsUntil, lookAt, needsAt, rangeOf } from '../lib
 import { around, leadsOf, seated } from '../lib/seats';
 import { sameContent, useResource } from '../lib/useResource';
 import { useAnswered, useFollowNews } from './follow';
+import { useReadAtDesk } from './requests';
 import { useReplay } from './replay';
 
 const FRESH = 5_000;
@@ -66,6 +67,7 @@ export function useDesks(project: Project, read: Agent[]) {
   const view = found.data ?? last.current;
   const desks = view?.desks ?? [];
   useFollowNews(view?.project ?? project.id, view?.followed ?? false, found.reload);
+  const reading = useReadAtDesk(view?.project ?? project.id);
   const answer = useAnswered(project.id, found.reload);
 
   const replay = useReplay(rangeOf(desks, since, now));
@@ -110,6 +112,7 @@ export function useDesks(project: Project, read: Agent[]) {
     others: members.filter(({ id }) => !seats.includes(id)),
     look: (desk: Desk) => lookAt(desk, needs, at),
     needs,
+    reading,
     events: eventsUntil(view?.events ?? [], at),
     arrivals: replay.at === null ? arrivals : [],
     find,

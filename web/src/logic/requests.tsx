@@ -1,8 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api } from '../api/client';
-import type { GitRequest, RequestDecision, RequestEnding, Requests } from '../api/requests';
+import type { GitRequest, ReadDecision, RequestDecision, RequestEnding, Requests } from '../api/requests';
 import type { Visits } from '../api/visits';
 import { useI18n } from '../i18n';
+import { keyOf, pending, readingIn, type Pending } from '../lib/agentRequests';
+import { isCovered } from '../lib/windows';
 import { announce } from '../lib/changed';
 import { desktop, tellOutside } from '../lib/desktop';
 import { sameContent } from '../lib/useResource';
@@ -19,14 +21,14 @@ const TOO_FAST = 1_000;
 /** Until an agent that runs a command itself is probably done with it. Nobody says when. */
 const THEIR_TIME = 3_000;
 
-const Context = createContext<{ requests: GitRequest[]; look: () => Promise<GitRequest[]> }>({ requests: [], look: async () => [] });
+const Context = createContext<{ requests: Pending[]; look: () => Promise<Pending[]> }>({ requests: [], look: async () => [] });
 
 export const useRequests = () => useContext(Context).requests;
 
 /** How many commands stand still in the terminals of agents, asked at this moment. */
 export function useHeldNow() {
   const { requests, look } = useContext(Context);
-  return async () => (await look().catch(() => requests)).filter(({ held, working }) => held && !working).length;
+  return async () => (await look().catch(() => requests)).filter((one) => 'held' in one && one.held && !one.working).length;
 }
 
 const isHidden = () => document.visibilityState === 'hidden';
@@ -49,15 +51,18 @@ const pause = (time: number) =>
  * hidden tab of a browser could not tell anybody.
  */
 export function RequestsProvider({ children }: { children: ReactNode }) {
-  const [requests, setRequests] = useState<GitRequest[]>([]);
+  const [requests, setRequests] = useState<Pending[]>([]);
   const take = useCallback((news: Requests) => {
-    setRequests((old) => (sameContent(old, news.requests) ? old : news.requests));
+    const all = pending(news);
+    setRequests((old) => (sameContent(old, all) ? old : all));
+    return all;
   }, []);
   useEffect(() => {
     let on = true;
     const stop = new AbortController();
     const watch = async () => {
       let version: number | null = null;
+      let reading = false;
       while (on) {
         const hidden = isHidden();
         if (hidden && !desktop) {
@@ -65,11 +70,12 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
           continue;
         }
         try {
-          const query: { after: number | null } = { after: hidden ? version : null };
+          const query: { after: number | null } = { after: hidden || reading ? version : null };
           const news: Requests = await api.get<Requests>('/agents/requests', query, undefined, stop.signal);
           version = news.version;
+          reading = news.reads.length > 0;
           take(news);
-          if (!isHidden()) await pause(EVERY);
+          if (!reading && !isHidden()) await pause(EVERY);
         } catch {
           // The service is being started again.
           if (on) await pause(AFTER_AN_ERROR);
@@ -88,8 +94,7 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
       /** At once, after the user has decided. */
       look: async () => {
         const news = await api.get<Requests>('/agents/requests');
-        take(news);
-        return news.requests;
+        return take(news);
       },
     }),
     [requests, take],
@@ -103,8 +108,10 @@ export function useRequestWords() {
     () => ({
       name: (request: { name: string | null }) => request.name ?? t('visits.nameless'),
       /** Who wants what. It can be read on a locked screen, so it does not say more. */
-      title: ({ name, operation }: GitRequest) =>
-        t('rehearse.wants', { agent: name ?? t('visits.nameless'), operation: t(`operation_kind.${operation}`) }),
+      title: (request: Pending) =>
+        'agents' in request
+          ? t('consent.read', { agent: request.agents[0] ?? t('visits.nameless') })
+          : t('rehearse.wants', { agent: request.name ?? t('visits.nameless'), operation: t(`operation_kind.${request.operation}`) }),
     }),
     [t],
   );
@@ -113,25 +120,30 @@ export function useRequestWords() {
 /** Shows a new request, tells it outside of the window, and says how it ended. */
 export function RequestOffer() {
   const { t } = useI18n();
-  const { notify } = useShell();
+  const { notify, reloadProjects } = useShell();
   const { tool, open, close } = useTools();
   const { title } = useRequestWords();
   const family = useFamily();
   const requests = useRequests();
   const told = useRef(new Set<string>());
   const shown = useRef(new Set<string>());
-  const known = useRef<GitRequest[]>([]);
+  const known = useRef<Pending[]>([]);
 
   useEffect(() => {
     for (const request of requests) {
       const key = keyOf(request);
       if (request.working || told.current.has(key)) continue;
       told.current.add(key);
-      tellOutside(title(request), request.project_name, () => open({ kind: 'request', id: request.id }));
+      const head = 'agents' in request ? request.agents[0] ?? t('visits.nameless') : title(request);
+      tellOutside(head, request.project_name, () => {
+        if (!isCovered()) open({ kind: 'request', id: request.id });
+      });
     }
     const gone = known.current.filter((old) => !requests.some((request) => request.id === old.id));
     known.current = requests;
-    if (gone.length) void tellEndings(gone);
+    if (gone.some((one) => 'agents' in one)) void reloadProjects();
+    const commands = gone.filter((one): one is GitRequest => 'operation' in one);
+    if (commands.length) void tellEndings(commands);
   }, [requests]);
 
   const tellAll = (project: string) => {
@@ -163,7 +175,7 @@ export function RequestOffer() {
     }
     // Never on top of something else. It can also be opened from the list of projects.
     const ask = () => {
-      if (document.querySelector('dialog[open]')) return;
+      if (tool || isCovered()) return;
       clearInterval(timer);
       shown.current.add(keyOf(next));
       open({ kind: 'request', id: next.id });
@@ -181,7 +193,13 @@ export function RequestOffer() {
   return null;
 }
 
-const keyOf = ({ id, round }: GitRequest) => `${id}:${round}`;
+/** Also reachable when there are no recorded conversations at the desks. */
+export function useReadAtDesk(project: string) {
+  const request = readingIn(useRequests(), project);
+  const { title } = useRequestWords();
+  const { open } = useTools();
+  return request && { title: title(request), open: () => open({ kind: 'request', id: request.id }) };
+}
 
 /** What the user has decided in this moment needs no message. */
 const TONES: Partial<Record<RequestEnding, 'ok' | 'info' | 'problem'>> = {
@@ -226,12 +244,18 @@ export function useRequest(id: string, close: () => void) {
     busy,
     /** From the click until the service has said how it went. */
     working: !!request && (request.working || sent === request.round),
+    decideRead: (decision: ReadDecision) =>
+      run(decision, async () => {
+        await api.post(`/agents/reads/${id}`, { decision });
+        // The watch closes this question, including in other windows.
+        await look();
+      }),
     decide: (decision: RequestDecision) =>
       run(decision, async () => {
         await api.post(`/agents/requests/${id}`, { decision, round, reason });
         if (decision === 'agree') setSent(round ?? null);
         else close();
-        if (decision === 'never' && request) {
+        if (decision === 'never' && request && 'name' in request) {
           notify({ tone: 'ok', title: t('request.stopped', { name: name(request), project: request.project_name }), detail: t('request.stopped_hint') });
         }
         // Otherwise it would still seem to wait, and the window would stay after everything is done.

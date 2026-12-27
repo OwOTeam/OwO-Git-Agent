@@ -1,6 +1,6 @@
-import { api } from '../api/client';
 import type { Project } from '../api/types';
 import { useI18n } from '../i18n';
+import { addFrom } from './adding';
 import { useAction, useShell } from './shell';
 import { at } from './submodules';
 import { useTools } from './tools';
@@ -15,7 +15,7 @@ export function useOpenSubmodule(project: Project) {
   const { busy, run } = useAction();
   const open = (path: string) =>
     run(path, async () => {
-      const made = await api.post<Project>(`${at(project)}/open`, { path });
+      const made = await addFrom(`${at(project)}/open`, { path }, family.has);
       close();
       await family.go(made);
       if (family.has(made.id)) return;

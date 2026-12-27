@@ -13,6 +13,7 @@ use super::super::board::now_seconds;
 use super::super::lock;
 use super::super::proposals::Seen;
 use super::RequestView;
+use super::reads::Reads;
 use crate::error::{EngineError, Result};
 
 /// More questions than this at once are no help to anybody.
@@ -24,6 +25,7 @@ const LOOK_AT_THE_CLOCK: Duration = Duration::from_secs(2);
 /// A window that can be seen asks every few seconds.
 pub(super) const AROUND: Duration = Duration::from_secs(8);
 pub(in crate::workspace) struct Requests {
+    pub(super) reads: Mutex<Reads>,
     pub(super) open: Mutex<Vec<Open>>,
     /// Goes up with every change, for windows that wait for one.
     pub(super) news: watch::Sender<u64>,
@@ -38,6 +40,7 @@ pub(in crate::workspace) struct Requests {
 impl Default for Requests {
     fn default() -> Self {
         Requests {
+            reads: Mutex::default(),
             open: Mutex::default(),
             news: watch::Sender::new(1),
             looked: Mutex::default(),
@@ -67,6 +70,22 @@ impl Deadline {
 
     pub fn is_over(&self) -> bool {
         self.running <= Instant::now() || self.wall <= now_seconds()
+    }
+
+    /// Both kinds of question use the same clocks. Expiry takes the sender
+    /// under the queue lock, unless somebody answered at the last moment.
+    pub async fn wait<T>(
+        self,
+        mut answer: oneshot::Receiver<T>,
+        expire: impl FnOnce(),
+    ) -> Option<T> {
+        while !self.is_over() {
+            if let Ok(decision) = timeout_at(self.next(), &mut answer).await {
+                return decision.ok();
+            }
+        }
+        expire();
+        answer.await.ok()
     }
 
     /// When to look again whether it is over.
@@ -149,6 +168,7 @@ impl Requests {
 
     pub(super) fn close(&self) {
         self.is_closed.send_replace(true);
+        self.withdraw_reads("cancelled");
         self.withdraw(|_| true);
     }
 
@@ -177,6 +197,7 @@ impl Requests {
     /// Agents get nothing from this program any more. What they run themselves
     /// still waits.
     pub(in crate::workspace) fn withdraw_requests(&self) {
+        self.withdraw_reads("agents_paused");
         self.withdraw(|view| !view.held);
     }
 
@@ -209,7 +230,7 @@ impl Drop for Waiting<'_> {
 impl Waiting<'_> {
     /// `None` if nobody answered in time.
     pub async fn ask(&self, seen: &[Seen], changed: bool) -> Option<Decision> {
-        let (sender, mut answer) = oneshot::channel();
+        let (sender, answer) = oneshot::channel();
         self.requests.change(|open| {
             let request = open.iter_mut().find(|request| request.view.id == self.id)?;
             request.answer = Some(sender);
@@ -229,17 +250,14 @@ impl Waiting<'_> {
             request.view.working = false;
             Some(())
         });
-        while !self.ends.is_over() {
-            if let Ok(decision) = timeout_at(self.ends.next(), &mut answer).await {
-                return decision.ok();
-            }
-        }
-        // The answer may have come at the last moment.
-        let late = self.requests.change(|open| {
-            let request = open.iter_mut().find(|request| request.view.id == self.id);
-            request.and_then(|request| request.answer.take()).is_some()
-        });
-        if late { None } else { answer.await.ok() }
+        self.ends
+            .wait(answer, || {
+                self.requests.change(|open| {
+                    let request = open.iter_mut().find(|request| request.view.id == self.id);
+                    request.and_then(|request| request.answer.take());
+                });
+            })
+            .await
     }
 }
 

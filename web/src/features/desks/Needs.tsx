@@ -10,7 +10,7 @@ import { AnsweredButton } from './Answered';
 export function Needs({ state, words }: { state: DesksState; words: DeskWords }) {
   const { t } = useI18n();
   const { Button } = useKit();
-  const { needs, at, replay, open } = state;
+  const { needs, at, replay, open, reading } = state;
   if (replay.at !== null) {
     return (
       <section className="desk-needs" data-quiet aria-label={t('desks.needs')}>
@@ -22,7 +22,7 @@ export function Needs({ state, words }: { state: DesksState; words: DeskWords })
       </section>
     );
   }
-  if (!needs.length) {
+  if (!needs.length && !reading) {
     return (
       <section className="desk-needs" data-quiet aria-label={t('desks.needs')}>
         <p>
@@ -50,6 +50,13 @@ export function Needs({ state, words }: { state: DesksState; words: DeskWords })
             </Button>
           </li>
         ))}
+        {reading && (
+          <li>
+            <b className="desk-number">{needs.length + 1}</b>
+            <p>{reading.title}</p>
+            <Button kind={!needs.length ? 'primary' : undefined} onClick={reading.open}>{t('desks.look')}</Button>
+          </li>
+        )}
       </ol>
     </section>
   );

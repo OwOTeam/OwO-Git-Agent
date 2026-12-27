@@ -7,6 +7,7 @@ import { useOffers } from '../../logic/agentModels';
 import { AGENT_NAMES } from '../../logic/agents';
 import { Gliding } from '../../parts/Gliding';
 import { useKit } from '../../parts/kit';
+import { PermissionLink } from '../PermissionLink';
 
 const [FOLLOW, OWN, TYPED] = ['', ' own', ' typed'];
 
@@ -115,7 +116,12 @@ export function ModelFields({
           ))}
         </select>
       </Field>
-      {!allowed && <p className={names.muted}>{t('model.list_later', { agent: name })}</p>}
+      {!allowed && (
+        <div>
+          <p className={names.muted}>{t('model.list_later', { agent: name })}</p>
+          <PermissionLink />
+        </div>
+      )}
       {(error || offers?.error) && <p className={names.muted}>{t('model.no_offers', { agent: name })}</p>}
     </Gliding>
   );

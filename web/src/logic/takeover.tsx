@@ -7,7 +7,7 @@ import { useKept } from '../lib/kept';
 import { withRules } from '../lib/rules';
 import { sameContent, useResource } from '../lib/useResource';
 import type { Workspace } from './Root';
-import { useAdding } from './adding';
+import { addFrom, useAdding } from './adding';
 import { useSecretCheck } from './secrets';
 import { useAction, useShell } from './shell';
 
@@ -85,7 +85,8 @@ export function useTakeOver(start: string, workspace: Workspace) {
     look: () => (current ? void outlook.reload() : setAsked(folder.trim())),
     take: () =>
       run('take', async () => {
-        const project = await api.post<Project>('/takeover', { folder: seen!.path, branch: branch.trim() });
+        const body = { folder: seen!.path, branch: branch.trim() };
+        const project = await addFrom('/takeover', body, (id) => workspace.projects.some((one) => one.id === id));
         await show(project);
         prepare(project);
       }),

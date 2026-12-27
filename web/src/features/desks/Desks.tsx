@@ -123,7 +123,7 @@ export default function Desks({ project, state: board }: { project: Project; sta
         </div>
       )}
       {rows.length > 0 && <div className="desks__switches">{switches}</div>}
-      {rows.length > 0 && <Needs state={state} words={words} />}
+      {(rows.length > 0 || state.reading) && <Needs state={state} words={words} />}
       {rows.length > 0 && shown.view === 'solid' && <Solid state={state} words={words} isMoving={shown.isMoving} onGiveUp={shown.giveUp} onFocusLost={() => views.current?.focus()} />}
       {rows.length > 0 && shown.view === 'flat' && (
         <>

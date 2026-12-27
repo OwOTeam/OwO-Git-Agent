@@ -9,8 +9,9 @@ use owo_git_domain::diff::FileDiff;
 use owo_git_domain::submodule::Loss;
 use owo_git_engine::EngineError;
 use owo_git_engine::workspace::{
-    AgentOffersView, Agreed, IgnoredFiles, NewTask, PlanChange, PlanView, Program, RequestAnswer,
-    RequestsView, Stopped, Task, TaskChanges, TaskSummary, ToolsView, VisitsChange, VisitsView,
+    AgentOffersView, Agreed, IgnoredFiles, NewTask, PlanChange, PlanView, Program, ReadAnswer,
+    RequestAnswer, RequestsView, Stopped, Task, TaskChanges, TaskSummary, ToolsView, VisitsChange,
+    VisitsView,
 };
 use serde::Deserialize;
 
@@ -43,6 +44,7 @@ pub fn routes() -> Router<App> {
         .route("/agents/visits", get(visits).put(change_visits))
         .route("/agents/visits/allow", post(let_ask))
         .route("/agents/requests", get(requests))
+        .route("/agents/reads/{id}", post(answer_read))
         .route("/agents/requests/{id}", post(answer_request))
         .route("/agents/{agent}/tools/limit", put(wait_longer))
 }
@@ -268,6 +270,15 @@ struct News {
 /// or after half a minute. Timers of a hidden page would be too slow.
 async fn requests(State(app): State<App>, Query(news): Query<News>) -> Reply<RequestsView> {
     reply(app.workspace.requests(news.after).await)
+}
+
+async fn answer_read(
+    State(app): State<App>,
+    Path(id): Path<String>,
+    Json(answer): Json<ReadAnswer>,
+) -> Done {
+    app.workspace.answer_read(&id, answer.decision)?;
+    DONE
 }
 
 async fn answer_request(

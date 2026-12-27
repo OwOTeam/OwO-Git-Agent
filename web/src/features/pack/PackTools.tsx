@@ -2,17 +2,25 @@ import { Check, Clock, Plug } from 'lucide-react';
 import type { AiPolicy } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { TOOL_AGENT_NAMES, useAgentTools, type useToolsQuestion } from '../../logic/agentTools';
+import { useTools } from '../../logic/tools';
 import { useKit } from '../../parts/kit';
 import { RESULTS } from '../../parts/results';
 import { Tick } from '../../parts/Tick';
+import { PermissionLink } from '../PermissionLink';
 import './pack.css';
 
 /** Whether a project lets agents in at all. Most of them send what they read to a cloud. */
 function Closed({ policy }: { policy: AiPolicy | undefined }) {
   const { t } = useI18n();
   const { names } = useKit();
+  const { tool, close } = useTools();
   if (!policy || policy === 'allow') return null;
-  return <p className={names.muted}>{t(policy === 'local_only' ? 'pack.tools_local' : 'pack.tools_ask')}</p>;
+  return (
+    <div>
+      <p className={names.muted}>{t(policy === 'local_only' ? 'pack.tools_local' : 'permissions.before')}</p>
+      <PermissionLink onClose={tool?.kind === 'pack' ? close : undefined} />
+    </div>
+  );
 }
 
 /** In the question about the skill: the tools as well, for the agents that do not have them. */

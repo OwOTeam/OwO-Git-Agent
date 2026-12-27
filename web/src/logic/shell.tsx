@@ -8,6 +8,7 @@ import { timeFor, withNew, without, type Notice } from '../lib/notices';
 import { inTurn } from '../lib/inTurn';
 import { changed, type Change } from '../lib/newest';
 import { oneByOne } from '../lib/oneByOne';
+import { needsPermission } from '../lib/permissions';
 import { announceUsage } from '../lib/changed';
 import { countDeed } from '../lib/deeds';
 import { tellOutside } from '../lib/desktop';
@@ -44,7 +45,7 @@ export interface Answer {
   option: string;
 }
 
-export const SECTIONS = ['general', 'models', 'usage', 'signing', 'skills', 'mcp', 'board', 'feedback', 'about'] as const;
+export const SECTIONS = ['general', 'models', 'usage', 'signing', 'skills', 'mcp', 'board', 'permissions', 'feedback', 'about'] as const;
 export type SettingsSection = (typeof SECTIONS)[number];
 export const settingsLabel = (section: SettingsSection) => section === 'feedback' ? 'feedback.title' : `settings.${section}`;
 
@@ -200,21 +201,22 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
       const error: ApiError = toApiError(reason);
       if (error.code === 'cancelled') return undefined;
       const trace = error.traceId && t('common.trace', { id: error.traceId });
-      const setup = NEEDS_SETUP[error.code];
+      const setup = needsPermission(error.code) ? 'permissions' : NEEDS_SETUP[error.code];
+      const label = setup === 'permissions' ? 'permissions.open' : setup === 'models' ? 'ai.open_settings' : 'signing.open';
       const action = setup
-        ? { label: t(setup === 'models' ? 'ai.open_settings' : 'signing.open'), run: () => openSettings(setup) }
+        ? { label: t(label), run: () => openSettings(setup) }
         : again && PASSING.includes(error.code)
           ? { label: t('common.retry'), run: again }
           : undefined;
       return notify({
         tone: 'problem',
-        title: explain(error),
+        title: error.code === 'ai_local_only' ? t('permissions.local') : explain(error),
         note,
         detail: [error.detail, trace].filter(Boolean).join('\n\n'),
         action,
       });
     },
-    [explain, notify, t],
+    [explain, notify, openSettings, t],
   );
 
   const ask = useCallback(

@@ -27,6 +27,7 @@ impl Workspace {
     /// files these were.
     pub fn forget_unused(&self, after: Duration) -> usize {
         self.seen.forget(after);
+        self.requests.forget_refusals();
         let files = self.boards.library.forget_unused(after);
         if files > 0 {
             tracing::info!(files, "forgot records that nobody asked for");

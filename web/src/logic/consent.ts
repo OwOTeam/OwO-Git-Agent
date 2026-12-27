@@ -18,10 +18,10 @@ export const consentWords = ({ agent }: Consent) =>
     ? {
         title: 'consent.agent_title',
         text: 'consent.agent_text',
-        lines: ['consent.agent_reads', 'consent.agent_beyond', 'consent.agent_only', 'consent.change'],
+        lines: ['consent.agent_reads', 'consent.agent_beyond', 'consent.agent_only', 'consent.settings'],
       }
     : {
         title: 'consent.title',
         text: 'consent.text',
-        lines: ['consent.sent', 'consent.withheld', 'consent.change'],
+        lines: ['consent.sent', 'consent.withheld', 'consent.settings'],
       };

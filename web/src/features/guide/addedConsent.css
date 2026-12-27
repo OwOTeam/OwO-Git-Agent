@@ -1,0 +1,12 @@
+.added-policies {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: max-content;
+  gap: var(--p-gap);
+  max-height: min(46vh, 30rem);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  list-style: none;
+  margin: 0;
+  padding: var(--p-gap);
+}

@@ -114,6 +114,7 @@ Git 和服务：
 - 终端的输入输出、和模型的对话都不写日志。
 - “问 AI”的模型能用工具：自带的只读，Git 只能提议（`domain/proposal.rs` 的白名单），MCP 工具第一次用时询问。模型读到的内容不可信，不要给它加能直接改东西的工具。
 - 外部智能体的暂停存在 `outside-agents.json`，不要并进设置：设置是整份保存的，旧窗口会把它改回去。它们报的名字先过 `domain/visits.rs` 的 `Visitor`，不要直接显示；清单只记做了什么，不记参数和回答。
+- 外部智能体新增工具时核对 `workspace/tools.rs` 的 `reads_project` 和 `tests/read_consent.rs`。先等项目读许可再读内容、生成报错或预演，读许可和命令分别确认。工程设置保存走 `update_listed`，否则等待中的调用收不到决定（设计文档 5.140）。
 - 外部智能体的 `request_git` 只提出申请，同意只能来自 `POST /agents/requests/{id}`，不要给工具加同意的入口。“问 AI”的提议和它共用 `workspace/proposals.rs`，改一处就两边都测。给人看的命令和预演先过 `domain/hidden.rs` 的 `revealed`，给 `Rehearsal` 加文字字段时也要加进去。
 - 外部智能体的 `/mcp` 请求断开就停（`finish_changes` 不管它），所以那里的工具不能自己改东西；要改的另起 `changes` 任务。
 - `codex mcp add` 会重写我们的那一段，所以每次接上后都要重新写 `tool_timeout_sec`。值的类型写错会让 Codex 整个打不开，写完必须读一遍。Claude Code 的时限在 `claude mcp add-json` 的 `timeout` 里，单位是毫秒；已经有的那一条不能覆盖，要先移除再加，所以先把它整个读出来，失败时放回去。

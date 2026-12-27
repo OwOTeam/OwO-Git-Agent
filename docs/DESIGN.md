@@ -198,6 +198,7 @@
 | FR-188 | “问 AI”按项目接着写，切走后写好或等同意时能从提示回到原对话，收回许可会停 | `logic/assistant.ts`、`logic/chatAnswers.ts`、`logic/openAssistant.ts`、`workspace/chats/answer.rs` | `chatAnswers.test`、`ask-goes-on.spec`、`kept.spec`、`api.spec` |
 | FR-189 | 设置默认终端，或在新建时临时选择本机已安装的 shell。标签显示实际启动的程序，默认程序卸载后回退并提示 | `engine/terminal/shells`、`workspace/terminals.rs`、`store/more.rs`、`logic/terminals.ts`、`features/terminal` | `shells/tests.rs`、`tests/choose_shell.rs`、`older_files.rs`、`choose-shell.spec` |
 | FR-198 | 设置里的反馈按模板预览，用自己的 GitHub 账号公开提交到本项目的 Issue | `domain/feedback.rs`、`workspace/feedback.rs`、`github/feedback.rs`、`logic/feedback.ts`、`features/Feedback.tsx` | `feedback.rs`（单元和模拟 GitHub）、`feedback-entry.spec` |
+| FR-199 | 外部智能体首次读代码先询问，添加项目时可选，在设置里统一管理两项许可 | `workspace/requests/reads.rs`、`workspace/tools.rs`、`logic/requests.tsx`、`logic/adding.ts`、`features/Permissions.tsx` | `read_consent.rs`、`read-consent.spec`、`added-consent.spec`、`permissions.spec` |
 
 编号 FR-39 和章节 5.18、5.19 没有使用过，不补。
 
@@ -2763,6 +2764,15 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 - `domain/feedback.rs` 为预览和提交生成同一份 Issue，用现有密钥扫描规则校验。每个字段分别校验，标题最多 240 字，每个正文栏最多 8000 字。错误只指出字段，标题和正文不进日志。
 - 引擎发布前核对 GitHub 账号，用与加星相同的仓库常量。发布尝试附上 `bug`、`enhancement`、`documentation` 或 `question` 标签。GitHub 会丢掉没有推送权限的账号所附标签，前三类标题分别带 `[Bug]`、`[Feature]`、`[Docs]`。
 - 收到成功答复后清空草稿并给 Issue 链接。失败时保留草稿，送达未知时给本项目的 Issue 列表，等待用户核对。页面和引擎都不自动重发。
+
+### 5.140 项目读代码许可（FR-199）
+
+- 外部智能体的 `project_status`、`preview_integration`、`conflicts`、`board`、`ci_runs`、`ci_log`、`commits`、`show_commit`、`line_history`、`disk_usage`、`request_git` 都先检查项目的 `ai_policy`。`quotas` 与项目无关。暂停外部智能体时全部拒绝。项目只允许本地模型时直接拒绝读代码。已经禁止的 Git 申请不能借此再弹窗。
+- `ask` 时先用文件夹确定项目，工作树跟随所属项目，单独列出的子模块用自己的许可。获准前不运行工具或预演，不向智能体返回仓库信息或 Git 报错。获准后重新核对文件夹归属、暂停和许可，再处理原调用。`request_git` 此时才开始原有的预演和命令确认。
+- 读许可和 Git 申请共用 `Requests` 的变更通知、`Deadline` 的双时钟等待和系统通知。每个项目一问，从首个调用起最多 600 秒。每个调用单独撤回，最后一个断开就关掉。暂停、移走项目、服务退出都唤醒等待者。系统通知只点名智能体和项目，页面显示经 `Visitor` 整理的所有自报名称，注明未经核实。工位“要你处理”和项目列表能重新打开询问。
+- 只有带页面登录令牌的接口能决定。按仍有效的申请编号回答，允许或只用本地只改该项目的 `ai_policy`，在项目设置等处保存这两项也立即唤醒全部等待者。默认聚焦“这次不允许”，选择它或超时都保留 `ask`，按项目编号和自报名（未命名也算一种）在内存中静默一小时，重启清空。给智能体的回答提醒不要重复要求，可请用户到设置修改。
+- 添加项目完成后，只问本批新列出且仍为 `ask` 的项目。接管与打开子模块对照添加前的列表，其余入口用 `known`。自动窗口等已有窗口关掉，单项可推迟，多项在一张滚动清单上分别选，保存前重新读许可。无需修改旧设置文件。
+- 两套界面的“设置 → 许可”都在“看板”下方。按名称筛选，读许可待定的在前，其次是还要询问任务许可的项目。两个选项与项目设置共用 `ai_policy` 和 `agent_policy`，只用本地时不能派任务。Ctrl+K、AI 服务及拒绝提示都可跳转。
 
 ## 6. 数据
 

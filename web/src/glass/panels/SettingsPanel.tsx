@@ -8,6 +8,7 @@ import { About } from '../../features/about/About';
 import { Feedback } from '../../features/Feedback';
 import { useBrings } from '../../parts/useBrings';
 import { useTabRow } from '../../parts/useTabRow';
+import { Permissions, type ProjectList } from '../../features/Permissions';
 import { SigningSettings } from '../../features/SigningSettings';
 import { TalkSourceSettings } from '../../features/board/TalkSources';
 import { DesktopSettings } from '../../features/DesktopSettings';
@@ -50,7 +51,7 @@ export function SettingsTabs() {
   );
 }
 
-export function SettingsPanel() {
+export function SettingsPanel({ list }: { list: ProjectList }) {
   const { t } = useI18n();
   const section = useShell().section ?? 'general';
   return (
@@ -62,6 +63,7 @@ export function SettingsPanel() {
       {section === 'skills' && <SkillsSettings />}
       {section === 'mcp' && <McpSettings />}
       {section === 'board' && <TalkSourceSettings />}
+      {section === 'permissions' && <Permissions list={list} />}
       {section === 'feedback' && <Feedback />}
       {section === 'about' && <About />}
     </div>

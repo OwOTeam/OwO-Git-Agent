@@ -7,8 +7,9 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
+use owo_git_domain::requests::WANTED_LIMIT;
 use owo_git_engine::store::Home;
-use owo_git_engine::workspace::REQUEST;
+use owo_git_engine::workspace::{REQUEST, reads_project};
 use owo_git_engine::{EngineError, Result};
 use serde_json::{Map, Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Stdout};
@@ -80,7 +81,10 @@ pub async fn carry(port: u16) -> Result<()> {
         }
         introduction.sign(&mut message, &folder);
         let (go_on, mut stopped) = oneshot::channel();
-        let asks = message["params"]["name"] == REQUEST.name;
+        let asks = service.task.is_none()
+            && message["params"]["name"]
+                .as_str()
+                .is_some_and(reads_project);
         open.retain(|_, request| !request.go_on.is_closed());
         open.insert(message["id"].to_string(), Open { go_on, asks });
         let (service, output) = (Arc::clone(&service), Arc::clone(&output));
@@ -147,11 +151,18 @@ impl Service {
     }
 
     async fn answer(&self, message: &Value, asks: bool) -> Value {
-        let timeout = if asks { LONG_TIMEOUT } else { TIMEOUT };
+        let git = message["params"]["name"] == REQUEST.name;
+        let timeout = if git {
+            LONG_TIMEOUT
+        } else if asks {
+            TIMEOUT + Duration::from_secs(WANTED_LIMIT)
+        } else {
+            TIMEOUT
+        };
         if let Some(answer) = self.ask(message, timeout).await {
             return answer;
         }
-        let text = if asks {
+        let text = if git {
             "The connection to OwO! Git Agent broke off, or it is not running. \
              Look at the project before you ask again: it may have been done."
         } else {

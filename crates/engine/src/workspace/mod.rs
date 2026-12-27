@@ -111,7 +111,9 @@ pub use plans::{PlanChange, PlanView};
 pub use programs::Program;
 pub use providers::{ProviderChange, ProviderView};
 pub use quota::{QuotaChange, QuotaView};
-pub use requests::{Decided, REQUEST, RequestAnswer, RequestView, RequestsView};
+pub use requests::{
+    Decided, REQUEST, ReadAnswer, ReadDecision, ReadView, RequestAnswer, RequestView, RequestsView,
+};
 pub use rewrite::{Rewriting, Rewritten};
 pub use rule_changes::{RulesDone, RulesForm, RulesPlan, RulesPreview, Standing};
 pub use screening::{Before, Finding, Mark, Screening};
@@ -134,7 +136,7 @@ pub use talk_usage::{ModelTokens, MonthTokens, ProjectTokens, SpenderTokens, Tal
 pub use talk_usage::{Progress as TalkProgress, Span, TalkUsageView};
 pub use tasks::{Agreed, IgnoredFiles, NewTask, Task, TaskChanges, TaskSummary, Tree, Verdict};
 pub use terminals::{ShellChoice, ShellChoices, ShellId, TerminalView};
-pub use tools::{Caller, TOOLS, Tool, explain};
+pub use tools::{Caller, TOOLS, Tool, explain, reads_project};
 pub use transfers::{EndView, TransferView};
 pub use trees::{BranchView, Elsewhere, Farewell, NewTree, Oblivion, OpenTree, TreeSize, TreeView};
 pub use updates::{Outcome, UpdateNews};
@@ -306,12 +308,12 @@ impl Workspace {
         if lock(&self.registry).get(&entry.id).is_err() {
             return self.update_parent(entry);
         }
-        lock(&self.registry).update(entry)
+        self.update_listed(entry)
     }
 
     /// Takes the project off the list. The folder stays as it is.
     pub fn remove(&self, id: &str) -> Result<RepoEntry> {
-        let removed = lock(&self.registry).remove(id)?;
+        let removed = self.remove_listed(id)?;
         self.set_followed(&removed.id, false)?;
         self.set_held(&removed.id, false)?;
         Ok(removed)

@@ -19,6 +19,38 @@ export function RequestWindow({ id, onClose }: { id: string; onClose: () => void
   const state = useRequest(id, onClose);
   const { request, busy, working } = state;
   if (!request) return null;
+  if ('agents' in request) {
+    return (
+      <Window
+        title={t('consent.title', { project: request.project_name })}
+        describedBy="read-consent"
+        stays
+        onClose={onClose}
+        footer={
+          <>
+            <Button first busy={busy === 'no'} disabled={busy !== null} onClick={() => void state.decideRead('no')}>
+              {t('consent.no')}
+            </Button>
+            <Button busy={busy === 'local_only'} disabled={busy !== null || !state.ready} onClick={() => void state.decideRead('local_only')}>
+              {t('consent.local_only')}
+            </Button>
+            <Button kind="primary" busy={busy === 'allow'} disabled={busy !== null || !state.ready} onClick={() => void state.decideRead('allow')}>
+              {t('consent.allow')}
+            </Button>
+          </>
+        }
+      >
+        <div id="read-consent" className={names.stack}>
+          <p className="request__where">
+            {request.agents.map((agent) => <strong key={agent ?? ''}><bdi>{agent ?? t('visits.nameless')}</bdi></strong>)}
+          </p>
+          <p className={names.muted}>{t('consent.unverified')}</p>
+          <p>{t('consent.cloud')}</p>
+          <p className={names.muted} role="timer"><Left seconds={state.left} /></p>
+        </div>
+      </Window>
+    );
+  }
   const { warnings } = request;
   return (
     <Window

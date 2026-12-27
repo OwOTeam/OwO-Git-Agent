@@ -87,3 +87,4 @@
 /* 贡献者：图要宽，所以占满，和看板一样 */
 .app .body:has(>.left .people){grid-template-columns:minmax(0,1fr)} .left .pane.stack:has(.people){grid-template-columns:minmax(0,1200px)} @media (min-width:761px){.left .pane:has(.people) .history-switch>.seg{justify-self:start}} .left.on-white .people .card{padding:var(--s4) var(--s5);border-radius:var(--r2);background:var(--group)}
 @media (max-width:400px){.wiki-bar .seg button:first-child{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}} /* 按钮旁边放不下长的译名时缩短它，“GitHub”保持完整 */
+.permission-list__name>span:last-child>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

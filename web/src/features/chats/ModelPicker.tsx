@@ -11,6 +11,7 @@ import { useTools } from '../../logic/tools';
 import { useKit } from '../../parts/kit';
 import { OutLink } from '../../parts/OutLink';
 import { PickField } from '../../parts/PickField';
+import { PermissionLink } from '../PermissionLink';
 import { ProviderOptions } from '../services/ProviderOptions';
 
 /** Says who will answer, and lets the user choose somebody else. */
@@ -104,6 +105,11 @@ export function ModelWindow({ project, onClose }: { project: Project; onClose: (
             <ProviderOptions all={providers.all} refuses={providers.refuses} />
           </select>
         </Field>
+      )}
+      {(refused || (picker.passedOn && project.ai_policy === 'local_only')) && (
+        <div className={names.row}>
+          <PermissionLink onClose={onClose} />
+        </div>
       )}
       {provider && (
         <Field label={t('model.model')} hint={said || undefined}>

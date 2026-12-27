@@ -11,6 +11,7 @@ import { useUpdate } from '../../logic/update';
 import { useKit } from '../../parts/kit';
 import { OutLink } from '../../parts/OutLink';
 import { Notes } from '../Notes';
+import { AddedConsent } from './AddedConsent';
 import { Guide } from './Guide';
 
 type Props = ComponentProps<typeof Guide> & {
@@ -30,7 +31,7 @@ export function Opening({ children, ...guide }: Props) {
       <Guide {...guide} />
       <NewGuide />
       <MissedOffer />
-      {children}
+      <AddedConsent>{children}</AddedConsent>
     </>
   );
 }

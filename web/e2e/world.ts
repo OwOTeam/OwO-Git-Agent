@@ -227,8 +227,9 @@ export const test = base.extend<Options & { world: World; model: Model }>({
   ui: ['classic', { option: true }],
   tellsEdition: [false, { option: true }],
   tellsGuide: [false, { option: true }],
-  context: async ({ context, tellsEdition, tellsGuide }, use) => {
-    await keepQuiet(context, { tellsEdition, tellsGuide });
+  asksOnAdd: [false, { option: true }],
+  context: async ({ context, tellsEdition, tellsGuide, asksOnAdd }, use) => {
+    await keepQuiet(context, { tellsEdition, tellsGuide, asksOnAdd });
     contexts.add(context);
     await use(context);
     contexts.delete(context);

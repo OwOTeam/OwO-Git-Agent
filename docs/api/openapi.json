@@ -15505,7 +15505,7 @@
   },
   "/agents/requests": {
    "get": {
-    "summary": "Git commands that agents outside of this program ask for, and that wait for the user",
+    "summary": "Pending code permissions and Git requests from outside agents",
     "operationId": "getAgentsRequests",
     "parameters": [
      {
@@ -15527,7 +15527,8 @@
          "additionalProperties": false,
          "required": [
           "version",
-          "requests"
+          "requests",
+          "reads"
          ],
          "properties": {
           "version": {
@@ -15538,6 +15539,12 @@
            "type": "array",
            "items": {
             "$ref": "#/components/schemas/GitRequest"
+           }
+          },
+          "reads": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/ReadRequest"
            }
           }
          }
@@ -15979,6 +15986,58 @@
     }
    }
   },
+  "/agents/reads/{id}": {
+   "post": {
+    "summary": "Answer a live request to read code, without deciding about any Git command",
+    "operationId": "postAgentsReadsId",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "decision"
+        ],
+        "properties": {
+         "decision": {
+          "type": "string",
+          "enum": [
+           "allow",
+           "local_only",
+           "no"
+          ],
+          "description": "allow and local_only save the project policy. no leaves it unchanged and suppresses repeat requests for one hour."
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/agents/requests/{id}": {
    "post": {
     "summary": "Decide about a request, or about a line that a hook holds. Only this makes the program or the agent carry it out",
@@ -16140,7 +16199,7 @@
    "post": {
     "summary": "Tools for agents, over the Model Context Protocol",
     "operationId": "postMcp",
-    "description": "One JSON-RPC message. Takes the token of a running task, or the usual one. Read-only tools: project_status, preview_integration, conflicts, board, ci_runs, ci_log, commits, show_commit, line_history, disk_usage, quotas. Outside agents also have request_git.",
+    "description": "One JSON-RPC message. Takes the token of a running task, or the usual one. Read-only tools: project_status, preview_integration, conflicts, board, ci_runs, ci_log, commits, show_commit, line_history, disk_usage, quotas. Outside agents also have request_git. Except for quotas, outside calls on an undecided project wait up to ten minutes for permission. Git commands still require separate approval.",
     "parameters": [
      {
       "$ref": "#/components/parameters/IdempotencyKey"
@@ -29024,6 +29083,43 @@
       "format": "date-time"
      },
      "last": {
+      "type": "string",
+      "format": "date-time"
+     }
+    }
+   },
+   "ReadRequest": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "One pending question per project. Names are self-reported and unverified.",
+    "required": [
+     "id",
+     "project",
+     "project_name",
+     "agents",
+     "ends"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "project": {
+      "type": "string"
+     },
+     "project_name": {
+      "type": "string"
+     },
+     "agents": {
+      "type": "array",
+      "items": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "minItems": 1
+     },
+     "ends": {
       "type": "string",
       "format": "date-time"
      }

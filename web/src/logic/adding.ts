@@ -1,18 +1,35 @@
 import { api, ApiError } from '../api/client';
+import type { Tree } from '../api/trees';
 import type { AddResult, Project } from '../api/types';
 import { useI18n } from '../i18n';
+import { newlyAdded, projectsOnce } from '../lib/addedConsent';
+import { offerConsent } from './addedConsent';
 import { someOf } from './agree';
 import { useGuide } from './guide';
 import { useShell } from './shell';
 
-const once = (projects: Project[]) => [...new Map(projects.map((project) => [project.id, project])).values()];
-
 /** All ways onto the list go through here. */
-const post = (paths: string[]) => api.post<AddResult[]>('/projects', { paths });
+async function post(paths: string[]) {
+  const results = await api.post<AddResult[]>('/projects', { paths });
+  const added = newlyAdded(results);
+  offerConsent(added);
+  return { results, added };
+}
+
+/** Taking over a folder and opening a submodule return only the project, without `known`. */
+export async function addFrom(path: string, body: object, known: (id: string) => boolean) {
+  const before = await api.get<{ projects: Project[]; trees: Tree[] }>('/projects').catch(() => null);
+  const added = await api.post<Project>(path, body);
+  const listed = before
+    ? before.projects.some(({ id }) => id === added.id) || before.trees.some(({ project }) => project.id === added.id)
+    : known(added.id);
+  if (!listed) offerConsent([added]);
+  return added;
+}
 
 /** For a button that opens a folder as a project. The user sees it open, so nothing else is said. */
 export async function addToOpen(path: string): Promise<Project> {
-  const [result] = await post([path]);
+  const { results: [result] } = await post([path]);
   if (!result?.repo) throw new ApiError(result?.error ?? 'folder_missing', path);
   return result.repo;
 }
@@ -28,10 +45,9 @@ export function useAdding(open: (project: Project) => void) {
   const { notify } = useShell();
   const { page } = useGuide();
   return async (paths: string[], onList?: (paths: string[]) => void): Promise<Project[]> => {
-    const results = await post(paths);
+    const { results, added } = await post(paths);
     onList?.(results.flatMap(({ path, repo }) => (repo ? path : [])));
-    const added = once(results.flatMap(({ repo, known }) => (repo && !known ? repo : [])));
-    const all = once(results.flatMap(({ repo }) => repo ?? []));
+    const all = projectsOnce(results.flatMap(({ repo }) => repo ?? []));
     // Two of the folders can be the same project.
     const known = all.filter((project) => !added.some((one) => one.id === project.id));
     const failed = results.flatMap(({ path, error }) => (error ? `${path}: ${explain(new ApiError(error))}` : []));

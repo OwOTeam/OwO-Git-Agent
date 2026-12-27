@@ -4,6 +4,7 @@ import type { Candidate, Project, SublimeProjects, Summary } from '../api/types'
 import { useI18n, type Translate } from '../i18n';
 import { useAdding } from './adding';
 import { useAction, useShell } from './shell';
+import { useFamily } from './trees';
 
 /** Adds one folder, everything below a folder, or the Sublime Merge list. */
 export function useAddProjects(onAdded: (projects: Project[]) => void) {
@@ -125,7 +126,9 @@ export function useProjectSettings(project: Project, onChanged: () => Promise<vo
   // rest, for example taken a permission back.
   const [changes, setChanges] = useState<Partial<Project>>({});
   const [opened] = useState(project);
-  const draft = { ...opened, ...changes };
+  // Follow permissions changed in another window until this form makes its own choice.
+  const { ai_policy, agent_policy } = useFamily().home(project);
+  const draft = { ...opened, ai_policy, agent_policy, ...changes };
 
   const save = () =>
     run('save', async () => {

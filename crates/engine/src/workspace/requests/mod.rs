@@ -3,6 +3,7 @@
 
 mod deciding;
 mod queue;
+mod reads;
 mod words;
 
 use std::path::{Path, PathBuf};
@@ -24,6 +25,7 @@ use tokio::time::{Instant, timeout};
 pub(super) use self::deciding::{Question, Settled};
 use self::queue::Decision;
 pub(super) use self::queue::Requests;
+pub use self::reads::{ReadAnswer, ReadDecision, ReadView};
 pub(super) use self::words::CLOSING;
 use self::words::{DONE, FAILED};
 use super::proposals::{Hand, Proposal};
@@ -62,6 +64,7 @@ const SHOWN: Duration = Duration::from_millis(200);
 pub struct RequestsView {
     pub version: u64,
     pub requests: Vec<RequestView>,
+    pub reads: Vec<ReadView>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -173,9 +176,11 @@ impl Workspace {
             let _ = timeout(LOOK_AGAIN, news.changed()).await;
         }
         let open = lock(&self.requests.open);
+        let reads = lock(&self.requests.reads);
         let shown = open.iter().filter(|request| request.view.round > 0);
         RequestsView {
             version: *self.requests.news.borrow(),
+            reads: reads.views(),
             requests: shown.map(|request| request.view.clone()).collect(),
         }
     }

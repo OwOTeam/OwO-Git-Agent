@@ -130,7 +130,7 @@ export function Main({ workspace }: { workspace: Workspace }) {
           onChanged={workspace.refresh}
         />
       )}
-      {section && <SettingsDialog section={section} onSection={openSettings} onClose={() => openSettings(null)} />}
+      {section && <SettingsDialog list={workspace} section={section} onSection={openSettings} onClose={() => openSettings(null)} />}
       {/* What it opens, such as the check for secrets, lies above it and so comes after it. */}
       <Takeover workspace={workspace} />
       <Tools />

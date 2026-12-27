@@ -13,6 +13,18 @@ export interface Requests {
   /** Goes up with every change. */
   version: number;
   requests: GitRequest[];
+  reads: ReadRequest[];
+}
+
+export type ReadDecision = 'allow' | 'local_only' | 'no';
+
+/** One question per project. Names are self-reported, null if not given. */
+export interface ReadRequest {
+  id: string;
+  project: string;
+  project_name: string;
+  agents: (string | null)[];
+  ends: string;
 }
 
 /** An agent outside of this program asks for a Git command, or its hook holds one. */

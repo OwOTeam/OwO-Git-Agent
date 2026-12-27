@@ -83,6 +83,12 @@ pub const TOOLS: &[Tool] = &[
     QUOTAS,
 ];
 
+/// Only the user's quotas are independent of any project. Unknown tools
+/// never prompt. The bridge needs this same distinction on disconnect.
+pub fn reads_project(name: &str) -> bool {
+    name == REQUEST.name || (name != QUOTAS.name && TOOLS.iter().any(|tool| tool.name == name))
+}
+
 /// Who uses a tool.
 #[derive(Clone)]
 pub enum Caller {
@@ -123,12 +129,23 @@ impl Workspace {
             }
             Caller::Outside(visitor) => {
                 let folder = Path::new(input["folder"].as_str().unwrap_or_default());
-                let (repo, place) = self.place_around(folder).unzip();
+                let (mut repo, mut place) = self.place_around(folder).unzip();
                 let asks = name == REQUEST.name;
-                let refused = self.refuses_outside(repo.as_ref()).or_else(|| {
-                    let stopped = asks && !self.may_ask(repo.as_ref()?, visitor);
-                    stopped.then_some("agent_stopped")
-                });
+                let mut refused = self.refuses_outside(repo.as_ref(), visitor, asks);
+                if refused == Some("ai_consent_needed")
+                    && reads_project(name)
+                    && let Some(project) = &repo
+                {
+                    refused = self.ask_to_read(&project.id, visitor).await;
+                    if refused.is_none() {
+                        // A folder may now belong to another project, or to none.
+                        let fresh = self
+                            .place_around(folder)
+                            .filter(|(now, _)| now.id == project.id);
+                        (repo, place) = fresh.unzip();
+                        refused = self.refuses_outside(repo.as_ref(), visitor, asks);
+                    }
+                }
                 if asks
                     && refused.is_none()
                     && let (Some(repo), Some(place)) = (&repo, &place)
@@ -245,12 +262,18 @@ impl Workspace {
     }
 
     /// Why an agent outside of this program gets nothing.
-    fn refuses_outside(&self, repo: Option<&RepoEntry>) -> Option<&'static str> {
+    fn refuses_outside(
+        &self,
+        repo: Option<&RepoEntry>,
+        visitor: &Visitor,
+        asks: bool,
+    ) -> Option<&'static str> {
         if self.visits_paused() {
             return Some("agents_paused");
         }
         match repo {
             None => Some("unknown_project"),
+            Some(repo) if asks && !self.may_ask(repo, visitor) => Some("agent_stopped"),
             // Most agents send what they read to a cloud.
             Some(repo) => match repo.ai_policy {
                 AiPolicy::Allow => None,
@@ -285,6 +308,9 @@ impl Workspace {
 
 /// For a model or an agent. Contains no secrets.
 pub fn explain(error: &EngineError) -> String {
+    if error.code == "ai_consent_needed" {
+        return "The user did not consent. Do not ask again. You can point them to Settings → Permissions.".into();
+    }
     let message = owo_git_domain::codes::find(error.code).message;
     if error.detail.is_empty() {
         message.to_owned()

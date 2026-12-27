@@ -14,6 +14,7 @@ import { ProviderOptions } from './ProviderOptions';
 import { HookCard } from '../follow/HookCard';
 import { HoldCard } from '../holding/HoldCard';
 import { ServersLine } from '../mcp/ServersLine';
+import { PermissionLink } from '../PermissionLink';
 import { ProviderKeys } from '../ProviderKeys';
 import { AccountMark } from '../usage/AccountMark';
 import { VisitsCard } from '../visits/VisitsCard';
@@ -63,6 +64,9 @@ export function AiServices() {
             <option value="claude">Claude Code</option>
           </select>
         </Choice>
+        <div className={names.row}>
+          <PermissionLink />
+        </div>
       </Card>
       <Rehearsing />
       <Subscriptions onAccount={providers.reload} />

@@ -1,22 +1,14 @@
-import { useState } from 'react';
+import { ShieldCheck } from 'lucide-react';
 import type { Project } from '../../api/types';
 import { ProjectLogo } from '../../features/pictures';
 import { useI18n } from '../../i18n';
-import { filterProjects } from '../../lib/filter';
+import { useSwitcher } from '../../logic/switcher';
 import { Dialog } from './ui';
 
 /** Ctrl+K: type a few letters, press Enter. */
 export function QuickSwitcher({ projects, onSelect, onClose }: { projects: Project[]; onSelect: (id: string) => void; onClose: () => void }) {
   const { t } = useI18n();
-  const [query, setQuery] = useState('');
-  const [index, setIndex] = useState(0);
-  const hits = filterProjects(projects, query).slice(0, 12);
-  const active = Math.min(index, hits.length - 1);
-  const choose = (project: Project | undefined) => {
-    if (!project) return;
-    onSelect(project.id);
-    onClose();
-  };
+  const { hits, active, query, find, onKeyDown, choose } = useSwitcher(projects, onSelect, onClose);
   return (
     <Dialog title={t('switcher.title')} size="small" onClose={onClose}>
       <input
@@ -29,31 +21,21 @@ export function QuickSwitcher({ projects, onSelect, onClose }: { projects: Proje
         aria-label={t('sidebar.search')}
         placeholder={t('sidebar.search')}
         value={query}
-        onChange={(event) => {
-          setQuery(event.target.value);
-          setIndex(0);
-        }}
-        onKeyDown={(event) => {
-          const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-          if (step && hits.length) {
-            event.preventDefault();
-            setIndex((active + step + hits.length) % hits.length);
-          }
-          if (event.key === 'Enter') choose(hits[active]);
-        }}
+        onChange={(event) => find(event.target.value)}
+        onKeyDown={onKeyDown}
       />
       <ul id="switcher-list" className="switcher" role="listbox" aria-label={t('sidebar.label')}>
-        {hits.map((project, at) => (
+        {hits.map((hit, at) => (
           <li
-            key={project.id}
-            id={`switcher-${project.id}`}
+            key={hit.id}
+            id={`switcher-${hit.id}`}
             role="option"
             aria-selected={at === active}
-            onClick={() => choose(project)}
+            onClick={() => choose(hit)}
           >
-            <ProjectLogo project={project} />
-            <strong>{project.name}</strong>
-            <span>{project.path}</span>
+            {hit.project ? <ProjectLogo project={hit.project} /> : <ShieldCheck className="logo" size={24} aria-hidden />}
+            <strong>{hit.name}</strong>
+            <span>{hit.detail}</span>
           </li>
         ))}
       </ul>

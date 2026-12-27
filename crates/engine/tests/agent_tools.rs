@@ -21,16 +21,11 @@ async fn tools_see_only_the_project_they_are_used_in() {
     assert!(workspace.task_caller("").is_none());
     let user = Caller::Outside(Visitor::default());
     let here = json!({ "folder": repo.path });
-    // Nobody has decided yet, which is not the same as a no.
-    for (policy, code) in [
-        (AiPolicy::Ask, "ai_consent_needed"),
-        (AiPolicy::LocalOnly, "ai_local_only"),
-    ] {
-        entry.ai_policy = policy;
-        workspace.update(entry.clone()).unwrap();
-        let refused = workspace.use_tool(&user, "project_status", &here).await;
-        assert_eq!(refused.unwrap_err().code, code);
-    }
+    entry.ai_policy = AiPolicy::LocalOnly;
+    workspace.update(entry.clone()).unwrap();
+    let refused = workspace.use_tool(&user, "project_status", &here).await;
+    assert_eq!(refused.unwrap_err().code, "ai_local_only");
+    assert!(workspace.requests(None).await.reads.is_empty());
     entry.ai_policy = AiPolicy::Allow;
     workspace.update(entry).unwrap();
     let status = workspace

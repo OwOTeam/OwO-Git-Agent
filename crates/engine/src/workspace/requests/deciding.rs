@@ -109,7 +109,7 @@ impl Workspace {
             if is_paused || self.requests.is_closed() {
                 return self.gone(*hand);
             }
-            self.tell_outside(&waiting.id, brief.clone());
+            self.tell_outside(&waiting.id, Some(brief.clone()));
             let Some(decision) = waiting.ask(&seen, changed).await else {
                 noted.ending = Ending::Expired;
                 return Ok(Settled::No(NOBODY.to_owned()));
@@ -189,7 +189,7 @@ impl Workspace {
     }
 
     /// Without a window, only the system can tell the user.
-    fn tell_outside(self: &Arc<Self>, id: &str, kind: String) {
+    pub(super) fn tell_outside(self: &Arc<Self>, id: &str, kind: Option<String>) {
         let Some(patience) = self.speaker().patience() else {
             return;
         };
@@ -199,14 +199,28 @@ impl Workspace {
             if workspace.requests.is_watched() {
                 return;
             }
-            let found = lock(&workspace.requests.open).iter().find_map(|open| {
-                let view = &open.view;
-                let waits = view.id == id && open.answer.is_some();
-                waits.then(|| (view.name.clone(), view.project_name.clone()))
-            });
+            let found = if kind.is_none() {
+                lock(&workspace.requests.reads).who(&id)
+            } else {
+                lock(&workspace.requests.open).iter().find_map(|open| {
+                    let view = &open.view;
+                    let waits = view.id == id && open.answer.is_some();
+                    waits.then(|| (view.name.clone(), view.project_name.clone()))
+                })
+            };
             if let Some((name, project)) = found {
                 let words = Words::new(workspace.language(), |language| {
-                    let Notice { title, text } = notice(name.as_deref(), &project, &kind, language);
+                    let Notice { title, text } = notice(
+                        name.as_deref(),
+                        &project,
+                        kind.as_deref().unwrap_or_default(),
+                        language,
+                    );
+                    let text = if kind.is_some() {
+                        text
+                    } else {
+                        project.clone()
+                    };
                     Message { title, text }
                 });
                 workspace.speaker().say(&words).await;

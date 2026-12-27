@@ -5,6 +5,7 @@ import { useI18n } from '../i18n';
 import { announce } from '../lib/changed';
 import { useResource } from '../lib/useResource';
 import { isCovered } from '../lib/windows';
+import { useNextBatch } from './addedConsent';
 import { useToolsQuestion } from './agentTools';
 import { useGuide } from './guide';
 import { useAction, useShell } from './shell';
@@ -27,7 +28,8 @@ export function PackOffer({ project: shown }: { project: Project | undefined }) 
   const { open } = useTools();
   const { page } = useGuide();
   const seen = useRef(new Set<string>());
-  const id = project && page === null && !seen.current.has(project.id) ? project.id : null;
+  const pending = useNextBatch();
+  const id = project && !pending && page === null && !seen.current.has(project.id) ? project.id : null;
   const { data } = useResource(id && `pack-check:${id}`, () => api.post<PackCheck>(`/skill-pack/check${at(id!)}`));
   useEffect(() => {
     if (!data || !project || seen.current.has(project.id)) return;

@@ -98,7 +98,9 @@ export async function useTasks(api: Client, on: On, id: string) {
   await api.call('put', '/agents/visits', {}, { paused: false });
   expect((await api.call('post', '/agents/visits/allow', {}, { project: 'gone', name: null })).data).toMatchObject({ stopped: [] });
   await useFollowing(api, on);
-  expect((await api.call('get', '/agents/requests', {})).data).toMatchObject({ requests: [] });
+  expect((await api.call('get', '/agents/requests', {})).data).toMatchObject({ requests: [], reads: [] });
+  const read = await api.call('post', '/agents/reads/{id}', { id: 'gone' }, { decision: 'allow' });
+  expect(read.data).toMatchObject({ code: '20880_request_over' });
   const answer = { decision: 'agree', round: 1, reason: '' };
   expect((await api.call('post', '/agents/requests/{id}', { id: 'gone' }, answer)).data).toMatchObject({ code: '20880_request_over' });
   const tools = await api.call('post', '/mcp', {}, { jsonrpc: '2.0', id: 1, method: 'tools/list' });

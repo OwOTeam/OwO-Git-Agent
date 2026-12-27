@@ -172,7 +172,7 @@ export function Main({ workspace }: { workspace: Workspace }) {
           onClose={closePanel}
           fallback={toggle}
         >
-          {panel === 'settings' && <SettingsPanel />}
+          {panel === 'settings' && <SettingsPanel list={workspace} />}
           {panel === 'add' && (
             <AddPanel
               sublimeMerge={workspace.sublimeMerge}

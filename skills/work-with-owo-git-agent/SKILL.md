@@ -50,9 +50,13 @@ Look for tools of a server named `owo` or `owo-git-agent`. All except `request_g
   agent settings yourself.
 - “OwO! Git Agent is not running”: ask the user to open it, or continue with plain Git. Do not start it.
 - “The user has paused the tools for agents”: continue with plain Git; do not retry until told.
-- “The project does not allow cloud models yet”: ask the user to decide in the program; do not work around it.
 - “The project is not on the list”: the folder you were opened in counts, not where you went later. Ask the user to add
   the project, or to open you inside of one that is on the list.
+- Except for `quotas`, the first outside call on an undecided project waits up to ten minutes for the user to
+  allow cloud models to read code. Calls on the same project share the question. Wait for the answer.
+  `request_git` still needs separate approval for the command.
+- “The user did not consent” means refusal or timeout. Do not retry or seek the same information another way.
+  You can point the user to Settings → Permissions. Repeated calls under the same name are refused for an hour.
 - “The project allows only local models”: do not gather the same facts another way to send to a cloud model.
 
 ## A task from start to end

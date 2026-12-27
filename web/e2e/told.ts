@@ -6,9 +6,12 @@ export interface Tells {
   tellsEdition: boolean;
   /** That there is a new guide, once to whoever has used the program before. */
   tellsGuide: boolean;
+  /** Whether to ask about cloud access to newly added projects. */
+  asksOnAdd: boolean;
 }
 
-export async function keepQuiet(context: BrowserContext, { tellsEdition, tellsGuide }: Tells) {
+export async function keepQuiet(context: BrowserContext, { tellsEdition, tellsGuide, asksOnAdd }: Tells) {
+  if (!asksOnAdd) await context.addInitScript(() => sessionStorage.setItem('owo-skip-added-consent', ''));
   if (!tellsEdition) await context.addInitScript(() => sessionStorage.setItem('owo-edition-seen', ''));
   if (tellsGuide) return;
   await context.addInitScript(() => {
