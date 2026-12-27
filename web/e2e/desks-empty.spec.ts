@@ -31,6 +31,13 @@ test('without a conversation, what to do and the switches are one block', async 
     // One below the other, and both at the same edge.
     expect(first!.x).toBe(second!.x);
     expect(second!.y).toBeGreaterThan(first!.y + first!.height);
+    // The switches keep their distance from the frame around them.
+    const frame = await block(page).locator('.desks__follow').first().evaluate((element) => {
+      const card = element.closest('.card')!;
+      return { space: element.getBoundingClientRect().left - card.getBoundingClientRect().left, edge: getComputedStyle(card).boxShadow !== 'none' || getComputedStyle(card).borderTopWidth !== '0px' };
+    });
+    expect(frame.edge).toBe(true);
+    expect(frame.space).toBeGreaterThanOrEqual(12);
     await check(page, `${ui}-desks-empty-${language}-${width}`);
   }
   // Nothing can be opened yet, so nobody is told how.
