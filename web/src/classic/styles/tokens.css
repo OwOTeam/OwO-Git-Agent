@@ -79,7 +79,7 @@
   /* The desks, solid: floor, mats, tops, sides, bodies, visors, eyes, boxes and lids, lines on the floor, light, windows, shadow, walls, carpets and leaves */
   --m-floor: color-mix(in srgb, var(--color-background) 60%, var(--color-surface-container-highest)); --m-mat: var(--color-surface); --m-desk: var(--color-surface); --m-side: var(--color-surface-container-highest);
   --m-body: var(--color-surface); --m-visor: color-mix(in srgb, var(--color-text-primary) 84%, var(--color-primary)); --m-eye: var(--color-surface); --m-pupil: var(--m-visor);
-  --m-lid: color-mix(in srgb, var(--color-border-strong) 34%, var(--color-surface)); --m-line: var(--color-border-strong); --m-lamp: var(--color-info-soft); --m-pane: var(--color-info-soft); --m-shade: #0c1220;
+  --m-lid: color-mix(in srgb, var(--color-border-strong) 34%, var(--color-surface)); --m-line: var(--color-border-strong); --m-lamp: var(--color-info-soft); --m-pane: var(--color-info-soft); --m-shade: #0c1220; --m-plate: #171b26; --m-plate-ink: #f4f6fa;
   --m-wall: color-mix(in srgb, var(--color-background) 45%, var(--color-surface)); --m-carpet: color-mix(in srgb, var(--color-background) 55%, var(--color-surface)); --m-leaf: color-mix(in srgb, var(--good) 26%, var(--color-border-strong));
 
   /* The owl that says thank you for a star, in the colours of the logo: three for the feathers, wings, belly, eyes and cap; the star with its edge and its shine. Only for drawings. */

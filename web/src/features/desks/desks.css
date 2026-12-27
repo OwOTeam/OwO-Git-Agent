@@ -57,10 +57,10 @@
 .desk h3 button:focus-visible { outline: 0; }
 .desk__kind { display: flex; flex-wrap: wrap; gap: 2px 6px; align-items: baseline; color: var(--p-muted); font-size: var(--p-tiny); line-height: 1.45; }
 .desk-nick { unicode-bidi: isolate; }
-/* The plate with the name of whoever sits there, as in the picture of the office */
-.desk__nick, .desk-card__nick { display: inline-block; box-sizing: border-box; max-width: 100%; padding: 1px 8px; border-radius: 3px; background: var(--p-ink); color: var(--p-ground); font-size: var(--p-tiny); font-weight: 600; line-height: 18px; overflow-wrap: anywhere; }
+/* The plate with the name of whoever sits there, as in the picture of the office. Dark in both themes: at night, light ones would dazzle */
+.desk__nick, .desk-card__nick { display: inline-block; box-sizing: border-box; max-width: 100%; padding: 1px 8px; border-radius: 3px; background: var(--m-plate); color: var(--m-plate-ink); font-size: var(--p-tiny); font-weight: 600; line-height: 18px; overflow-wrap: anywhere; }
 /* It stands on the edge of the desk */
-.desk__nick { position: absolute; top: -10px; left: 82px; max-width: calc(100% - 96px); box-shadow: 0 2px 3px rgb(0 0 0 / .2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+.desk__nick { position: absolute; top: -10px; left: 82px; max-width: calc(100% - 96px); box-shadow: 0 0 0 1px var(--p-line), 0 2px 3px rgb(0 0 0 / .2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
 .desk-card__nick-row { display: flex; flex-wrap: wrap; gap: 2px 6px; align-items: baseline; margin: 0 0 12px; font-size: var(--p-tiny); line-height: 1.45; }
 .desk__doing { display: -webkit-box; margin-top: 2px; overflow: hidden; font-size: var(--p-small); line-height: 1.45; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .desk__facts { display: flex; grid-column: 1 / -1; flex-wrap: wrap; gap: 6px 16px; align-items: center; min-width: 0; margin-top: 10px; color: var(--p-muted); font-size: var(--p-tiny); overflow-wrap: anywhere; }

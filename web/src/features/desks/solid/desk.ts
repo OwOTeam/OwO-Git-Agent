@@ -101,8 +101,8 @@ export function makeDesk(stock: Stock, { tint, name, nick, isLead, number }: Wis
   // It leans back, as one sees it from above, and begins a little below the edge, or it would hide the screen.
   const plate = put(root, new Object3D(), 0, 1.146, 0.87);
   plate.rotation.x = -0.35;
-  put(plate, stock.block(2.62, 0.46, 0.05, 0.02, DARK, 'matte', true));
-  put(plate, stock.words(nick.text, 'var(--p-ground)', 2.5, nick.dir), 0, 0, 0.028);
+  put(plate, stock.block(2.62, 0.46, 0.05, 0.02, 'var(--m-plate)', 'matte', true));
+  put(plate, stock.words(nick.text, 'var(--m-plate-ink)', 2.5, nick.dir), 0, 0, 0.028);
   const cells: Piece[] = [];
 
   const laptop = put(root, new Object3D(), isLead ? 0 : -0.28, 1.05, 0.3);
