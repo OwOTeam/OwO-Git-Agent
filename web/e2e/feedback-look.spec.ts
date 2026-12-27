@@ -160,8 +160,13 @@ for (const look of LOOKS) {
       await page.locator('[data-tour~=ask]').click();
     }
     await card.click();
-    await expect(page.locator('.origins, .board__sources')).toBeVisible();
-    expect(await wide(page, '.origins > li > div, .board__sources li > div')).toBeGreaterThan(180);
+    // What was said has the whole width, and the buttons stand below it.
+    const talks = page.locator('.card-talks');
+    await expect(talks).toBeVisible();
+    const [whole, said, ways] = await Promise.all(['li', '.prose', 'button'].map((part) => talks.locator(part).first().boundingBox()));
+    expect(said!.width).toBeGreaterThanOrEqual(whole!.width - 1);
+    expect(ways!.y).toBeGreaterThanOrEqual(said!.y + said!.height);
+    expect(ways!.x).toBeLessThanOrEqual(said!.x + 1);
     await check(page, `${ui}-${prefix}-o-card`);
     await window(page)
       .getByRole('button', { name: /^(Go on talking|接着说|Weiterreden)/ })

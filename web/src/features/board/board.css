@@ -151,3 +151,10 @@ li[data-drop='after']::before { top: auto; bottom: calc(var(--p-gap) / -2 - 1.5p
 .card-finished > li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; overflow-wrap: anywhere; }
 .card-finished svg { margin-top: 2px; color: var(--p-muted); }
 .card-finished > li > span { display: grid; }
+
+/* The conversations behind a card. The text has the whole width, and the buttons stand below it */
+.card-talks { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(var(--p-gap) * 1.5); margin: 0; padding: 0; list-style: none; }
+.card-talks > li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.card-talks > li + li { padding-top: calc(var(--p-gap) * 1.5); border-top: 1px solid var(--p-line); }
+.card-talks > li > p { margin: 0; }
+.card-talks > li > :last-child { margin-top: 4px; }
