@@ -59,14 +59,14 @@ test('finds text in Markdown previews, diffs across spans, images, dialogs, and 
   // Markdown preview: highlights, case toggle, wrap-around, and keeping bar/query across files.
   const tree = page.getByRole('tree');
   await tree.getByRole('treeitem', { name: 'guide.md' }).click();
-  await expect(page.getByRole('heading', { name: 'Guide' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Guide', exact: true })).toBeVisible();
   await page.keyboard.press('Control+f');
   await expect(input).toBeFocused();
   await input.fill('needle');
   await expect(bar).toContainText('1 of 3');
   // Every Ctrl+F comes back to the field, not only the first two.
   for (let again = 0; again < 3; again++) {
-    await page.getByRole('heading', { name: 'Guide' }).click();
+    await page.getByRole('heading', { name: 'Guide', exact: true }).click();
     await expect(input).not.toBeFocused();
     await page.keyboard.press('Control+f');
     await expect(input).toBeFocused();
@@ -89,7 +89,7 @@ test('finds text in Markdown previews, diffs across spans, images, dialogs, and 
 
   // Switching files keeps the find bar open and re-searches with the same query.
   await tree.getByRole('treeitem', { name: 'other.md' }).click();
-  await expect(page.getByRole('heading', { name: 'Other' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Other', exact: true })).toBeVisible();
   await expect(bar).toBeVisible();
   await expect(input).toHaveValue('needle');
   await expect(bar).toContainText('1 of 1');
