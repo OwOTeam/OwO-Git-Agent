@@ -40,7 +40,7 @@ export function UsageSettings() {
 /** What this program has written down itself: requests to models, and its tasks. */
 function Ledger({ state }: { state: UsageState }) {
   const { t, day: dayText } = useI18n();
-  const { Card, Empty, Loading, Problem, Views, names } = useKit();
+  const { Card, Disclose, Empty, Loading, Problem, Views, names } = useKit();
   const { source, agents, mayTalks, usage, year, day, choose, measure, setMeasure, editing, edit } = state;
   const { data } = usage;
   return (
@@ -83,11 +83,13 @@ function Ledger({ state }: { state: UsageState }) {
         </>
       )}
       {data && (
-        <Card>
-          <p className={names.muted}>{agents ? t('usage.agents_how') : t('usage.how', { day: dayText(data.prices_checked) })}</p>
+        <>
           {agents && !mayTalks && <p className={names.muted}>{t('usage.talks_hint')}</p>}
-          <p className={names.muted}>{t('usage.private')}</p>
-        </Card>
+          <Disclose summary={t('usage.how_title')}>
+            <p className={names.muted}>{agents ? t('usage.agents_how') : t('usage.how', { day: dayText(data.prices_checked) })}</p>
+            <p className={names.muted}>{t('usage.private')}</p>
+          </Disclose>
+        </>
       )}
       {editing && <PriceWindow item={editing} onClose={() => edit(null)} onSaved={state.priceSaved} />}
     </>

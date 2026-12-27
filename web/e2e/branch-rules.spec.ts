@@ -91,7 +91,7 @@ test('an account without the right sees the rules, but no way to change them', a
   rules.older.refUpdateRule = null;
   await page.reload();
   await openRules(page);
-  await expect(page.getByText('does not tell this account how')).toBeVisible();
+  await expect(page.getByText('GitHub does not say how')).toBeVisible();
   await expect(page.getByText('Not protected')).toHaveCount(0);
 });
 

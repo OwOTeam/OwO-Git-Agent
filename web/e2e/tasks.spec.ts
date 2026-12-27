@@ -101,7 +101,7 @@ test('Codex is refused, stopped, and everything is taken back', async ({ page, w
   await expect(page.getByText('Everything is as before the task')).toBeVisible();
   expect(repo.read('greeting.ts')).toContain('Hi');
   expect(repo.read('notes.txt')).toBe('mine\n');
-  await page.getByRole('button', { name: 'Remove from the list' }).click();
+  await page.getByRole('button', { name: 'Remove from list' }).click();
   await expect(page.getByText('No tasks yet')).toBeVisible();
 });
 

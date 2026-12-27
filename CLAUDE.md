@@ -195,6 +195,7 @@ Git 和服务：
 - 开关、勾选框、单选和选文件的框，只要有时不能用，就用 `parts/Tick.tsx` 的 `Tick`：保存时写 `busy`，用不了时写 `disabled`，两样都有就分开写。`tick.test` 不许在 `<input>` 上直接写。
 - 表示结果的标签（通过、失败、取消……）用 `parts/results.ts` 的 `RESULTS`，不要自己配颜色；测试用 `e2e/checks.ts` 的 `colourOf`。
 - 操作之后的提示用 `notify` 的 `tone` 表示含义：做成了 `ok`，什么都没做或刚开始 `info`，要接着决定 `attention`，失败 `problem`。颜色在 `parts/results.ts` 的 `MESSAGES`。
+- 界面上的说明最多一句：中文 28 个字，报错 34 个，英文和德文按比例，由 `scripts/check_texts.py` 检查。按钮写它做的事（“完成合并”，不写“继续”）；提醒只留四种：会丢东西、要花钱、会发到电脑外面、要用户同意。细节放进 Kit 的 `Disclose`；确实要长的写进脚本的 `LONGER` 并说明原因。
 - 界面文字默认不能选中（`parts/selection.css`）。显示用户的内容时用已有的 `prose`、`mono`、`raw`，或者写上 `data-copyable`，否则没法复制。
 - 指向外部网站的链接用 `parts/OutLink.tsx` 的 `GitHubLink`、`OutLink`，或者长得像按钮的 `LinkButton`，不要直接写 `<a>`。只有外观特殊的两处例外：仓库卡片、星标数；它们也要带 `target="_blank"` 和 `rel="noreferrer"`。
 - 除了 Git 操作本身，改动项目文件的地方有：编辑器、就地编辑、wiki、看板的勾选、写回标签和写入新任务、解决冲突、加入 `.gitignore`、接管文件夹（`git init` 和建议的忽略规则）、子模块的条目和地址（`.gitmodules`，只经过 `git/submodule_edit.rs`，有没暂存的改动就停下）、skill 的项目开关和安装、任务的撤回。看板勾选和写标签前必须重新找到那一行（`workspace/papers.rs`），不要相信保存的行号。写入新任务和移动卡片只经过 `workspace/lists`：任何时候只有一份，出错要能去掉刚写的行（ADR-0035）。

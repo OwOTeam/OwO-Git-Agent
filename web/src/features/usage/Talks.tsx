@@ -16,7 +16,7 @@ import { Facts, List, Rough } from './Sums';
 /** Conversations in a terminal, the desktop program or an editor. Nobody has paid what they would have cost here. */
 export function Talks({ state }: { state: UsageState }) {
   const { t, day: dayText } = useI18n();
-  const { Card, Empty, Loading, Note, Problem, Views, names } = useKit();
+  const { Card, Disclose, Empty, Loading, Note, Problem, Views, names } = useKit();
   const { day, choose } = state;
   const { year, shown } = useTalkUsage(state);
   const [measure, setMeasure] = useState<Measure>('tokens');
@@ -73,14 +73,14 @@ export function Talks({ state }: { state: UsageState }) {
       )}
       {some && <Lists usage={data} state={state} />}
       {data && (
-        <Card>
+        <Disclose summary={t('usage.how_title')}>
           <p className={names.muted}>{t('usage.talks_how', { day: dayText(data.prices_checked) })}</p>
           <p className={names.muted}>
             {[only && t('usage.talks_only', { name: AGENT_NAMES[only] }), t('usage.talks_since')].filter(Boolean).join(' ')}
           </p>
           {data.agents.includes('codex') && <p className={names.muted}>{t('usage.talks_speed')}</p>}
           <p className={names.muted}>{t('usage.talks_private')}</p>
-        </Card>
+        </Disclose>
       )}
     </>
   );

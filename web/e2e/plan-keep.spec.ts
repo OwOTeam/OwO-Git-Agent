@@ -33,7 +33,7 @@ test('reserve settings stay distinct from warnings, validate bounds, and send on
   const week = dialog.getByLabel('Keep for yourself (week, %)');
   await expect(session).toHaveValue('10');
   await expect(week).toHaveValue('5');
-  await expect(dialog.getByText('It is an agreement, not a lock: this program does not stop agents running elsewhere.')).toBeVisible();
+  await expect(dialog.getByText('Agents should stop here, but nothing forces them to.')).toBeVisible();
 
   await session.fill('91');
   await expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled();

@@ -29,7 +29,7 @@ function beside(repo: Repo, name: string, branch: string, fresh = false) {
 async function openTrees(page: Page) {
   await page.getByRole('button', { name: /^shop/ }).first().click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Worktrees' }).click();
-  await expect(dialog(page)).toContainText('One repository can have several branches');
+  await expect(dialog(page)).toContainText('Several branches can be open at once');
 }
 
 test('a branch gets a folder of its own, and the project stays one', async ({ page, world, ui }) => {

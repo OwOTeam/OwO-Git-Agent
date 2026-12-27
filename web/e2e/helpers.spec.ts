@@ -255,7 +255,7 @@ test('ChatGPT answers with the plan of the user', async ({ page, world, ui }) =>
     };
     await fetch(`${url}/refuse`);
     await signIn('The sign-in did not work.');
-    await expect(dialog.getByRole('alert')).toContainText('Sign in once more');
+    await expect(dialog.getByRole('alert')).toContainText('most likely because of your plan');
     await check(page, `${ui}-chatgpt-refused`);
     await signIn('You are signed in.');
     await expect(dialog.getByText('Signed in as someone@example.com')).toBeVisible();

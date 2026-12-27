@@ -56,6 +56,7 @@ start web-units npm --prefix web test --silent
 # Only its rules. The window itself needs a screen, see desktop/README.md.
 start shell bash -c 'npm --prefix desktop run --silent build && npm --prefix desktop test --silent'
 start translations python3 scripts/check_i18n.py web/src/i18n --baseline en
+start text-length python3 scripts/check_texts.py
 start versions python3 scripts/check_versions.py
 start layers python3 scripts/check_layers.py
 # The rules for the glass interface: contrast, amount of colour, variables only.

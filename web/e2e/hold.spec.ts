@@ -39,7 +39,7 @@ test('says what waiting means before anybody has to wait', async ({ page, world,
   const list = page.getByRole('list', { name: 'Ask me before agents outside use Git' });
   const claude = list.getByRole('listitem').filter({ hasText: 'Claude Code' });
   await expect(claude).toContainText('Does not ask');
-  await expect(page.getByText('This is a reminder, not a lock').first()).toBeVisible();
+  await expect(page.getByText('Git commands inside scripts are not held.').first()).toBeVisible();
   await claude.getByRole('button', { name: 'Connect Claude Code for questions…' }).click();
   const asked = page.getByRole('dialog', { name: 'Let Claude Code ask you first' });
   await expect(asked).toContainText(settingsOf(world));

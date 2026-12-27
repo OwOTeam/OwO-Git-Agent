@@ -26,7 +26,7 @@ test('the tools come with the skill, and only for the agents that were chosen', 
   await expect(tools(page).getByRole('checkbox')).toHaveCount(2);
   // Another program is changed only if the user says so.
   for (const box of await tools(page).getByRole('checkbox').all()) await expect(box).not.toBeChecked();
-  await expect(tools(page)).toContainText('This applies to all projects on this computer, wherever the skill is installed.');
+  await expect(tools(page)).toContainText('In all projects, agents can see the board');
   await tools(page).getByRole('checkbox', { name: 'Codex' }).check();
   await question(page).getByRole('button', { name: 'Install', exact: true }).click();
   await expect(question(page)).toBeHidden();

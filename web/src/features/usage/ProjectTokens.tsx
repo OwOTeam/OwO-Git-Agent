@@ -126,7 +126,7 @@ interface Row {
 /** The same sum, divided in four ways. Every row says its numbers, so it is a table as well. */
 function Divided({ data, onOpen }: { data: Counted; onOpen: Props['onOpen'] }) {
   const { t, day } = useI18n();
-  const { Views, names } = useKit();
+  const { Disclose, Views, names } = useKit();
   const [division, setDivision] = useState<Division>('months');
   const rows = useRows(data, onOpen)[division];
   // A conversation can only be listed as long as somebody may read it.
@@ -142,13 +142,15 @@ function Divided({ data, onOpen }: { data: Counted; onOpen: Props['onOpen'] }) {
       {division === 'talks' && <p className={names.muted}>{t('tokens.talks_text')}</p>}
       <Rows label={t(`tokens.by_${division}`)} rows={rows} />
       {data.total.untold > 0 && <p className={names.muted}>{t('tokens.untold', { count: data.total.untold })}</p>}
-      <p className={names.muted}>{t('tokens.how')}</p>
-      <p className={names.muted}>{t('tokens.kept')}</p>
-      <p className={names.muted}>
-        {t('tokens.price_how', { day: day(data.prices_checked) })}
-        {data.agents.includes('codex') && ` ${t('usage.talks_speed')}`}
-      </p>
-      {data.agents.length > 0 && <p className={names.muted}>{t('usage.talks_private')}</p>}
+      <Disclose summary={t('usage.how_title')}>
+        <p className={names.muted}>{t('tokens.how')}</p>
+        <p className={names.muted}>{t('tokens.kept')}</p>
+        <p className={names.muted}>
+          {t('tokens.price_how', { day: day(data.prices_checked) })}
+          {data.agents.includes('codex') && ` ${t('usage.talks_speed')}`}
+        </p>
+        {data.agents.length > 0 && <p className={names.muted}>{t('usage.talks_private')}</p>}
+      </Disclose>
     </div>
   );
 }

@@ -152,7 +152,7 @@ test('ignored files are named before a result is accepted, and again if there ar
   await page.getByRole('button', { name: 'Accept', exact: true }).click();
   const question = page.getByRole('dialog', { name: 'Ignored files are deleted, too' });
   await expect(question.getByRole('list', { name: folder }).getByRole('listitem')).toHaveText(['.env']);
-  await expect(question).toContainText('in no backup');
+  await expect(question).toContainText('They have no backup');
   await expect(question.getByRole('button', { name: 'Cancel' })).toBeFocused();
   await question.getByRole('button', { name: 'Not needed, go on' }).click();
   const last = page.getByRole('dialog', { name: 'Accept the result?' });

@@ -46,7 +46,7 @@ test('sets up signing with GitHub, and commits are verified from then on', async
 
   // Pasting a key into the page of GitHub does not sign in here.
   await page.getByText('Add it by hand').click();
-  const signedOut = page.getByText('Afterwards you are still not signed in here.');
+  const signedOut = page.getByText('Afterwards you are still not signed in here, but signing works.');
   await expect(signedOut).toBeVisible();
   await check(page, `${ui}-key-by-hand-signed-out`);
   await page.getByText('Add it by hand').click();

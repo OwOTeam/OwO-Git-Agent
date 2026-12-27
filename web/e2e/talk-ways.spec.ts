@@ -136,7 +136,7 @@ test('a line in the map says why it is there', async ({ page, world }) => {
   await page.getByRole('group', { name: 'How they are shown' }).getByRole('button', { name: 'Map' }).click();
   const map = page.getByRole('region', { name: 'Map' });
   await expect(map).toContainText('“Group the customers” is changing sort.ts, too');
-  await expect(page.getByText('Orange means that two get in each other’s way.')).toBeVisible();
+  await expect(page.getByText('Orange: two get in each other’s way.')).toBeVisible();
   // One for each two of the three.
   await expect(map.getByRole('button', { name: /have something in common/ })).toHaveCount(2);
   const clash = map.getByRole('button', { name: /get in each other’s way/ });

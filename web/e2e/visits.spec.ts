@@ -54,7 +54,7 @@ test('says quietly which agent is here, and lists what it did', async ({ page, w
   await expect(lines.first()).toContainText('Here now');
   await expect(lines.last()).toContainText('the status of shop');
   await expect(list(page)).toContainText('gives its own name, and nobody can check it');
-  await expect(list(page)).toContainText('not what it does in its own terminal');
+  await expect(list(page)).toContainText('not in its own terminal');
 });
 
 test('shows any name as plain text, and what has no name', async ({ page, world }) => {

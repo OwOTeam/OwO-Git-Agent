@@ -27,7 +27,7 @@ test('a push says which rule will stop it, and offers a new branch', async ({ pa
   await expect(blocked).toContainText('GitHub will stop this');
   await expect(blocked).toContainText('a pull request that 1 person has approved');
   await expect(blocked).toContainText('Those responsible for the files have to approve, too');
-  await expect(blocked).toContainText('Unless these commits are already in an approved pull request.');
+  await expect(blocked).toContainText('Unless an approved pull request already has them.');
   await expect(blocked.getByRole('link', { name: 'Keep main safe' })).toHaveAttribute('href', /^https:\/\/github\.com\/ann\/shop\/.*rules\/7$/);
   const maybe = dialog(page).locator('[data-verdict="maybe"]');
   await expect(maybe).toContainText('GitHub may stop this');

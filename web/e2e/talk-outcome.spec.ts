@@ -150,7 +150,7 @@ test('the details explain it in words, and the labels there stand on their line'
 
   for (const [name, why] of [
     ['Fold the paper', 'its record does not say what came of it'],
-    ['Draw the logo', 'a mark in its title, such as [WIP], says that the work goes on'],
+    ['Draw the logo', 'A mark in its title, such as [WIP], says that it is not finished'],
     ['Export the invoices', 'The last thing you asked for is done'],
     ['Sort the drawers', 'It was stopped and has not gone on since.'],
     ['Print both sides', 'Asks you: Shall I print on both sides?'],

@@ -70,7 +70,7 @@ test('a conversation of Codex has an amount only if its speed is known', async (
     codexTalk(world, repo, 'usual', { request: 'Round the prices', reply: 'Done.', model: 'gpt-5.5', day, used: { output: 1000, speed: 'default' } });
     codexTalk(world, repo, 'unknown', { request: 'Round the taxes', reply: 'Done.', model: 'gpt-5.5', day, used: { output: 2000 } });
   });
-  const reason = 'The records of Codex usually do not say at which speed it answered.';
+  const reason = 'Codex mostly does not note at which speed it answered, so the price is unknown.';
   const open = (name: string) => list(page, 'Codex').getByRole('button', { name, exact: true }).click();
   await open('Round the prices');
   await expect(details(page, 'Round the prices')).toContainText('≈ $');

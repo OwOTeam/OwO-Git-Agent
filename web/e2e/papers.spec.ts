@@ -142,7 +142,7 @@ test('what was typed stays in the window of a card that is gone', async ({ page,
   repo.write('TODO.md', '- [ ] Sort\n');
   await read(page);
   await details.getByRole('button', { name: 'Save' }).click();
-  await expect(details).toContainText('This card is not on the board any more');
+  await expect(details).toContainText('so this card is gone');
   await expect(details.getByRole('button', { name: 'Save' })).toBeDisabled();
   await expect(details.getByRole('textbox', { name: 'Title' })).toHaveValue('The first tests');
   await check(page, `${ui}-papers-gone`);

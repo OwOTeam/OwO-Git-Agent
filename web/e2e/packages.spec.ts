@@ -94,7 +94,7 @@ test('says what a project uses, and tells more on a click', async ({ page, world
   await esbuild.click();
   await expect(esbuild).toHaveAttribute('aria-expanded', 'true');
   await expect(direct).toContainText('0.25.12 is in use. The project asks for ^0.25.0.');
-  await expect(direct).toContainText('That script can do everything you can');
+  await expect(direct).toContainText('which can do everything you can');
   await check(page, `${ui}-packages-details`);
   // One at a time, and with the keyboard as well.
   await direct.getByRole('button', { name: /^lodash 3/ }).press('Enter');
@@ -144,7 +144,7 @@ test('reads the lists of pnpm, Yarn, Go and Dart as well', async ({ page, world,
   await expect(flutter).toContainText('It has no version of its own and is updated together with the SDK.');
   await expect(flutter).toContainText('Unknown. The files of Dart do not say it.');
   await expect(flutter.getByRole('button', { name: /^flutter_lints/ })).toContainText('Only for development');
-  await expect(window).toContainText('who brought a package along');
+  await expect(window).toContainText('whether they are only for development');
   await sdk.scrollIntoViewIfNeeded();
   await check(page, `${ui}-packages-kinds-sdk`);
 
@@ -154,7 +154,7 @@ test('reads the lists of pnpm, Yarn, Go and Dart as well', async ({ page, world,
   await expect(go).toContainText('v0.39.0 is in use.');
   await expect(go).toContainText('It runs no script of its own.');
   // An old file of Go names only a part.
-  await expect(window).toContainText('This is an older kind of file, from Go 1.16 or before.');
+  await expect(window).toContainText('Files from Go 1.16 or before do not name every package');
   await go.scrollIntoViewIfNeeded();
   await check(page, `${ui}-packages-kinds-go`);
 
@@ -197,7 +197,7 @@ test('says which lock file counts, and what the project only sets a version for'
   repo.write('package.json', sample('npm-root.json').replace('{', '{ "packageManager": "pnpm@11.1.0",'));
   await window.getByRole('button', { name: 'Read again' }).click();
   // Now it is certain, and the old one is only named.
-  await expect(window).not.toContainText('does not say which package manager counts');
+  await expect(window).not.toContainText('There are several lock files');
   await expect(window).toContainText('This lock file was not used. The list comes from pnpm-lock.yaml.');
   await expect(window.getByRole('list', { name: 'shop (pnpm): used directly' })).toBeVisible();
 
@@ -212,7 +212,7 @@ test('says which lock file counts, and what the project only sets a version for'
   await expect(old.getByRole('listitem')).toHaveCount(1);
   await expect(old).toContainText('probably this version');
   await old.getByRole('button', { name: /^react/ }).click();
-  await expect(old).toContainText('this is only the most likely entry');
+  await expect(old).toContainText('this is only the most likely one');
   await check(page, `${ui}-packages-probable`);
 });
 
