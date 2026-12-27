@@ -102,7 +102,6 @@ export function SyncButton({ state }: { state: ProjectState }) {
 
   useEffect(() => {
     if (!open) return;
-    box.current?.querySelector<HTMLElement>('[role=menuitem]:not(:disabled)')?.focus();
     const close = (event: Event) => {
       if (!box.current?.contains(event.target as Node)) setOpen(false);
     };
@@ -113,6 +112,14 @@ export function SyncButton({ state }: { state: ProjectState }) {
       removeEventListener('focusin', close);
     };
   }, [open]);
+  const isBusy = state.busy || ring !== undefined;
+  // Opened while something else was still at work, nothing in it can be chosen
+  // before that has ended.
+  useEffect(() => {
+    if (!open || isBusy) return;
+    const entries = box.current!.querySelector('[role=menu]')!;
+    if (!entries.contains(document.activeElement)) entries.querySelector<HTMLElement>('[role=menuitem]:not(:disabled)')?.focus();
+  }, [open, isBusy]);
   const onKeys = (event: KeyboardEvent) => {
     if (!open) return;
     const items = [...box.current!.querySelectorAll<HTMLElement>('[role=menuitem]:not(:disabled)')];
@@ -160,7 +167,7 @@ export function SyncButton({ state }: { state: ProjectState }) {
               key={kind}
               type="button"
               role="menuitem"
-              disabled={!possible[kind] || state.busy || ring !== undefined}
+              disabled={!possible[kind] || isBusy}
               onClick={() => {
                 setOpen(false);
                 sync[kind].onClick();
