@@ -183,6 +183,22 @@ test('there is one window, which hides in the tray and comes back', async ({ wor
   await app.evaluate(({ app: shell }) => shell.exit());
 });
 
+test('quitting ends the service as well', async ({ world }) => {
+  const link = await world.start();
+  const origin = new URL(link).origin;
+  const lives = () => fetch(`${origin}/api/v1/health`).then((answer) => answer.ok, () => false);
+  const app = await launch(world, link);
+  const page = await app.firstWindow();
+  await expect(page.locator('.winbar')).toBeVisible();
+  expect(await lives()).toBe(true);
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.close());
+  await page.getByRole('radio', { name: /^Quit/ }).check();
+  const ended = app.waitForEvent('close');
+  await page.getByRole('button', { name: 'Close window' }).click();
+  await ended;
+  await expect.poll(lives, { timeout: 15_000 }).toBe(false);
+});
+
 test('at the start of the system only the tray appears, and an update can close it', async ({ world }) => {
   const link = await world.start();
   const app = await launch(world, link, '--in-tray');

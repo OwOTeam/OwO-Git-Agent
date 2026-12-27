@@ -9,8 +9,10 @@ contextBridge.exposeInMainWorld('owoDesktop', {
   setTray: (words: TrayWords) => ipcRenderer.send('owo:tray', words),
   /** What closing the window means from now on. `null` asks the next time. */
   setClosing: (closing: Closing | null) => ipcRenderer.send('owo:closing', closing),
-  /** The answer to `closing`. */
+  /** The answer to `closing` and `quit`. */
   close: (closing: Closing) => ipcRenderer.send('owo:close', closing),
+  /** At once after `quit`. Without it the window closes by itself. */
+  heard: () => ipcRenderer.send('owo:heard'),
   show: () => ipcRenderer.send('owo:show'),
   /** The user picks a folder in the window of the system. `null` if they do not. */
   chooseFolder: (typed: string): Promise<string | null> => ipcRenderer.invoke('owo:folder', typed),

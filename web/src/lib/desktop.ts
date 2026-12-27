@@ -10,6 +10,8 @@ export interface Desktop {
   /** What closing the window means from now on. `null` asks the next time. */
   setClosing: (closing: Closing | null) => void;
   close: (closing: Closing) => void;
+  /** Says at once that `quit` is taken care of. An older window does not wait for it. */
+  heard?: () => void;
   show: () => void;
   /** Opens the window of the system to pick a folder, beginning near `typed`. An older window cannot do it. */
   chooseFolder?: (typed: string) => Promise<string | null>;
@@ -18,7 +20,7 @@ export interface Desktop {
 }
 
 export type Closing = 'tray' | 'quit';
-export type Asked = { type: 'closing' } | { type: 'fetch' } | { type: 'open'; project: string };
+export type Asked = { type: 'closing' } | { type: 'quit' } | { type: 'fetch' } | { type: 'open'; project: string };
 
 declare global {
   interface Window {

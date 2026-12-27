@@ -25,6 +25,8 @@ export interface TrayWords {
 export type Asked =
   /** The user closed the window and has not said yet what that means. */
   | { type: 'closing' }
+  /** The user wants to leave the program. The page asks if that would break something off, and ends the service. */
+  | { type: 'quit' }
   | { type: 'fetch' }
   | { type: 'open'; project: string };
 
@@ -35,6 +37,8 @@ export const CHANNELS = {
   tray: 'owo:tray',
   closing: 'owo:closing',
   close: 'owo:close',
+  /** The page is taking care of `quit`. */
+  heard: 'owo:heard',
   show: 'owo:show',
   asked: 'owo:asked',
   /** With the path in the field. The answer is the folder that was picked, or `null`. */

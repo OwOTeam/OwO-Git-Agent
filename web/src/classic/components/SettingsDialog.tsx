@@ -2,7 +2,7 @@ import { Power } from 'lucide-react';
 import type { InterfaceId, Language, Theme } from '../../api/types';
 import { LANGUAGES, useI18n } from '../../i18n';
 import { onTabKeys } from '../../lib/tabKeys';
-import { useQuit } from '../../logic/models';
+import { SERVICE_HINT, useQuit } from '../../logic/models';
 import { SECTIONS, useShell, type SettingsSection } from '../../logic/shell';
 import { About } from '../../features/about/About';
 import { useBrings } from '../../parts/useBrings';
@@ -163,7 +163,7 @@ function General() {
       <Folders />
       <GuideSettings />
       <div className="callout">
-        <p>{t('settings.quit_hint')}</p>
+        <p>{t(SERVICE_HINT)}</p>
         <Button icon={Power} onClick={quit}>
           {t('settings.quit')}
         </Button>

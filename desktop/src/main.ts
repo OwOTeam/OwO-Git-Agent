@@ -24,6 +24,8 @@ const inTray = process.argv.includes('--in-tray');
 const leave = process.argv.includes('--leave');
 /** How this ends if there was one. The program knows it too (`desktop.rs`). */
 const TOLD = 3;
+/** A page that works answers at once. */
+const HEARS = 3_000;
 /** By this, the taskbar of Windows knows which windows and pins belong together. */
 const APP_ID = 'team.owo.git-agent';
 /** The installed program this window belongs to. */
@@ -44,6 +46,8 @@ let closing: Closing | null = null;
 let quitting = false;
 /** The page does not answer any more, or is not there. */
 let hung = false;
+/** Runs out if the page does not take care of leaving. */
+let unheard: NodeJS.Timeout | undefined;
 /** One window to pick a folder is enough. This is its answer. */
 let choosing: Promise<string | null> | null = null;
 
@@ -69,16 +73,15 @@ async function start() {
   const origin = link && originOf(link);
   if (!origin) throw new Error('Please start "owo-git-agent" instead. It opens this window.');
   await checkService(origin);
-  setMenu(quit);
-  tray = new TrayIcon({ show, fetch: () => ask({ type: 'fetch' }), quit });
+  setMenu(leaveAll);
+  tray = new TrayIcon({ show, fetch: () => ask({ type: 'fetch' }), quit: leaveAll });
   window = createWindow(origin, inTray);
   pinProgram(window);
   window.on('close', (event) => {
     if (quitting) return;
-    // A page that is broken cannot be asked, and must not keep the window open.
-    const broken = hung || window?.webContents.isCrashed() || !isOurs(window?.webContents.getURL() ?? '', origin);
-    if (broken) return quit();
+    if (isBroken()) return quit();
     event.preventDefault();
+    if (closing === 'quit') return leaveAll();
     if (closing) return close(closing);
     show();
     ask({ type: 'closing' });
@@ -178,6 +181,7 @@ function listen(origin: string) {
   on(CHANNELS.close, (value) => {
     if (value === 'tray' || value === 'quit') close(value);
   });
+  on(CHANNELS.heard, () => clearTimeout(unheard));
   on(CHANNELS.show, show);
   ipcMain.handle(CHANNELS.folder, ({ senderFrame }, typed: unknown) => (isPage(senderFrame) ? chooseFolder(typed) : null));
 }
@@ -222,6 +226,25 @@ function show() {
   window.focus();
 }
 
+/** Such a page cannot be asked, and must not keep the window open. */
+function isBroken() {
+  const page = window?.webContents;
+  const origin = link && originOf(link);
+  return !page || !origin || hung || page.isCrashed() || !isOurs(page.getURL(), origin);
+}
+
+/**
+ * The user leaves the program. The service ends with the window, but only the
+ * page is signed in to it, and only the page can ask in the words of the user.
+ */
+function leaveAll() {
+  if (isBroken()) return quit();
+  ask({ type: 'quit' });
+  clearTimeout(unheard);
+  unheard = setTimeout(quit, HEARS);
+}
+
+/** Closes the window alone. The service goes on. */
 function quit() {
   quitting = true;
   app.quit();

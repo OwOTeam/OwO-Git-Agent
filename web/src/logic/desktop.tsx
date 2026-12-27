@@ -5,6 +5,7 @@ import type { Project, RunPage } from '../api/types';
 import { useI18n } from '../i18n';
 import { desktop, tellOutside, type Asked } from '../lib/desktop';
 import { freshCommits, freshFailures, waitingFor } from '../lib/news';
+import { useLeave } from './leaving';
 import type { Workspace } from './Root';
 import { useFetchEach } from './pull';
 import { isOver } from './runs';
@@ -33,6 +34,7 @@ function useWindow({ projects, summaries, refresh, reload, select }: Workspace) 
   const fetchEach = useFetchEach();
   const { fresh } = useUpdate();
   const { keep_in_tray: keep } = settings;
+  const leave = useLeave();
   const asking = useRef(false);
   useEffect(() => desktop?.setClosing(keep === null ? null : keep ? 'tray' : 'quit'), [keep]);
 
@@ -61,6 +63,8 @@ function useWindow({ projects, summaries, refresh, reload, select }: Workspace) 
     } else if (asked.type === 'fetch') {
       await fetchEach(projects);
       await refresh();
+    } else if (asked.type === 'quit') {
+      await leave();
     } else if (!asking.current) {
       asking.current = true;
       const reply = await ask({
@@ -77,7 +81,8 @@ function useWindow({ projects, summaries, refresh, reload, select }: Workspace) 
       if (!reply) return;
       const tray = reply.option === 'tray';
       await saveSettings({ keep_in_tray: tray });
-      desktop?.close(tray ? 'tray' : 'quit');
+      if (tray) desktop?.close('tray');
+      else await leave();
     }
   };
   const latest = useRef(answer);

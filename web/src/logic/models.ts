@@ -3,6 +3,7 @@ import { api } from '../api/client';
 import type { Provider } from '../api/types';
 import { useI18n } from '../i18n';
 import { announceUsage } from '../lib/changed';
+import { desktop } from '../lib/desktop';
 import { useResource } from '../lib/useResource';
 import { isGateway, withNames } from './providers';
 import { useHeldNow } from './requests';
@@ -86,6 +87,9 @@ export function useProviderForm(provider: Provider, onSaved: () => Promise<void>
       : t(provider.needs_key ? 'models.key_missing' : 'models.key_optional'),
   };
 }
+
+/** Whether the service ends with the window. A browser cannot do that. */
+export const SERVICE_HINT = desktop ? 'desktop.service_hint' : 'settings.quit_hint';
 
 /** Stops the background service after a question. */
 export function useQuit() {

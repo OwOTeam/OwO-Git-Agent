@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { InterfaceId, Language, Motion, Theme } from '../../api/types';
 import { LANGUAGES, useI18n } from '../../i18n';
-import { useQuit } from '../../logic/models';
+import { SERVICE_HINT, useQuit } from '../../logic/models';
 import { SECTIONS, useShell } from '../../logic/shell';
 import { onTabKeys } from '../../lib/tabKeys';
 import { About } from '../../features/about/About';
@@ -189,7 +189,7 @@ function General() {
       <div className="card">
         <TakeoverSetting />
         <Folders />
-        <Row label={t('settings.service')} hint={t('settings.quit_hint')}>
+        <Row label={t('settings.service')} hint={t(SERVICE_HINT)}>
           <Btn onClick={quit}>{t('settings.quit')}</Btn>
         </Row>
       </div>

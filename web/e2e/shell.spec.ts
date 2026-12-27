@@ -27,7 +27,7 @@ async function inWindow(page: Page) {
       owoDesktop: {
         platform: 'linux',
         ...Object.fromEntries(
-          ['setColours', 'setTray', 'setClosing', 'close', 'show'].map((name) => [name, note(name)]),
+          ['setColours', 'setTray', 'setClosing', 'close', 'heard', 'show'].map((name) => [name, note(name)]),
         ),
         onAsked: (listen: (asked: object) => void) => {
           listeners.add(listen);
@@ -169,6 +169,51 @@ test('closing is asked for once and can be changed later', async ({ page, world,
   await page.getByRole('button', { name: 'Settings' }).first().click();
   await page.getByLabel('When the window is closed').selectOption('Quit');
   await last(page, 'setClosing').toBe('quit');
+});
+
+test('quitting ends the service with the window, and asks if something would be lost', async ({ page, world, ui }) => {
+  await inWindow(page);
+  // The service of the tests goes on, so that others can use it.
+  let ended = 0;
+  await page.route('**/api/v1/quit', async (route) => {
+    ended += 1;
+    await route.fulfill({ status: 204 });
+  });
+  let reasons = ['git', 'answers', 'tasks', 'terminals', 'text'];
+  await page.route('**/api/v1/unfinished', (route) => route.fulfill({ json: { reasons } }));
+  await open(page, world, [shared(world).repo]);
+  const question = page.getByRole('dialog').or(page.getByRole('alertdialog')).filter({ hasText: 'Quit now?' });
+  await tell(page, { type: 'quit' });
+  await expect(question.getByRole('listitem')).toHaveCount(5);
+  await check(page, `${ui}-window-quitting`);
+  // From the tray nobody would see it.
+  expect(await told(page, 'heard')).toHaveLength(1);
+  expect(await told(page, 'show')).toHaveLength(1);
+  await question.getByRole('button', { name: 'Cancel' }).click();
+  await expect(question).toHaveCount(0);
+  expect([ended, await told(page, 'close')]).toEqual([0, []]);
+
+  await tell(page, { type: 'quit' });
+  await question.getByRole('button', { name: 'Quit', exact: true }).click();
+  await expect.poll(() => told(page, 'close')).toEqual(['quit']);
+  expect(ended).toBe(1);
+
+  // Nothing to lose, nothing to ask: also right after choosing it for the first time.
+  reasons = [];
+  await tell(page, { type: 'closing' });
+  const first = page.locator('dialog[open]').filter({ hasText: 'What should closing the window do?' });
+  await first.getByRole('radio', { name: /Quit/ }).check();
+  await first.getByRole('button', { name: 'Close window' }).click();
+  await expect.poll(() => told(page, 'close')).toEqual(['quit', 'quit']);
+  expect(ended).toBe(2);
+});
+
+test('a service that does not answer keeps nobody from quitting', async ({ page, world }) => {
+  await inWindow(page);
+  await open(page, world, [shared(world).repo]);
+  await page.route('**/api/v1/{unfinished,quit}', () => new Promise(() => {}));
+  await tell(page, { type: 'quit' });
+  await expect.poll(() => told(page, 'close'), { timeout: 12_000 }).toEqual(['quit']);
 });
 
 test.describe('at the start', () => {
