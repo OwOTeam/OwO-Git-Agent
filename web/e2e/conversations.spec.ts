@@ -19,6 +19,10 @@ test('the board shows who worked in the project, and what each one does', async 
 
   // Two tests ran side by side, so the time they shared counts once.
   const week = page.locator('.fact > summary').filter({ hasText: 'In the background, last 7 days Tests and checks 6 min' });
+  // Side by side they are equally high, whatever they say.
+  await expect(page.locator('.fact')).toHaveCount(2);
+  const high = () => page.locator('.fact').evaluateAll((cards) => cards.map((card) => Math.round(card.getBoundingClientRect().height)));
+  await expect.poll(async () => new Set(await high()).size).toBe(1);
   await week.click();
   await expect(page.getByText('What ran at the same time counts once')).toBeVisible();
   await expect(page.getByRole('list', { name: 'Time for each kind of command' })).toContainText('6 min (10 min one after the other)');
