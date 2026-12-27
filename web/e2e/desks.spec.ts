@@ -103,7 +103,8 @@ test('looking back shows how it was, and it plays by itself', async ({ page, wor
   const value = Number(await slider.inputValue());
   await page.keyboard.press('ArrowRight');
   expect(Number(await slider.inputValue())).toBe(value + 60);
-  await expect(slider).toHaveAttribute('aria-valuetext', /^\d\d:\d\d/);
+  // Soon after midnight, it was yesterday.
+  await expect(slider).toHaveAttribute('aria-valuetext', /^(yesterday )?\d\d:\d\d/);
 
   await times(page).getByRole('button', { name: 'Go on' }).click();
   await expect.poll(async () => Number(await slider.inputValue())).toBeGreaterThan(value + 300);
