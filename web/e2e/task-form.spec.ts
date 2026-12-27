@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { check } from './checks';
+import { check, settled } from './checks';
 import { expect, open, openView, speak, test } from './world';
 
 const AGENTS = join(import.meta.dirname, '../../crates/engine/tests/agents');
@@ -23,12 +23,21 @@ test('a new task has a part for each question, and uses the room', async ({ page
     await page.emulateMedia({ colorScheme: theme });
     await speak(page, language);
     await openView(page, tab);
-    const parts = page.locator('.new-task__parts > div');
-    await expect(parts).toHaveCount(2);
-    const [first, second] = [await parts.first().boundingBox(), await parts.last().boundingBox()];
-    expect(second!.y === first!.y ? 2 : 1).toBe(columns);
-    await expect(page.locator('.new-task__parts h2')).toHaveCount(4);
+    // One side at a time where there is little room.
+    if (!(await page.locator('.new-task').isVisible())) await page.getByRole('button', { name: '新任务' }).click();
+    const parts = page.locator('.new-task__parts section');
+    await expect(parts).toHaveCount(4);
     await page.locator('.new-task').getByRole('checkbox').last().check();
+    await settled(page);
+    const box = async (at: number) => (await parts.nth(at).boundingBox())!;
+    const [what, who, may, after] = [await box(0), await box(1), await box(2), await box(3)] as const;
+    if (columns === 2) {
+      // What stands beside each other begins and ends at the same height.
+      for (const [left, right] of [[what, may], [who, after]] as const) {
+        expect(Math.abs(left.y - right.y)).toBeLessThanOrEqual(1);
+        expect(Math.abs(left.height - right.height)).toBeLessThanOrEqual(1);
+      }
+    } else expect(may.y).toBeGreaterThan(who.y + who.height);
     await check(page, `${ui}-task-parts-${language}-${width}-${theme}`);
   }
 });

@@ -34,6 +34,10 @@
 
 /* A new task: a card for each part. The measure is the page and not the window, because other columns take room, too */
 .new-task { container: new-task / inline-size; max-width: 75rem; }
-.new-task__parts, .new-task__parts > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; min-width: 0; }
-@container new-task (min-width: 820px) { .new-task__parts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.new-task__parts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
+/* Read down the first column and then the second. What stands beside each other is equally high */
+@container new-task (min-width: 820px) {
+  .new-task__parts { grid-template: auto auto / repeat(2, minmax(0, 1fr)); grid-auto-flow: column; }
+  .new-task__parts > .unfold, .new-task__parts > .unfold > div { display: grid; grid-template-columns: minmax(0, 1fr); }
+}
 .new-task__foot { display: flex; flex-wrap: wrap; gap: var(--p-gap); align-items: center; justify-content: flex-end; }
