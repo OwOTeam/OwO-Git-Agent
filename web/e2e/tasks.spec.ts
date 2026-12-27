@@ -141,7 +141,7 @@ test('agents are asked about separately, in words that are true for them', async
   await call(page, 'PUT', `/projects/${projects[0].id}`, { ...projects[0], ai_policy: 'allow' });
   await page.reload();
   await openView(page, 'Tasks');
-  await expect(page.getByText('Codex opens files by itself, .env and keys included. Nothing is masked.')).toBeVisible();
+  await expect(page.getByText('Codex opens files by itself, .env and keys included.')).toBeVisible();
   await page.getByRole('checkbox', { name: 'Run a check' }).check();
   await page.getByRole('textbox', { name: /^Command/ }).fill('true');
   await begin(page, 'make something', 'Codex', 'Automatic');
@@ -185,22 +185,25 @@ test('an agent that asks for nothing is chosen anew for every task', async ({ pa
 
 test('a new task has a part for each question, and uses the room', async ({ page, world, ui }) => {
   await start(page, world);
-  for (const [language, theme, width, columns] of [
-    ['en', 'light', 1920, 2],
-    ['zh-CN', 'dark', 1920, 2],
-    ['de', 'light', 1920, 2],
-    ['de', 'dark', 1360, 1],
-    ['zh-CN', 'light', 860, 1],
+  for (const [language, tab, theme, width, columns] of [
+    ['en', 'Tasks', 'light', 1920, 2],
+    ['zh-CN', '任务', 'light', 1920, 2],
+    ['zh-CN', '任务', 'dark', 1920, 2],
+    ['de', 'Aufgaben', 'light', 1920, 2],
+    ['de', 'Aufgaben', 'dark', 1360, 1],
+    ['zh-CN', '任务', 'light', 860, 1],
   ] as const) {
     await page.setViewportSize({ width, height: 1000 });
     await page.emulateMedia({ colorScheme: theme });
     await speak(page, language);
+    await openView(page, tab);
     const parts = page.locator('.new-task__parts > div');
+    await expect(parts).toHaveCount(2);
     const [first, second] = [await parts.first().boundingBox(), await parts.last().boundingBox()];
     expect(second!.y === first!.y ? 2 : 1).toBe(columns);
-    await expect(page.locator('.new-task h3')).toHaveCount(4);
+    await expect(page.locator('.new-task__parts h2')).toHaveCount(4);
     await page.locator('.new-task').getByRole('checkbox').last().check();
-    await check(page, `${ui}-task-parts-${language}-${width}`);
+    await check(page, `${ui}-task-parts-${language}-${width}-${theme}`);
   }
 });
 
