@@ -1,3 +1,4 @@
+import { WritingField } from '../WritingField';
 import type { Agent, TaskPermission } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { AGENT_NAMES } from '../../logic/agents';
@@ -24,7 +25,7 @@ export function NewTaskForm({ state }: { state: TasksState }) {
     >
       <h2>{t('task.new')}</h2>
       <Field label={t('task.what')}>
-        <textarea
+        <WritingField
           className={names.input}
           rows={5}
           value={text}

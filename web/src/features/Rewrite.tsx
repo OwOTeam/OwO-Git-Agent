@@ -1,5 +1,6 @@
 import { Check, Pencil } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { WritingField } from './WritingField';
 import type { Project } from '../api/types';
 import { useI18n } from '../i18n';
 import { shiftLines } from '../lib/hunks';
@@ -80,7 +81,7 @@ function RewriteWindow({ project, selected, skipped = 0, onUse, onClose }: Windo
         }}
       >
         <Field label={t('rewrite.wish')} hint={t(first === last ? 'rewrite.line' : 'rewrite.lines', { first, last })}>
-          <textarea
+          <WritingField
             data-focus
             className={names.input}
             rows={2}

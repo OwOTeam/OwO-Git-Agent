@@ -86,10 +86,11 @@ pub(super) fn leftovers(talks: &[Talk], context: &Context) -> Findings {
 fn candidates(talk: &Talk) -> Vec<Candidate> {
     let mut all = Vec::new();
     let mut add = |found: Leftover, reason, at: &str, agreed| {
+        let shown = found.display_quote.as_deref().unwrap_or(&found.quote);
         all.push(Candidate {
             agreed,
             parts: parts(&found.quote),
-            source: source(talk, at, format!("{}\n{}", found.lead, found.quote).trim()),
+            source: source(talk, at, format!("{}\n{shown}", found.lead).trim()),
             found,
             reason,
         });
@@ -133,6 +134,7 @@ fn candidates(talk: &Talk) -> Vec<Candidate> {
             key: quote.clone(),
             former: shorten(&offer.title, TITLE_CHARS),
             quote,
+            display_quote: None,
         };
         // The background explains more than the task, so only the title counts.
         all.push(Candidate {

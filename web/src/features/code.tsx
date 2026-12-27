@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { FileDiff } from '../api/types';
 import { useI18n } from '../i18n';
 import { commandPieces } from '../lib/commandColours';
@@ -6,13 +6,15 @@ import type { DiffColours } from '../lib/diffColours';
 import type { Piece } from '../lib/highlight';
 import type { Job } from '../lib/highlightWorker';
 import { later } from '../lib/later';
+import { inlineCode, markdownCode, needsHighlighter, syntaxPieces } from '../lib/textCode';
 import { useKit } from '../parts/kit';
 import { useNear } from '../parts/useNear';
+
+export { WHILE_TYPING } from '../lib/codeSize';
 
 const load = async () => ({
   ...(await import('../lib/highlight')),
   ...(await import('../lib/diffColours')),
-  ...(await import('../lib/codeBlocks')),
 });
 type Highlighter = Awaited<ReturnType<typeof load>>;
 let ready: Highlighter | undefined;
@@ -61,8 +63,6 @@ export function PlainNote() {
 
 /** What is shorter is coloured at once, so that it never flickers. */
 const SHORT = 40_000;
-/** While somebody types, every letter colours the whole text again. */
-export const WHILE_TYPING = 60_000;
 
 let worker: Worker | undefined;
 let count = 0;
@@ -188,4 +188,38 @@ function RowsPart({ always, children }: { always: boolean; children: (near: bool
 /** The note about missing colours, for places that show a text in several parts. */
 export function CodeLimit({ text, path, most }: { text: string; path: string; most?: number }) {
   return useCodeLines(text, path, most).plain ? <PlainNote /> : null;
+}
+
+/** In conversation excerpts, the markup is decided immediately. Only the colours may arrive later. */
+export function CodeText({ text, inline = false }: { text: string; inline?: boolean }) {
+  const spans = useMemo(() => {
+    if (!text.includes('\x60') && (inline || !text.includes('~'))) return [];
+    return inline ? inlineCode(text) : markdownCode(text);
+  }, [text, inline]);
+  const highlighter = useHighlighter(spans.some((span) => needsHighlighter(span.syntax)));
+  return useMemo(() => {
+    if (!spans.length) return text;
+    let previous = 0;
+    const rendered = spans.map(({ start, end, from, to, syntax, block }) => {
+      const before = text.slice(previous, start);
+      previous = end;
+      const content = text.slice(from, to);
+      const code = block ? content.replace(/\r?\n$/, '') : inlineWords(content);
+      return (
+        <Fragment key={start}>
+          {before}
+          <code className={block ? 'excerpt-code excerpt-code--block' : 'excerpt-code'}>
+            <Pieces pieces={syntaxPieces(code, syntax, highlighter)} />
+          </code>
+        </Fragment>
+      );
+    });
+    return <>{rendered}{text.slice(previous)}</>;
+  }, [text, spans, highlighter]);
+}
+
+/** Markdown code spans keep whitespace except for line endings and balanced outer spaces. */
+function inlineWords(text: string) {
+  const oneLine = text.replace(/\r\n?|\n/g, ' ');
+  return /^ .* $/.test(oneLine) && /\S/.test(oneLine) ? oneLine.slice(1, -1) : oneLine;
 }

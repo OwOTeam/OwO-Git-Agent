@@ -1,4 +1,6 @@
 import { MessageSquare, Trash2 } from 'lucide-react';
+import { CodeText } from '../../features/code';
+import { WritingField } from '../../features/WritingField';
 import type { Card, Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { placesFor, type Place } from '../../lib/places';
@@ -57,7 +59,7 @@ export function CardDialog({ project, card, state }: { project: Project; card: C
         </Field>
       )}
       <Field label={t('board.card_note')}>
-        <textarea
+        <WritingField
           className="input"
           rows={3}
           value={draft.note}
@@ -112,11 +114,11 @@ export function CardDialog({ project, card, state }: { project: Project; card: C
             {card.sources.map((source) => (
               <li key={source.talk + source.quote}>
                 <div>
-                  <strong>{source.title || t('board.untitled')}</strong>
+                  <strong><CodeText text={source.title || t('board.untitled')} inline /></strong>
                   <span className="muted">
                     {sourceName(card, source, t)} · {dateTime(source.at)}
                   </span>
-                  <p className="prose">{source.quote}</p>
+                  <p className="prose"><CodeText text={source.quote} /></p>
                 </div>
                 <span className="inline">
                   <SeeWork state={state} agent={source.agent} talk={source.talk} leave={leave} />

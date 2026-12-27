@@ -1,5 +1,6 @@
 import { CheckCheck, PenLine, TriangleAlert } from 'lucide-react';
 import { useRef, type ReactNode } from 'react';
+import { WritingField } from '../../features/WritingField';
 import { useI18n } from '../../i18n';
 import { hasCommandKey, shortcut } from '../../lib/platform';
 import { useChanges, useCommit } from '../../logic/changes';
@@ -117,7 +118,7 @@ function CommitForm({ project, status, refresh }: PaneProps) {
       <label className="sr" htmlFor="commit-message">
         {t('commit.message')}
       </label>
-      <textarea
+      <WritingField
         data-kept
         id="commit-message"
         rows={2}

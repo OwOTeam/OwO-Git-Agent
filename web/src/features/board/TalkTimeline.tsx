@@ -1,5 +1,6 @@
 import { CalendarClock, TriangleAlert } from 'lucide-react';
 import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { CodeText } from '../code';
 import type { Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import type { ActorId } from '../../lib/actors';
@@ -91,13 +92,13 @@ function Row({ line: { row, busy, clashes, words, label }, times: { axis, when }
     <li className="timeline__row" data-going={row.going || undefined}>
       <div className="timeline__who">
         <button type="button" className="actor__name" title={talkName(row, t)} onClick={() => onOpen(row)}>
-          {talkName(row, t)}
+          <CodeText text={talkName(row, t)} inline />
         </button>
         <span className={names.muted}>{time}</span>
         {inTheWay.map((text) => (
           <span key={text} className="clash-line">
             <TriangleAlert size={14} aria-hidden />
-            <span>{text}</span>
+            <span><CodeText text={text} inline /></span>
           </span>
         ))}
       </div>

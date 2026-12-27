@@ -21,6 +21,8 @@ pub struct Leftover {
     pub note: String,
     /// The whole sentence or list item.
     pub quote: String,
+    /// The displayed quote keeps the original markup when it contains code.
+    pub(super) display_quote: Option<String>,
     /// The words that tell it from others. A card that gets another name loses
     /// what the user changed, so these stay as in version 0.1.0.
     pub(super) key: String,
@@ -160,6 +162,7 @@ pub(super) fn leftover(lead: &str, text: &str) -> Option<Leftover> {
         note: wording::beyond(&title, &body),
         title,
         quote: shorten(&whole, room(&whole, QUOTE_CHARS)),
+        display_quote: text.contains('`').then(|| shorten(text, QUOTE_CHARS)),
         key: shorten(&known, room(&known, QUOTE_CHARS)),
         former: former_title(label.map_or(text, |(_, rest)| rest)),
     })

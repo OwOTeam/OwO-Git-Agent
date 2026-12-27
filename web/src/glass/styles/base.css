@@ -51,8 +51,8 @@ svg.i{width:min(1.25rem,28px);height:min(1.25rem,28px);fill:none;stroke:currentC
 
 /* 表单：标签在上方，出错说明在字段下方 */
 .field{display:grid;gap:var(--s1);align-content:start} .field>label{font-size:var(--f2);font-weight:600}
-.field :is(input,textarea,select):where(:not([type=range],[type=checkbox],[type=radio],[type=file])),.inp{width:100%;border:1px solid var(--strong);border-radius:var(--r1);background:var(--field);color:var(--ink);padding:var(--s1) var(--s3);min-height:var(--ctl)}
-.field textarea{resize:vertical;min-height:96px;padding-block:var(--s2)} [aria-invalid=true]{border-color:var(--danger)!important;box-shadow:inset 0 0 0 1px var(--danger)} .err{font-size:var(--f2);color:var(--danger-ink)} .err:empty{display:none} ::placeholder{color:var(--muted);opacity:1}
+.field :is(input,textarea,select,:where(.writing__mirror)):where(:not([type=range],[type=checkbox],[type=radio],[type=file])),.inp{width:100%;border:1px solid var(--strong);border-radius:var(--r1);background:var(--field);color:var(--ink);padding:var(--s1) var(--s3);min-height:var(--ctl)}
+.field textarea{resize:vertical;min-height:96px} .field :is(textarea,:where(.writing:not(.writing--line)>.writing__mirror)){padding-block:var(--s2)} [aria-invalid=true]{border-color:var(--danger)!important;box-shadow:inset 0 0 0 1px var(--danger)} .err{font-size:var(--f2);color:var(--danger-ink)} .err:empty{display:none} ::placeholder{color:var(--muted);opacity:1}
 .form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(12rem,100%),1fr));gap:var(--s4)}
 /* 下拉框：去掉浏览器自带的箭头，用两段斜线画，颜色跟着主题 */
 select{appearance:none;padding-right:32px!important;background-image:linear-gradient(45deg,transparent 42%,var(--muted) 42% 58%,transparent 58%),linear-gradient(-45deg,transparent 42%,var(--muted) 42% 58%,transparent 58%)!important;background-size:6px 6px!important;background-position:right 18px center,right 13px center!important;background-repeat:no-repeat!important} option{background:var(--field);color:var(--ink)}

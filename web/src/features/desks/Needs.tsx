@@ -1,4 +1,5 @@
 import { Check, History } from 'lucide-react';
+import { CodeText } from '../code';
 import { useI18n } from '../../i18n';
 import type { DesksState } from '../../logic/desks';
 import type { DeskWords } from '../../logic/deskWords';
@@ -39,7 +40,7 @@ export function Needs({ state, words }: { state: DesksState; words: DeskWords })
           <li key={`${need.who} ${need.why} ${need.from}`}>
             <b className="desk-number">{at + 1}</b>
             <p>
-              <b>{words.nameOf(need.who)}</b> <span data-copyable>{words.need(need)}</span>{' '}
+              <b>{words.nameOf(need.who)}</b> <span data-copyable><CodeText text={words.need(need)} /></span>{' '}
               <small>{t('desks.waits', { time: words.minutes(state.now - need.from) })}</small>
               {need.why === 'unanswered' && <span className="desk-needs__hint">{t('desks.answered_hint')}</span>}
             </p>

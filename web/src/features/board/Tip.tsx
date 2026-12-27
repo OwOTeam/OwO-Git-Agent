@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { CodeText } from '../code';
 import { useCard } from '../../parts/useCard';
 import './talks.css';
 
@@ -85,7 +86,7 @@ export function Tip({ id, text, children }: { id: string; text: string; children
       {open && (
         // It stands in the page already, for everybody who cannot see it.
         <span ref={words} popover="manual" aria-hidden className="hover-card tip__words">
-          {text}
+          <CodeText text={text} />
         </span>
       )}
     </span>

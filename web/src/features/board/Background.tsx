@@ -7,7 +7,7 @@ import { talkName } from '../../logic/cardWords';
 import { useBesideLine, useClock } from '../../logic/conversations';
 import { useKit } from '../../parts/kit';
 import { STEPS, type Look } from '../../parts/results';
-import { Command } from '../code';
+import { CodeText, Command } from '../code';
 import { Presence } from './Presence';
 import { Thing, Things } from './Things';
 import './talks.css';
@@ -161,7 +161,7 @@ function Job({ job }: { job: WorkJob }) {
       <div>
         <span className="actor__top">
           {/* Without words of the agent, the kind of work has to do. */}
-          <strong>{job.note || kind}</strong>
+          <strong><CodeText text={job.note || kind} inline /></strong>
           <Outcome end={job.end} />
         </span>
         <span className={names.muted}>
@@ -209,7 +209,7 @@ export function Branches({ branches, onOpen }: { branches: Branch[]; onOpen: (id
           describedBy={isTold(actor) ? undefined : idOf(actor)}
           below={helpers.length > 0 && <Branches branches={helpers} onOpen={onOpen} />}
         >
-          {talkName(actor, t)}
+          <CodeText text={talkName(actor, t)} inline />
         </Thing>
       ))}
     </Things>

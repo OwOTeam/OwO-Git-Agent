@@ -1,3 +1,4 @@
+import { WritingField } from './WritingField';
 import type { useQuestion } from '../logic/question';
 import type { Question } from '../logic/shell';
 import { useKit } from '../parts/kit';
@@ -36,7 +37,7 @@ export function QuestionBody({ question, state }: { question: Question; state: R
       {input && (
         <Field label={input.label} hint={input.hint}>
           {input.lines ? (
-            <textarea {...shared} rows={input.lines} onChange={(event) => state.setText(event.target.value)} />
+            <WritingField {...shared} rows={input.lines} onChange={(event) => state.setText(event.target.value)} />
           ) : (
             <input
               {...shared}

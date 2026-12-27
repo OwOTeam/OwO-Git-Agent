@@ -1,3 +1,4 @@
+import { CodeText } from '../code';
 import type { Desk, DeskPage } from '../../api/desks';
 import { useI18n } from '../../i18n';
 import { eventKey, type DesksState } from '../../logic/desks';
@@ -26,7 +27,7 @@ export function Exchange({ desk, page, state, words }: { desk: Desk; page: DeskP
               <Icon size={14} aria-hidden />
               <div>
                 <p>
-                  {words.event(event)}
+                  <CodeText text={words.event(event)} inline />
                   {other && ` · ${words.nameOf(other)}`}
                 </p>
                 {letter && <Said text={letter} />}

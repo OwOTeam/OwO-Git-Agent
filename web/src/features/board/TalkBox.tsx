@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from 'react';
+import { CodeText } from '../code';
 import type { WorkActor } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { keyOf } from '../../lib/bonds';
@@ -19,7 +20,7 @@ export function TalkBox({ actor, map, children }: { actor: WorkActor; map: MapSt
   return (
     <div className="talk-node" data-box={keyOf(actor)} data-going={actor.going || undefined}>
       <button type="button" className="actor__name" aria-describedby={id} onClick={() => map.open(actor)}>
-        {talkName(actor, t)}
+        <CodeText text={talkName(actor, t)} inline />
       </button>
       <Presence actor={actor} id={id} />
       <ClashLines actor={actor} talks={map.talks} />

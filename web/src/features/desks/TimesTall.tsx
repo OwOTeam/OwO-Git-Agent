@@ -1,4 +1,5 @@
 import { useState, type CSSProperties } from 'react';
+import { CodeText } from '../code';
 import { useI18n } from '../../i18n';
 import { tracksOf } from '../../lib/deskTimes';
 import { eventKey, type DesksState } from '../../logic/desks';
@@ -41,8 +42,8 @@ export function TimesTall({ rows, state, words }: { rows: TimeDesk[]; state: Des
               <button type="button" onClick={() => state.replay.seek(event.at)}>
                 <time>{words.time(event.at)}</time>
                 <span>
-                  <b>{words.nameOf(about)}</b>
-                  <span>{words.event(event)}</span>
+                  <b><CodeText text={words.nameOf(about)} inline /></b>
+                  <span><CodeText text={words.event(event)} inline /></span>
                 </span>
               </button>
             </li>

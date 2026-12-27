@@ -24,7 +24,7 @@ test('answers are formatted, and nothing in them can run', async ({ page, world,
   await start(page, world);
   await useModel(page, model);
   model.reply =
-    '## Next steps\n\n1. **Write tests**\n2. Run `cargo test`\n\n```rust\nfn main() {}\n```\n\n| a | b |\n| - | - |\n| 1 | 2 |\n\n' +
+    '## Next steps\n\n1. **Write tests**\n2. Run `cargo test`\n\nSee `README.md` or `foo.bar()`.\n\n```rust\nfn main() {}\n```\n\n| a | b |\n| - | - |\n| 1 | 2 |\n\n' +
     '<img src=x onerror="document.title=1"><script>document.title=2</script>\n\n[Docs](https://example.com)';
   await page.getByRole('button', { name: 'Ask AI' }).click();
   await ask(page, 'What **next**?');
@@ -34,6 +34,13 @@ test('answers are formatted, and nothing in them can run', async ({ page, world,
   await expect(answer.locator('ol > li')).toHaveCount(2);
   await expect(answer.locator('pre')).toContainText('fn main() {}');
   await expect(answer.locator('pre .code-keyword')).toHaveText('fn');
+  const command = answer.locator('li code');
+  await expect(command).toHaveText('cargo test');
+  await expect(command.locator('.code-title')).toHaveText(['cargo', 'test']);
+  for (const plain of ['README.md', 'foo.bar()']) {
+    await expect(answer.locator('p code', { hasText: plain })).toHaveText(plain);
+    await expect(answer.locator('p code', { hasText: plain }).locator('[class^="code-"]')).toHaveCount(0);
+  }
   await expect(answer.getByRole('cell', { name: '2' })).toBeVisible();
   await expect(answer.getByRole('link', { name: 'Docs' })).toHaveAttribute('rel', /noopener/);
   await expect(answer.locator('script')).toHaveCount(0);

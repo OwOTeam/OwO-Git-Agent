@@ -1,4 +1,5 @@
 import { Check, CircleStop, EqualApproximately, Send, Trash2, Undo2, X } from 'lucide-react';
+import { WritingField } from '../WritingField';
 import type { Project, Task, TaskStep } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { AGENT_NAMES } from '../../logic/agents';
@@ -268,7 +269,7 @@ function Say({ project, task, control }: { project: Project; task: Task; control
       }}
     >
       <Field label={t('task.say')}>
-        <textarea className={names.input} rows={3} value={control.words} onChange={(event) => control.setWords(event.target.value)} />
+        <WritingField className={names.input} rows={3} value={control.words} onChange={(event) => control.setWords(event.target.value)} />
       </Field>
       <Disclose summary={t('model.change')} onOpen={() => setChooses(true)}>
         {chooses && (

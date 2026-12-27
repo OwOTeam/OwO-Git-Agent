@@ -1,5 +1,7 @@
 import { ArrowUp, History, SquarePen, Square } from 'lucide-react';
 import { useEffect, useRef } from 'react';
+import { CodeText } from '../../features/code';
+import { WritingField } from '../../features/WritingField';
 import { Answer } from '../../features/chats/Answer';
 import { ChatList } from '../../features/chats/ChatList';
 import { Looked } from '../../features/chats/Looked';
@@ -54,7 +56,7 @@ export function Ask() {
         {(listed ? [] : messages).map((message, index) =>
           message.speaker === 'user' ? (
             <p key={index} className="me">
-              {message.text}
+              <CodeText text={message.text} />
             </p>
           ) : (
             <Statement key={index} from="inf">
@@ -81,7 +83,7 @@ export function Ask() {
           }}
         >
           <div className="inline">
-            <textarea
+            <WritingField
               ref={input}
               rows={1}
               value={question}

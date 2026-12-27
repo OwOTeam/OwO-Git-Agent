@@ -1,4 +1,5 @@
 import { ArrowDown, PencilLine, Settings, Square } from 'lucide-react';
+import { WritingField } from '../WritingField';
 import type { Card, NamingCost, Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import type { BoardState } from '../../logic/board';
@@ -187,7 +188,7 @@ function Compare({ proposal, naming }: { proposal: Proposal; naming: Naming }) {
           aria-label={`${t('board.names_title')}: ${card.title}`}
           onChange={(event) => naming.change(card.id, { title: event.target.value })}
         />
-        <textarea
+        <WritingField
           className={names.input}
           value={note}
           rows={2}

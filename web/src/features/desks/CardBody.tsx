@@ -1,3 +1,4 @@
+import { CodeText } from '../code';
 import type { Desk } from '../../api/desks';
 import { useI18n } from '../../i18n';
 import { isGoingOn, stateSince } from '../../lib/desks';
@@ -35,8 +36,8 @@ export function CardBody({ desk, state, words }: Props) {
         {state.replay.at === null && isGoingOn(now) && <span className={names.muted}>{t(desk.live ? 'desks.live' : 'desks.late')}</span>}
       </p>
       <div className="desk-card__doing">
-        <p data-copyable>{doing}</p>
-        {act !== doing && <p className={names.muted}>{act}</p>}
+        <p data-copyable><CodeText text={doing} /></p>
+        {act !== doing && <p className={names.muted}><CodeText text={act} /></p>}
         <Steps steps={spell?.steps ?? null} />
         {spell?.doing.kind === 'asked_you' && state.replay.at === null && (
           <>
@@ -60,7 +61,7 @@ export function CardBody({ desk, state, words }: Props) {
             {items.toReversed().map((one) => (
               <li key={one.item.id}>
                 <ItemMark state={one.state} />
-                <span data-copyable>{words.item(one)}</span>
+                <span data-copyable><CodeText text={words.item(one)} /></span>
                 <small>
                   <span className="visually-hidden sr">{t(`desks.item_state_${one.state}`)} </span>
                   {words.itemTime(one)}

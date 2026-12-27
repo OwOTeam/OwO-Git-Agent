@@ -30,7 +30,7 @@
 /* 左右两栏底部的浮条：写提交说明、提问、保存。实际高度由 Bar 组件写入 --dock 和 --foot */
 .dock,.foot{position:absolute;z-index:2;inset:auto 0 var(--tab);padding:0 var(--s5) var(--s3)} .dock>*{max-width:var(--measure);margin-inline:auto} .hint{padding-top:var(--s2);font-size:var(--f1);color:var(--muted);text-align:center;text-wrap:balance}
 .composer{display:grid;gap:var(--s2);padding:var(--s2);border-radius:var(--r3)} .composer:has(textarea:focus-visible){outline:3px solid var(--focus);outline-offset:-3px}
-.composer textarea{width:100%;max-height:200px;padding:var(--s2) var(--s3);border:0;background:none;resize:none;outline:0;line-height:1.5rem;field-sizing:content} .composer .row{justify-content:space-between}
+.composer textarea{width:100%;max-height:200px;resize:none;outline:0;field-sizing:content} .composer :is(textarea,:where(.writing__mirror)){padding:var(--s2) var(--s3);border:0;background:none;line-height:1.5rem} .composer .row{justify-content:space-between}
 .foot-bar{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s4);align-items:center;justify-content:space-between;padding:var(--s2) var(--s2) var(--s2) var(--s4);border-radius:var(--r3)}
 
 /* 下拉面板：从顶部拉下，向上推走。背后变暗，里面的卡片亮一级 */

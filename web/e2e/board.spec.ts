@@ -22,7 +22,7 @@ function talks(world: World, repo: Repo) {
   talk(world, repo, 'a', {
     title: '[done] User list',
     request: 'Sort the user list by last login',
-    reply: 'Sorted.\n\n## Not done yet\n- **Export the user list as a spreadsheet**: needs a decision about the columns\n- Remember the chosen order\n',
+    reply: 'Sorted.\n\n## Not done yet\n- **Export the user list as a spreadsheet**: needs a decision about the columns. Try \x60git status\x60.\n- Remember the chosen order\n',
   });
   talk(world, repo, 'b', {
     title: '[WIP-backend-SSO-security] Single sign-on for customers',
@@ -53,6 +53,7 @@ test('conversations become a board that remembers what the user decides', async 
   await opener(page, 'Ideas', 'Export the user list as a spreadsheet').click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('needs a decision about the columns');
+  await expect(dialog.locator('code .code-title')).toHaveText(['git', 'status']);
   await expect(dialog.getByText('[done] User list')).toBeVisible();
   await dialog.getByLabel('Status').selectOption('planned');
   await dialog.getByLabel('Notes').fill('Name and last login are enough');

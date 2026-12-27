@@ -191,6 +191,7 @@
 | FR-181 | 让智能体集中看到并管好几家的额度：只读工具 `quotas` 返回各家剩余、重置时刻、预测和保留线；设置里可为 5 小时和每周分别设留给自己的百分比；技能包新增 `references/quota.md` | `domain/plan.rs`、`domain/pace/outlook.rs`、`store/more.rs`、`workspace/plans.rs`、`workspace/quotas.rs`、`logic/plans.tsx`、`features/services/Subscriptions.tsx`、`skills/work-with-owo-git-agent/references/quota.md` | `plan.rs`、`more.rs`、`older_files.rs`、`quotas_tool.rs`、`skill_pack.rs`、`skill_words.rs`、`plan-keep.spec` |
 | FR-182 | 查看文件、预览、差异、比较、文件历史、Wiki、GitHub 首页 README 和 CI 日志时都能用 `Ctrl+F`（macOS `⌘F`）查找；代码编辑器沿用自己的查找栏，其余用 CSS Custom Highlight API 标出，看板和终端不变 | `lib/textFind.ts`、`logic/find.tsx`、`logic/useFindBar.ts`、`logic/findPaint.ts`、`features/find/FindBar.tsx`、`features/find/find.css`、`features/files/FileView.tsx`、`CodeEditor.tsx`、`features/preview/Picture.tsx`、`Pdf.tsx`、`Media.tsx`、`Diagram.tsx`、`features/tools/Compare.tsx`、`FileStory.tsx`、`features/wiki/PageView.tsx`、`features/github/Home.tsx`、`Runs.tsx`、`glass/panes/ChangesPane.tsx`、`HistoryPane.tsx`、`classic/views/ChangesView.tsx`、`HistoryView.tsx` | `textFind.test`、`find.spec` |
 | FR-183 | 命令都带颜色：申请和拦住 Git 时的弹窗、预演、任务、对话里读到的后台命令、排队、MCP 服务器、可复制的命令，以及回答和 README 里的命令 | `lib/commandColours.ts`、`features/code.tsx` 的 `Command`、`lib/codeBlocks.ts` | `commandColours.test`、`code.spec`、`requests.spec` |
+| FR-185 | 两套界面的文本框、对话正文和摘录显示代码与命令的颜色，保留原生输入行为 | `features/WritingField.tsx`、`features/code.tsx`、`lib/textCode.ts`、`lib/codeBlocks.ts`、`domain/board/leftover.rs` | `textCode.test`、`writing-colours.spec`、`ask.spec`、`board.spec` |
 
 编号 FR-39 和章节 5.18、5.19 没有使用过，不补。
 
@@ -2696,6 +2697,13 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 - **其余内容**：`features/find/FindBar.tsx` 放在内容区上方，不随内容滚走；用 CSS Custom Highlight API（`::highlight(owo-find)`、`::highlight(owo-find-current)`）高亮，不改 DOM。颜色取 `--p-tag-soft` / `--p-tag` 和 `--p-accent` / `--p-on-accent`，高对比度模式改用 `Mark` / `Highlight` 并给当前匹配加下划线。不支持该接口时退回选区跳转。
 - **按块查找和性能**：`lib/textFind.ts` 按行、段落、单元格把文字节点接起来找（跨 `<span>` 也找得到），不同块和 `\n` 之间不接。跳过隐藏、`aria-hidden`、折叠的 `<details>`、按钮、行号和 `+`/`-` 记号。大小写折叠按码点映射回原位置，避免德语 `ß`/`ẞ`、土耳其语 `İ` 和 emoji 错位；正则符号按原样匹配。结果上限 2,000 处，超出写“2,000 处以上”。节点结果按 `MutationObserver` 缓存，大文本延迟 60 毫秒，按 `Enter` / `F3` 先立刻算完再跳。
 - **操作和范围**：`Enter` / `F3` 下一处，`Shift+Enter` / `Shift+F3` 上一处，到头折返；`Esc` 在捕获阶段先关查找栏并把焦点还回去，不关弹窗和侧边栏。没找到写“没有找到”，读屏文字延迟播报（`role="status"`）。换文件保留查找栏和关键词；定时刷新或展开内容时尽量停在原处。覆盖文件页（含 Markdown、Word、PowerPoint、表格、压缩包）、改动和历史差异、比较、文件历史、Wiki、GitHub 首页 README、CI 日志。图片、PDF（本次不做）、声音和影片只用 `info` 提示“这里没有能查找的文字”。文件页和差异头部加放大镜按钮。
+
+### 5.133 编辑文字和对话里的代码颜色（FR-185）
+
+- **编辑文字**：两套界面的长文本框复用 `WritingField`。文件的就地编辑继续按路径选语言，完整文件继续用代码编辑器。Markdown 围栏优先用标明的语言，空着就用 `guessLanguage`；行内反引号只给能认出的命令和有明确语法的代码上色。普通文字、标题和列表符号用原色。MCP 的命令按 shell 上色，变量按 `.env` 上色。
+- **原生输入**：可编辑内容、滚动、折行、光标、选择、撤销、拼写检查和拖动改高仍由原生控件处理。覆盖层共用输入框的排版，跟随它滚动，读屏只读控件。组字期间、禁用和系统高对比度模式显示原生文字。原有草稿登记随控件保留。
+- **对话**：Markdown 正文的围栏和行内代码共用语言判断。终端记录有 `$` 提示符时只给命令和续行上色；输出用原色。卡片原话、对话目标和悬停提示的代码版式随正文一起出现；关系图、时间线和截断摘录行内显示代码，去掉成对的反引号。看板提取未完成事项时，引文保留原来的代码标记，卡片匹配仍用纯文本。
+- **开销和不可信内容**：打字沿用 `WHILE_TYPING` 上限；单纯文字不加载语言库。语言库到达前显示普通字色；之后只从原文生成带类名的 `<span>` 和文本节点。
 
 ## 6. 数据
 

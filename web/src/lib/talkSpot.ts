@@ -1,6 +1,6 @@
 import type { CardSource, TalkPage } from '../api/types';
 
-/** Only what is said: a quote has no Markdown, and the conversation does. */
+/** Only letters and numbers count when finding the quoted words. */
 const squeezed = (text: string) => text.replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
 
 /** Enough to be sure. The end of a quote may be shortened. */

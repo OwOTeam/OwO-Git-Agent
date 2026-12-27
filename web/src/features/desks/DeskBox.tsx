@@ -1,4 +1,5 @@
 import { memo, useId, type CSSProperties } from 'react';
+import { CodeText } from '../code';
 import type { Desk } from '../../api/desks';
 import { useI18n } from '../../i18n';
 import type { DeskLook } from '../../lib/desks';
@@ -50,7 +51,7 @@ export const DeskBox = memo(
         <div className="desk__top">
           <h3 data-shared={words.isShared(desk) || undefined}>
             <button type="button" aria-haspopup="dialog" aria-expanded={isOpen} aria-describedby={`${id}nick ${id}state ${id}doing`} onClick={() => onOpen(desk.id)}>
-              {name}
+              <CodeText text={name} inline />
             </button>
           </h3>
           <span id={`${id}state`}>
@@ -59,7 +60,7 @@ export const DeskBox = memo(
         </div>
         {kind && <p className="desk__kind">{kind}</p>}
         <p className="desk__doing" id={`${id}doing`}>
-          {doing}
+          <CodeText text={doing} inline />
         </p>
         {(spell?.steps || items.length > 0 || desk.below > 0 || sender) && (
           <div className="desk__facts">

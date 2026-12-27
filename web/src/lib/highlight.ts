@@ -1,5 +1,8 @@
 import { all, createLowlight } from 'lowlight';
 
+export { tooLong } from './codeSize';
+export { guessLanguage } from './guessLanguage';
+
 const lowlight = createLowlight(all);
 
 /** Files whose whole name tells what is in them. */
@@ -64,74 +67,6 @@ export function languageOf(path: string): string | null {
   const language = MORE[ending] ?? ending;
   return lowlight.registered(language) ? language : null;
 }
-
-const COMMANDS =
-  'apt|apt-get|brew|cargo|cd|chmod|claude|cmake|cp|curl|docker|dotnet|echo|export|flutter|gh|git|go|kubectl|ls|make|mkdir|mv|node|npm|npx|pip|pnpm|python3?|rm|rsync|scp|ssh|sudo|systemctl|tar|uv|wget|yarn';
-
-/**
- * What gives a language away, clearest first. The guesses of the library are
- * wrong for short pieces: it takes Python for CSS and Rust for C#.
- */
-const SIGNS: [string, RegExp][] = [
-  ['diff', /^(diff --git |@@ .* @@|--- \S+\n\+\+\+ )/m],
-  ['bash', /^#!.*\b(ba|z)?sh\b/],
-  ['python', /^#!.*\bpython/],
-  ['xml', /^\s*<(\?xml|!doctype|[a-z][\w-]*[\s>/])[\s\S]*(<\/|\/>)/i],
-  ['php', /<\?php/],
-  ['cpp', /^#include\s*[<"]/m],
-  ['rust', /\bfn \w+\s*[(<]|\blet mut \w|\b(println|vec|format)!|^\s*(pub )?(impl|mod|use) [\w:<]+/m],
-  ['go', /^package \w+\s*$|^func (\(\w+ \*?\w+\) )?\w*\(/m],
-  ['python', /^\s*(async )?(def \w+\(.*\).*|class \w+.*|for \w+.* in .*|if .*|with .*):\s*$|^from [\w.]+ import /m],
-  ['csharp', /^using [\w.]+;|\bnamespace [\w.]+/m],
-  ['java', /\bpublic (static |final )*(class|interface|void|enum) /],
-  ['kotlin', /\bfun \w+\(|\bval \w+ = /],
-  [
-    'typescript',
-    /\b(const|let|var) [\w{[][^=\n]*=|=> [\w({]|\bfunction\b.*\(|^(import|export) .*['"{]|^interface \w+ \{/m,
-  ],
-  [
-    'sql',
-    /^\s*(select\b[\s\S]+\bfrom|insert into|update \w+ set|delete from|create (table|index|view)|alter table)\b/i,
-  ],
-  ['css', /^[.#@:\w][^{}\n;]*\{\s*[\w-]+\s*:[^{}]*\}/m],
-  ['ini', /^\[[\w.\- "]+\]\s*$[\s\S]*^[\w.-]+\s*=/m],
-];
-/** Languages that show only if every line fits. */
-const WHOLE: [string, RegExp][] = [
-  [
-    'bash',
-    new RegExp(`^(\\$ .*|#.*|((${COMMANDS})\\b|[.~]?[\\w./-]*/[\\w.-]+\\.sh\\b|\\w+=\\S* \\w).*|.*\\\\|\\s+-.*)$`),
-  ],
-  ['yaml', /^(\s*(- )?[\w."'/-]+:( .*)?|\s*- .*|\s*#.*|---)$/],
-];
-
-/** For code whose language nobody named. Null rather than a wrong guess. */
-export function guessLanguage(text: string): string | null {
-  const start = text.slice(0, 4000);
-  if (/^\s*[[{]/.test(start)) {
-    try {
-      JSON.parse(text);
-      return 'json';
-    } catch {
-      // Something else that begins with a bracket.
-    }
-  }
-  const sign = SIGNS.find(([, pattern]) => pattern.test(start));
-  if (sign) return sign[0];
-  const lines = start.split('\n').filter((line) => line.trim());
-  const whole = WHOLE.find(([, pattern]) => lines.length > 0 && lines.every((line) => pattern.test(line)));
-  // A single "word: something" is a sentence as often as it is a setting.
-  return whole && (whole[0] !== 'yaml' || lines.length > 2) ? whole[0] : null;
-}
-
-/** About two seconds of work. */
-const MOST = 2_000_000;
-/** Packed files consist of one endless line, which has to be drawn at once. */
-const WIDEST = 50_000;
-
-/** Such a text stays plain, and the interface says so. */
-export const tooLong = (text: string, most = MOST) =>
-  text.length > most || text.split('\n').some((line) => line.length > WIDEST);
 
 export interface Piece {
   text: string;

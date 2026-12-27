@@ -1,5 +1,6 @@
 import { FileText, GitCommitHorizontal, MessageSquare, NotebookPen, Square, SquareCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { CodeText } from '../code';
 import type { Project, WorkPage } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { isHelper, type ActorId } from '../../lib/actors';
@@ -80,7 +81,7 @@ function Details({ page, project, state, talks }: Omit<Props, 'id' | 'menu'> & {
       <Facts page={page} project={project} state={state} talks={talks} />
       {goal && (
         <Card title={t('talks.goal')}>
-          <p className="prose">{goal}</p>
+          <p className="prose"><CodeText text={goal} /></p>
         </Card>
       )}
       {steps.length > 0 && (
@@ -89,7 +90,7 @@ function Details({ page, project, state, talks }: Omit<Props, 'id' | 'menu'> & {
             {steps.map(({ text, done: isDone }, at) => (
               <li key={`${at} ${text}`}>
                 {isDone ? <SquareCheck size={16} role="img" aria-label={t('talks.done')} /> : <Square size={16} role="img" aria-label={t('talks.open')} />}
-                <span>{text}</span>
+                <span><CodeText text={text} /></span>
               </li>
             ))}
           </ul>
@@ -170,7 +171,7 @@ function Facts({ page: { actor }, project, state, talks }: Omit<Props, 'id' | 'm
           </span>
           <Reason actor={actor} full />
         </Fact>
-        {actor.doing && <Fact name={t('talks.doing')}>{actor.doing}</Fact>}
+        {actor.doing && <Fact name={t('talks.doing')}><CodeText text={actor.doing} /></Fact>}
         <Fact name={t('talks.began')}>{dateTime(actor.began_at)}</Fact>
         <Fact name={t('talks.last')}>
           <time dateTime={actor.active_at} title={dateTime(actor.active_at)}>

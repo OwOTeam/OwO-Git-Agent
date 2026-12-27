@@ -1,5 +1,6 @@
 import { X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, type CSSProperties } from 'react';
+import { CodeText } from '../code';
 import type { Desk } from '../../api/desks';
 import { useI18n } from '../../i18n';
 import { listIsOpen, pageTop, showOnTop, windowIsOpen } from '../../lib/windows';
@@ -108,7 +109,7 @@ function BesideDesk({ desk, state, words, tint }: Props) {
       <header>
         <Face agent={desk.agent} asleep={isAsleep(state.look(desk))} />
         <div>
-          <h2>{words.name(desk)}</h2>
+          <h2><CodeText text={words.name(desk)} inline /></h2>
           <p className={names.muted}>
             <DeskNick nick={words.nick(desk)} className="desk-card__nick" />
             <span>{words.kind(desk)}</span>

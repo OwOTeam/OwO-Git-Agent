@@ -1,5 +1,6 @@
 import { Archive, ArchiveRestore, Ellipsis, MessageSquare, Pencil, Trash2 } from 'lucide-react';
 import { useState, type MouseEvent } from 'react';
+import { CodeText } from '../code';
 import type { ChatSummary } from '../../api/types';
 import { useI18n } from '../../i18n';
 import type { MenuEntry } from '../../lib/menu';
@@ -45,7 +46,7 @@ export function ChatList({ assistant }: { assistant: Assistant }) {
         {shown.map((chat) => (
           <li key={chat.id} onContextMenu={(event) => show(event, chat)}>
             <button type="button" aria-current={chat.id === current?.id || undefined} onClick={() => void open(chat)}>
-              <span className="chats__title">{chat.title}</span>
+              <span className="chats__title"><CodeText text={chat.title} inline /></span>
               <span className={names.muted}>
                 <time dateTime={chat.updated_at} title={dateTime(chat.updated_at)}>
                   {ago(chat.updated_at)}

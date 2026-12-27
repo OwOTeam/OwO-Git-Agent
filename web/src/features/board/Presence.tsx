@@ -1,3 +1,4 @@
+import { CodeText } from '../code';
 import type { WorkActor } from '../../api/types';
 import { useOutcome, type Came } from '../../logic/outcome';
 import { useKit } from '../../parts/kit';
@@ -33,7 +34,7 @@ export function Presence({ actor, id, roomy }: Props) {
   return (
     <Tip id={id} text={came.why}>
       {label}
-      {!(roomy && came.hasNews) && <span className="tip__aloud"> {came.why}</span>}
+      {!(roomy && came.hasNews) && <span className="tip__aloud"> <CodeText text={came.why} inline /></span>}
     </Tip>
   );
 }
@@ -47,7 +48,7 @@ export function Reason({ actor, id, full }: { actor: WorkActor; id?: string; ful
   if (!why || !(full || hasNews)) return null;
   return (
     <span className="actor__why" id={id && `${id}why`} data-full={full || undefined}>
-      {why}
+      <CodeText text={why} inline={!full} />
     </span>
   );
 }

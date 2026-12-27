@@ -1,4 +1,5 @@
 import { CircleX, GitMerge, GitPullRequest, GitPullRequestDraft, Plus, RotateCcw } from 'lucide-react';
+import { WritingField } from '../WritingField';
 import type { MergeMethod, Pull, PullDetail } from '../../api/types';
 import { useI18n } from '../../i18n';
 import type { HubProps } from '../../logic/hosting';
@@ -94,7 +95,7 @@ function NewPull({ hub, state }: { hub: HubProps; state: PullsState }) {
         <input className={names.input} value={draft.title} onChange={(event) => change({ title: event.target.value })} />
       </Field>
       <Field label={t('hub.text')} hint={t('hub.markdown')}>
-        <textarea className={names.input} rows={8} value={draft.body} onChange={(event) => change({ body: event.target.value })} />
+        <WritingField className={names.input} rows={8} value={draft.body} onChange={(event) => change({ body: event.target.value })} />
       </Field>
       <label className={names.check}>
         <input type="checkbox" checked={draft.draft} onChange={(event) => change({ draft: event.target.checked })} />

@@ -1,4 +1,5 @@
 import { memo, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { CodeText } from '../code';
 import type { Desk, DeskEvent } from '../../api/desks';
 import { partsOf, placeIn, ticksIn } from '../../lib/deskTimes';
 import type { Span } from '../../logic/replay';
@@ -37,7 +38,7 @@ export function Times({ rows, state, words }: { rows: TimeDesk[]; state: DesksSt
       <ol style={{ paddingTop: HEAD }}>
         {rows.map(({ desk, tint }) => (
           <li key={desk.id} style={{ '--desk-tint': tint, height: PITCH } as CSSProperties}>
-            <span>{words.name(desk)}</span>
+            <span><CodeText text={words.name(desk)} inline /></span>
           </li>
         ))}
       </ol>

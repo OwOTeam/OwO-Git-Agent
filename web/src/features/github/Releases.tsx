@@ -1,4 +1,5 @@
 import { Download, ListPlus, Package, Paperclip, Pencil, Plus, Send, Trash2 } from 'lucide-react';
+import { WritingField } from '../WritingField';
 import type { Release } from '../../api/types';
 import { useI18n } from '../../i18n';
 import type { HubProps } from '../../logic/hosting';
@@ -106,7 +107,7 @@ function ReleaseForm({ state }: { state: ReleasesState }) {
         <input className={names.input} value={draft.title} placeholder={draft.tag} onChange={(event) => change({ title: event.target.value })} />
       </Field>
       <Field label={t('release.notes')} hint={t('hub.markdown')}>
-        <textarea className={names.input} rows={12} value={draft.notes} onChange={(event) => change({ notes: event.target.value })} />
+        <WritingField className={names.input} rows={12} value={draft.notes} onChange={(event) => change({ notes: event.target.value })} />
       </Field>
       <div className={names.row}>
         <Button icon={ListPlus} busy={busy === 'notes'} onClick={() => void state.suggest()}>

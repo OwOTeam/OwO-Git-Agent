@@ -1,0 +1,46 @@
+.writing {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+
+/* The control owns size, its border and the scrollbar. Its mirror uses the same
+   field classes and text metrics, but can never receive an event or change size. */
+.writing > :is(textarea, input) { display: block; min-width: 0; }
+.writing > :is(textarea, .writing__mirror) { white-space: pre-wrap; overflow-wrap: break-word; }
+.writing > textarea[wrap="off"] { white-space: pre; overflow-wrap: normal; }
+.writing:has(> textarea[wrap="off"]) > .writing__mirror { white-space: pre; overflow-wrap: normal; }
+
+.writing > .writing__mirror {
+  position: absolute;
+  inset: 0;
+  display: block;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  overflow: auto;
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+  pointer-events: none;
+  unicode-bidi: plaintext;
+  --thumb: transparent;
+  --thumb-on: transparent;
+}
+
+.writing__mirror > span { font-style: inherit; }
+
+.writing--line > .writing__mirror {
+  align-content: center;
+  overflow: hidden;
+  overflow-wrap: normal;
+  white-space: pre;
+}
+
+@media (forced-colors: none) {
+  .writing[data-painted] > :is(textarea, input):not(:disabled) { -webkit-text-fill-color: transparent; }
+}
+.writing:has(> :disabled) > .writing__mirror { display: none; }
+@media (forced-colors: active) {
+  .writing > .writing__mirror { display: none; }
+}

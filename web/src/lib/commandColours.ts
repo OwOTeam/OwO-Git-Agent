@@ -169,3 +169,51 @@ export function commandWords(text: string): Piece[][] {
   }
   return words;
 }
+
+const PROGRAMS = new Set(
+  'awk bash cat chmod claude cmake codex cp curl diff echo export find fish grep head jq less ls mkdir mv node npx perl pip3 printf pwd python python3 rg rm rsync scp sed sh sort ssh tail tar tee touch tr unzip wget which xargs zip zsh'.split(' '),
+);
+const GO = new Set(
+  'bug build clean doc env fix fmt generate get install list mod run telemetry test tool version vet work'.split(' '),
+);
+
+/** A prompt printed before a command in a transcript. */
+export const promptLine = (line: string) => /^\s*\$[ \t]+\S/.test(line);
+
+/** For snippets without a language: require evidence beyond an ordinary word or filename. */
+export function looksLikeCommand(text: string, allowSingleWord = false): boolean {
+  const match = /^(\S+)(?:[ \t]+(\S+))?/.exec(text.trim());
+  if (!match) return false;
+  const [, word = '', argument] = match;
+  const program = nameOf(word);
+  if (/[/\\]/.test(word)) {
+    if (/\.(?:sh|bash|zsh|fish|ps1|bat|cmd)$/i.test(word)) return true;
+    if (!argument) return false;
+    if (/^\.[/\\][\w./\\-]+$/.test(word)) return !/\.[\w-]+$/.test(program);
+  }
+  const known = PROGRAMS.has(program) || FAMILIES.has(program) || WRAPPERS.has(program) || /^(cd|make)$/.test(program);
+  if (!argument) return allowSingleWord && known;
+  if (program === 'make') return /^(?:-|\w+=|[./]|all$|build$|check$|clean$|install$|test$)/.test(argument);
+  if (program === 'go') return GO.has(argument) || argument.startsWith('-');
+  return known;
+}
+
+/** Shell transcripts colour the commands and leave their output in the foreground colour. */
+export function shellPieces(text: string, transcript = false): Piece[] {
+  const lines = text.match(/[^\n]*\n|[^\n]+$/g) ?? [];
+  const prompted = lines.some(promptLine);
+  if (!prompted && !transcript) return commandPieces(text);
+
+  const pieces: Piece[] = [];
+  let command = '';
+  for (const line of lines) {
+    if (command || (prompted ? promptLine(line) : looksLikeCommand(line))) {
+      command += line;
+      if (/\\\r?\n$/.test(line)) continue;
+      pieces.push(...commandPieces(command));
+      command = '';
+    } else pieces.push({ text: line, kind: '' });
+  }
+  if (command) pieces.push(...commandPieces(command));
+  return pieces;
+}

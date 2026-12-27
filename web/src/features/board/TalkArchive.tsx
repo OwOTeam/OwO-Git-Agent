@@ -1,4 +1,5 @@
 import { ArchiveRestore } from 'lucide-react';
+import { CodeText } from '../code';
 import type { ArchivedTalk } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { AGENTS } from '../../logic/agents';
@@ -57,9 +58,9 @@ function Line({ one, state, talks }: { one: ArchivedTalk; state: BoardState; tal
     <li>
       <span className="trash__text">
         <button type="button" className="archived-talk" onClick={() => state.parts.open({ agent, id })}>
-          {name}
+          <CodeText text={name} inline />
         </button>
-        {opening && opening !== title && <span>{opening}</span>}
+        {opening && opening !== title && <span><CodeText text={opening} /></span>}
         <span className={names.muted}>{[AGENTS[agent], ago(at), t(`talks.archive_by_${by}`)].join(' · ')}</span>
       </span>
       <Button

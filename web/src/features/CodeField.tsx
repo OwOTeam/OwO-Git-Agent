@@ -1,5 +1,6 @@
 import type { Ref, TextareaHTMLAttributes } from 'react';
-import { Code, WHILE_TYPING } from './code';
+import { WHILE_TYPING } from '../lib/codeSize';
+import { Code } from './code';
 
 interface Props extends TextareaHTMLAttributes<HTMLTextAreaElement> {
   value: string;

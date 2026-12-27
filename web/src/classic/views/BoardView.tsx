@@ -1,5 +1,6 @@
 import { BellDot, Info, NotebookPen, Plus, TriangleAlert } from 'lucide-react';
 import type { MouseEvent } from 'react';
+import { CodeText } from '../../features/code';
 import type { Board, Card, Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { countOf } from '../../lib/boardSearch';
@@ -173,7 +174,7 @@ function Capture({ state }: { state: BoardState }) {
             <ul>
               {state.hits.map((hit) => (
                 <li key={`${hit.card}${hit.at}`}>
-                  <span>{hit.card ? hit.title : hit.quote}</span>
+                  <span><CodeText text={hit.card ? hit.title : hit.quote} inline /></span>
                   <span className="muted">
                     {hit.stage
                       ? t('board.hit_card', { stage: t(`board.stage_${hit.stage}`), ago: ago(hit.at) })

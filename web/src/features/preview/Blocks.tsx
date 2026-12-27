@@ -3,7 +3,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, type KeyboardEvent, type R
 import { useI18n } from '../../i18n';
 import type { Row } from '../../lib/align';
 import { followBlocks, type Block } from '../../lib/blocks';
+import { colourBlocks, readCode } from '../../lib/codeBlocks';
 import { buildBlock, type PageLink } from '../../lib/markdown';
+import { needsHighlighter } from '../../lib/textCode';
 import { showHeading } from '../../lib/wiki';
 import { changedRanges, markRanges } from '../../lib/words';
 import { useLargePicture } from '../../logic/largeView';
@@ -142,14 +144,20 @@ export function BlockRows({ rows, both, pictures, link, outside }: PageProps) {
 
 function Line({ row, both, pictures, link, outside }: { row: Row<Block> } & Omit<PageProps, 'rows'>) {
   const { t } = useI18n();
-  const highlighter = useHighlighter([row.before, row.after].some((block) => block?.html.includes('<pre')));
-  const built = useMemo(() => {
+  const clean = useMemo(() => {
     const external = (alt: string) => t('preview.external', { name: alt || '…' });
     const gone = (path: string) => ({ note: t('wiki.gone'), full: t('wiki.gone_text', { path }) });
-    const [old, fresh] = [row.before, row.after].map(
-      (block) => block && buildBlock(block.html, { external, online: Boolean(pictures.online), link, gone, outside }),
+    return [row.before, row.after].map((block) => {
+      if (!block) return undefined;
+      const part = buildBlock(block.html, { external, online: Boolean(pictures.online), link, gone, outside });
+      return { part, codes: readCode(part) };
+    });
+  }, [row, t, link, outside, pictures.online]);
+  const highlighter = useHighlighter(clean.some((version) => version?.codes.some(({ syntax }) => needsHighlighter(syntax))));
+  const built = useMemo(() => {
+    const [old, fresh] = clean.map((version) =>
+      version && colourBlocks(version.part, version.codes, t('code.too_long'), highlighter),
     );
-    for (const part of [old, fresh]) if (part) highlighter?.colourBlocks(part, t('code.too_long'));
     if (row.type === 'changed' && old && fresh) {
       const ranges = changedRanges(old.textContent ?? '', fresh.textContent ?? '');
       if (ranges) {
@@ -158,7 +166,7 @@ function Line({ row, both, pictures, link, outside }: { row: Row<Block> } & Omit
       }
     }
     return { old, fresh };
-  }, [row, t, link, outside, highlighter, pictures.online]);
+  }, [row.type, t, clean, highlighter]);
   const { online, figures } = pictures;
   const changed = row.type === 'changed';
   const before = built.old && <Part part={built.old} block={row.before!} load={pictures.before} {...{ online, figures, changed }} />;

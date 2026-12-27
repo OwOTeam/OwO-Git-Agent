@@ -1,5 +1,6 @@
 import { ChevronUp, ExternalLink } from 'lucide-react';
 import { Fragment, useCallback } from 'react';
+import { CodeText } from '../code';
 import type { CardSource, Project, TalkMessage } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { AGENTS } from '../../logic/agents';
@@ -59,7 +60,7 @@ function Words({ message }: { message: TalkMessage }) {
   const { names } = useKit();
   return (
     <div className="talk__words">
-      {message.role === 'user' ? <p className="talk__plain">{message.text}</p> : <Answer text={message.text} />}
+      {message.role === 'user' ? <p className="talk__plain"><CodeText text={message.text} /></p> : <Answer text={message.text} />}
       {message.tools.length > 0 && (
         <p className={names.muted}>
           {t('talk.tools')}:{' '}

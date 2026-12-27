@@ -1,5 +1,6 @@
 import { MessageSquare, TriangleAlert } from 'lucide-react';
 import { useId } from 'react';
+import { CodeText } from '../code';
 import type { WorkActor, WorkBond } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { isSame, type ActorId } from '../../lib/actors';
@@ -25,7 +26,7 @@ export function ClashLines({ actor, talks }: { actor: WorkActor; talks: Conversa
     <span key={`${tie.other.agent} ${tie.other.id}`} className="clash-line" title={tie.bond.files.join('\n') || undefined}>
       <TriangleAlert size={14} aria-hidden />
       <span>
-        {words(tie)}
+        <CodeText text={words(tie)} inline />
         {at === NAMED - 1 && rest > 0 && ` ${t('talks.clash_more', { count: rest })}`}
       </span>
     </span>
@@ -39,7 +40,7 @@ function Reasons({ bond, state }: { bond: WorkBond; state: BoardState }) {
       {reasons.map(({ icon: Icon, text }) => (
         <li key={text}>
           <Icon size={14} aria-hidden />
-          <span>{text}</span>
+          <span><CodeText text={text} inline /></span>
         </li>
       ))}
     </ul>
@@ -69,7 +70,7 @@ export function Related({ actor, state, talks }: { actor: WorkActor; state: Boar
             note={bond.clash && <ClashTag />}
             below={<Reasons bond={bond} state={state} />}
           >
-            {talkName(other, t)}
+            <CodeText text={talkName(other, t)} inline />
           </Thing>
         ))}
       </Things>
@@ -105,7 +106,7 @@ export function BondWindow({ bond, state, talks, onOpen, onClose }: Props) {
               describedBy={`${list}${actor.id}`}
               note={<Presence actor={actor} id={`${list}${actor.id}`} />}
             >
-              {talkName(actor, t)}
+              <CodeText text={talkName(actor, t)} inline />
             </Thing>
           ))}
         </Things>

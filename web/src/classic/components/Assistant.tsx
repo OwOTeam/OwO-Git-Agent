@@ -1,5 +1,7 @@
 import { History, MessageCircle, SendHorizontal, Square, SquarePen, X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
+import { CodeText } from '../../features/code';
+import { WritingField } from '../../features/WritingField';
 import type { Project } from '../../api/types';
 import { Answer } from '../../features/chats/Answer';
 import { ChatList } from '../../features/chats/ChatList';
@@ -53,7 +55,7 @@ export function Assistant({ project, onClose }: { project: Project; onClose: () 
         {(listed ? [] : messages).map((message, index) =>
           message.speaker === 'user' ? (
             <p key={index} className="message message--user">
-              {message.text}
+              <CodeText text={message.text} />
             </p>
           ) : (
             <Claim key={index}>
@@ -78,7 +80,7 @@ export function Assistant({ project, onClose }: { project: Project; onClose: () 
           void ask(question);
         }}
       >
-        <textarea
+        <WritingField
           className="input"
           rows={3}
           value={question}

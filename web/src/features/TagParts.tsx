@@ -1,4 +1,5 @@
 import { Download, PenLine, Trash2, Upload } from 'lucide-react';
+import { WritingField } from './WritingField';
 import type { Project } from '../api/types';
 import { useI18n } from '../i18n';
 import type { TagRow } from '../lib/tagSync';
@@ -33,7 +34,7 @@ export function TagForm({ state }: { state: Tags }) {
         />
       </Field>
       <Field label={t('tag.message')} hint={t('tag.message_hint')}>
-        <textarea
+        <WritingField
           className={names.input}
           rows={2}
           value={state.message}

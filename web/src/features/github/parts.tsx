@@ -1,5 +1,6 @@
 import { MessageSquare } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { WritingField } from '../WritingField';
 import type { Comment, Review, RunState } from '../../api/types';
 import { useI18n } from '../../i18n';
 import type { Resource } from '../../lib/useResource';
@@ -139,7 +140,7 @@ export function Talk({
         }}
       >
         <Field label={t('hub.comment')} hint={t('hub.markdown')}>
-          <textarea className={names.input} rows={3} value={comment.words} onChange={(event) => comment.change(event.target.value)} />
+          <WritingField className={names.input} rows={3} value={comment.words} onChange={(event) => comment.change(event.target.value)} />
         </Field>
         <div className={names.row}>
           <Button type="submit" icon={MessageSquare} busy={comment.busy} disabled={!comment.words.trim()}>

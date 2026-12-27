@@ -1,4 +1,5 @@
 import { Trash2 } from 'lucide-react';
+import { CommandField, WritingField } from '../WritingField';
 import type { Reach, ToolServer } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { useServerForm, type ToolServersState } from '../../logic/servers';
@@ -38,8 +39,9 @@ export function ServerWindow({ server, state, onClose }: { server: ToolServer | 
         />
       </Choice>
       <Field label={t(program ? 'servers.line' : 'servers.url')} hint={program ? t('servers.line_hint') : undefined}>
-        <input
+        <CommandField
           className={names.input}
+          command={program}
           value={form.place}
           spellCheck={false}
           placeholder={program ? 'npx -y @modelcontextprotocol/server-everything' : 'https://…/mcp'}
@@ -48,7 +50,8 @@ export function ServerWindow({ server, state, onClose }: { server: ToolServer | 
       </Field>
       <Field label={t(program ? 'servers.variables' : 'servers.token')} hint={t(kept ? 'servers.secret_kept' : program ? 'servers.variables_hint' : 'servers.token_hint')}>
         {program ? (
-          <textarea
+          <WritingField
+            contents="env"
             className={names.input}
             rows={2}
             value={form.secret ?? ''}

@@ -1,5 +1,6 @@
 import { Check, Minus, PartyPopper, PenLine, Plus, TriangleAlert } from 'lucide-react';
 import { useRef } from 'react';
+import { WritingField } from '../../features/WritingField';
 import type { Project, Status } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { hasCommandKey, shortcut } from '../../lib/platform';
@@ -103,7 +104,7 @@ function CommitBox({ project, status, refresh }: Props) {
       <label className="field__label" htmlFor="commit-message">
         {t('commit.message')}
       </label>
-      <textarea
+      <WritingField
         data-kept
         id="commit-message"
         className="input"
