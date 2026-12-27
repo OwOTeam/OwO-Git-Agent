@@ -71,7 +71,11 @@ test('the small card says all about a desk, and the keyboard gets in and out', a
   await desk(page, 'Notepad 2.0').getByRole('button').click();
   const lead = page.getByRole('dialog', { name: 'Notepad 2.0' });
   await lead.getByText('Exchanged with the others').click();
-  await expect(lead).toContainText('Merged. Please try it with pictures, too.');
+  await expect(lead).toContainText('Merged. Please try it, too:');
+  // The list of the letter is text. It once got the columns of the letters around it, one character wide.
+  const items = lead.locator('.desk-said li');
+  await expect(items).toHaveCount(2);
+  for (const item of await items.all()) expect(await item.evaluate((one) => getComputedStyle(one).display)).toBe('list-item');
   await expect(lead).toContainText('Merged · Share a note');
   await page.getByText('Who does what today.').click();
   await expect(page.getByRole('dialog')).toHaveCount(0);

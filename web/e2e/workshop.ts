@@ -94,7 +94,7 @@ export function workshop(world: World) {
       { ...result(60, 'h-names', 'It runs.'), toolUseResult: { status: 'async_launched', agentId: 'names' } },
       uses(58, 'h-texts', 'Agent', { description: 'Compare the three languages', prompt: 'Name the texts that are missing in one of the languages.' }),
       { ...result(40, 'h-texts', 'None is missing.'), toolUseResult: { status: 'completed', agentId: 'texts' } },
-      uses(39, 'm1', 'SendMessage', { to: 'local_share', message: 'Merged. Please try it with pictures, too.' }),
+      uses(39, 'm1', 'SendMessage', { to: 'local_share', message: 'Merged. Please try it, too:\n\n- with pictures\n- with a note that is longer than one page of paper' }),
       result(39, 'm1', 'ok'),
       says(38, 'l9', 'The links are in. Four others are on their way.'),
     ],
