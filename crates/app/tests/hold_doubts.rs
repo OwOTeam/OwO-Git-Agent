@@ -221,7 +221,7 @@ fn a_stranger_hears_nothing_and_decides_nothing() {
     write_json(&place.at("data").join("held.json"), &held).unwrap();
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
-    let gate = Gate::open(&Home::isolated_in(&place.at("data")), port).unwrap();
+    let gate = Gate::open(&Home::isolated_in(place.at("data")), port).unwrap();
     let stranger = std::thread::spawn(move || {
         let mut connection = caller(&listener);
         let heard = hear(&mut connection, "\r\n\r\n");

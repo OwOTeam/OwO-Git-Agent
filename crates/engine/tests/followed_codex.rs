@@ -6,6 +6,7 @@
 mod common;
 
 use std::path::Path;
+#[cfg(unix)]
 use std::time::{Duration, Instant};
 
 use common::follow::{last, now};
