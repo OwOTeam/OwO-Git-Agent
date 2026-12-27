@@ -315,3 +315,14 @@ export function diverged(world: World, name = 'shop') {
 }
 
 export { expect, Model, Repo };
+
+/** The next saving of a text waits until `now`, as with a slow disk. */
+export async function holdSaving(page: Page) {
+  let now = () => {};
+  const waits = new Promise<void>((done) => (now = done));
+  await page.route('**/edit', async (route) => {
+    await waits;
+    await route.continue();
+  });
+  return { asked: page.waitForRequest('**/edit'), now: () => now() };
+}

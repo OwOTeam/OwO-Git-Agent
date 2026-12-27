@@ -171,7 +171,9 @@ export function useText(place: TextPlace, onSaved: () => Promise<unknown>) {
         setRefused(error);
         return;
       }
-      set(null);
+      // Whoever went on typing meanwhile has text that is not saved yet.
+      const typed = drafts.get(place.key);
+      set(typed && typed.text !== draft.text ? { original: draft.text, text: typed.text } : null);
       await Promise.all([file.reload(), onSaved()]);
       const { original, text } = draft;
       notify({
@@ -225,11 +227,18 @@ export function useText(place: TextPlace, onSaved: () => Promise<unknown>) {
       return true;
     },
     /** After a refusal: what was typed stays, on top of the new version. */
-    keepMine: async () => {
-      await file.reload();
-      const fresh = await place.read().then((blob) => blob.arrayBuffer()).then(readText);
-      if (draft && fresh !== null) set({ original: fresh, text: draft.text });
-    },
+    keepMine: () =>
+      // Saving waits for this, or it would be refused once more.
+      run(
+        'save',
+        async () => {
+          await file.reload();
+          const fresh = await place.read().then((blob) => blob.arrayBuffer()).then(readText);
+          const typed = drafts.get(place.key);
+          if (typed && fresh !== null) set({ original: fresh, text: typed.text });
+        },
+        false,
+      ),
   };
 }
 

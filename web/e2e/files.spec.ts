@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { onPhone } from './phones';
 import { diagram, film, pdf, png, pngWithDiagram, wav } from './samples';
 import { check } from './checks';
-import { expect, open, test, type Repo } from './world';
+import { expect, holdSaving, open, test, type Repo } from './world';
 
 const put = (repo: Repo, file: string, content: Buffer | string) => writeFileSync(join(repo.path, file), content);
 const choose = (page: Page, file: string) => page.getByRole('button', { name: file }).first().click();
@@ -117,6 +117,27 @@ test('edits new files and refuses to overwrite what changed elsewhere', async ({
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Saved in the file')).toBeVisible();
   expect(repo.read('new.txt')).toBe('first\nsecond, better\nthird\n');
+});
+
+test('what is typed while lines are being saved is kept', async ({ page, world }) => {
+  const repo = world.repo('code');
+  repo.write('new.txt', 'first\n');
+  await open(page, world, [repo]);
+  await choose(page, 'new.txt');
+  await page.getByRole('button', { name: 'Edit' }).click();
+  const field = page.getByLabel('Lines of the file');
+  await field.fill('first\nsecond');
+  const letOn = await holdSaving(page);
+  await page.keyboard.press('Control+Enter');
+  await letOn.asked;
+  await field.pressSequentially(' and more');
+  letOn.now();
+  await expect(page.getByText('Saved in the file')).toBeVisible();
+  expect(repo.read('new.txt')).toBe('first\nsecond\n');
+  await expect(field).toHaveValue('first\nsecond and more');
+  await page.keyboard.press('Control+Enter');
+  await expect(field).toBeHidden();
+  expect(repo.read('new.txt')).toBe('first\nsecond and more\n');
 });
 
 test('a staged file can be edited as long as the folder holds the same', async ({ page, world }) => {

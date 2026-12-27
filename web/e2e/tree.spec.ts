@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { check } from './checks';
-import { call, expect, open, test, type Repo } from './world';
+import { call, expect, holdSaving, open, test, type Repo } from './world';
 
 function sources(repo: Repo) {
   repo.write('src/main/app.ts', 'export const one = 1;\nexport const two = "zwei"; // a comment\n');
@@ -111,6 +111,55 @@ test('edits a file only when asked to, and saves it', async ({ page, world }) =>
   await page.getByRole('button', { name: 'Close data.bin' }).click();
   await expect(page.getByRole('tab', { name: 'File' })).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+test('what is typed while a file is being saved is kept', async ({ page, world }) => {
+  const repo = world.repo('shop');
+  sources(repo);
+  await open(page, world, [repo]);
+  await row(page, 'Cargo.toml').click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  const editor = page.getByRole('textbox', { name: 'Edit Cargo.toml' });
+  await expect(editor).toBeFocused();
+  await page.keyboard.press('Control+End');
+  await page.keyboard.insertText('one\n');
+
+  const letOn = await holdSaving(page);
+  await page.keyboard.press('Control+s');
+  await letOn.asked;
+  await page.keyboard.insertText('two\n');
+  letOn.now();
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  expect(repo.read('Cargo.toml')).toBe('[package]\nname = "x"\none\n');
+  await expect(editor).toContainText('two');
+  await expect(page.getByText('Not saved')).toBeVisible();
+  await page.keyboard.press('Control+s');
+  await expect(page.getByText('Not saved')).toHaveCount(0);
+  expect(repo.read('Cargo.toml')).toBe('[package]\nname = "x"\none\ntwo\n');
+});
+
+test('saving waits until the version of somebody else is read', async ({ page, world }) => {
+  const repo = world.repo('shop');
+  sources(repo);
+  await open(page, world, [repo]);
+  await row(page, 'Cargo.toml').click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'Edit Cargo.toml' })).toBeFocused();
+  await page.keyboard.press('Control+End');
+  await page.keyboard.insertText('mine\n');
+  repo.write('Cargo.toml', 'theirs\n');
+  await page.keyboard.press('Control+s');
+  await expect(page.getByText('Another program changed this file')).toBeVisible();
+  // A slow disk, or a busy computer.
+  await page.route('**/content?*', async (route) => {
+    await new Promise((done) => setTimeout(done, 700));
+    await route.continue();
+  });
+  await page.getByRole('button', { name: 'Keep my text and replace theirs on saving' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await expect(page.getByText('Another program changed this file')).toHaveCount(0);
+  expect(repo.read('Cargo.toml')).toBe('[package]\nname = "x"\nmine\n');
 });
 
 const LOOKS = [

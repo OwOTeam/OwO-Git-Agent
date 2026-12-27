@@ -78,7 +78,7 @@ export function Refused({ state }: { state: TextState }) {
     <div role="alert">
       <Note>
         {t('file.changed_elsewhere')}{' '}
-        <Button kind="quiet" onClick={() => void state.keepMine()}>
+        <Button kind="quiet" busy={state.busy} onClick={() => void state.keepMine()}>
           {t('file.keep_mine')}
         </Button>
         <Button kind="quiet" onClick={() => void state.cancel()}>

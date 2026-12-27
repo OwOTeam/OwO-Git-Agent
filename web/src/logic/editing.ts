@@ -77,7 +77,10 @@ export function useEditing({ project, path, staged, diff, allowed, onSaved }: Op
     if (!agreed) return;
     await run('save', async () => {
       await replace(first, lines, fresh);
-      drafts.delete(key);
+      // Whoever went on typing meanwhile has text that is not saved yet.
+      const typed = drafts.get(key);
+      if (typed && typed.text !== draft.text) drafts.set(key, { ...typed, original: { first, lines: fresh } });
+      else drafts.delete(key);
       await onSaved();
       redraw();
       notify({
