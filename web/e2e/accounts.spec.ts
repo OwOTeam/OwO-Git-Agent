@@ -79,7 +79,7 @@ test('keys of one provider are a folder beside another provider', async ({ page,
   await expect(deepseek).toHaveCount(1);
   await expect(deepseek).toContainText('Default key');
   await expect(deepseek).toContainText('Work');
-  await expect(list.locator('.account-mark')).toHaveText(['DS', 'Cl']);
+  await expect(list.locator('.account-mark')).toHaveText(['CA', 'DS']);
   await check(page, `${ui}-accounts-keys-shut`);
   await deepseek.click();
   await expect(list.getByRole('list', { name: 'DeepSeek' }).getByRole('listitem').filter({ hasText: 'Work' }).first()).toBeVisible();
@@ -94,11 +94,12 @@ for (const [language, scheme, width, title, name] of [
     noPrograms(world);
     limits(world, { claude: [EMPTY, WEEKLY], codex: [CALM, WEEKLY], antigravity: GROUPS });
     await page.emulateMedia({ colorScheme: scheme });
-    await page.setViewportSize({ width, height: 900 });
     await begin(page, world);
-    await openUsage(page);
     await speak(page, language);
-    await page.locator('[role=tab]').filter({ hasText: language === 'de' ? 'Nutzung' : '用量' }).first().click();
+    await page.getByRole('button', { name: language === 'de' ? 'Einstellungen' : '设置', exact: true }).first().click();
+    await page.getByRole('tab', { name: language === 'de' ? 'Nutzung' : '用量' }).click();
+    // Not before: in a narrow window, one of the interfaces keeps that button in a drawer.
+    await page.setViewportSize({ width, height: 900 });
     const list = page.getByRole('list', { name: title });
     await list.locator('[aria-expanded]').filter({ hasText: name }).click();
     await expect(list.getByRole('meter').first()).toBeVisible();
