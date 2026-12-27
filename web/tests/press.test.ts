@@ -32,7 +32,7 @@ for (const [name, button] of Object.entries(buttons)) {
 }
 
 /** What a press does to the page and to whoever waits for it. */
-function press(props: { busy?: boolean; disabled?: boolean }) {
+function press(props: { type?: 'submit'; busy?: boolean; disabled?: boolean }) {
   const onClick = vi.fn();
   const event = { preventDefault: vi.fn(), stopPropagation: vi.fn() };
   const Probe = () => {
@@ -44,6 +44,10 @@ function press(props: { busy?: boolean; disabled?: boolean }) {
 }
 
 test('a press while it is busy does nothing, and sends no form', () => {
-  expect(press({})).toEqual({ calls: 1, sends: true });
-  expect(press({ busy: true })).toEqual({ calls: 0, sends: false });
+  expect(press({ type: 'submit' })).toEqual({ calls: 1, sends: true });
+  expect(press({ type: 'submit', busy: true })).toEqual({ calls: 0, sends: false });
+});
+
+test('only a button that sends the form sends it, whatever it has become since the press', () => {
+  expect(press({})).toEqual({ calls: 1, sends: false });
 });

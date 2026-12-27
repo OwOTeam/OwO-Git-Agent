@@ -60,5 +60,11 @@ export function usePress({ busy, disabled, disabledReason, onClick, onFocus, onB
       onClick: refuse,
     };
   }
-  return { ...rest, ...attributes, onClick: refuses ? refuse : onClick };
+  // A click can turn this very button into the one that sends the form, as "Stop" turns into "Send".
+  // The browser looks at it afterwards, and would send what was typed in the meantime.
+  const press = (event: MouseEvent<HTMLButtonElement>) => {
+    if (rest.type !== 'submit') event.preventDefault();
+    onClick?.(event);
+  };
+  return { ...rest, ...attributes, onClick: refuses ? refuse : press };
 }

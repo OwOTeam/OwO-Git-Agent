@@ -61,7 +61,7 @@ for (const cancel of ['typing another key', 'clicking elsewhere', 'closing the d
     await diff.requested;
     await page.keyboard.press('Control+f');
     if (cancel === 'typing another key') await page.keyboard.press('ArrowDown');
-    if (cancel === 'clicking elsewhere') await dialog.getByText('app.ts', { exact: true }).click();
+    if (cancel === 'clicking elsewhere') await dialog.getByRole('heading', { name: 'app.ts' }).click();
     if (cancel === 'closing the dialog') await dialog.locator('[data-close]').click();
     diff.release();
     if (cancel === 'closing the dialog') {
