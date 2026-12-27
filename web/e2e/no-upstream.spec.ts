@@ -80,7 +80,7 @@ test('without a remote, every sync action explains why and local commits still w
   await page.keyboard.press('Escape');
 
   await openView(page, 'Branches and backups');
-  const current = page.locator('main').getByRole('listitem').filter({ has: page.getByText('main', { exact: true }) }).first();
+  const current = page.locator('main').getByRole('listitem').filter({ hasText: /^\s*main/ }).first();
   await current.click({ button: 'right' });
   for (const name of ACTIONS) await unavailable(item(page, name), NO_REMOTE);
   await page.keyboard.press('Escape');
@@ -159,7 +159,7 @@ test('the worktree menu reads its own branch upstream', async ({ page, world }) 
 test('fetch all skips projects without remotes and is disabled when none has a remote', async ({ page, world }) => {
   const local = project(world, 'local');
   await open(page, world, [local]);
-  const group = page.getByRole('navigation').getByRole('button', { name: /^No group(?: \d+)?$/ });
+  const group = page.getByRole('navigation').getByRole('button', { name: /^projects(?: \d+)?$/ });
   const fetchAll = item(page, 'Fetch all projects in it');
   await expect(async () => {
     if (await menu(page).isVisible()) await page.keyboard.press('Escape');
