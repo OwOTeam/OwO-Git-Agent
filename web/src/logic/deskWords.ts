@@ -1,9 +1,11 @@
+import { useMemo } from 'react';
 import type { Desk, DeskDoing, DeskEvent, DeskNeed, DeskSpell, DeskWhy } from '../api/desks';
 import type { JobCategory } from '../api/work';
 import { useI18n } from '../i18n';
 import { deskOf, lastSeen, type ItemLook } from '../lib/desks';
 import { modelName } from '../lib/modelName';
 import { momentText } from '../lib/moment';
+import { namesFor, nicknameFor, type Nickname } from '../lib/nicknames';
 import { AGENT_NAMES } from './agents';
 import { talkName } from './cardWords';
 
@@ -20,6 +22,14 @@ export function useDeskWords(desks: Desk[]) {
   const plain = (desk: Desk) => (desk.is_helper && !desk.title ? t('desks.helper') : talkName(desk, t));
   const time = (seconds: number) => momentText(seconds, Date.now() / 1000, language);
   const isShared = (desk: Desk) => desks.some((other) => other.id !== desk.id && plain(other) === plain(desk));
+  /** Earlier desks claim their first-choice nickname first so newcomers never rename them. */
+  const nicknames = useMemo(() => {
+    const ordered = desks.toSorted((a, b) => (a.spells[0]?.from ?? Infinity) - (b.spells[0]?.from ?? Infinity) || a.id.localeCompare(b.id));
+    const keyOf = (desk: Desk) => desk.before[0] ?? desk.id;
+    const assigned = namesFor(ordered.map(keyOf));
+    return new Map(ordered.map((desk) => [desk.id, assigned.get(keyOf(desk))!]));
+  }, [desks]);
+  const nick = (desk: Desk): Nickname => nicknames.get(desk.id) ?? nicknameFor(desk.before[0] ?? desk.id);
   /** With a time if another one is called the same. */
   const name = (desk: Desk) => {
     const seen = isShared(desk) ? lastSeen(desk) : null;
@@ -77,6 +87,7 @@ export function useDeskWords(desks: Desk[]) {
     language,
     name,
     nameOf,
+    nick,
     isShared,
     /** Its part, its program and its model, as far as they are known. */
     kind: ({ role, agent, model, is_helper }: Desk) =>

@@ -55,7 +55,10 @@
 .desk h3[data-shared] button { -webkit-line-clamp: none; }
 .desk h3 button::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
 .desk h3 button:focus-visible { outline: 0; }
-.desk__kind { color: var(--p-muted); font-size: var(--p-tiny); line-height: 1.45; }
+.desk__kind { display: flex; flex-wrap: wrap; gap: 2px 6px; align-items: baseline; color: var(--p-muted); font-size: var(--p-tiny); line-height: 1.45; }
+.desk-nick { unicode-bidi: isolate; }
+.desk__nick, .desk-card__nick { display: inline-block; max-width: 100%; padding: 0 5px; border-radius: var(--p-radius-small); box-shadow: inset 0 0 0 1px var(--p-line); color: var(--p-muted); font-weight: 500; overflow-wrap: anywhere; }
+.desk-card__nick-row { display: flex; flex-wrap: wrap; gap: 2px 6px; align-items: baseline; margin: 0 0 12px; font-size: var(--p-tiny); line-height: 1.45; }
 .desk__doing { display: -webkit-box; margin-top: 2px; overflow: hidden; font-size: var(--p-small); line-height: 1.45; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .desk__facts { display: flex; grid-column: 1 / -1; flex-wrap: wrap; gap: 6px 16px; align-items: center; min-width: 0; margin-top: 10px; color: var(--p-muted); font-size: var(--p-tiny); overflow-wrap: anywhere; }
 .desk-steps, .desk-tally { display: inline-flex; flex-wrap: wrap; gap: 4px var(--p-gap); align-items: center; min-width: 0; }
@@ -166,7 +169,7 @@
 .desk-card > header .desk-face { width: 44px; height: 44px; }
 .desk-card :is(h2, h3, p, ol, ul, blockquote):not(:where(.desk-said *)) { margin: 0; padding: 0; }
 .desk-card h2 { font-size: var(--p-title); line-height: 1.35; overflow-wrap: anywhere; }
-.desk-card > header p { font-size: var(--p-tiny); }
+.desk-card > header p { display: flex; flex-wrap: wrap; gap: 2px 6px; align-items: baseline; font-size: var(--p-tiny); }
 .desk-card > .desk-card__body { min-height: 0; padding: 2px 16px 16px; overflow-y: auto; overscroll-behavior: contain; }
 .desk-card__body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; min-width: 0; font-size: .875rem; line-height: 1.45; overflow-wrap: anywhere; }
 .desk-card__body :is(ol, ul):not(:where(.desk-said *)) { list-style: none; margin: 0; padding: 0; }
@@ -209,7 +212,7 @@
 @media (hover: none) { .desk h3 button, .desk-tall button { min-height: 44px; } }
 @media (prefers-contrast: more) { .desk { --desk-edge: var(--p-control); } }
 @media (forced-colors: active) {
-  .desk, .desk-needs, .desk-line, .desk-times, .desk-mark, .desk-number { border: 1px solid; }
+  .desk, .desk__nick, .desk-card__nick, .desk-needs, .desk-line, .desk-times, .desk-mark, .desk-number { border: 1px solid; }
   .desk[data-need] { outline: 3px solid Highlight; }
 }
 

@@ -167,6 +167,7 @@ export default function Solid({ state, words, isMoving, onGiveUp, onFocusLost }:
         key={desk.id}
         {...{ desk, look, words }}
         name={words.name(desk)}
+        nick={words.nick(desk)}
         doing={words.now(look.spell, at)}
         tint={tints.get(desk.id)!}
         isOpen={opened?.id === desk.id}

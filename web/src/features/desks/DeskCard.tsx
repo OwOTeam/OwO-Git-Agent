@@ -8,6 +8,7 @@ import type { DeskWords } from '../../logic/deskWords';
 import { useKit } from '../../parts/kit';
 import { CardBody } from './CardBody';
 import { isAsleep } from './DeskBox';
+import { DeskNick } from './DeskNick';
 import { Face } from './Face';
 
 interface Props {
@@ -30,10 +31,14 @@ const placeOf = (id: string) => {
 
 export function DeskCard(props: Props) {
   const { desk, state, words, isNarrow } = props;
-  const { Window } = useKit();
+  const { Window, names } = useKit();
   if (!isNarrow) return <BesideDesk key={desk.id} {...props} />;
   return (
     <Window title={words.name(desk)} onClose={() => state.open(null)}>
+      <p className="desk-card__nick-row">
+        <DeskNick nick={words.nick(desk)} className="desk-card__nick" />
+        <span className={names.muted}>{words.kind(desk)}</span>
+      </p>
       <CardBody desk={desk} state={state} words={words} />
     </Window>
   );
@@ -104,7 +109,10 @@ function BesideDesk({ desk, state, words, tint }: Props) {
         <Face agent={desk.agent} asleep={isAsleep(state.look(desk))} />
         <div>
           <h2>{words.name(desk)}</h2>
-          <p className={names.muted}>{words.kind(desk)}</p>
+          <p className={names.muted}>
+            <DeskNick nick={words.nick(desk)} className="desk-card__nick" />
+            <span>{words.kind(desk)}</span>
+          </p>
         </div>
         <IconButton icon={X} label={t('common.close')} onClick={() => open(null)} />
       </header>
