@@ -234,10 +234,14 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   const place = { owner: 'ann', name: 'spare', private: true, ssh: true };
   const published = await api.call('post', '/projects/{id}/github', { id: added.data[1].repo.id }, place);
   expect(published.data).toMatchObject({ pushed: false, url: 'https://github.com/ann/spare' });
-  await api.call('get', '/github/owners');
+  for (const path of ['/github/owners', '/feedback']) await api.call('get', path);
   expect((await api.call('put', '/github/star')).data).toEqual({ first: true, number: 128 });
   expect((await api.call('get', '/github/star')).data).toEqual({ starred: true });
   await api.call('delete', '/github/star');
+  const draft = { kind: 'other', title: 'Thanks', fields: { content: 'It helps.' } };
+  expect((await api.call('post', '/feedback/preview', {}, draft)).data).toEqual({ title: 'Thanks', body: '### Details\n\nIt helps.' });
+  const { login } = (await api.call('get', '/github')).data.account;
+  expect((await api.call('post', '/feedback', {}, { login, draft })).data.url).toMatch(/\/issues\/\d+$/);
   expect((await api.call('post', '/keepsake')).data).toEqual({ first: false, number: null });
   await api.call('put', '/keepsake', {}, { put_away: true });
   expect((await api.call('get', '/keepsake')).data).toEqual({ has_star: true, put_away: true });
