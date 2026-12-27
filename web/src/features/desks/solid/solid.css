@@ -38,6 +38,17 @@
   .plate__states { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 
+/* Among many others only how it is. The rest unfolds, and screen readers miss nothing */
+.solid[data-brief] .plate[data-desk]:not([data-small], :hover, :focus-within, [data-open]) { padding: 1px; }
+.solid[data-brief] .plate[data-desk]:not([data-small], :hover, :focus-within, [data-open]) .plate__top { display: block; }
+.solid[data-brief] .plate[data-desk]:not([data-small], :hover, :focus-within, [data-open]) .plate__top::before { display: none; }
+.solid[data-brief] .plate[data-desk]:not([data-small], :hover, :focus-within, [data-open]) .plate__state { display: block; }
+.solid[data-brief] .plate[data-desk]:not([data-small], :hover, :focus-within, [data-open]) > .plate__doing { display: none; }
+.solid[data-brief] .plate[data-desk]:not([data-small], :hover, :focus-within, [data-open]) :is(h3, button) { position: absolute; inset: 0; min-width: 0; max-width: none; min-height: 0; }
+.solid[data-brief] .plate[data-desk]:not([data-small], :hover, :focus-within, [data-open]) .plate__name { position: absolute; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); text-overflow: clip; }
+/* Further out, so that the number does not cover the picture of the state */
+.solid[data-brief] .plate[data-desk]:not([data-small], :hover, :focus-within, [data-open]) > .desk-number { top: -13px; left: -15px; }
+
 .plate--sign { display: flex; gap: 6px; align-items: center; max-width: min(300px, 30cqi); padding: 2px 10px; background: var(--p-fill); }
 .plate--sign svg { flex: none; color: var(--p-muted); }
 .plate--sign button { min-width: 0; }

@@ -36,7 +36,7 @@ test('everybody has a desk around the one that leads, and says what goes on', as
   await expect(desk(page, 'Icons for the places').locator('.desk-number')).toHaveText('1');
 
   // Those that ended have given their places away.
-  await page.getByText('3 more', { exact: true }).click();
+  await page.getByText('3 more conversations', { exact: true }).click();
   const rest = page.getByRole('listitem').filter({ has: page.getByRole('button', { name: 'Guide for the first start' }) });
   await expect(rest).toContainText('Shall the pictures be dark or light?');
   await expect(rest).toContainText('Stopped');

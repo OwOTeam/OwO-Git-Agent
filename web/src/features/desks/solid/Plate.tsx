@@ -43,8 +43,9 @@ interface Props {
 /**
  * The name of a desk: an ordinary button of the page, and not part of the
  * picture. So Tab, screen readers and large letters work as everywhere. What
- * the picture shows besides, such as the steps, is said here as well. Without
- * room, only its state is left to see, or its number if it waits for the user.
+ * the picture shows besides, such as the steps, is said here as well. Among
+ * many others, only its state is left to see, and without room only the mark
+ * of it, or its number if it waits for the user.
  */
 export const Plate = memo(
   function Plate({ desk, look: { state, need, spell, items }, words, name, nick, doing, tint, isOpen, onOpen }: Props) {
@@ -103,23 +104,20 @@ interface SignProps {
   /** `area` and `room` name the same team at different places. */
   sign: string;
   name: string;
-  /** Behind the name. */
-  note?: string;
   isPressed?: boolean;
   onClick: () => void;
 }
 
 /** The sign of an area. A click goes there, and a second one back. */
-export function AreaSign({ sign, name, note, isPressed, onClick }: SignProps) {
+export function AreaSign({ sign, name, isPressed, onClick }: SignProps) {
   const { t } = useI18n();
   const id = useId();
   return (
     <div className="plate plate--sign" data-sign={sign} {...useTap(onClick)}>
       <Users size={14} aria-hidden />
-      <button type="button" title={t('desks.near')} aria-pressed={isPressed} aria-describedby={`${id}note ${id}near`}>
+      <button type="button" title={t('desks.near')} aria-pressed={isPressed} aria-describedby={`${id}near`}>
         <span className="plate__name">{name}</span>
       </button>
-      {note && <small id={`${id}note`}>{note}</small>}
       <span className="visually-hidden sr" id={`${id}near`}>
         {t('desks.near')}
       </span>
@@ -130,7 +128,7 @@ export function AreaSign({ sign, name, note, isPressed, onClick }: SignProps) {
 const STATES: SeatState[] = ['your_turn', 'failed', 'working', 'in_line', 'unclear', 'halted', 'done', 'absent'];
 
 /** The sign on the door of a team that rests: who, how many, and how they are. A click opens it. */
-export function RoomSign({ sign, name, looks, onClick }: Omit<SignProps, 'note' | 'isPressed'> & { looks: DeskLook[] }) {
+export function RoomSign({ sign, name, looks, onClick }: Omit<SignProps, 'isPressed'> & { looks: DeskLook[] }) {
   const { t } = useI18n();
   const id = useId();
   const first = Math.min(...looks.map(({ need }) => need ?? Infinity));

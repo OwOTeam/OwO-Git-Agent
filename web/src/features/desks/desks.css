@@ -81,6 +81,18 @@
 @keyframes desk-hop { 0%, 50%, 100% { transform: none; } 25% { transform: translateY(-4px); } }
 .desk-mark[data-tone=over] { background: none; box-shadow: inset 0 0 0 1px var(--p-line); color: var(--p-muted); }
 
+/* Among many others one line each: who, and how it is. The one that leads keeps the rest, because it is about all of them */
+.desks__floor[data-brief] { row-gap: 10px; }
+.desks__floor[data-brief] .desk:not([data-lead]) { grid-template-columns: 32px minmax(0, 1fr); padding: 12px 10px 8px; }
+.desks__floor[data-brief] .desk:not([data-lead]) .desk__face { align-self: center; }
+.desks__floor[data-brief] .desk:not([data-lead]) .desk-face { width: 32px; height: 32px; }
+.desks__floor[data-brief] .desk:not([data-lead]) .desk__top { flex-wrap: nowrap; align-items: center; min-height: 32px; }
+.desks__floor[data-brief] .desk:not([data-lead]) h3 { flex-basis: 0; font-size: var(--p-small); }
+.desks__floor[data-brief] .desk:not([data-lead]) h3:not([data-shared]) button { display: block; text-overflow: ellipsis; white-space: nowrap; }
+.desks__floor[data-brief] .desk:not([data-lead]) :is(.desk__kind, .desk__doing, .desk__facts) { display: none; }
+.desks__floor[data-brief] .desk:not([data-lead]) .desk__nick { left: 52px; max-width: calc(100% - 66px); }
+.desks__floor[data-brief] .desk:not([data-lead]) .desk__face .desk-number { top: -13px; left: -20px; }
+
 .desk-wires { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .desk-wires path { fill: none; stroke: color-mix(in srgb, var(--p-control) 60%, var(--p-ground)); stroke-width: 1.5; }
 .desk-wires path[data-live] { stroke: var(--p-accent-ink); stroke-width: 2.5; }

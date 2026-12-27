@@ -170,9 +170,11 @@ export function officeOf({ teams, closed, alone, shape }: Wish): Office {
   paths.links.push(['door', 'hall']);
   if (atWall > 0) {
     const desks = places.slice(closed.length, closed.length + atWall);
+    // As wide as its desks and not as the wall, or its sign would stand far away from them.
+    const [from, to] = [desks[0]!.x, desks.at(-1)!.x];
     open = {
       id: 'open',
-      ...{ x: 0, z: back + 2.7, half, back, front: back + WALL + 0.8, lead: null, pile: { x: 0, z: 0 } },
+      ...{ x: (from + to) / 2, z: back + 2.7, half: (to - from) / 2 + 2.4, back, front: back + WALL + 0.8, lead: null, pile: { x: 0, z: 0 } },
       seats: desks.map(({ x, z }, at) => ({ x, z, turn: 0, guest: null, line: null, key: `open/${at}` })),
     };
     desks.forEach(({ x, z }, at) => {

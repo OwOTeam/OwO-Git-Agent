@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import type { Desk, DeskEvent } from '../../../api/desks';
 import { useI18n } from '../../../i18n';
 import { inLine } from '../../../lib/desks';
+import { isBrief } from '../../../lib/seats';
 import type { GaveUp } from '../../../lib/solid';
 import { AGENT_NAMES } from '../../../logic/agents';
 import type { DesksState } from '../../../logic/desks';
@@ -176,9 +177,10 @@ export default function Solid({ state, words, isMoving, onGiveUp, onFocusLost }:
       />
     );
   };
-  const signOf = (id: string, name: string, more: number) => (
-    <AreaSign sign={`area ${id}`} name={name} note={more ? t('desks.more', { count: more }) : ''} isPressed={area === id} onClick={() => goTo(id)} />
-  );
+  const areas = [...crews.map(({ lead, seats }) => ({ id: lead.id, people: 1 + seats.length })), { id: ALONE, people: single.seats.length }];
+  const people = areas.reduce((all, one) => (area === null || area === one.id ? all + one.people : all), 0);
+  /** One team needs no signs: there is only one place where the others can be. */
+  const signOf = (id: string, name: string) => crews.length > 1 && <AreaSign sign={`area ${id}`} name={name} isPressed={area === id} onClick={() => goTo(id)} />;
   /** The people of an area follow its sign, also for Tab and for screen readers. */
   const group = (id: string, name: string, sign: ReactNode, desks: Desk[]) => (
     <div key={id} role="group" aria-label={name}>
@@ -188,14 +190,12 @@ export default function Solid({ state, words, isMoving, onGiveUp, onFocusLost }:
   );
   return (
     <>
-      <section ref={section} className="solid" data-parts={Math.min(3, parts)} data-near={area !== null ? 'area' : crews.length < 2 ? 'all' : undefined}>
+      <section ref={section} className="solid" data-parts={Math.min(3, parts)} data-near={area !== null ? 'area' : crews.length < 2 ? 'all' : undefined} data-brief={isBrief(people) || undefined}>
         <div ref={box} className="solid__view" role="application" tabIndex={0} aria-label={t('desks.office')} aria-describedby="solid-keys" />
         {/* What is out of the picture can have the focus as well. Then everything is shown. */}
         <div ref={layer} className="solid__names" onFocus={({ target }) => target.closest('[data-away]') && stage.current?.goTo(null)}>
-          {crews.map(({ lead, seats, others: rest }) =>
-            group(lead.id, words.name(lead), crews.length > 1 && signOf(lead.id, words.name(lead), rest.length), [lead, ...seats]),
-          )}
-          {single.seats.length > 0 && group(ALONE, t('desks.alone'), crews.length > 0 && signOf(ALONE, t('desks.alone'), single.others.length), single.seats)}
+          {crews.map(({ lead, seats }) => group(lead.id, words.name(lead), signOf(lead.id, words.name(lead)), [lead, ...seats]))}
+          {single.seats.length > 0 && group(ALONE, t('desks.alone'), signOf(ALONE, t('desks.alone')), single.seats)}
           {closed.map(({ lead, members }) => (
             <RoomSign key={`room ${lead.id}`} sign={`room ${lead.id}`} name={words.name(lead)} looks={[lead, ...members].map(state.look)} onClick={() => enter(lead)} />
           ))}

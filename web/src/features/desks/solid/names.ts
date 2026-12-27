@@ -134,15 +134,16 @@ export function makeNames(layer: HTMLElement, onChange: () => void) {
         }
         if (!canFold && element.hasAttribute('data-small') !== spot.isSmall) continue;
         const full = unfolded.get(id);
+        const rest = spot.isSmall ? mark : (sizes.get(id) ?? plate);
         let { left, top } = spot;
         if (full) {
-          // It unfolds around the mark, where the mouse is, and stays in the picture with all of what it says.
-          if (spot.isSmall) left -= (full.width - mark.width) / 2;
+          // It unfolds around what was there, where the mouse is, and stays in the picture with all of what it says.
+          left -= (full.width - rest.width) / 2;
           left = Math.max(EDGE, Math.min(left, room.width - full.width - EDGE));
           top = Math.max(EDGE, Math.min(top, room.height - full.height - EDGE));
         }
         element.toggleAttribute('data-small', spot.isSmall);
-        const shape = spot.isSmall ? (full ? 'open' : 'mark') : 'name';
+        const shape = full && full.width > rest.width + 1 ? 'open' : spot.isSmall ? 'mark' : 'name';
         const isNew = shapes.has(id) && shapes.get(id) !== shape;
         if (isNew) show(element);
         shapes.set(id, shape);

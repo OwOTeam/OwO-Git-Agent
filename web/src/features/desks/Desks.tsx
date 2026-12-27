@@ -4,6 +4,7 @@ import type { Desk } from '../../api/desks';
 import type { Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { isGoingOn } from '../../lib/desks';
+import { isBrief } from '../../lib/seats';
 import type { BoardState } from '../../logic/board';
 import { useDesks } from '../../logic/desks';
 import { useDeskView } from '../../logic/deskView';
@@ -122,7 +123,7 @@ export default function Desks({ project, state: board }: { project: Project; sta
       {rows.length > 0 && shown.view === 'solid' && <Solid state={state} words={words} isMoving={shown.isMoving} onGiveUp={shown.giveUp} onFocusLost={() => views.current?.focus()} />}
       {rows.length > 0 && shown.view === 'flat' && (
         <>
-          <div className="desks__floor">
+          <div className="desks__floor" data-brief={isBrief(rows.length) || undefined}>
             {rows.map(box)}
             {lead && (
               <Wires

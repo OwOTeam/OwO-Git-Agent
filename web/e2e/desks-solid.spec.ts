@@ -46,12 +46,17 @@ test.describe('with graphics', () => {
     // Whoever has never chosen sees the office first.
     await expect(canvas(page)).toBeVisible();
     await expect(page.getByRole('article')).toHaveCount(8);
+    // One team needs no signs.
+    await expect(page.locator('.plate--sign')).toHaveCount(0);
     const solid = await said(page);
     await choose(page, 'Flat');
     await expect(canvas(page)).toHaveCount(0);
     await expect(page.getByRole('article')).toHaveCount(7);
     const flat = await said(page);
     expect(solid).toMatchObject(flat);
+    // Among many only how they are, but the one that leads keeps the rest.
+    await expect(desk(page, 'Print a note').locator('.desk__doing, .desk__facts').filter({ visible: true })).toHaveCount(0);
+    await expect(desk(page, 'Notepad 2.0').locator('.desk__doing')).toBeVisible();
     expect(flat['Icons for the places']).toEqual(['Your turn', '1']);
 
     await again(page);
@@ -127,17 +132,19 @@ test.describe('with graphics', () => {
     expect(triangles).toBeLessThanOrEqual(150_000);
   });
 
-  test('a name without room is a mark, and unfolds for whoever points at it', async ({ page, world, ui }) => {
+  test('among many only the state is left of a name, which unfolds for whoever points at it', async ({ page, world, ui }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await showOffices(page, world, 'en', 'solid', true);
     await still(page);
     expect(await covering(page)).toEqual([]);
-    const marks = page.locator('.plate[data-desk][data-small]:not([data-away])');
-    await expect(marks.first()).toBeVisible();
+    const names = page.locator('.plate[data-desk]:not([data-away])');
+    await expect(names.first()).toBeVisible();
+    const longest = await names.evaluateAll((all) => Math.max(...all.map((one) => one.getBoundingClientRect().width)));
+    expect(longest).toBeLessThan(110);
+    await expect(names.locator('.plate__doing').filter({ visible: true })).toHaveCount(0);
     if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/desks-solid-full-${ui}.png` });
 
-    // The one that is looked at stays the same, whatever becomes a mark meanwhile.
-    const one = page.locator(`[data-desk="${await marks.first().getAttribute('data-desk')}"]`);
+    const one = names.first();
     const button = one.getByRole('button');
     const widthOf = async () => (await one.boundingBox())!.width;
     const small = await widthOf();
@@ -146,7 +153,7 @@ test.describe('with graphics', () => {
     await expect(button).toHaveAccessibleDescription(/Working|Done|Failed|Your turn/);
 
     await one.hover();
-    await expect.poll(widthOf).toBeGreaterThan(small * 3);
+    await expect.poll(widthOf).toBeGreaterThan(small * 2);
     await still(page);
     // It does not slip away under the mouse.
     expect(await one.evaluate((plate) => plate.matches(':hover'))).toBe(true);
@@ -155,7 +162,7 @@ test.describe('with graphics', () => {
     await expect.poll(widthOf).toBe(small);
 
     await button.focus();
-    await expect.poll(widthOf).toBeGreaterThan(small * 3);
+    await expect.poll(widthOf).toBeGreaterThan(small * 2);
     await still(page);
     const [plate, around] = [(await one.boundingBox())!, (await page.locator('.solid').boundingBox())!];
     expect(plate.x).toBeGreaterThanOrEqual(around.x);
@@ -172,7 +179,7 @@ test.describe('with graphics', () => {
     const phones = page.getByRole('group', { name: 'Notepad for phones' });
     await expect(phones.getByRole('button')).toHaveCount(4);
     const sign = page.locator('[data-sign="area phones"]').getByRole('button');
-    await expect(sign).toHaveAccessibleDescription(/up close/);
+    await expect(sign).toHaveAccessibleDescription(/Zoom in here/);
     await sign.focus();
     await page.keyboard.press('Enter');
     await expect(sign).toHaveAttribute('aria-pressed', 'true');

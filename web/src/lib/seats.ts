@@ -4,6 +4,10 @@ import { isGoingOn, type DeskLook } from './desks';
 /** Around the one that leads. More of them cannot be told apart by their colours. */
 export const SEATS = 6;
 
+/** With more people in the picture, what is written about each of them hides the others. Then only how they are is left. */
+const TALKATIVE = 5;
+export const isBrief = (people: number) => people > TALKATIVE;
+
 const chiefOf = (desks: Desk[], desk: Desk) => desks.find(({ id }) => id === desk.chief);
 
 /** Everybody above it. Records that name each other in a circle are no reason to stop here. */
