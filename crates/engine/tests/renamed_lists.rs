@@ -40,8 +40,12 @@ fn talk(it: &Fixture, name: &str) {
     let folder = it.home.path().join("agents/claude/projects").join(place);
     let asked = json!({ "parentUuid": null, "type": "user", "timestamp": "2026-12-01T10:00:00.000Z",
         "cwd": it.repo.path, "message": { "content": "Write the export" } });
+    // Without an answer, it would be in the trash.
+    let answered = json!({ "type": "assistant", "timestamp": "2026-12-01T10:01:00.000Z",
+        "message": { "stop_reason": "end_turn", "content": [{ "type": "text", "text": "Done." }] } });
     std::fs::create_dir_all(&folder).unwrap();
-    std::fs::write(folder.join(format!("{name}.jsonl")), format!("{asked}\n")).unwrap();
+    let lines = format!("{asked}\n{answered}\n");
+    std::fs::write(folder.join(format!("{name}.jsonl")), lines).unwrap();
 }
 
 /// A label, an importance and a conversation, as the user adds them.

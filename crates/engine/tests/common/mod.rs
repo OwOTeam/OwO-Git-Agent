@@ -77,6 +77,7 @@ impl TestRepo {
             ("user.name", "Test"),
             ("user.email", "test@example.com"),
             ("commit.gpgsign", "false"),
+            ("tag.gpgsign", "false"),
             ("core.hooksPath", ".git/no-hooks"),
             ("core.autocrlf", "false"),
         ] {

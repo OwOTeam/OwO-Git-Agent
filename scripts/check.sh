@@ -6,6 +6,10 @@ set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 [[ -f "$HOME/.cargo/env" ]] && . "$HOME/.cargo/env"
 
+# Whoever works through a gateway has its address here, and the stand-ins for
+# Claude Code would seem to use it.
+unset ANTHROPIC_BASE_URL
+
 logs="$(mktemp -d)"
 trap 'rm -rf "$logs"' EXIT
 failed=0
