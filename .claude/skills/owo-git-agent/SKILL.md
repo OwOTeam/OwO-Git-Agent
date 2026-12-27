@@ -22,7 +22,8 @@ description: >-
 | 目录、命令、踩过的坑、改了什么要检查什么 | [CLAUDE.md](../../../CLAUDE.md) |
 | 每个功能怎么设计、界面规则 | [docs/DESIGN.md](../../../docs/DESIGN.md)，界面在第 7 节 |
 | 为什么这样取舍 | `docs/adr/` |
-| 正在做和没做完的事 | `docs/plans/` 里没打勾的条目 |
+| 正在做和没做完的事 | `docs/TODO.md` 和 `docs/plans/` 里没打勾的条目 |
+| 当 PM：接需求、派活（subagent、子对话、Codex、Antigravity）、核对、交接 | [docs/pm.md](docs/pm.md) |
 
 ## 接到任务
 
