@@ -7,7 +7,7 @@ mod common;
 use std::sync::Arc;
 use std::time::Duration;
 
-use common::used::{DAY, allow, codex_speed, codex_talk, fixture, line, midnight};
+use common::used::{DAY, allow, codex_speed, codex_talk, fixture, line, midnight, through};
 use owo_git_domain::board::Agent;
 use owo_git_domain::time::rfc3339;
 use owo_git_domain::zone::Zone;
@@ -113,7 +113,7 @@ async fn a_record_that_cannot_be_read_is_counted() {
 async fn a_list_of_tasks_that_cannot_be_read_stays_as_it_is() {
     let it = fixture().await;
     let deleted = it.task(&it.id, "deleted");
-    it.claude("deleted", &[line("m1", midnight(), 1)]);
+    it.claude("deleted", &[through("sdk-cli", line("m1", midnight(), 1))]);
     it.claude("other", &[line("m2", midnight(), 2)]);
     assert_eq!(it.sums().await, (1, 2));
     std::fs::remove_file(deleted).unwrap();
@@ -124,7 +124,7 @@ async fn a_list_of_tasks_that_cannot_be_read_stays_as_it_is() {
     std::fs::write(&list, damaged).unwrap();
     let it = it.again();
     it.task(&it.id, "new");
-    it.claude("new", &[line("m3", midnight(), 4)]);
+    it.claude("new", &[through("sdk-cli", line("m3", midnight(), 4))]);
     let view = it.week().await;
     // Nobody knows that the first one was a task, and the page says so.
     assert_eq!(view.failed, [Agent::Claude, Agent::Codex]);
