@@ -10,7 +10,7 @@
 .solid__names { position: absolute; inset: 0; pointer-events: none; }
 
 /* Names stand where their desks are in the picture. Until that is known they cannot be seen */
-.plate { --plate-edge: var(--p-line); position: absolute; top: 0; left: 0; z-index: 1; display: grid; gap: 1px; box-sizing: border-box; width: max-content; max-width: min(240px, 21cqi); padding: 2px 8px; border-radius: var(--p-radius-small); background: var(--p-ground); box-shadow: 0 0 0 1px var(--plate-edge), 0 1px 3px rgb(0 0 0 / .16); color: var(--p-ink); font-size: var(--p-small); line-height: 1.35; pointer-events: auto; }
+.plate { --plate-edge: var(--p-line); position: absolute; top: 0; left: 0; z-index: 1; display: grid; gap: 1px; box-sizing: border-box; width: max-content; max-width: clamp(184px, 21cqi, 240px); padding: 2px 8px; border-radius: var(--p-radius-small); background: var(--p-ground); box-shadow: 0 0 0 1px var(--plate-edge), 0 1px 3px rgb(0 0 0 / .16); color: var(--p-ink); font-size: var(--p-small); line-height: 1.35; pointer-events: auto; }
 /* Sizes are read at once after a change. With a transition, however short, that would be the old size */
 .solid .plate, .solid .plate * { transition-property: none; }
 .plate:not([data-placed]) { opacity: 0; }
