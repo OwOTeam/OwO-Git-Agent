@@ -204,8 +204,9 @@ test('a project can have a model of its own for questions', async ({ page, world
   const use = dialog(page).getByRole('button', { name: 'Use this model' });
   await name.fill('sm');
   await expect(use).toBeDisabled();
-  await expect(page.getByRole('option')).toHaveText(['small']);
-  await page.getByRole('option', { name: 'small' }).click();
+  const proposed = page.getByRole('listbox').getByRole('option');
+  await expect(proposed).toHaveText(['small']);
+  await proposed.click();
   await expect(use).toBeEnabled();
   await check(page, `${ui}-model-window`);
   await dialog(page).getByRole('button', { name: 'Use this model' }).click();

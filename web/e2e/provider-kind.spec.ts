@@ -64,8 +64,8 @@ test('says below the name whether a provider is local or in the cloud', async ({
     await provider.selectOption({ label: 'Ollama' });
     await expect(dialog(page).locator('.field').first()).toContainText(look.local);
     // The project must not leave this computer. The list says which ones would.
-    await expect(provider.locator('option', { hasText: LONG })).toBeDisabled();
-    await expect(provider.locator('option', { hasText: 'DeepSeek' })).toBeDisabled();
+    await expect(provider.locator('optgroup option', { hasText: LONG })).toBeDisabled();
+    await expect(provider.locator('optgroup option', { hasText: 'DeepSeek' })).toBeDisabled();
     await check(page, `${ui}-provider-kind-${look.language}-${look.width}`);
     await page.keyboard.press('Escape');
   }
