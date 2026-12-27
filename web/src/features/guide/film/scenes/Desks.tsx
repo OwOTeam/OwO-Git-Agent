@@ -90,6 +90,7 @@ export function DesksScene({ step, beat, still }: SceneProps) {
               look={look}
               words={words}
               name={words.name(desk)}
+              nick={words.nick(desk)}
               doing={words.now(look.spell, NOW)}
               sender=""
               age=""

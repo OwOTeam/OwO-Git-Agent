@@ -3,9 +3,11 @@ import { memo, useId, useRef, type CSSProperties, type MouseEvent, type PointerE
 import type { Desk } from '../../../api/desks';
 import { useI18n } from '../../../i18n';
 import type { DeskLook, SeatState } from '../../../lib/desks';
+import type { Nickname } from '../../../lib/nicknames';
 import { sameContent } from '../../../lib/useResource';
 import type { DeskWords } from '../../../logic/deskWords';
 import { DESKS } from '../../../parts/results';
+import { DeskNick } from '../DeskNick';
 import { StateTag } from '../Marks';
 import { onlyShows, unfold } from './fold';
 
@@ -31,6 +33,7 @@ interface Props {
   look: DeskLook;
   words: DeskWords;
   name: string;
+  nick: Nickname;
   doing: string;
   tint: string;
   isOpen: boolean;
@@ -44,7 +47,7 @@ interface Props {
  * room, only its state is left to see, or its number if it waits for the user.
  */
 export const Plate = memo(
-  function Plate({ desk, look: { state, need, spell, items }, words, name, doing, tint, isOpen, onOpen }: Props) {
+  function Plate({ desk, look: { state, need, spell, items }, words, name, nick, doing, tint, isOpen, onOpen }: Props) {
     const { t } = useI18n();
     const id = useId();
     const [done, all] = spell?.steps ?? [0, 0];
@@ -69,7 +72,7 @@ export const Plate = memo(
         )}
         <div className="plate__top">
           <h3>
-            <button type="button" aria-haspopup="dialog" aria-expanded={isOpen} aria-describedby={`${id}state ${id}doing ${id}more`}>
+            <button type="button" aria-haspopup="dialog" aria-expanded={isOpen} aria-describedby={`${id}nick ${id}state ${id}doing ${id}more`}>
               <span className="plate__name">{name}</span>
             </button>
           </h3>
@@ -77,6 +80,9 @@ export const Plate = memo(
             <StateTag state={state} />
           </span>
         </div>
+        <span className="plate__nick">
+          <DeskNick nick={nick} id={`${id}nick`} />
+        </span>
         <p className="plate__doing" id={`${id}doing`}>
           {doing}
         </p>

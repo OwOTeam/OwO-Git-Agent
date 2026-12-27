@@ -151,7 +151,7 @@
 | FR-107 | 用量里本地模型单独一组，写明用时和速度；失败的请求按原因计数；分清智能体用的是订阅还是 API 密钥，用密钥的算出费用，分不清的写“未知” | `domain/usage.rs`、`engine/ledger.rs`、`agents/claude/count.rs`、`agents/codex/count.rs`、`features/usage/Groups` | `domain/usage/tests.rs`、`usage.rs`、`usage_agents.rs`、`usage.test`、`usage-groups.spec` |
 | FR-126 | 看清项目用了哪些别人的包：直接用的和带进来的、版本、许可、是不是只在开发时用、安装时会不会运行脚本；没有写的是“未知”，不支持的和读不懂的写明原因。现在有 npm、pnpm、Yarn、Cargo、Go 和 Dart（含 Flutter） | `domain/packages`、`engine/packages`、`workspace/packages.rs`、`api/packages.rs`、`lib/packages.ts`、`logic/packages.ts`、`features/packages` | `domain/packages`、`engine/packages/tests`、`tests/packages.rs`、`tests/packages_more.rs`、`packages.test`、`packages.spec` |
 | FR-128 | md 文件、GitHub 首页的 README 和 Wiki 直接显示 Mermaid 图和公式，写错的显示源码并说明错在哪里 | `lib/formulas.ts`、`lib/figures/`、`features/preview/figures.tsx`、`features/preview/Drawing.tsx`、`parts/useNear.ts` | `figures.test`、`figures.spec` |
-| FR-129 | 工位：一眼看出今天谁在做什么、做到哪一步、后台每一项的结果；PM 在主位，它派出的对话和子代理围着它，最多 6 个，其余收成一行 | `domain/work/desks`、`workspace/desks.rs`、`app/api/work.rs`、`logic/desks.ts`、`logic/deskWords.ts`、`lib/desks.ts`、`lib/seats.ts`、`features/desks` | `domain/work/desks/tests`、`tests/desks.rs`、`desks.test`、`desks.spec` |
+| FR-129 | 工位：一眼看出今天谁在做什么、做到哪一步、后台每一项的结果；PM 在主位，它派出的对话和子代理围着它，最多 6 个，其余收成一行；每张桌子有一块按对话编号算出的多语言随机名牌，和对话标题并列，小卡片和立体版一致 | `domain/work/desks`、`workspace/desks.rs`、`app/api/work.rs`、`logic/desks.ts`、`logic/deskWords.ts`、`lib/desks.ts`、`lib/seats.ts`、`lib/nicknames.ts`、`features/desks` | `domain/work/desks/tests`、`tests/desks.rs`、`desks.test`、`nicknames.test`、`desks.spec`、`desk-names.spec` |
 | FR-130 | 只有要用户处理的才标橙、才有编号；小卡片写着任务、最后的话、和 PM 的往来、分支和文件夹 | `domain/work/desks/needs.rs`、`domain/work/quotes.rs`、`features/desks/Needs.tsx`、`features/desks/DeskCard.tsx` | `desks/tests/around.rs`、`tests/desks.rs`、`desks.spec` |
 | FR-131 | 时间轴看得到今天谁什么时候在做、什么时候派活和合并；拖动或回放，整页显示那一刻的样子 | `domain/work/desks/events.rs`、`merges.rs`、`git/past.rs`、`lib/deskTimes.ts`、`logic/replay.ts`、`features/desks/Times.tsx`、`TimesTall.tsx` | `desks/tests`、`desks.test`、`desks.spec` |
 | FR-132 | 按读过的额度预测撑不撑得到重置，写明有多大把握；数据不够就说看不出来 | `domain/pace`、`workspace/paces.rs`、`lib/pace.ts` | `pace/tests.rs`、`tests/paces.rs`、`pace.test` |
@@ -1744,6 +1744,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
   - 工位、侧边栏的灯，和“对话”那一页的列表、关系图、时间线都这样读（`Workspace::whole_talks`）。旧编号也打得开同一个对话，目标取自第一份记录，步骤取自最后一份。分出去的那个写着从谁复制来的，关系图上仍有一条线。
   - 看板的卡片用同一条规则，见 5.122。还没重新读取的看板记着旧编号时，页面用 `before` 找到现在的对话（`lib/actors.ts` 的 `goesBy`）。
 - **重名的工位**在名称后面写上时间：已经停下的写最后做到几点（“到 00:04 为止”），还在做的写从几点开始（`lib/desks.ts` 的 `lastSeen`）。不重名就不写。
+- **桌上的名牌**（`lib/nicknames.ts`、`features/desks/DeskNick.tsx`）：每个对话和子代理按最原始的对话编号（`before[0] ?? id`）算出一个固定的多语言昵称，刷新、重启、换电脑和切换界面语言都不变，不用 `Math.random`。名单按 20 种语言均等分组（含中文拼音与汉字），先选语言再选名字，长度最多 18 个字符，避开模型品牌、角色词、宗教人物和常见名人组合；俄语和波兰语的姓氏随名字阴阳一致。`namesFor` 按先来后到（最早开始时间优先）分配，撞名顺延，保证同一间办公室里不重名。显示时用 `<bdi>` 隔离从右往左的阿拉伯语和希伯来语，标上 `translate="no"` 和对应的 `lang`。平面版放在标题下面的次要位置，立体版放在名牌第二行（窄屏、远景或收成小标记时只留给读屏软件，悬停或展开再显示），小卡片上保持一致；读屏软件先读标题再读昵称。昵称只在工位里显示，不写进看板卡片、对话标题或项目文件，也不发给服务，设置里不加开关。
 - **状态**（`domain/work/desks/spells.rs`）从上往下，第一条符合的生效：
 
   | 记录里有什么 | 状态 |

@@ -2,8 +2,10 @@ import { memo, useId, type CSSProperties } from 'react';
 import type { Desk } from '../../api/desks';
 import { useI18n } from '../../i18n';
 import type { DeskLook } from '../../lib/desks';
+import type { Nickname } from '../../lib/nicknames';
 import { sameContent } from '../../lib/useResource';
 import type { DeskWords } from '../../logic/deskWords';
+import { DeskNick } from './DeskNick';
 import { Face } from './Face';
 import { StateTag, Steps, Tally } from './Marks';
 
@@ -13,6 +15,8 @@ interface Props {
   words: DeskWords;
   /** It can change with the names of the others. */
   name: string;
+  /** Stable random nickname for this desk's nameplate. */
+  nick: Nickname;
   /** What it does, in words that may change with the minutes. */
   doing: string;
   /** Whoever sent it, if that is not the one all lines come from. */
@@ -31,10 +35,11 @@ export const isAsleep = ({ state }: DeskLook) => state === 'unclear' || state ==
 
 /** One desk. While times are played, most of them stay as they are. */
 export const DeskBox = memo(
-  function DeskBox({ desk, look, words, name, doing, sender, age, tint, isLead = false, isAlone = false, isOpen, onOpen }: Props) {
+  function DeskBox({ desk, look, words, name, nick, doing, sender, age, tint, isLead = false, isAlone = false, isOpen, onOpen }: Props) {
     const { t } = useI18n();
     const id = useId();
     const { items, need, spell, state } = look;
+    const kind = [words.kind(desk), age].filter(Boolean).join(' · ');
     return (
       <article className="desk" data-desk={desk.id} data-lead={isLead || undefined} data-alone={isAlone || undefined} data-need={need !== null || undefined} data-absent={state === 'absent' || undefined} style={{ '--desk-tint': tint } as CSSProperties}>
         <span className="desk__face">
@@ -43,7 +48,7 @@ export const DeskBox = memo(
         </span>
         <div className="desk__top">
           <h3 data-shared={words.isShared(desk) || undefined}>
-            <button type="button" aria-haspopup="dialog" aria-expanded={isOpen} aria-describedby={`${id}state ${id}doing`} onClick={() => onOpen(desk.id)}>
+            <button type="button" aria-haspopup="dialog" aria-expanded={isOpen} aria-describedby={`${id}nick ${id}state ${id}doing`} onClick={() => onOpen(desk.id)}>
               {name}
             </button>
           </h3>
@@ -51,7 +56,10 @@ export const DeskBox = memo(
             <StateTag state={state} />
           </span>
         </div>
-        <p className="desk__kind">{[words.kind(desk), age].filter(Boolean).join(' · ')}</p>
+        <p className="desk__kind">
+          <DeskNick nick={nick} id={`${id}nick`} className="desk__nick" />
+          {kind && <span>{kind}</span>}
+        </p>
         <p className="desk__doing" id={`${id}doing`}>
           {doing}
         </p>

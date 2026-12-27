@@ -26,12 +26,15 @@
 .plate button { display: block; max-width: 100%; min-height: 24px; padding: 0; border: 0; overflow: hidden; background: none; color: inherit; font: inherit; font-weight: 600; text-align: start; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 .plate button::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
 .plate button:focus-visible { outline: 0; }
+.plate__nick { display: block; min-width: 0; max-width: 100%; overflow: hidden; color: var(--p-muted); font-size: var(--p-tiny); font-weight: 500; line-height: 1.3; text-align: start; text-overflow: ellipsis; white-space: nowrap; }
 .plate__doing { min-width: 0; padding-bottom: 3px; overflow: hidden; color: var(--p-muted); font-size: var(--p-tiny); text-overflow: ellipsis; white-space: nowrap; }
 /* From afar only who it is and how it is. Pointing at it tells the rest */
 .solid:not([data-near]) .plate:not(.plate--sign, :hover, :focus-within, [data-open]) { max-width: 172px; padding-inline: 6px; font-size: var(--p-tiny); }
 .solid:not([data-near]) .plate:not(:hover, :focus-within, [data-open]) .plate__top { gap: 5px; }
+.solid:not([data-near]) .plate:not(:hover, :focus-within, [data-open]) > .plate__nick { position: absolute; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .solid:not([data-near]) .plate:not(:hover, :focus-within, [data-open]) > .plate__doing { display: none; }
 @container desks (max-width: 999.98px) {
+  .solid[data-near='all'] .plate:not(:hover, :focus-within, [data-open]) > .plate__nick { position: absolute; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .solid[data-near='all'] .plate:not(:hover, :focus-within, [data-open]) > .plate__doing { display: none; }
   /* A screen reader still says how they are */
   .plate__states { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -53,7 +56,7 @@
 .plate[data-small]:not(:hover, :focus-within, [data-open]) :is(.plate__top, h3, button) { position: absolute; inset: 0; min-width: 0; max-width: none; min-height: 0; }
 .plate[data-small]:not(:hover, :focus-within, [data-open]) .plate__top::before { display: none; }
 .plate[data-small]:not(:hover, :focus-within, [data-open]) :is(.plate__state, .plate__doing) { display: none; }
-.plate[data-small]:not(:hover, :focus-within, [data-open]) :is(.plate__name, small) { position: absolute; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.plate[data-small]:not(:hover, :focus-within, [data-open]) :is(.plate__name, .plate__nick, small) { position: absolute; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 .solid__line { position: absolute; bottom: 8px; left: 4px; z-index: 1; max-width: min(260px, 26cqi); pointer-events: auto; }
 .solid__line .desk-line { flex-direction: column; gap: 4px; align-items: start; padding: 6px 8px; background: none; }
