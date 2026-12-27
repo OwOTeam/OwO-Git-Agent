@@ -25,7 +25,7 @@ const TONES = {
 /** The shared parts in Apple style. */
 export const kit: Kit = {
   Button: ({ label, first, ...rest }) => <Btn aria-label={label} data-focus={first || undefined} {...rest} />,
-  IconButton: IconBtn,
+  IconButton: ({ pressed, ...rest }) => <IconBtn aria-pressed={pressed} {...rest} />,
   Window,
   Empty,
   Files,

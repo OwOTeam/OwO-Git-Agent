@@ -4801,5 +4801,16 @@
   "tokens.untold_one": "{{count}} request did not say how many tokens it used. It is missing here.",
   "tokens.how": "Conversations, tasks started here and “Ask AI” are all included, also helpers, further worktrees and tasks you have deleted. Every answer counts once.",
   "tokens.kept": "Claude Code deletes the records of conversations in a terminal after 30 days unless you change that, so older ones cannot be found. What has been counted here stays.",
-  "tokens.price_how": "The amounts use the published API prices, checked on {{day}}, and are only for comparison."
+  "tokens.price_how": "The amounts use the published API prices, checked on {{day}}, and are only for comparison.",
+  "find.bar": "Find",
+  "find.button": "Find in file ({{key}})",
+  "find.placeholder": "Find text",
+  "find.count": "{{current}} of {{count}}",
+  "find.more": "{{current}} of more than {{count}}",
+  "find.none": "Not found",
+  "find.previous": "Previous match (Shift+Enter)",
+  "find.next": "Next match (Enter)",
+  "find.match_case": "Match case",
+  "find.close": "Close find bar (Esc)",
+  "find.no_text": "There is no text to search here"
 }

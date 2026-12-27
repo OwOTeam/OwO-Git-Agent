@@ -1,11 +1,13 @@
 import { Equal } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { api } from '../../api/client';
 import type { Comparison, FileDiff, Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { useResource } from '../../lib/useResource';
+import { useFindable } from '../../logic/find';
 import { useKit } from '../../parts/kit';
 import { ChangedFiles } from '../files/ChangedFiles';
+import { FindBar } from '../find/FindBar';
 import { Difference } from '../submodules/StepView';
 
 const short = (name: string) => (/^[0-9a-f]{40,64}$/.test(name) ? name.slice(0, 8) : name);
@@ -18,6 +20,7 @@ export function Compare({ project, from, to }: { project: Project; from: string;
   const { t, ago } = useI18n();
   const { Card, Empty, Loading, Problem, names } = useKit();
   const [path, setPath] = useState<string | null>(null);
+  const diffArea = useRef<HTMLDivElement>(null);
   const base = `/projects/${project.id}/compare`;
   const found = useResource(`${from}:${to}`, () => api.get<Comparison>(base, { from, to }));
   const turned = found.data?.ahead === 0 && found.data.behind > 0;
@@ -25,6 +28,7 @@ export function Compare({ project, from, to }: { project: Project; from: string;
   const shown = turned ? back : found;
   const sides = turned ? { from: to, to: from } : { from, to };
   const file = shown.data?.files.find((item) => item.path === path) ?? shown.data?.files[0];
+  useFindable(diffArea, { slot: 'compare', fileKey: `${sides.from}:${sides.to}:${file?.path ?? ''}` });
   const diff = useResource(file ? `${sides.from}:${sides.to}:${file.path}` : null, () =>
     api.get<FileDiff>(`${base}/diff`, { ...sides, path: file!.path, old_path: file!.old_path }),
   );
@@ -66,7 +70,14 @@ export function Compare({ project, from, to }: { project: Project; from: string;
         </Card>
       )}
       {diff.error && <Problem error={diff.error} onRetry={diff.reload} />}
-      {diff.data && <Difference project={project} diff={diff.data} />}
+      {diff.data && (
+        <>
+          <FindBar slot="compare" sticky />
+          <div className="find-scope" ref={diffArea}>
+            <Difference project={project} diff={diff.data} />
+          </div>
+        </>
+      )}
     </>
   );
 }

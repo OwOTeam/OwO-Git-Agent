@@ -250,6 +250,8 @@ powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
 
 点文件就打开它。代码带行号和语法高亮，默认只读；点“编辑”后可以修改，`Ctrl+S` 保存，`Ctrl+F` 查找和替换。文件在此期间被别的程序改过时不会覆盖，由你选择保留哪一份。没保存的内容在切换文件和视图时保留，关闭窗口后丢失。
 
+**在内容里查找**：看文件（包括 Markdown、Word、PowerPoint、表格和压缩包）、差异、比较、文件历史、Wiki、GitHub 首页的 README 和 CI 日志时，按 `Ctrl+F`（macOS 是 `⌘F`）或点放大镜，所有匹配的地方都标出来，并写着“第 2 处，共 7 处”。`Enter` 或 `F3` 到下一处，加 `Shift` 到上一处，`Esc` 关闭。PDF、图片、声音和影片里不能查找，会直接说明。
+
 适合改几行：没有补全和错误检查，不代替编辑器。
 
 ![新界面，深色：文件树和代码编辑器](docs/images/glass-files-dark.png)

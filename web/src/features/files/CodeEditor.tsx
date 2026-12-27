@@ -9,7 +9,7 @@ import {
   syntaxHighlighting,
 } from '@codemirror/language';
 import { languages } from '@codemirror/language-data';
-import { highlightSelectionMatches, search, searchKeymap } from '@codemirror/search';
+import { highlightSelectionMatches, openSearchPanel, search, searchKeymap } from '@codemirror/search';
 import { Annotation, Compartment, EditorState } from '@codemirror/state';
 import {
   drawSelection,
@@ -23,6 +23,7 @@ import {
 import { tags } from '@lezer/highlight';
 import { useEffect, useRef } from 'react';
 import { useI18n } from '../../i18n';
+import { useFindable } from '../../logic/find';
 
 interface Props {
   path: string;
@@ -101,6 +102,13 @@ export default function CodeEditor({ path, text, editable, wrap = false, onChang
   const parts = useRef({ language: new Compartment(), mode: new Compartment() });
   const calls = useRef({ onChange, onSave, onSelect });
   calls.current = { onChange, onSave, onSelect };
+  useFindable(host, {
+    slot: 'editor',
+    kind: 'editor',
+    priority: 10,
+    fileKey: path,
+    open: () => (view.current ? openSearchPanel(view.current) : false),
+  });
 
   const mode = () => [
     EditorState.readOnly.of(!editable),

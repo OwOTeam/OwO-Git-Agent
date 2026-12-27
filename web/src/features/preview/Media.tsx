@@ -4,6 +4,7 @@ import { useI18n } from '../../i18n';
 import type { Project } from '../../api/types';
 import { formatOf } from '../../lib/formats';
 import { useAddress, type Place } from '../../logic/content';
+import { NoFind } from '../../logic/find';
 import { useLargeView } from '../../logic/largeView';
 import { useKit } from '../../parts/kit';
 import type { PreviewProps } from './FileContent';
@@ -14,6 +15,7 @@ export default function Media({ project, file, before, after }: PreviewProps) {
   const shared = { project, path: file.path };
   return (
     <div className="compare__sides" data-both={before && after ? true : undefined}>
+      <NoFind />
       {before && <Player {...shared} blob={before} place={file.before!} side="before" alone={!after} />}
       {after && <Player {...shared} blob={after} place={file.after!} side="after" alone={!before} />}
     </div>

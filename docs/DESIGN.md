@@ -189,6 +189,7 @@
 | FR-172 | 点了以后不硬切：展开、收起、增删、换位置和切换都有平滑的过渡，下面的内容跟着移；打字、按键移动、拖动和自己刷新的不动；关掉动效时马上到位，内容一样 | `lib/byHand.ts`、`lib/unfold.ts`、`lib/flip.ts`、`lib/arrive.ts`、`parts/Unfold.tsx`、`parts/Gliding.tsx`、`parts/useBrings.ts` | `smooth.test`、`smooth.spec` |
 | FR-176 | 看得出一个对话做没做完：不写标记也从记录里看出最后一轮是做完了、等你回答、还差几步、被停下还是失败，和工位说的一样；橙色只给现在轮到你的，关了或一天没动静的收起来；看不出来的照实写 | `domain/work/desks/mark.rs`、`outcome.rs`、`workspace/desks/seated.rs`、`workspace/work.rs`、`lib/outcome.ts`、`logic/outcome.ts`、`features/board/Presence.tsx`、`Tip.tsx`、`parts/useCard.ts` | `desks/tests/marks.rs`、`desks/tests/outcome.rs`、`tests/talk_outcome.rs`、`outcome.test`、`talk-outcome.spec` |
 | FR-181 | 让智能体集中看到并管好几家的额度：只读工具 `quotas` 返回各家剩余、重置时刻、预测和保留线；设置里可为 5 小时和每周分别设留给自己的百分比；技能包新增 `references/quota.md` | `domain/plan.rs`、`domain/pace/outlook.rs`、`store/more.rs`、`workspace/plans.rs`、`workspace/quotas.rs`、`logic/plans.tsx`、`features/services/Subscriptions.tsx`、`skills/work-with-owo-git-agent/references/quota.md` | `plan.rs`、`more.rs`、`older_files.rs`、`quotas_tool.rs`、`skill_pack.rs`、`skill_words.rs`、`plan-keep.spec` |
+| FR-182 | 查看文件、预览、差异、比较、文件历史、Wiki、GitHub 首页 README 和 CI 日志时都能用 `Ctrl+F`（macOS `⌘F`）查找；代码编辑器沿用自己的查找栏，其余用 CSS Custom Highlight API 标出，看板和终端不变 | `lib/textFind.ts`、`logic/find.tsx`、`logic/useFindBar.ts`、`logic/findPaint.ts`、`features/find/FindBar.tsx`、`features/find/find.css`、`features/files/FileView.tsx`、`CodeEditor.tsx`、`features/preview/Picture.tsx`、`Pdf.tsx`、`Media.tsx`、`Diagram.tsx`、`features/tools/Compare.tsx`、`FileStory.tsx`、`features/wiki/PageView.tsx`、`features/github/Home.tsx`、`Runs.tsx`、`glass/panes/ChangesPane.tsx`、`HistoryPane.tsx`、`classic/views/ChangesView.tsx`、`HistoryView.tsx` | `textFind.test`、`find.spec` |
 
 编号 FR-39 和章节 5.18、5.19 没有使用过，不补。
 
@@ -2665,6 +2666,15 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
   - 存在 `plans.more.json`（ADR-0059），`plans.json` 结构不变（只多一个 `antigravity` 键，旧版本照样读得了）；等于默认值时不存，读取时回到默认值。`PUT /plans/{agent}` 接受 `Program`（`claude`、`codex`、`antigravity`），只传改了的字段，越界用 `bad_request` 拒绝。
   - `quotas` 的 5 小时和每周条目带上 `keep` 和 `reached`（`left <= keep`）；其他长度不带。Antigravity 也列在 `quotas` 里，按组名填 `scope`。
 - **技能包**新增 `references/quota.md`（英文，不超过 3,500 字节），`SKILL.md` 只补工具表一行和指向它的一句：带队的派活前和每做完一块看一次 `quotas`、把保留线写进任务、看 `lasts`、快到线时停在完整一步（5 小时的等重置，每周的停下来问），超过订阅转 credits 前先问，Antigravity 已在 `quotas` 里，同一组共用一份额度。
+
+### 5.131 看文件时用 `Ctrl+F` 查找（FR-182）
+
+- **统一登记**：`logic/find.tsx` 的 `FindProvider` 管登记表和快捷键，`useFindable(ref, { slot, fileKey })` 登记可查找区域，`NoFind` 标记没有文字的内容。
+- **按位置选最上面的**：有弹窗时只看最上面的 `<dialog>`，里面没登记就挡住 `Ctrl+F` 什么都不做；玻璃界面的侧拉面板同样挡住。没有弹窗、也没有登记时，不拦截按键，让看板的 `Ctrl+F` 或浏览器自己的查找照常工作。终端里的 `Ctrl+F` 始终留给终端。
+- **代码编辑器**：`CodeEditor` 以高优先级登记 `kind: 'editor'`。焦点在页面别处按 `Ctrl+F`（macOS `⌘F`）时，调用 `openSearchPanel` 打开它自己的查找栏；焦点已在编辑器里时由它先处理，不触发两次。只读时本来就不显示替换。
+- **其余内容**：`features/find/FindBar.tsx` 放在内容区上方，不随内容滚走；用 CSS Custom Highlight API（`::highlight(owo-find)`、`::highlight(owo-find-current)`）高亮，不改 DOM。颜色取 `--p-tag-soft` / `--p-tag` 和 `--p-accent` / `--p-on-accent`，高对比度模式改用 `Mark` / `Highlight` 并给当前匹配加下划线。不支持该接口时退回选区跳转。
+- **按块查找和性能**：`lib/textFind.ts` 按行、段落、单元格把文字节点接起来找（跨 `<span>` 也找得到），不同块和 `\n` 之间不接。跳过隐藏、`aria-hidden`、折叠的 `<details>`、按钮、行号和 `+`/`-` 记号。大小写折叠按码点映射回原位置，避免德语 `ß`/`ẞ`、土耳其语 `İ` 和 emoji 错位；正则符号按原样匹配。结果上限 2,000 处，超出写“2,000 处以上”。节点结果按 `MutationObserver` 缓存，大文本延迟 60 毫秒，按 `Enter` / `F3` 先立刻算完再跳。
+- **操作和范围**：`Enter` / `F3` 下一处，`Shift+Enter` / `Shift+F3` 上一处，到头折返；`Esc` 在捕获阶段先关查找栏并把焦点还回去，不关弹窗和侧边栏。没找到写“没有找到”，读屏文字延迟播报（`role="status"`）。换文件保留查找栏和关键词；定时刷新或展开内容时尽量停在原处。覆盖文件页（含 Markdown、Word、PowerPoint、表格、压缩包）、改动和历史差异、比较、文件历史、Wiki、GitHub 首页 README、CI 日志。图片、PDF（本次不做）、声音和影片只用 `info` 提示“这里没有能查找的文字”。文件页和差异头部加放大镜按钮。
 
 ## 6. 数据
 

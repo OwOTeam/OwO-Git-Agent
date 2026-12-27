@@ -4801,5 +4801,16 @@
   "tokens.untold_one": "{{count}} Anfrage hat ihren Verbrauch nicht genannt. Sie fehlt hier.",
   "tokens.how": "Enthalten sind Gespräche, hier gestartete Aufgaben und „KI fragen“, auch Helfer, weitere Worktrees und gelöschte Aufgaben. Jede Antwort zählt einmal.",
   "tokens.kept": "Claude Code löscht Aufzeichnungen aus dem Terminal nach 30 Tagen, wenn du nichts anderes einstellst. Älteres ist dann nicht zu finden. Was hier gezählt ist, bleibt.",
-  "tokens.price_how": "Die Beträge beruhen auf den veröffentlichten API-Preisen, geprüft am {{day}}, und dienen nur dem Vergleich."
+  "tokens.price_how": "Die Beträge beruhen auf den veröffentlichten API-Preisen, geprüft am {{day}}, und dienen nur dem Vergleich.",
+  "find.bar": "Suche",
+  "find.button": "In Datei suchen ({{key}})",
+  "find.placeholder": "Text suchen",
+  "find.count": "{{current}} von {{count}}",
+  "find.more": "{{current}} von mehr als {{count}}",
+  "find.none": "Nicht gefunden",
+  "find.previous": "Vorherige Stelle (Umschalt+Enter)",
+  "find.next": "Nächste Stelle (Enter)",
+  "find.match_case": "Groß-/Kleinschreibung beachten",
+  "find.close": "Suche schließen (Esc)",
+  "find.no_text": "Hier gibt es keinen Text zum Suchen"
 }

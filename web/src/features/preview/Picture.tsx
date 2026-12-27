@@ -1,6 +1,7 @@
 import { toApiError } from '../../api/client';
 import { useI18n } from '../../i18n';
 import { measure, useAddress, useFrom } from '../../logic/content';
+import { NoFind } from '../../logic/find';
 import { useKit } from '../../parts/kit';
 import { Compare, type Sight } from './Compare';
 import type { PreviewProps } from './FileContent';
@@ -23,5 +24,10 @@ export default function Picture({ file, before, after }: PreviewProps) {
   };
   const [one, two] = [sight('before', before), sight('after', after)];
   if ((before && !one) || (after && !two)) return <Loading />;
-  return <Compare name={file.path} before={one} after={two} />;
+  return (
+    <>
+      <NoFind />
+      <Compare name={file.path} before={one} after={two} />
+    </>
+  );
 }

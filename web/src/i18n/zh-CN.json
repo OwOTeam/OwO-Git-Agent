@@ -4801,5 +4801,16 @@
   "tokens.untold_one": "有 {{count}} 次请求没有说用了多少 token，没有算进来。",
   "tokens.how": "对话、从这里派出的任务和问 AI 都在内，子代理、其他工作目录和已经删掉的任务也算。同一条回答只算一次。",
   "tokens.kept": "Claude Code 默认在 30 天后删掉终端里的对话记录，更早的就找不到了。这里数过的数字会一直留着。",
-  "tokens.price_how": "金额按官方公布的 API 价格折算（{{day}} 核对），只用来比较。"
+  "tokens.price_how": "金额按官方公布的 API 价格折算（{{day}} 核对），只用来比较。",
+  "find.bar": "查找",
+  "find.button": "在文件里查找（{{key}}）",
+  "find.placeholder": "查找内容",
+  "find.count": "第 {{current}} 处，共 {{count}} 处",
+  "find.more": "第 {{current}} 处，{{count}} 处以上",
+  "find.none": "没有找到",
+  "find.previous": "上一处（Shift+Enter）",
+  "find.next": "下一处（Enter）",
+  "find.match_case": "区分大小写",
+  "find.close": "关闭查找（Esc）",
+  "find.no_text": "这里没有能查找的文字"
 }

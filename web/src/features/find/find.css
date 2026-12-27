@@ -1,0 +1,128 @@
+/* Shared in-file find bar and CSS Custom Highlight styles. Uses only --p-* and --v-* tokens. */
+::highlight(owo-find) {
+  background-color: var(--p-tag-soft);
+  color: var(--p-tag);
+}
+::highlight(owo-find-current) {
+  background-color: var(--p-accent);
+  color: var(--p-on-accent);
+  text-decoration: underline 2px solid var(--p-on-accent);
+}
+@media (forced-colors: active) {
+  ::highlight(owo-find) {
+    background-color: Mark;
+    color: MarkText;
+  }
+  ::highlight(owo-find-current) {
+    background-color: Highlight;
+    color: HighlightText;
+    text-decoration: underline 2px solid HighlightText;
+  }
+}
+
+.find-bar-slot {
+  flex: none;
+  width: 100%;
+  min-width: 0;
+}
+.find-bar-slot:empty {
+  display: none;
+}
+.find-bar-slot--sticky {
+  position: sticky;
+  z-index: 3;
+  top: var(--find-sticky-top, 0px);
+}
+
+.find-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--p-gap);
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--v-line);
+  border-radius: var(--v-radius-small);
+  background: var(--v-ground);
+  color: var(--v-ink);
+}
+.find-bar__field {
+  position: relative;
+  display: flex;
+  flex: 1 1 10rem;
+  align-items: center;
+  min-width: 0;
+}
+.find-bar__field > svg {
+  position: absolute;
+  inset-inline-start: 10px;
+  color: var(--v-muted);
+  pointer-events: none;
+}
+.find-bar__field > input {
+  width: 100%;
+  min-width: 0;
+  padding-inline-start: 32px;
+}
+.find-bar__field > input::-webkit-search-cancel-button {
+  display: none;
+}
+.find-bar__count {
+  flex: none;
+  min-width: 0;
+  color: var(--v-muted);
+  font-size: var(--v-small);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.find-bar__count:empty {
+  display: none;
+}
+.find-bar__actions {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  align-items: center;
+}
+.find-bar__actions button:is(:disabled, [aria-disabled='true']) {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.find-bar__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Header row of a diff with its find button on the right. */
+.diff-head {
+  display: flex;
+  gap: var(--v-gap-small);
+  align-items: center;
+  min-width: 0;
+}
+.diff-head > :is(h2, h3) {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.diff-head > button {
+  flex: none;
+}
+.find-scope {
+  display: grid;
+  flex: none;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--v-gap-small);
+  min-width: 0;
+}
+
+@media (forced-colors: active) {
+  .find-bar {
+    border-color: ButtonBorder;
+  }
+}

@@ -55,14 +55,13 @@
 .file-facts dd { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: center; min-width: 0; min-height: var(--v-tree-row); margin: 0; overflow-wrap: anywhere; }
 
 /* A file, or a page of the wiki */
-.file-page { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; grid-auto-rows: auto; gap: var(--v-gap-small); align-content: start; height: 100%; min-height: 0; }
-.file-page:has(> .file-page__body) { grid-template-rows: auto minmax(0, 1fr); align-content: stretch; }
-.file-page:has(> [role='alert'] + .file-page__body) { grid-template-rows: auto auto minmax(0, 1fr); }
+.file-page { display: flex; flex-direction: column; gap: var(--v-gap-small); height: 100%; min-height: 0; }
+.file-page > * { flex: none; }
 .file-page__head { display: flex; flex-wrap: wrap; gap: var(--v-gap-small) var(--v-gap); align-items: center; min-width: 0; }
 .file-page__head h2 { display: flex; flex: 1 1 14rem; gap: var(--v-gap-small); align-items: center; min-width: 0; overflow-wrap: anywhere; }
 .file-page__head h2 > span { min-width: 0; }
 .file-page__do { display: flex; flex-wrap: wrap; gap: var(--v-gap-small); align-items: center; }
-.file-page__body { min-width: 0; min-height: 0; overflow: auto; }
+.file-page__body { flex: 1 1 0; min-width: 0; min-height: 0; overflow: auto; }
 .code-editor { height: 100%; min-height: 12rem; overflow: hidden; border: 1px solid var(--v-line); border-radius: var(--v-radius-small); background: var(--code-ground); }
 .code-editor[data-editable] { border-color: var(--v-control); }
 .code-editor:focus-within { border-color: var(--v-accent); box-shadow: 0 0 0 1px var(--v-accent); }
@@ -142,6 +141,7 @@
 .hub-card__name:hover, .hub-card__name:hover svg { color: var(--v-link); }
 /* The first page: the choice stays above, the text scrolls */
 .hub-home { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: var(--v-gap); height: 100%; min-height: 0; }
+.hub-home:has(> .find-bar-slot:not(:empty)) { grid-template-rows: auto auto minmax(0, 1fr); }
 .hub-home__head > * { justify-items: start; }
 .hub-home__text { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--v-gap-small); align-content: start; min-height: 0; margin-inline: -2px; padding: 2px; overflow: auto; }
 /* Starts where the sections do. Lines stay short enough to read. */

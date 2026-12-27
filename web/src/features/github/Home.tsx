@@ -4,9 +4,11 @@ import { formatOf } from '../../lib/formats';
 import { beginsWithTitle, resolvePath, type PageLink } from '../../lib/markdown';
 import { showHeading } from '../../lib/wiki';
 import { readHosted } from '../../logic/hosting';
+import { useFindable } from '../../logic/find';
 import { useOnlinePictures } from '../../logic/onlinePictures';
 import { useKit } from '../../parts/kit';
 import { FileIcon } from '../../parts/FileIcon';
+import { FindBar } from '../find/FindBar';
 import { Prose } from '../preview/Prose';
 import type { SectionProps } from './GitHubView';
 import { Popularity } from './Popularity';
@@ -18,6 +20,7 @@ export function Home({ project, repository, readme, head }: SectionProps) {
   const area = useRef<HTMLDivElement>(null);
   const online = useOnlinePictures();
   const { path = '', text = '' } = readme ?? {};
+  useFindable(area, { slot: 'hub-home', fileKey: `${repository.url}:${path}` });
   const load = useCallback(
     async (address: string) => {
       const file = resolvePath(path, address);
@@ -46,6 +49,7 @@ export function Home({ project, repository, readme, head }: SectionProps) {
     <Page label={t('hub.home')}>
       <div className="hub-home">
         <div className="hub-home__head">{head}</div>
+        <FindBar slot="hub-home" />
         <div className="hub-home__text" ref={area} tabIndex={0} role="region" aria-label={path}>
           {counts && !titled && (
             <div className="prose-title">

@@ -33,6 +33,7 @@ import { TakeoverProvider } from './takeover';
 import { ThanksProvider } from './thanks';
 import { ToolsProvider, useTools } from './tools';
 import { FamilyProvider } from './trees';
+import { FindProvider } from './find';
 import { UpdateProvider } from './update';
 import { VisitsProvider } from './visits';
 
@@ -186,6 +187,7 @@ function Loaded({ parts, settings, onSettings, startProject }: LoadedProps) {
   const { Main } = parts;
   return (
     <ShellProvider settings={settings} onSettings={onSettings} onProjectChanged={refresh}>
+      <FindProvider>
       <FamilyProvider projects={projects} trees={trees} parts={ofOthers} open={project} select={select}>
         <TransfersProvider projects={folders} summaries={summaries.data}>
         <MenuProvider>
@@ -224,6 +226,7 @@ function Loaded({ parts, settings, onSettings, startProject }: LoadedProps) {
         </MenuProvider>
         </TransfersProvider>
       </FamilyProvider>
+      </FindProvider>
     </ShellProvider>
   );
 }
