@@ -138,8 +138,10 @@ test('shows stars and forks next to the name of a public repository', async ({ p
   outside.hub.readme = '# <img src="docs/plan.svg" alt="" width="40"> Our Shop\n\nWords.\n';
   await shop(page, world);
   await expect(stars).toHaveText('12.3K');
-  await expect(stars).toHaveAttribute('href', 'https://github.com/ann/shop/stargazers');
-  await expect(home.getByRole('link', { name: '1 fork', exact: true })).toHaveText('1');
+  const forks = home.getByRole('link', { name: '1 fork', exact: true });
+  await expect(forks).toHaveText('1');
+  // The lists behind the numbers are a 404 for whoever is not signed in.
+  for (const count of [stars, forks]) await expect(count).toHaveAttribute('href', 'https://github.com/ann/shop');
   await expect.poll(() => beside('Our Shop')).toBe(true);
   await check(page, `${ui}-hub-counts-title`);
 
