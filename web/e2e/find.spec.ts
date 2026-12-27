@@ -124,8 +124,10 @@ test('finds text in Markdown previews, diffs across spans, images, dialogs, and 
 
   // Board Ctrl+F still focuses the card search input.
   await page.getByRole('tab', { name: 'Board' }).click();
+  const cards = page.getByRole('combobox', { name: 'Find cards' });
+  await expect(cards).toBeVisible();
   await page.keyboard.press('Control+f');
-  await expect(page.getByRole('combobox', { name: 'Find cards' })).toBeFocused();
+  await expect(cards).toBeFocused();
 });
 
 test('fits cleanly at 860px and in German', async ({ page, world, ui }) => {
