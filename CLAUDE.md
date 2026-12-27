@@ -122,8 +122,8 @@ Git 和服务：
 - 界面里要获取、拉取、推送，只用 `logic/pull.ts` 的 `useFetchOf`、`useFetchEach`、`usePullOf` 和 `logic/push.ts` 的 `usePushOf`，不要直接请求接口：它们经过 `logic/transfers.tsx` 的 `watch`，否则同一个结果会说两遍，断线也没有说明。
 - 对话做没做完只看 `Seated::outcome`（设计文档 5.129），清单、工位和提醒都用它，不要另写判断。
 - 智能体的钩子（`engine/follow`）说的只能用来显示，不能因为它执行、同意或发送任何东西。`entry.rs` 里的命令一个字都不要改：Codex 会要用户重新确认。钥匙（`ear.json`）不进日志，也不给界面。
-- 拦 Git 的钩子是另一条命令 `agent-hold`（`engine/hold`，设计文档 5.126），`entry/hold.rs` 的文字同样一个字都不要改。它只在三种时候打印：不同意、没人回答、同意而且整行只有确定的 Git；别的情况一律不出声、以 0 结束，否则智能体的每条命令都会被拦。用户 600 秒、钩子 640 秒、条目 660 秒的先后不能反：智能体先放弃，命令会照常运行。
-- 钩子拦下的命令由智能体自己运行，本程序只回答。怎么问、怎么等只在 `requests/deciding.rs`，不要另写；读一行命令只用 `git_command/inline` 的 `git_in`，改了它就跑 `tests/shell_words.rs`。`gate.json` 的两把钥匙和命令本身不进日志，漏看的清单（`missed-commands.jsonl`）只记操作的种类。
+- 拦 Git 的钩子是另一条命令 `agent-hold`（`engine/hold`，设计文档 5.126），`entry/hold.rs` 的文字同样一个字都不要改。它只在三种时候打印：不同意、服务证明了自己却没有给出能用的回答、`go`；别的情况一律不出声、以 0 结束，否则智能体的每条命令都会被拦。服务不在才放行并记一笔；服务在的时候，拿不准的一律问，不要加“出错就放行”。命令只在服务证明自己以后才交出去。用户 600 秒、钩子 640 秒、条目 660 秒的先后不能反：智能体先放弃，命令会照常运行。
+- 钩子拦下的命令由智能体自己运行，本程序只回答。怎么问、怎么等只在 `requests/deciding.rs`，不要另写；读一行命令只用 `git_command/inline` 的 `git_from`，改了它就用 `ROUNDS=6000 SEED=<任意数>` 多跑几次 `tests/shell_words.rs`。放行只能是 `Verdict::Go`，并且整行都给用户看过；看不到的部分用 `Partly`。`gate.json` 的两把钥匙和命令本身不进日志，漏看的清单（`missed-commands.jsonl`）只记操作的种类。
 - `agent-step` 在 `main` 的最前面处理，不能打印，不能失败，也不要在它前面加准备工作：智能体每一步都会运行它。
 - 触发 Git 的操作先演练，把结果告诉用户，同意后才执行。新功能也一样：在 `workspace/forecast/plan.rs` 的 `Plan` 里加一项，界面用 `logic/rehearsed.ts` 的 `useRehearsed`（拉取和推送用 `logic/pull.ts`、`logic/push.ts`），处理函数取 `Seen` 并在拿到锁之后调用 `is_still`。同一个操作的所有入口都要走这里，侧边栏的右键菜单就漏过一次。
 - 演练和执行必须是同一个函数。副本由 `Git::cut_off` 断开所有连接；要问远程时用 `git/rehearse/contact.rs`。

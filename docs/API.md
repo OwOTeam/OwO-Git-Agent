@@ -336,12 +336,13 @@
 | `POST /agents/steps` | 只给钩子用，只认 `ear.json` 里的那把钥匙，界面的令牌不行。收到的只用来显示 |
 | `PUT /agents/{agent}/hold` | `{ on }`：另一个钩子，会改东西的 Git 命令先等用户（设计文档 5.126）。规则和 `/hook` 一样，写的内容是 `hold.entries` |
 | `PUT /projects/{id}/hold` | `{ on }`：在这个项目里先问用户，或者不再问。`id` 是工作树时，算它的项目 |
-| `POST /agents/holds` | 只给那个钩子用，只认 `gate.json` 里的钥匙。用户决定以后才回答，最长 10 分钟；断开就不等了。`verdict` 是 `go`、`no`（附给智能体的 `reason`）或 `free`（没有要问的项目）；`proof` 证明回答的是本程序。这里不运行任何命令 |
-| `GET /agents/missed` | 没问就运行了的：本程序没开着或没能回答的时候，由钩子记下。只有时间、智能体、项目和操作的种类，没有命令 |
+| `GET /agents/holds` | 同一个钩子先问一次：`{ proof }` 证明这里是本程序。对了，它才在同一条连接上把那一行交过来 |
+| `POST /agents/holds` | 只给那个钩子用，只认 `gate.json` 里的钥匙。用户决定以后才回答，最长 10 分钟；断开就不等了。`verdict` 是 `go`（整行都给用户看过）、`partly`（同意了，但有一部分看不到，智能体照自己的规则再问）、`no`（附给智能体的 `reason`）或 `free`（没有要问的项目）；`proof` 和上面一样。本程序正在关闭时回答 `no`。这里不运行任何命令 |
+| `GET /agents/missed` | 没问就运行了的：本程序没开着的时候由钩子记下，不知道在哪个文件夹运行的由本程序记下。只有时间、智能体、项目和操作的种类，没有命令。`project` 是 `null` 表示不知道在哪里；`full` 表示列表满了，后面还有没记下的 |
 | `POST /agents/missed/seen` | `{ until }`：用户看过了到这一刻为止的，用最新一条的 `seconds`。之后来的留着 |
-| `GET`、`PUT /agents/visits` | 用户自己开的智能体用过哪些工具，最近的在前，只在内存里；`PUT` 用 `{ paused?, shown? }` 暂停它们、关掉提示，重启后仍然有效。`name` 是智能体自己报的，没有核实过；`refused` 是拒绝它的错误名；申请 Git 操作的另有 `operation` 和 `ended`。`stopped` 是不能再申请的 |
+| `GET`、`PUT /agents/visits` | 用户自己开的智能体用过哪些工具，最近的在前，只在内存里；`PUT` 用 `{ paused?, shown? }` 暂停它们、关掉提示，重启后仍然有效。`name` 是智能体自己报的，没有核实过；`refused` 是拒绝它的错误名；申请 Git 操作的另有 `operation` 和 `ended`；`ended` 是 `unsaved` 时，用户同意了但备份没有做成，所以没有运行，`why` 写原因。`stopped` 是不能再申请的 |
 | `POST /agents/visits/allow` | `{ project, name }`：让这个智能体在这个项目里再申请 |
-| `GET /agents/requests?after=` | 正在等用户决定的 Git 操作，附预演。`held` 表示是钩子拦下的，同意后由智能体自己运行，`command` 是整行；`others` 表示这一行还会启动别的程序，`unseen` 是预演里没有的后续命令。带上次的 `version` 时，有变化才回答，最长 25 秒 |
+| `GET /agents/requests?after=` | 正在等用户决定的 Git 操作，附预演。`held` 表示是钩子拦下的，同意后由智能体自己运行，`command` 是整行；`others` 表示这一行还会启动别的程序，`lost` 表示有一部分在哪个文件夹运行要到运行时才知道，`unseen` 是预演里没有的后续命令。没能预演时 `trouble` 写原因。同一行还会改动别的项目或工作树时，它们在 `also` 里，各有自己的预演；回答一次算全部。带上次的 `version` 时，有变化才回答，最长 25 秒 |
 | `POST /agents/requests/{id}` | `{ decision, round, reason? }`，`decision` 是 `agree`、`no` 或 `never`（钩子拦下的不能用）。`round` 是看到的那一次；内容已经换了得到 `git_outdated_view`，智能体已经不等了得到 `request_over`，另一个窗口先同意了得到 `request_agreed`。回答后马上返回，结局看 `/agents/visits` |
 | `POST /mcp` | 给智能体的工具，一条 JSON-RPC 消息换一条回答。只读工具有 `project_status`、`preview_integration`、`conflicts`、`board`、`ci_runs`、`ci_log`、`commits`、`show_commit`、`line_history`、`disk_usage`、`quotas`；外部智能体另有 `request_git`。谁在调用写在 `params._meta`：`io.modelcontextprotocol/clientInfo` 和 `owo-git-agent/connection`，由 `owo-git-agent mcp` 填写。暂停时用工具一律得到 `isError` 和原因。`request_git` 会等用户决定，最多 10 分钟；断开连接就收回申请 |
 | `POST /git-wishes` | 智能体想改动 Git，只接受运行中的任务的令牌。最多等 100 秒，回答 `go`、`no` 或 `wait`；`wait` 时用同样的内容再问一次 |

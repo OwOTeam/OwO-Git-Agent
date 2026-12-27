@@ -182,7 +182,7 @@
 | FR-169 | 同一个对话分成几个文件时，处处都算一个：一张卡片，从头读到尾，整个一起删；回答在新的一份里都读得到的旧对话收进垃圾桶，别的分叉留在看板并写明从哪里分出去；删除会让别的对话丢掉开头时先写明；垃圾桶里有新的，看板上面说一次 | `domain/work/goes_on.rs`、`domain/work/changes.rs`、`domain/board/kin.rs`、`replaced.rs`、`joined.rs`、`beyond.rs`、`talks/removal/`、`talks/said.rs`、`features/board/Fork`、`features/board/TrashNews` | `goes_on.rs`、`kin/tests.rs`、`replaced/tests.rs`、`joined/tests.rs`、`tests/whole_talks.rs`、`tests/last_words.rs`、`numbering.test`、`whole-talks.spec` |
 | FR-170 | 归档和删除分开：归档的对话单独一处，平时收起，只读，能找能取出，桌面版归档的也算；任何对话都能移到垃圾桶，文件不动，放回来和原来一样；垃圾桶分成“你删掉的”和“程序收走的”，各有全选；又接着用的自己回到看板 | `domain/board/binned.rs`、`archived.rs`、`talks/app.rs`、`workspace/at_work.rs`、`workspace/board/archive.rs`、`workspace/board/trash.rs`、`logic/talkArchive.ts`、`logic/talkMenu.ts`、`features/board/TalkArchive`、`features/board/MoreOf` | `binned/tests.rs`、`archived.rs`、`app.rs`、`tests/put_away.rs`、`trashGroups.test`、`put-away.spec` |
 | FR-171 | 服务少占内存：开着“工位”页，内存一直在 400 MB 以下；几天没打开的项目不再占内存，回答和以前一个字不差 | `domain/work`（`Arc<Act>`）、`engine/one_thread.rs`、`workspace/from_records.rs`、`workspace/forgetting.rs`、`talks/unused.rs`、`desks/seen.rs` | `work/scene/tests.rs`、`work/whole/tests.rs`、`one_thread/tests.rs`、`talks/follow/tests.rs`、`shared_records.rs`、`scripts/measure_memory.py` |
-| FR-173 | 外部智能体要用 Git 改东西时先停下，用户看过预演再放行；每个项目一个开关，默认关；没开着时放行，下次打开列出漏看的 | `domain/git_command/inline`、`domain/hold.rs`、`engine/hold`、`follow/entry/hold.rs`、`workspace/holding.rs`、`workspace/consents.rs`、`workspace/requests/deciding.rs`、`logic/holding.tsx`、`features/holding` | `inline/tests.rs`、`shell_words.rs`、`tests/holding.rs`、`hook_switch.rs`、`app/tests/hold.rs`、`hold.spec` |
+| FR-173 | 外部智能体要用 Git 改东西时先停下，用户看过预演再放行；每个项目一个开关，默认关；没开着时放行，下次打开列出漏看的 | `domain/git_command/inline`、`domain/hold.rs`、`engine/hold`、`follow/entry/hold.rs`、`workspace/holding.rs`、`workspace/consents.rs`、`workspace/requests/deciding.rs`、`logic/holding.tsx`、`features/holding` | `inline/tests.rs`、`shell_words.rs`、`tests/holding.rs`、`holding_doubts.rs`、`hook_switch.rs`、`app/tests/hold.rs`、`hold_doubts.rs`、`hold.spec`、`hold-doubts.spec` |
 | FR-163 | 侧边栏里看得出哪个项目正在被智能体开发：图标下面两盏小灯轮流亮，点一下到工位；等你决定是橙色问号，额度用完是灰色时钟；侧边栏收起、分组折叠后也看得到；关掉动效时一直亮着并写出来 | `lib/lamps.ts`、`lib/beat.ts`、`lib/appearance.ts`、`logic/lamps.tsx`、`logic/openDesks.ts`、`features/lamps` | `lamps.test`、`beat.test`、`lamps.spec`、`lamps-news.spec` |
 | FR-174 | 一个项目从头到尾用了多少 token：外面的对话、从这里派出的任务和“问 AI”加在一起，同一条回答只算一次；总数和四种（新读取、写入缓存、输出、从缓存重读）写在一起，能按月、模型、智能体看，也能打开用得最多的十个对话；查得到的写“至少”，没有记录的时间另外估算或写“未知”；数过的一直留着；走 API 约多少钱单独一行 | `domain/usage/project.rs`、`domain/usage/earlier.rs`、`domain/usage/talks/in_project.rs`、`workspace/talk_usage/project.rs`、`logic/projectTokens.ts`、`features/usage/ProjectTokens` | `usage/project/tests.rs`、`usage/earlier.rs`、`tests/project_tokens.rs`、`tokens.test`、`project-tokens.spec` |
 | FR-177 | 用量算得准：任务的对话在终端里接着说过以后，每一轮仍然只算自己的，终端里的那部分算在“外面的对话”。每一天按当天的时差分，夏天的不会因为冬天查看就差一天。看板上的对话和“外面的对话”对同一条回答给出同样的金额，不知道速度的都是“未知” | `agents/claude/count.rs`、`agents/claude/turn.rs`、`domain/usage/talks.rs`、`domain/zone.rs`、`engine/zone.rs`、`lib/calendar.ts` 的 `clock`、`domain/work/spent.rs`、`talks/thread.rs` | `count.rs`、`usage/talks/tests.rs`、`usage/project/tests.rs`、`tests/usage_agents.rs`、`tests/talk_usage.rs`、`zone.rs`（两处）、`tests/project_tokens.rs`、`calendar.test`、`talk-usage.spec`、`work/totals.rs`、`thread.rs`、`conversations.spec` |
@@ -2537,26 +2537,33 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
  智能体 ─每条终端命令─► owo-git-agent agent-hold
                          │ 任务里？没有项目要问？没有会改东西的 Git？ ─► 不出声，照常运行
                          ▼
+                 GET /agents/holds ─► 证明是本程序？ 不是就当服务不在
+                         ▼
                  POST /agents/holds ─► 是不是要问的项目 ─► 查密钥、预演、弹窗（5.77 的同一套）
                          │                                        │
  智能体自己运行 ◄── 同意 ┤◄── 留备份 ◄── 还是看过的那样？ ◄───────┘
- 不运行，看到理由 ◄── 不同意、没人回答
- 照常运行，记一笔 ◄── 服务不在、出错
+ 不运行，看到理由 ◄── 不同意、没人回答、备份没做成、正在关闭、证明以后断开
+ 照常运行，记一笔 ◄── 服务不在
 ```
 
-- **读一行命令**（`domain/git_command/inline`）：像 shell 那样逐字读一遍，找出每个 Git 命令、它前面的 `cd`、它的输入，和它是不是**确定**：没有变量、通配符，也不在循环或 `||` 后面。`alone` 表示整行没有别的东西。它和 `shell.rs` 的 `only_git` 不同：那里读不准就整行不认，这里要尽量找出来。PowerShell 的规则不一样，找得到，但都算不确定。`tests/shell_words.rs` 拿它和真的 bash 对照。
-- **短名称**（`alias`）由钩子程序问 Git；以 `!` 开头的是另一行命令，算不确定。
-- **钩子程序**（`engine/hold/program.rs`）：在 `main` 的最前面，不启动 tokio。先看消息里有没有 `git` 三个字母，再读命令，都不联系服务。只在三种时候打印：不同意、服务开着但 640 秒没有回答、同意而且整行只有确定的 Git（只对 Claude Code）。两个钟哪个先到算哪个，和 5.77 一样。
+- **读一行命令**（`domain/git_command/inline`）：像 shell 那样逐字读一遍，找出每个 Git 命令、它前面的 `cd`、它的输入，和它是不是**确定**：没有变量、通配符，也不在循环或 `||` 后面。`alone` 表示整行没有别的东西。它和 `shell.rs` 的 `only_git` 不同：那里读不准就整行不认，这里要尽量找出来。PowerShell 的规则不一样，找得到，但都算不确定。`tests/shell_words.rs` 拿它和真的 bash 对照。文件按层分：`quotes.rs` 读一个词，`reader.rs` 读一行，`runs.rs` 说每个命令做什么，`words.rs` 是各种程序的清单。
+- **也看别的程序替它启动的**：`bash -c`、`bash <<EOF`、`find -exec`、`xargs`、`env -S`、`ssh-agent` 等。读不到结尾时，剩下的部分里有 `git` 就算一个没读懂的命令（`InLine::unread`），照样问。
+- **在哪里运行**（`hold/spot.rs`）：跟着 `cd`、`pushd`、`popd`、`Set-Location` 走；`~`、`$HOME` 在这一行没改过它时换成真的文件夹。只有 shell 才知道的标成 `lost`。先问 Git（`Git::about`），它答不出来就看文件夹里的文件；还不知道的，按智能体站的地方算：那里要问就问，并写“位置不确定”；不要问就放行，由服务记一笔（`note_lost`）。
+- **短名称**（`alias`）由钩子程序问 Git，一行里所有的加起来最多 3 秒，问不到的当作会改东西；以 `!` 开头的是另一行命令，算不确定。
+- **钩子程序**（`engine/hold/program.rs`）：在 `main` 的最前面，不启动 tokio。先看消息里有没有 `git` 三个字母，再读命令，都不联系服务。只在三种时候打印：不同意、服务证明了自己却没有给出能用的回答、`go`（只对 Claude Code）。它自己崩溃时按“没读懂”来问。时限只有一个 `Clock`，从启动算起 640 秒；走动的钟和墙上的钟哪个先到算哪个，和 5.77 一样。
 - **条目**（`follow/entry/hold.rs`）：`PreToolUse` 里单独一组，只管终端工具。外面那层 `sh` 总是以 0 结束：旧版本的程序不认识这个词，会以 2 结束，而 2 会拦下每一条命令。文字以后不能改，测试里钉住了。
-- **门**（`engine/hold/gate.rs`）：`gate.json` 有端口和两把钥匙，只有服务开着、并且有项目要问时才在。钩子出示一把，服务的回答带着另一把，不对就不算。
+- **门**（`engine/hold/gate.rs`）：`gate.json` 有端口和两把钥匙，只有服务开着、并且有项目要问时才在。钩子出示一把，服务带回另一把。先 `GET`，对了才在同一条连接上 `POST` 那一行（`hold/service.rs`），所以占用端口的别的程序读不到命令。
+- **四种回答**（`Verdict`）：`go` 是整行都给用户看过，钩子才能替 Claude Code 说“允许”；`partly` 是同意了，但这一行还有看不到的部分，钩子不出声；`no` 带理由；`free` 是和要问的项目无关。
 - **一行里有几个命令**：同一个文件夹里会改东西的收成一份 `Proposal`，在同一个副本里接着预演（`rehearse_row`）。停在第一个失败的、不确定的、要联系远程的、`clean` 或没法预演的，后面的列在“预演里没有”。标题用影响最大的那个（`weightiest`）。`git add` 后面的提交按全部改动查密钥。
+- **一行里有几个项目或工作树**：每个文件夹一份 `Proposal`，放进同一个问题。`GitRequest` 本身是第一个，其余在 `also` 里，各有预演和密钥检查，警告合在一起；回答一次算全部，全部备份好才放行。备份之前任何一个变了，就整个重新问。
+- **预演出错**（临时文件夹满了、Git 超时）：照样问，预演写“试着运行时出了错”，`trouble` 是遮住密码以后的原因。会丢掉没有备份的东西时仍然直接拒绝。
 - **还是不是看过的那样**：只有一个命令时和 5.77 一样；几个命令时后面的依赖前面的结果，所以比较全部内容。
-- **备份**：同意以后、放行之前。不确定的按“什么都可能丢”来备份。会丢掉没有备份的东西就拒绝，和申请时一样。
+- **备份**：同意以后、放行之前。不确定的按“什么都可能丢”来备份。会丢掉没有备份的东西就拒绝，和申请时一样。备份做不成也拒绝，结局是 `unsaved`，原因写进清单和提示。
 - **同意和运行之间**：本程序放行后马上松开锁，看不到智能体什么时候真的运行。界面 3 秒后重新读一次。
 - **共用的一段**在 `workspace/requests/deciding.rs`：显示、等待、核对、再问、记结局。`Hand` 说明由谁运行。不受“暂停”影响，因为那是停用本程序的工具；不能“别再问”；同时最多 30 个，因为子代理会一起来。
 - **在哪些项目**（`workspace/holding.rs`）：同意存在 `held.json`，和跟随的 `followed.json` 是同一种文件（`consents.rs`）。工作树算它的项目；项目里的另一个仓库、子模块要自己的开关。移除项目就收回。
-- **漏看的**（`engine/hold/missed.rs`）：钩子程序往 `missed-commands.jsonl` 添一行：时间、哪个智能体、哪个项目、哪几种操作，没有命令。最多 64 KB。打开时等别的窗口关掉再列出（`MissedOffer`），看过就删，期间新来的留着。
-- **正在等的时候不更新**：重启会让那一行不经同意就运行，所以算“还有 Git 没做完”。
+- **漏看的**（`engine/hold/missed.rs`）：钩子程序往 `missed-commands.jsonl` 添一行：时间、哪个智能体、哪个项目、哪几种操作，没有命令；一行涉及几个项目就写几行，不知道在哪里的项目写空。`held.json` 或项目列表读不出来时宁可多记。最多 64 KB，满了再写一行“后面还有”（`full`）。打开时等别的窗口关掉再列出（`MissedOffer`），看过就删，期间新来的留着。
+- **关闭**：退出之前，设置里的确认框说还有几条在等（`useHeldNow` 当场问一次）。关闭时每一条都得到“不同意”，理由写明可以再试一次。更新和安装在有命令等着时本来就不开始，算“还有 Git 没做完”。
 - **退回没有 `agent-hold` 的早期构建**（Windows）：先在设置里断开。旧的 `owo-git-agent-start.exe` 不认识 `agent-hold`，会弹窗。
 
 ### 5.127 一个项目从头到尾用了多少 token（FR-174）
