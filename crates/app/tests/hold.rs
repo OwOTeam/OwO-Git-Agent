@@ -83,7 +83,6 @@ fn most_lines_are_not_even_sent() {
         message(folder, &long),
         other,
         tool,
-        "no message about git".to_owned(),
     ] {
         for program in programs() {
             assert!(is_silent(&hooked(program, home.path(), "claude", &text)));
@@ -105,16 +104,27 @@ fn most_lines_are_not_even_sent() {
     assert!(listener.accept().is_err());
 }
 
-/// Runs the hook against a service that answers with this, and returns what it
-/// prints and what it has sent.
+/// An answer after which the connection goes on.
+fn ok(body: &str) -> String {
+    let length = body.len();
+    format!("HTTP/1.1 200 OK\r\nContent-Length: {length}\r\n\r\n{body}")
+}
+
+/// Runs the hook against a service that shows who it is and answers with this,
+/// and returns what the hook prints and what it has sent about the line.
 fn answered(program: &str, agent: &str, line: &str, answer: &str) -> (Output, String) {
     let home = held_home();
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
     let gate = Gate::open(&Home::isolated_in(home.path()), port).unwrap();
     let answer = answer.replace("PROOF", &gate.answer);
+    let proof = ok(&json!({ "proof": gate.answer }).to_string());
     let service = std::thread::spawn(move || {
         let mut connection = caller(&listener);
+        // Nothing about the line before that.
+        let first = hear(&mut connection, "\r\n\r\n");
+        assert!(first.starts_with("GET /api/v1/agents/holds ") && !first.contains("commit"));
+        connection.write_all(proof.as_bytes()).unwrap();
         let heard = hear(&mut connection, "\"posix\"}");
         connection.write_all(answer.as_bytes()).unwrap();
         heard
@@ -131,6 +141,7 @@ fn answered(program: &str, agent: &str, line: &str, answer: &str) -> (Output, St
 
 #[test]
 fn only_the_real_service_decides() {
+    // Without a length, up to the end of the connection.
     let ok = |body: &str| format!("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{body}");
     let go = ok(r#"{"verdict":"go","proof":"PROOF"}"#);
     let no = ok(r#"{"verdict":"no","reason":"Not \"now\"","proof":"PROOF"}"#);
@@ -153,9 +164,13 @@ fn only_the_real_service_decides() {
     assert!(is_silent(&answered(program, "codex", COMMIT, &go).0));
     let more = format!("{COMMIT} && npm publish");
     assert!(is_silent(&answered(program, "claude", &more, &go).0));
-    // Everything else is as if there were no hook.
+    for word in ["free", "partly"] {
+        let answer = ok(&json!({ "verdict": word, "proof": "PROOF" }).to_string());
+        let (output, _) = answered(program, "claude", COMMIT, &answer);
+        assert!(is_silent(&output), "{word}");
+    }
+    // The service is there, but this is no yes. The agent may try again.
     for answer in [
-        ok(r#"{"verdict":"free","proof":"PROOF"}"#),
         ok(r#"{"verdict":"go","proof":"x"}"#),
         ok(r#"{"verdict":"no","reason":"x","proof":""}"#),
         ok(r#"{"verdict":"go"}"#),
@@ -165,7 +180,9 @@ fn only_the_real_service_decides() {
         String::new(),
     ] {
         let (output, _) = answered(program, "claude", COMMIT, &answer);
-        assert!(is_silent(&output), "{answer}");
+        let (decision, reason) = told(&output);
+        assert_eq!(decision, "deny", "{answer}");
+        assert!(reason.contains("Nothing was done"), "{reason}");
     }
 }
 
@@ -282,8 +299,14 @@ async fn waits_for_the_user_and_says_what_was_missed() {
     question(&service).await;
     service.quit().await;
     assert!(Gate::find(&home).is_none());
-    assert!(is_silent(&ended(waiting)));
-    assert!(is_silent(&ended(run())));
+    let (decision, reason) = told(&ended(waiting));
+    assert!(
+        decision == "deny" && reason.contains("is being closed"),
+        "{reason}"
+    );
+    for _ in 0..2 {
+        assert!(is_silent(&ended(run())));
+    }
     // It is about no project that is held.
     let elsewhere = tempfile::tempdir().unwrap();
     let text = message(elsewhere.path(), COMMIT);

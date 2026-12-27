@@ -15,6 +15,7 @@ use serde_json::json;
 
 use super::Workspace;
 use super::lookups::MOST_CHARS;
+use super::requests::Trouble;
 use crate::error::{EngineError, Result};
 use crate::git::{Git, Reach, Wish};
 
@@ -39,14 +40,16 @@ pub(super) struct Proposal {
 /// What the user decides about: the command, and what it does at that moment.
 #[derive(Clone)]
 pub(super) struct Seen {
-    /// Stands for everything the command depends on.
-    basis: String,
+    /// Stands for everything the command depends on. `None` if nobody could look.
+    basis: Option<String>,
     secrets: Option<Traces>,
     pub branch: Option<String>,
     /// `None` if the user does not want to see it.
     pub rehearsal: Option<Box<Rehearsal>>,
     /// Commands that come after what the rehearsal shows.
     pub unseen: Vec<String>,
+    /// Why nothing could be shown, although something should be.
+    pub trouble: Option<Trouble>,
 }
 
 /// Who runs the command after the user has agreed.
@@ -191,14 +194,66 @@ impl Proposal {
 }
 
 impl Workspace {
-    /// What the user sees before deciding.
-    pub(super) async fn show_proposal(&self, project: &str, proposal: &Proposal) -> Result<Seen> {
+    /// What the user sees before deciding. For the hand of this program, nothing
+    /// happens if that does not work. An agent could go on all the same, so there
+    /// the user is asked in any case, and hears why there is nothing to see.
+    pub(super) async fn show_proposal(
+        &self,
+        project: &str,
+        proposal: &Proposal,
+        hand: Hand,
+    ) -> Result<Seen> {
         let git = &proposal.git;
         // First, so that a change in the meantime counts as one.
-        let basis = proposal.basis().await?;
+        let basis = proposal.basis().await;
         let secrets = self.traces(project, git, &proposal.wishes()).await;
+        let shown = self.look_at(proposal, secrets.is_some()).await;
+        let branch = git.status().await.map(|status| status.branch);
+        // A refusal says what would be lost, and comes before everything else.
+        let (kept, others): (Vec<_>, Vec<_>) = [
+            shown.as_ref().err(),
+            basis.as_ref().err(),
+            branch.as_ref().err(),
+        ]
+        .into_iter()
+        .flatten()
+        .partition(|error| error.what_is_kept().is_some());
+        let first = kept.first().or(others.first()).copied().cloned();
+        let trouble = match first {
+            Some(error) if hand == Hand::This || !kept.is_empty() => return Err(error),
+            error => error.map(Trouble::from),
+        };
+        let (rehearsal, unseen) = shown.unwrap_or_else(|_| {
+            let nothing = Rehearsal {
+                unknown: Some("failed".to_owned()),
+                ..Rehearsal::default()
+            };
+            (Some(nothing), Vec::new())
+        });
+        let rehearsal = rehearsal.map(|rehearsal| Rehearsal {
+            secrets: secrets.clone(),
+            ..rehearsal
+        });
+        Ok(Seen {
+            basis: basis.ok(),
+            secrets,
+            branch: branch.ok().flatten().map(|branch| revealed(&branch)),
+            rehearsal: rehearsal.map(|rehearsal| Box::new(rehearsal.revealed())),
+            unseen,
+            trouble,
+        })
+    }
+
+    /// The preview, and the commands that come after what it shows. `None` if the
+    /// user does not want to see it.
+    async fn look_at(
+        &self,
+        proposal: &Proposal,
+        has_secrets: bool,
+    ) -> Result<(Option<Rehearsal>, Vec<String>)> {
+        let git = &proposal.git;
         // If nobody can say what it does, the user hears that in any case.
-        let mut is_shown = secrets.is_some();
+        let mut is_shown = has_secrets;
         for step in &proposal.steps {
             is_shown = is_shown
                 || !step.certain
@@ -206,26 +261,14 @@ impl Workspace {
                 || git.folder_of(&step.wish).await.is_none()
                 || !git.passes_unseen(&step.wish).await?;
         }
-        let (rehearsal, unseen) = if is_shown {
-            let (rehearsal, shown) = proposal.rehearse().await?;
-            let rehearsal = Rehearsal {
-                secrets: secrets.clone(),
-                ..rehearsal
-            };
-            // If nothing can be shown, that goes for all of them.
-            let unseen = proposal.steps.iter().skip(shown).filter(|_| shown > 0);
-            let unseen = unseen.map(|step| written(&step.wish.args)).collect();
-            (Some(Box::new(rehearsal.revealed())), unseen)
-        } else {
-            (None, Vec::new())
-        };
-        Ok(Seen {
-            basis,
-            secrets,
-            branch: git.status().await?.branch.map(|branch| revealed(&branch)),
-            rehearsal,
-            unseen,
-        })
+        if !is_shown {
+            return Ok((None, Vec::new()));
+        }
+        let (rehearsal, shown) = proposal.rehearse().await?;
+        // If nothing can be shown, that goes for all of them.
+        let unseen = proposal.steps.iter().skip(shown).filter(|_| shown > 0);
+        let unseen = unseen.map(|step| written(&step.wish.args)).collect();
+        Ok((Some(rehearsal), unseen))
     }
 
     /// Only call it after the user has agreed, and in a task of its own:
@@ -257,7 +300,13 @@ impl Workspace {
         // Others go on working while the user decides. Secrets are looked for
         // again, whatever the settings say about the preview.
         let secrets = self.traces(project, git, &proposal.wishes()).await;
-        if proposal.basis().await? != seen.basis || secrets != seen.secrets {
+        let basis = match proposal.basis().await {
+            Ok(basis) => Some(basis),
+            Err(error) if hand == Hand::This => return Err(error),
+            // If nobody could look before either, the user knows that.
+            Err(_) => None,
+        };
+        if basis != seen.basis || secrets != seen.secrets {
             return Ok(Carried::Changed);
         }
         for step in steps {

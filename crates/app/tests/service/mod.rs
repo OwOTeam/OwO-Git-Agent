@@ -1,5 +1,8 @@
 //! The program as the hook of an agent, and as the service it talks to.
 
+// Every test uses other parts of it.
+#![allow(dead_code)]
+
 use std::io::{ErrorKind, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::Path;
@@ -105,6 +108,11 @@ impl Drop for Service {
 
 impl Service {
     pub fn start(home: &Path) -> Self {
+        Self::start_with(home, &[])
+    }
+
+    /// With other settings around it, such as `HOME`.
+    pub fn start_with(home: &Path, settings: &[(&str, &Path)]) -> Self {
         let port = {
             let free = TcpListener::bind("127.0.0.1:0").unwrap();
             free.local_addr().unwrap().port()
@@ -112,6 +120,7 @@ impl Service {
         let child = Command::new(programs()[0])
             .args(["serve", "--port", &port.to_string()])
             .env("OWO_GIT_AGENT_HOME", home)
+            .envs(settings.iter().copied())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn()

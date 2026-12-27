@@ -71,7 +71,7 @@ impl Workspace {
                 shown.splice(0..0, ["-C".to_owned(), place]);
             }
             About::Storage => return Ok(no(ONLY_IN_A_FOLDER)),
-            About::Here(_) | About::Elsewhere => {}
+            About::Here(_) | About::Elsewhere | About::Unknown => {}
         }
         let inside = git.folder_of(&wish).await;
         // What an agent does elsewhere, such as in the folder of a test, is not

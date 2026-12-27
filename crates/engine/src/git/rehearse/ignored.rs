@@ -36,7 +36,7 @@ impl Git {
         let inside = match self.about(wish).await {
             About::Here(inside) => inside,
             About::Elsewhere => return Ok(true),
-            About::Beside(_) | About::Storage => return Ok(false),
+            About::Beside(_) | About::Storage | About::Unknown => return Ok(false),
         };
         self.spare_apart(&inside, wish).await?;
         if only_adds(&wish.args) {

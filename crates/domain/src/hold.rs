@@ -15,6 +15,8 @@ pub const LAST_WORD: u64 = HELD + 40;
 /// Seconds until the agent stops the hook. It would run the line then, so this
 /// must never come first.
 pub const HOOK_LIMIT: u64 = LAST_WORD + 20;
+/// Letters of a message that nobody could read, for showing it.
+const SHOWN_LETTERS: usize = 2_000;
 
 /// Tools of the agents that run a line, and who reads it.
 pub fn shell_of(tool: &str) -> Option<Shell> {
@@ -36,11 +38,27 @@ pub struct Held {
     pub shell: Shell,
 }
 
+impl Held {
+    /// What an agent has sent could not be read, or not what stands in it. The
+    /// user is asked about it all the same.
+    pub fn unread(who: Who, folder: String, message: &str) -> Self {
+        Held {
+            who,
+            folder,
+            line: message.chars().take(SHOWN_LETTERS).collect(),
+            shell: Shell::Unknown,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "verdict", rename_all = "snake_case")]
 pub enum Verdict {
-    /// The user has agreed.
+    /// The user has agreed, and has seen everything that the line does.
     Go,
+    /// The user has agreed, but the line does more than they could see. The agent
+    /// goes on by its own rules.
+    Partly,
     /// The reason is for the agent.
     No { reason: String },
     /// It is about no project in which the user wants to be asked.
@@ -55,9 +73,12 @@ pub struct Missed {
     /// Seconds since 1970.
     pub at: i64,
     pub agent: Agent,
-    /// Id of the project.
-    pub project: String,
+    /// Id of the project. `None` if nobody knows where it ran.
+    pub project: Option<String>,
     pub operations: Vec<Operation>,
+    /// There was no more room in the list: what came after this is missing.
+    #[serde(default)]
+    pub full: bool,
 }
 
 /// The one a question is named after: a push reaches others, and staging is

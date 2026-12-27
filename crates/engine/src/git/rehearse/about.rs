@@ -26,39 +26,52 @@ pub enum About {
     /// The project, but not one of its folders together with the storage that
     /// belongs to it. What changes then can be neither shown nor saved.
     Storage,
-    /// Another repository. A submodule is one, too.
+    /// Another repository, or none. A submodule is one, too.
     Elsewhere,
+    /// Git does not say it: it does not start, or cannot open what is there.
+    Unknown,
 }
 
 impl Git {
     pub async fn about(&self, wish: &Wish) -> About {
-        self.found(wish).await.unwrap_or(About::Elsewhere)
-    }
-
-    /// `None` if there is no repository.
-    async fn found(&self, wish: &Wish) -> Option<About> {
         let options = parts(&wish.args).map_or(&[][..], |parts| parts.options);
         let mut command = base_command(Some(&wish.folder));
         command.args(places(options));
         // The first answer is there, even if a folder cannot be named.
         command.args(["rev-parse", "--absolute-git-dir"]);
         command.args(["--show-toplevel", "--show-prefix"]);
-        let output = command.output().await.ok()?;
+        let Ok(output) = command.output().await else {
+            return About::Unknown;
+        };
         let text = String::from_utf8_lossy(&output.stdout).into_owned();
         let mut lines = text.lines();
-        let storage = true_path(lines.next()?).ok()?;
+        let Some(storage) = lines.next() else {
+            let why = String::from_utf8_lossy(&output.stderr);
+            return match why.contains("not a git repository") {
+                true => About::Elsewhere,
+                false => About::Unknown,
+            };
+        };
+        let (top, inside) = (lines.next(), lines.next().unwrap_or_default());
+        let about = self.compared(storage, top, inside);
+        about.unwrap_or(About::Unknown)
+    }
+
+    fn compared(&self, storage: &str, top: Option<&str>, inside: &str) -> Option<About> {
+        let storage = true_path(storage).ok()?;
         let shared = shared_by(&storage)?;
-        let own = shared_storage(self.path())?;
-        let top = lines.next().and_then(|top| true_path(top).ok());
+        // The folder of the project can be gone.
+        let Some(own) = shared_storage(self.path()) else {
+            return Some(About::Elsewhere);
+        };
+        let top = top.and_then(|top| true_path(top).ok());
         let belongs = |top: &PathBuf| {
             let its = own_storage(top).and_then(|its| true_path(its).ok());
             its.as_ref() == Some(&storage)
         };
         Some(match top.filter(belongs) {
             Some(_) if shared != own => About::Elsewhere,
-            Some(top) if top == true_path(self.path()).ok()? => {
-                About::Here(lines.next().unwrap_or_default().into())
-            }
+            Some(top) if top == true_path(self.path()).ok()? => About::Here(inside.into()),
             Some(top) => About::Beside(Git::new(top)),
             None if shared.starts_with(&own) => About::Storage,
             None => About::Elsewhere,

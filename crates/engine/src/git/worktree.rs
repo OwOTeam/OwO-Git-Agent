@@ -256,7 +256,7 @@ pub(super) fn repositories_in(place: &Path) -> Vec<String> {
 }
 
 /// Without `..`, for a path that may not exist.
-pub(super) fn straight(path: &Path) -> PathBuf {
+pub fn straight(path: &Path) -> PathBuf {
     let mut whole = PathBuf::new();
     for part in path.components() {
         match part {
