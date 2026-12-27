@@ -19,3 +19,8 @@
 
 /* In a narrow window the buttons at the top of the page and at the foot of a dialog fill their lines instead of leaving one of them alone. */
 @media (max-width: 480px) { :is(.topbar__actions > *, .topbar__actions > .inline > .button, .dialog__footer > .button, .window-f > .btn) { flex: 1 1 auto; } }
+
+/* A label in a line of words stands on that line. It would take the baseline of its picture, which comes first in it, and stand 2 or 3 pixels too high. So only its words count, and it looks the same. */
+:is(.actor-thing__line, .package__name) :is(.tag, .badge) { align-items: baseline; }
+:is(.actor-thing__line, .package__name) :is(.tag, .badge) > svg { align-self: center; }
+:is(.actor-thing__line, .package__name) .badge { line-height: 20px; }

@@ -60,9 +60,6 @@
 .actor-things > li { min-width: 0; }
 .actor-thing__line { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; min-width: 0; overflow-wrap: anywhere; }
 .actor-thing__line > svg { flex: none; align-self: start; margin-top: 4px; color: var(--p-muted); }
-/* A label has the baseline of what comes first in it. That is its picture, so it stood 2px above the words beside it. Now its words come first, and it looks the same */
-.actor-thing__line :is(.tag, .badge) { flex-direction: row-reverse; }
-.actor-thing__line :is(.tag, .badge) > svg { order: 1; }
 /* What a helper sent out stands below it, with a line that leads there */
 .actor-things .actor-things { margin: 6px 0 0 7px; padding-inline-start: 16px; border-inline-start: 1px solid var(--p-line); }
 .actor-thing { flex: 0 1 auto; min-width: 0; max-width: calc(100% - 24px); min-height: 24px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; overflow-wrap: anywhere; }

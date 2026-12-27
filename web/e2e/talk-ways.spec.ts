@@ -39,10 +39,20 @@ test('the map shows who sent out whom', async ({ page, world }) => {
   await page.getByRole('button', { name: 'Fit the width' }).click();
   await expect(page.getByText('100%')).toBeVisible();
   await page.setViewportSize({ width: 900, height: 700 });
-  const box = (await map.boundingBox())!;
-  await page.mouse.move(box.x + box.width - 12, box.y + 12);
+  // It is held where nothing stands. On a box, the words could be chosen instead.
+  const free = await map.evaluate((element) => {
+    const { left, top, width, height } = element.getBoundingClientRect();
+    for (let y = 12; y < height; y += 12) {
+      for (let x = width - 24; x > width / 2; x -= 12) {
+        const there = document.elementFromPoint(left + x, top + y);
+        if (there && element.contains(there) && !there.closest('button, [data-box], .talk-node')) return { x: left + x, y: top + y };
+      }
+    }
+    return null;
+  });
+  await page.mouse.move(free!.x, free!.y);
   await page.mouse.down();
-  await page.mouse.move(box.x + 60, box.y + 12, { steps: 5 });
+  await page.mouse.move(free!.x - 200, free!.y, { steps: 5 });
   await page.mouse.up();
   expect(await map.evaluate((element) => element.scrollLeft)).toBeGreaterThan(50);
   await page.getByRole('button', { name: 'Fit the width' }).click();

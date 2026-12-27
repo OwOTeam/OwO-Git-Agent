@@ -8,9 +8,10 @@ const STILL = 5;
 
 /**
  * Something large that is moved with the mouse, like a sheet of paper, and shown
- * smaller or larger. It opens with the first of these boxes that is on it.
+ * smaller or larger. It opens with the first of these boxes that is on it, and
+ * again whenever there is another picture on it.
  */
-export function useSheet(first: () => string[]) {
+export function useSheet(picture: string, first: () => string[]) {
   const area = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
@@ -22,9 +23,11 @@ export function useSheet(first: () => string[]) {
   const latest = useRef(step);
   latest.current = step;
 
-  // Only once, before anybody sees it. What changes later must not take away
-  // from the user what they are looking at. The page around it does not move.
+  // Only once for each picture, before anybody sees it. What changes later must
+  // not take away from the user what they are looking at. The page around it does
+  // not move. Where the last picture was moved to means nothing for this one.
   useLayoutEffect(() => {
+    area.current!.scrollTo({ left: 0, top: 0, behavior: 'instant' });
     const boxes = new Map([...sheet.current!.querySelectorAll<HTMLElement>('[data-box]')].map((box) => [box.dataset.box, box]));
     const box = first().map((name) => boxes.get(name)).find(Boolean);
     if (!box) return;
@@ -32,7 +35,7 @@ export function useSheet(first: () => string[]) {
     // The area can reach further down than the window.
     const seen = seenOf(area.current!.getBoundingClientRect(), innerHeight, 2 * place.height);
     area.current!.scrollBy({ ...wayTo(seen, place), behavior: 'instant' });
-  }, []);
+  }, [picture]);
 
   useEffect(() => {
     const element = area.current!;
