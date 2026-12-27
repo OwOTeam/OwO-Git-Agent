@@ -26,7 +26,13 @@ impl World {
     pub async fn new(agents: &[&str]) -> Self {
         let folder = tempfile::tempdir().unwrap();
         for sign in agents {
-            std::fs::create_dir_all(folder.path().join("user").join(sign)).unwrap();
+            let path = folder.path().join("user").join(sign);
+            if sign.ends_with(".json") {
+                std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+                std::fs::write(path, "{}").unwrap();
+            } else {
+                std::fs::create_dir_all(path).unwrap();
+            }
         }
         let repo = TestRepo::new();
         let workspace = Workspace::open(Home::isolated_in(folder.path())).unwrap();

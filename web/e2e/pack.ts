@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import type { World } from './world';
 
 /** The question about the skill pack, for the tests of what it does. */
@@ -8,8 +8,16 @@ export const NAME = 'work-with-owo-git-agent';
 export const user = (world: World) => join(world.folder, 'home/user');
 
 /** Agents that are on this computer, and a program that may ask. */
-export function prepare(world: World, agents = ['.claude', '.codex', '.gemini'], more: object = {}) {
-  for (const agent of agents) mkdirSync(join(user(world), agent), { recursive: true });
+export function prepare(world: World, agents = ['.claude', '.codex', '.gemini/settings.json'], more: object = {}) {
+  for (const agent of agents) {
+    const path = join(user(world), agent);
+    if (agent.endsWith('.json')) {
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, '{}');
+    } else {
+      mkdirSync(path, { recursive: true });
+    }
+  }
   const file = join(world.folder, 'home/settings.json');
   const saved = JSON.parse(readFileSync(file, 'utf8'));
   writeFileSync(file, JSON.stringify({ ...saved, content: { ...saved.content, offer_skill_pack: true, ...more } }));

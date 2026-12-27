@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { check, settled } from './checks';
 import { expect, open, test } from './world';
@@ -68,3 +68,44 @@ for (const [width, scheme] of [
     await check(page, `${ui}-skills-project-${width}`);
   });
 }
+
+test('skills: Antigravity is separate from Gemini CLI and warns about Git', async ({ page, world, ui }) => {
+  const user = join(world.folder, 'home/user');
+  mkdirSync(join(user, '.gemini/config/skills/notes'), { recursive: true });
+  writeFileSync(
+    join(user, '.gemini/config/skills/notes/SKILL.md'),
+    '---\nname: notes\ndescription: Writes notes.\n---\n',
+  );
+  const shop = world.repo('shop');
+  shop.write('a.txt', 'a\n');
+  shop.commit('feat: start');
+
+  await open(page, world, [shop]);
+  await page.keyboard.press('Control+,');
+  await page.getByRole('tab', { name: 'Skills' }).click();
+  await settled(page);
+
+  await expect(page.getByRole('switch', { name: 'notes in Antigravity' })).toBeChecked();
+  await expect(page.getByRole('switch', { name: 'notes in Gemini CLI' })).toHaveCount(0);
+
+  const choice = page.getByRole('combobox', { name: 'Show skills for' });
+  await choice.click();
+  await page.getByRole('option', { name: 'shop', exact: true }).click();
+  const toggle = page.getByRole('switch', { name: 'notes in Antigravity' });
+  await expect(toggle).toBeEnabled();
+  await expect(toggle).toHaveAccessibleDescription(
+    'Switching Antigravity for this project writes .agents/skills.json. It goes into Git and affects others.',
+  );
+  await check(page, `${ui}-skills-antigravity`);
+
+  await toggle.click();
+  await expect(toggle).not.toBeChecked();
+  const projectFile = join(shop.path, '.agents/skills.json');
+  expect(JSON.parse(readFileSync(projectFile, 'utf8'))).toEqual({ exclude: ['notes'] });
+  expect(existsSync(join(user, '.gemini/config/skills.json'))).toBe(false);
+  expect(existsSync(join(user, '.gemini/settings.json'))).toBe(false);
+
+  await toggle.click();
+  await expect(toggle).toBeChecked();
+  expect(JSON.parse(readFileSync(projectFile, 'utf8'))).toEqual({});
+});

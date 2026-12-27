@@ -1155,6 +1155,7 @@
   "skills.no_switch": "{{agent}} bietet keinen Schalter, der sich hier setzen lässt.",
   "skills.no_project_switch": "{{agent}} kann Skills nur für alle Projekte abschalten.",
   "skills.off_everywhere": "Für alle Projekte abgeschaltet. {{agent}} kann ihn nicht für ein einzelnes einschalten.",
+  "skills.project_in_git": "Ein Schalter für {{agent}} in diesem Projekt schreibt {{file}}. Die Datei kommt in Git und betrifft auch andere.",
   "skills.settings_unreadable": "Die Einstellungen von {{agent}} waren nicht lesbar.",
   "skills.how_to_use": "Verwendung",
   "skills.files": "Dateien: {{count}}",

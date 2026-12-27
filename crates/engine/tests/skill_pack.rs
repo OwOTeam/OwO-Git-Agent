@@ -10,7 +10,7 @@ use owo_git_domain::skill_pack::CopyState;
 
 #[tokio::test]
 async fn agents_that_read_the_same_folder_share_one_link() {
-    let world = World::new(&[".claude", ".codex", ".cursor", ".gemini"]).await;
+    let world = World::new(&[".claude", ".codex", ".cursor", ".gemini/settings.json"]).await;
     let places = world.places(true).await;
     let found: Vec<_> = places
         .iter()
@@ -40,6 +40,17 @@ async fn agents_that_read_the_same_folder_share_one_link() {
         skill.info.version.as_deref(),
         Some(env!("CARGO_PKG_VERSION"))
     );
+}
+
+#[tokio::test]
+async fn antigravity_shares_the_common_pack_link_without_gemini_cli() {
+    let world = World::new(&[".gemini/config"]).await;
+    let places = world.places(true).await;
+    let found: Vec<_> = places
+        .iter()
+        .map(|place| (place.folder, place.agents.clone(), place.state))
+        .collect();
+    assert_eq!(found, [(COMMON, vec!["Antigravity"], CopyState::Missing)]);
 }
 
 #[tokio::test]

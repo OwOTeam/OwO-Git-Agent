@@ -31,8 +31,8 @@ pub enum Switch {
 pub struct Agent {
     pub id: &'static str,
     pub name: &'static str,
-    /// Its presence in the home folder shows that the agent is in use.
-    pub sign: &'static str,
+    /// Presence of any of these in the home folder shows that the agent is in use.
+    pub signs: &'static [&'static str],
     pub user_folders: &'static [&'static str],
     pub project_folders: &'static [&'static str],
     /// Skills that came with the agent.
@@ -45,7 +45,7 @@ pub const AGENTS: &[Agent] = &[
     Agent {
         id: "claude",
         name: "Claude Code",
-        sign: ".claude",
+        signs: &[".claude"],
         user_folders: &[".claude/skills"],
         project_folders: &[".claude/skills"],
         system_folders: &[],
@@ -57,7 +57,7 @@ pub const AGENTS: &[Agent] = &[
     Agent {
         id: "codex",
         name: "Codex",
-        sign: ".codex",
+        signs: &[".codex"],
         user_folders: &[".agents/skills", ".codex/skills"],
         project_folders: &[".agents/skills", ".codex/skills"],
         system_folders: &[".codex/skills/.system"],
@@ -68,7 +68,7 @@ pub const AGENTS: &[Agent] = &[
     Agent {
         id: "copilot",
         name: "GitHub Copilot CLI",
-        sign: ".copilot",
+        signs: &[".copilot"],
         user_folders: &[".copilot/skills", ".agents/skills"],
         project_folders: &[".github/skills", ".agents/skills", ".claude/skills"],
         system_folders: &[],
@@ -78,10 +78,18 @@ pub const AGENTS: &[Agent] = &[
             project: ".github/copilot/settings.json",
         },
     },
+    // Shares `~/.gemini` with Antigravity, so only its own files count as signs.
     Agent {
         id: "gemini",
         name: "Gemini CLI",
-        sign: ".gemini",
+        signs: &[
+            ".gemini/settings.json",
+            ".gemini/oauth_creds.json",
+            ".gemini/google_accounts.json",
+            ".gemini/trustedFolders.json",
+            // Antigravity does not read it. Whoever has skills there wants to see them.
+            ".gemini/skills",
+        ],
         user_folders: &[".gemini/skills", ".agents/skills"],
         project_folders: &[".gemini/skills", ".agents/skills"],
         system_folders: &[],
@@ -91,10 +99,29 @@ pub const AGENTS: &[Agent] = &[
             project: ".gemini/settings.json",
         },
     },
+    // Desktop App and CLI share `~/.gemini/config`. Checked 2026-12-27.
+    // Project-level switches go into `.agents/skills.json`, which is in Git.
+    Agent {
+        id: "antigravity",
+        name: "Antigravity",
+        signs: &[
+            ".gemini/config",
+            ".gemini/antigravity",
+            ".gemini/antigravity-cli",
+        ],
+        user_folders: &[".gemini/config/skills", ".agents/skills"],
+        project_folders: &[".agents/skills"],
+        system_folders: &[],
+        switch: Switch::JsonList {
+            keys: &["exclude"],
+            user: ".gemini/config/skills.json",
+            project: ".agents/skills.json",
+        },
+    },
     Agent {
         id: "grok",
         name: "Grok",
-        sign: ".grok",
+        signs: &[".grok"],
         user_folders: &[".grok/skills", ".agents/skills", ".claude/skills"],
         project_folders: &[".grok/skills"],
         system_folders: &[],
@@ -105,7 +132,7 @@ pub const AGENTS: &[Agent] = &[
     Agent {
         id: "cursor",
         name: "Cursor",
-        sign: ".cursor",
+        signs: &[".cursor"],
         user_folders: &[".cursor/skills", ".agents/skills"],
         project_folders: &[
             ".cursor/skills",
@@ -120,7 +147,7 @@ pub const AGENTS: &[Agent] = &[
     Agent {
         id: "opencode",
         name: "OpenCode",
-        sign: ".config/opencode",
+        signs: &[".config/opencode"],
         user_folders: &[
             ".config/opencode/skills",
             ".claude/skills",
@@ -138,7 +165,7 @@ pub fn find_agent(id: &str) -> Option<&'static Agent> {
 
 impl Agent {
     pub fn installed(&self, home: &Path) -> bool {
-        home.join(self.sign).is_dir()
+        self.signs.iter().any(|sign| home.join(sign).exists())
     }
 
     /// Where a new skill goes.

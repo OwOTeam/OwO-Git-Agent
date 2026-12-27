@@ -104,6 +104,14 @@ function Group({ group, state }: { group: SkillGroup; state: SkillsState }) {
   const id = useId();
   // Why a switch is missing is often the same for several agents, so it is said once below them.
   const reasons = [...new Set(group.members.filter((skill) => !state.canSwitch(skill)).map(state.reason))];
+  const notes = [
+    ...new Set(group.members.filter((skill) => state.canSwitch(skill)).flatMap((skill) => state.note(skill) ?? [])),
+  ];
+  const describe = (skill: Skill) => {
+    if (!state.canSwitch(skill)) return `${id}-r-${reasons.indexOf(state.reason(skill))}`;
+    const note = state.note(skill);
+    return note ? `${id}-n-${notes.indexOf(note)}` : undefined;
+  };
   return (
     <>
       <div className="skill-head">
@@ -118,17 +126,18 @@ function Group({ group, state }: { group: SkillGroup; state: SkillsState }) {
       <ul className="skill-agents" aria-label={t('skills.agents_of', { skill: group.name })}>
         {group.members.map((skill) => (
           <li key={skill.id}>
-            <Switch
-              skill={skill}
-              state={state}
-              reason={state.canSwitch(skill) ? undefined : `${id}-${reasons.indexOf(state.reason(skill))}`}
-            />
+            <Switch skill={skill} state={state} note={describe(skill)} />
           </li>
         ))}
       </ul>
       {reasons.map((reason, at) => (
-        <p key={reason} id={`${id}-${at}`} className={names.muted}>
+        <p key={reason} id={`${id}-r-${at}`} className={names.muted}>
           {reason}
+        </p>
+      ))}
+      {notes.map((note, at) => (
+        <p key={note} id={`${id}-n-${at}`} className={names.muted}>
+          {note}
         </p>
       ))}
       <Details skill={main} state={state} />
@@ -141,8 +150,8 @@ function Group({ group, state }: { group: SkillGroup; state: SkillsState }) {
   );
 }
 
-/** `reason` is the id of the text that says why the switch cannot be used. */
-function Switch({ skill, state, reason }: { skill: Skill; state: SkillsState; reason: string | undefined }) {
+/** `note` is the id of the text that says why the switch cannot be used or what it writes. */
+function Switch({ skill, state, note }: { skill: Skill; state: SkillsState; note: string | undefined }) {
   const { t } = useI18n();
   const { names } = useKit();
   const agent = state.agentName(skill.agent);
@@ -155,10 +164,10 @@ function Switch({ skill, state, reason }: { skill: Skill; state: SkillsState; re
         role="switch"
         className="switch"
         aria-label={t('skills.switch_label', { skill: skill.folder, agent })}
-        aria-describedby={reason}
+        aria-describedby={note}
         checked={skill.state.enabled}
         busy={state.busy !== null}
-        disabled={reason !== undefined}
+        disabled={!state.canSwitch(skill)}
         onChange={() => state.toggle(skill)}
       />
       <span>

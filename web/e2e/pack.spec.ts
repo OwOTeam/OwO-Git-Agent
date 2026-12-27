@@ -245,7 +245,7 @@ for (const [language, theme, width] of [
 ] as const) {
   const name = `${language}-${theme}-${width}`;
   test(`the skill pack looks right: ${name}`, async ({ page, world, ui }) => {
-    prepare(world, ['.claude', '.codex', '.gemini', '.grok', '.cursor'], { language, theme });
+    prepare(world, ['.claude', '.codex', '.gemini/settings.json', '.grok', '.cursor'], { language, theme });
     const repo = shop(world, 'a-shop-with-a-rather-long-name');
     await page.setViewportSize({ width, height: 860 });
     await open(page, world, [repo]);

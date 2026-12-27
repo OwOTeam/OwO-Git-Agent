@@ -9,6 +9,9 @@
 
 ### 新增
 
+- **技能页认得 Antigravity 了。** 只装了 Antigravity 的电脑不再被误认成 Gemini CLI；两者同时安装时会分开列出。
+  - 关掉技能会写进它自己的 `~/.gemini/config/skills.json`（只改 `exclude`，其他内容一字不动）。按项目关时写进项目的 `.agents/skills.json`，界面会提醒它进入 Git 并影响其他人。
+  - 自带的通用技能包通过 `.agents/skills` 直接共用同一个链接，不另放一份。
 - 新建 GitHub 仓库后首次推送、推送标签、下载 Wiki 和更新子模块时也能看到进度。一次更新多个子模块时，会显示正在处理第几个。
 - **一个项目从头到尾用了多少 token**，在看板 → 对话的最上面：
   - 终端和桌面版里的对话、从这里派出的任务和“问 AI”加在一起，同一条回答只算一次。
@@ -25,6 +28,7 @@
 
 ### English summary
 
+- The Skills page now recognizes Antigravity apart from Gemini CLI: only installed agents are shown, toggling writes `~/.gemini/config/skills.json` (only `exclude`, leaving everything else untouched), and project toggles write `.agents/skills.json` with a note that it goes into Git and affects others. The built-in skill pack already works through the shared `.agents/skills` link.
 - Agents in your own terminal can ask you before they change something with Git. Claude Code or Codex stops, you see the whole command and its preview here, and it goes on only after your yes. A “no” can carry a sentence for the agent. It is off until you connect an agent and choose projects under Settings → AI services.
 - It waits for up to 10 minutes, and no answer counts as “no”. While this program is closed, commands run as before, and the next time you open it you see which ones. This is a reminder, not a lock: Git inside scripts gets past it.
 
