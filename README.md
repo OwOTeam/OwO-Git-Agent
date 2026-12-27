@@ -552,7 +552,7 @@ owo-git-agent queue -- cargo test
 
 ### 通用技能包
 
-程序自带一个技能包，教 Claude Code、Codex、Antigravity 等智能体怎么配合本程序：先看看板再动手，标题和待办按看板认得的写法，合并前先预演，被你拒绝的命令不换个办法再试，几个智能体同时工作时互不干扰。Antigravity 与 Codex 等共用 `.agents/skills` 里的同一个链接，不另放一份。
+程序自带一个技能包，教 Claude Code、Codex、Antigravity 等智能体怎么配合本程序：先看看板再动手，标题和待办按看板认得的写法，合并前先预演，被你拒绝的命令不换个办法再试，几个智能体同时工作时互不干扰。全局安装时，Antigravity 与 Codex 等共用 `~/.agents/skills` 里的同一个链接，读的时候会问你；2026-12-27 实测 `agy` 1.6.4 看不到项目里指向项目外面的链接。
 
 打开一个项目时会问一次要不要安装，早就导入的项目也问：
 

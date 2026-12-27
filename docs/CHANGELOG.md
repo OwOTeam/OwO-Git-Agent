@@ -46,6 +46,7 @@
 
 ### 改进
 
+- **随程序发布的通用技能包跟上 1.0.0。** 补上了拦住 Git 的钩子、密钥检查、子代理问题交给上级、工位与对话列表的状态规则、`request_git` 的时限与一次性模式（`codex exec`、`agy -p`）、Antigravity 沙盒、子模块与工作目录，以及排队退出码和复用条件；修正了 `references/board.md` 里清单步骤上限的说法。
 - **看得出一个对话做没做完。** 看板 → 对话里，以前没在工作的都写“开着，没在工作”。现在写最后一轮做得怎样：
   - “做完了”“等你回答”“停下了，还差 3 步”“被停下了”“失败了”。问题和失败的原因直接写在下面。
   - 这是从对话的记录里看出来的，标题不写 `[WIP]`、`[done]` 也认得出；写了的，会一起算进去。记录里看不出来的写“看不出做没做完”，不猜。
@@ -73,6 +74,7 @@
 
 ### English summary
 
+- Updated the built-in skill pack to match 1.0.0: the Git hold hook, secret checks, subagent questions going to the parent conversation, desk/list outcome rules, `request_git` timeouts and one-shot modes (`codex exec`, `agy -p`), Antigravity's sandbox, submodules/work trees, queue exit codes and reuse rules, and fixed the step-limit description for to-do lists.
 - Board → Conversations now says how the last turn of each conversation came out: done, waits for your answer, stopped with steps left, stopped by you, or failed. It used to say “Open, not working” for all of them. No mark in the title is needed, and what the record does not say is called “not clear”, never guessed. Orange means it is your turn now; what is closed or was quiet for a day is no longer orange. The desks say the same, so a conversation with `[WIP]` in its title that has come to rest counts as stopped there, not as done.
 - After a click, things no longer jump: parts are pushed open and shut, rows slide to their new places, and new pages fade in. Typing, arrow keys, shortcuts and what refreshes by itself are as quick as before. With motion switched off, everything is in its place at once, and pages, windows and menus no longer blink when they open.
 - A conversation that Claude Code went on with in another file is one card now, reads from the first word to the last, and is deleted as a whole or not at all. What you did to its older cards is kept.
