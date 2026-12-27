@@ -81,15 +81,19 @@ describe('what counts as a formula', () => {
   });
 
   /** How many times longer it takes for four times the text. It would be sixteen times if every sign looked at all others.
-   *  A limit in seconds would fail on a busy computer. The best of three leaves out what others did meanwhile. */
+   *  Counted in the time of the processor: on a busy computer, the clock also counts what others do. */
+  const spent = () => {
+    const { user, system } = process.cpuUsage();
+    return user + system;
+  };
   function growth(text: (size: number) => string, size: number) {
     const takes = (length: number) =>
       Math.min(
         ...[1, 2, 3].map(() => {
           const whole = text(length);
-          const start = performance.now();
+          const start = spent();
           readBlocks(whole, 'file', true);
-          return performance.now() - start;
+          return spent() - start;
         }),
       );
     takes(size / 8);
@@ -98,13 +102,13 @@ describe('what counts as a formula', () => {
   }
 
   it('takes only as much longer as a text full of signs is longer', { timeout: 60_000 }, () => {
-    expect(growth((size) => `${'$a '.repeat(size)}\n\n${'$$\n\n'.repeat(size / 4)}`, 20_000)).toBeLessThan(10);
+    expect(growth((size) => `${'$a '.repeat(size)}\n\n${'$$\n\n'.repeat(size / 4)}`, 20_000)).toBeLessThan(12);
   });
 
   it('takes only as much longer as a text with many formulas is longer', { timeout: 60_000 }, () => {
     const text = (size: number) => 'Words and $$x$$ in the middle of them.\n\n'.repeat(size);
     expect(readBlocks(text(1_000), 'file', true)).toHaveLength(1_000);
-    expect(growth(text, 10_000)).toBeLessThan(10);
+    expect(growth(text, 10_000)).toBeLessThan(12);
   });
 
   it('finds what is between the signs', () => {

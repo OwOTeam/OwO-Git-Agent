@@ -102,7 +102,9 @@ test('project skill pack leaves Antigravity out and says it needs all projects',
   await expect(dialog.getByRole('radio', { name: 'Only for shop' })).toBeChecked();
   const projectBox = dialog.getByRole('checkbox', { name: /^Codex/ });
   await expect(projectBox).toBeVisible();
-  await expect(dialog.getByRole('checkbox', { name: /Antigravity/ })).toHaveCount(0);
+  // The tools are for all projects anyway, so only the skill leaves it out.
+  await expect(dialog.getByRole('group', { name: 'For which agents?' }).getByRole('checkbox', { name: /Antigravity/ })).toHaveCount(0);
+  await expect(dialog.getByRole('group', { name: 'Let them use this program, too?' }).getByRole('checkbox', { name: 'Antigravity' })).not.toBeChecked();
   await expect(dialog).toContainText('Antigravity only sees the skill pack when it is installed for all projects.');
   await check(page, `${ui}-pack-antigravity-project`);
 

@@ -21,18 +21,21 @@ interface Props {
 }
 
 /**
- * What a project has used from its beginning. The total and its four kinds stand
- * together, and what is not known for sure has a line of its own.
+ * What a project has used from its beginning. The total is always there and takes
+ * one line, because the page is there for the conversations below it. The rest
+ * unfolds: the four kinds, and a line of its own for what is not known for sure.
  */
 export function ProjectTokens({ project, sources, onOpen }: Props) {
-  const { t } = useI18n();
+  const { t, compact } = useI18n();
   const { openSettings } = useShell();
-  const { Button, Card, Disclose, Loading, Note, Problem, names } = useKit();
+  const { Button, Disclose, Loading, Note, Problem, names } = useKit();
   const { found, missing, complete } = useProjectTokens(project, sources);
   const { data } = found;
   const some = data && data.total.requests > 0;
+  const all = some ? allTokens(data.total.tokens) : 0;
+  const said = all ? 'least' : some ? 'unknown' : found.error && !data ? 'failed' : complete ? 'none' : 'loading';
   return (
-    <Card title={t('tokens.title')}>
+    <Disclose summary={t(`tokens.line_${said}`, { number: compact(all) })}>
       <div className="tokens">
         {found.error && !data && <Problem error={found.error} onRetry={found.reload} />}
         {found.loading && <Loading label={t('tokens.loading')} />}
@@ -57,7 +60,7 @@ export function ProjectTokens({ project, sources, onOpen }: Props) {
         )}
         {!some && data && <p className={names.muted}>{t('tokens.kept')}</p>}
       </div>
-    </Card>
+    </Disclose>
   );
 }
 

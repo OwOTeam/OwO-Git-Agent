@@ -189,7 +189,8 @@ export async function check(page: Page, name: string) {
   await expect(async () => {
     await settled(page);
     expect(await barriers(page), name).toEqual([]);
-  }).toPass({ timeout: 10_000 });
+    // One look at a long page takes more than ten seconds while other tests run beside it.
+  }).toPass({ timeout: 30_000 });
   // To look through all pages at once. Otherwise it is a fault like any other.
   const apart = await uneven(page);
   if (process.env.EVEN_LOG) for (const one of apart) appendFileSync(process.env.EVEN_LOG, `${JSON.stringify({ name, ...one })}\n`);

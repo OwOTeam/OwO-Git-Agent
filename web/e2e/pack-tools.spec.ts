@@ -32,7 +32,7 @@ test('the tools come with the skill, and only for the agents that were chosen', 
   await expect(question(page)).toBeHidden();
   await expect(page.getByText('Installed. New conversations will use it.')).toBeVisible();
   await expect(page.getByText('Codex is connected. It works in new conversations.')).toBeVisible();
-  expect(await connected(page)).toEqual({ codex: true, claude: false });
+  expect(await connected(page)).toEqual({ antigravity: false, codex: true, claude: false });
   expect(readFileSync(file(world, 'tools-codex'), 'utf8')).toMatch(/^mcp add owo-git-agent -- \S+ mcp$/);
 
   // Codex has them now, so only the other one is left to ask about.
@@ -42,7 +42,7 @@ test('the tools come with the skill, and only for the agents that were chosen', 
   // The skill alone leaves the agents as they are.
   await question(page).getByRole('button', { name: 'Install', exact: true }).click();
   await expect(question(page)).toBeHidden();
-  expect(await connected(page)).toEqual({ codex: true, claude: false });
+  expect(await connected(page)).toEqual({ antigravity: false, codex: true, claude: false });
 });
 
 test('one that fails does not stop the others, and can be tried again', async ({ page, world }) => {
@@ -58,13 +58,13 @@ test('one that fails does not stop the others, and can be tried again', async ({
   await expect(left).toContainText('Not connected');
   await expect(left.getByRole('checkbox', { name: /^Claude Code/ })).toBeDisabled();
   expect(repo.read(SKILL)).toContain('name: work-with-owo-git-agent');
-  expect(await connected(page)).toEqual({ codex: false, claude: true });
+  expect(await connected(page)).toEqual({ antigravity: false, codex: false, claude: true });
   expect(existsSync(file(world, 'tools-codex'))).toBe(false);
 
   rmSync(file(world, 'unreadable-codex'));
   await left.getByRole('button', { name: 'Try again' }).click();
   await expect(left).toBeHidden();
-  expect(await connected(page)).toEqual({ codex: true, claude: true });
+  expect(await connected(page)).toEqual({ antigravity: false, codex: true, claude: true });
 });
 
 test('the settings connect and disconnect, and say where it does not work', async ({ page, world }) => {
@@ -76,12 +76,12 @@ test('the settings connect and disconnect, and say where it does not work', asyn
   await list.getByRole('button', { name: 'Let Claude Code use this program' }).click();
   const off = list.getByRole('button', { name: 'Stop Claude Code from using this program' });
   await expect(off).toBeVisible();
-  expect(await connected(page)).toEqual({ codex: false, claude: true });
+  expect(await connected(page)).toEqual({ antigravity: false, codex: false, claude: true });
   // For all of the user's projects, not only for the folder it was started in.
   expect(readFileSync(file(world, 'tools-claude'), 'utf8')).toContain('--scope user');
   await off.click();
   await expect(off).toBeHidden();
-  expect(await connected(page)).toEqual({ codex: false, claude: false });
+  expect(await connected(page)).toEqual({ antigravity: false, codex: false, claude: false });
 
   const only = 'This project only allows local models, so it does not work here.';
   await expect(list).not.toContainText(only);

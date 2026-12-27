@@ -87,11 +87,8 @@ export function AgentWindow({ plan, onClose }: { plan: Plan; onClose: () => void
       onClose={onClose}
       footer={
         <>
-          {lacksName(form.model) ? (
-            <span className={names.muted}>{t('model.name_missing')}</span>
-          ) : (
-            keepBad && <span className={names.muted}>{t('plan.keep_invalid')}</span>
-          )}
+          {/* What is wrong with a number stands at its field. */}
+          {lacksName(form.model) && <span className={names.muted}>{t('model.name_missing')}</span>}
           <Button kind="primary" busy={form.busy} disabled={cannotSave} onClick={() => void form.save()}>
             {t('common.save')}
           </Button>

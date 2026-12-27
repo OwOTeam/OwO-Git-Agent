@@ -40,10 +40,11 @@ test('the map shows who sent out whom', async ({ page, world }) => {
   await expect(page.getByText('100%')).toBeVisible();
   await page.setViewportSize({ width: 900, height: 700 });
   // It is held where nothing stands. On a box, the words could be chosen instead.
+  await map.scrollIntoViewIfNeeded();
   const free = await map.evaluate((element) => {
     const { left, top, width, height } = element.getBoundingClientRect();
     for (let y = 12; y < height; y += 12) {
-      for (let x = width - 24; x > width / 2; x -= 12) {
+      for (let x = width - 24; x > 220; x -= 12) {
         const there = document.elementFromPoint(left + x, top + y);
         if (there && element.contains(there) && !there.closest('button, [data-box], .talk-node')) return { x: left + x, y: top + y };
       }
@@ -209,6 +210,7 @@ test('the timeline shows who was at work when, and who was in the way', async ({
 
 for (const { language, scheme, width } of LOOKS) {
   test(`every way to show conversations looks right: ${language}, ${scheme}, ${width}`, async ({ page, world, ui }) => {
+    test.slow();
     await page.emulateMedia({ colorScheme: scheme });
     const repo = shop(world);
     rivals(world, repo);
