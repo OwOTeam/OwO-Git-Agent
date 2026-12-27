@@ -118,7 +118,11 @@ mod tests {
             let step = entry(agent, "agent-step", Path::new(PROGRAM));
             assert!(is_ours(&step, "agent-step") && !is_ours(&step, "agent-hold"));
         }
-        for other in ["cmd /c if exist \"a\" \"a\" agent-step codex", "agent-step", ""] {
+        for other in [
+            "cmd /c if exist \"a\" \"a\" agent-step codex",
+            "agent-step",
+            "",
+        ] {
             let other = json!({ "type": "command", "command": other });
             assert!(!is_ours(&other, "agent-step"));
         }
