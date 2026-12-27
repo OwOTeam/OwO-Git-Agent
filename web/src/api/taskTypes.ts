@@ -187,8 +187,11 @@ export interface PlanWindow {
   pace: PaceOutlook;
 }
 
+/** Programs whose settings can be connected to the MCP server of this program. */
+export type ToolAgent = 'claude' | 'codex' | 'antigravity';
+
 export interface ConnectedTools {
-  agent: Agent;
+  agent: ToolAgent;
   /** Whether the agent is on this computer. */
   installed: boolean;
   connected: boolean;

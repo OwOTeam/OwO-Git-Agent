@@ -1,8 +1,7 @@
 import { Check, Clock, Plug } from 'lucide-react';
 import type { AiPolicy } from '../../api/types';
 import { useI18n } from '../../i18n';
-import { AGENT_NAMES } from '../../logic/agents';
-import { useAgentTools, type useToolsQuestion } from '../../logic/agentTools';
+import { TOOL_AGENT_NAMES, useAgentTools, type useToolsQuestion } from '../../logic/agentTools';
 import { useKit } from '../../parts/kit';
 import { RESULTS } from '../../parts/results';
 import { Tick } from '../../parts/Tick';
@@ -35,7 +34,7 @@ export function ToolsQuestion({ tools, policy }: { tools: ReturnType<typeof useT
             onChange={() => tools.toggle(agent)}
           />
           <span className="ways__text">
-            <strong>{AGENT_NAMES[agent]}</strong>
+            <strong>{TOOL_AGENT_NAMES[agent]}</strong>
             {connected && <Tag tone="good" icon={Check}>{t('pack.tools_connected')}</Tag>}
             {tools.hasFailed(agent) && <Tag {...RESULTS.failed}>{t('pack.tools_missing')}</Tag>}
           </span>
@@ -59,7 +58,7 @@ export function ToolsList({ policy }: { policy: AiPolicy | undefined }) {
       <h3 className="pack-title">{t('pack.tools')}</h3>
       <ul className="pack-places">
         {agents.map(({ agent, connected, waits, is_hasty }) => {
-          const name = AGENT_NAMES[agent];
+          const name = TOOL_AGENT_NAMES[agent];
           return (
             <li key={agent}>
               <div className="pack-place">
@@ -90,6 +89,9 @@ export function ToolsList({ policy }: { policy: AiPolicy | undefined }) {
                     {t('pack.wait_longer')}
                   </Button>
                 </div>
+              )}
+              {agent === 'antigravity' && (
+                <p className={`${names.muted} pack-note`}>{t('pack.antigravity_tools')}</p>
               )}
             </li>
           );

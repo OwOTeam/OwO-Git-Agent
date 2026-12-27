@@ -108,9 +108,13 @@ impl Skills {
             version: version(&own).unwrap_or_default(),
             description: read_skill(&own[0].text, NAME).description,
             files: seal(&own),
-            user: places(&self.home, &self.home, &source, |agent| agent.user_folders),
+            user: places(&self.home, &self.home, &source, false, |agent| {
+                agent.user_folders
+            }),
             project: self.project().map_or(Vec::new(), |project| {
-                places(project, &self.home, &source, |agent| agent.project_folders)
+                places(project, &self.home, &source, true, |agent| {
+                    agent.project_folders
+                })
             }),
         }
     }
@@ -240,10 +244,14 @@ fn places(
     root: &Path,
     home: &Path,
     source: &Path,
+    is_project: bool,
     folders: fn(&Agent) -> &'static [&'static str],
 ) -> Vec<PackPlace> {
     let mut places: Vec<PackPlace> = Vec::new();
-    for agent in AGENTS.iter().filter(|agent| agent.installed(home)) {
+    let eligible = AGENTS.iter().filter(|agent| {
+        agent.installed(home) && (!is_project || agent.follows_outside_project_links)
+    });
+    for agent in eligible {
         let Some(folder) = shared(folders(agent)) else {
             continue;
         };

@@ -4,9 +4,8 @@
 
 use std::path::{Path, PathBuf};
 
-use owo_git_domain::board::Agent;
 use owo_git_engine::store::Home;
-use owo_git_engine::workspace::Workspace;
+use owo_git_engine::workspace::{ToolAgent, Workspace};
 use serde_json::{Value, json};
 
 fn open(home: &Path, claude: &str) -> Workspace {
@@ -27,27 +26,33 @@ fn claude_entry(home: &Path) -> Value {
     settings["mcpServers"]["owo-git-agent"].clone()
 }
 
-/// Codex and Claude Code: on this computer, and connected.
-async fn state(workspace: &Workspace) -> [(bool, bool); 2] {
+/// Codex, Claude Code and Antigravity: on this computer, and connected.
+async fn state(workspace: &Workspace) -> [(bool, bool); 3] {
     let found = workspace.connected_tools().await;
     assert_eq!(
-        (found[0].agent, found[1].agent),
-        (Agent::Codex, Agent::Claude)
+        (found[0].agent, found[1].agent, found[2].agent),
+        (ToolAgent::Codex, ToolAgent::Claude, ToolAgent::Antigravity)
     );
-    [0, 1].map(|at| (found[at].installed, found[at].connected))
+    [0, 1, 2].map(|at| (found[at].installed, found[at].connected))
 }
 
 #[tokio::test]
 async fn connects_one_agent_and_leaves_the_other() {
     let home = tempfile::tempdir().unwrap();
     let workspace = open(home.path(), "claude");
-    assert_eq!(state(&workspace).await, [(true, false), (true, false)]);
+    assert_eq!(
+        state(&workspace).await,
+        [(true, false), (true, false), (false, false)]
+    );
     let program = Path::new("/opt/owo git agent");
     workspace
-        .connect_tools(Agent::Claude, program)
+        .connect_tools(ToolAgent::Claude, program)
         .await
         .unwrap();
-    assert_eq!(state(&workspace).await, [(true, false), (true, true)]);
+    assert_eq!(
+        state(&workspace).await,
+        [(true, false), (true, true), (false, false)]
+    );
     let entry = std::fs::read_to_string(home.path().join("tools-claude")).unwrap();
     assert!(
         entry.starts_with("mcp add-json --scope user owo-git-agent {"),
@@ -60,11 +65,14 @@ async fn connects_one_agent_and_leaves_the_other() {
     assert_eq!(entry["timeout"], 1_800_000);
     // Again, for a program that was moved.
     workspace
-        .connect_tools(Agent::Claude, program)
+        .connect_tools(ToolAgent::Claude, program)
         .await
         .unwrap();
-    workspace.disconnect_tools(Agent::Claude).await.unwrap();
-    assert_eq!(state(&workspace).await, [(true, false), (true, false)]);
+    workspace.disconnect_tools(ToolAgent::Claude).await.unwrap();
+    assert_eq!(
+        state(&workspace).await,
+        [(true, false), (true, false), (false, false)]
+    );
 }
 
 #[tokio::test]
@@ -74,26 +82,36 @@ async fn an_agent_that_cannot_read_its_settings_does_not_touch_them() {
     let workspace = open(home.path(), "claude");
     let program = Path::new("/opt/owo");
     let error = workspace
-        .connect_tools(Agent::Codex, program)
+        .connect_tools(ToolAgent::Codex, program)
         .await
         .unwrap_err();
     assert_eq!(error.code, "agent_failed");
     assert!(error.detail.contains("cannot be read"), "{}", error.detail);
     assert!(!home.path().join("tools-codex").exists());
     workspace
-        .connect_tools(Agent::Claude, program)
+        .connect_tools(ToolAgent::Claude, program)
         .await
         .unwrap();
-    assert_eq!(state(&workspace).await, [(true, false), (true, true)]);
+    assert_eq!(
+        state(&workspace).await,
+        [(true, false), (true, true), (false, false)]
+    );
 }
 
 #[tokio::test]
 async fn says_which_agents_are_not_on_this_computer() {
     let home = tempfile::tempdir().unwrap();
     let workspace = open(home.path(), "missing");
-    assert_eq!(state(&workspace).await, [(true, false), (false, false)]);
+    assert_eq!(
+        state(&workspace).await,
+        [(true, false), (false, false), (false, false)]
+    );
     let error = workspace
-        .connect_tools(Agent::Claude, Path::new("/opt/owo"))
+        .connect_tools(ToolAgent::Claude, Path::new("/opt/owo"))
+        .await;
+    assert_eq!(error.unwrap_err().code, "agent_not_found");
+    let error = workspace
+        .connect_tools(ToolAgent::Antigravity, Path::new("/opt/owo"))
         .await;
     assert_eq!(error.unwrap_err().code, "agent_not_found");
 }
@@ -121,7 +139,7 @@ async fn codex_waits_as_long_as_the_user_may_take() {
     std::fs::write(&file, HASTY).unwrap();
     assert_eq!(codex(&workspace).await, (Some(50), true));
     assert_eq!(std::fs::read_to_string(&file).unwrap(), HASTY);
-    workspace.wait_longer(Agent::Codex).await.unwrap();
+    workspace.wait_longer(ToolAgent::Codex).await.unwrap();
     assert_eq!(codex(&workspace).await, (Some(590), false));
     let longer = HASTY.replace("\"/old\"\n", "\"/old\"\ntool_timeout_sec = 600\n");
     assert_eq!(std::fs::read_to_string(&file).unwrap(), longer);
@@ -129,11 +147,11 @@ async fn codex_waits_as_long_as_the_user_may_take() {
     // Connecting takes care of it.
     let program = Path::new("/new");
     workspace
-        .connect_tools(Agent::Codex, program)
+        .connect_tools(ToolAgent::Codex, program)
         .await
         .unwrap();
     assert_eq!(codex(&workspace).await, (Some(590), false));
-    workspace.disconnect_tools(Agent::Codex).await.unwrap();
+    workspace.disconnect_tools(ToolAgent::Codex).await.unwrap();
     assert_eq!(codex(&workspace).await, (None, false));
     let left = std::fs::read_to_string(&file).unwrap();
     assert!(
@@ -150,19 +168,19 @@ async fn settings_of_codex_that_make_trouble_stay_as_they_were() {
     let same = |text: &str| assert_eq!(std::fs::read_to_string(&file).unwrap(), text);
     for broken in ["model = \n", "[mcp_servers.other]\ncommand = \"a\"\n"] {
         std::fs::write(&file, broken).unwrap();
-        let error = workspace.wait_longer(Agent::Codex).await.unwrap_err();
+        let error = workspace.wait_longer(ToolAgent::Codex).await.unwrap_err();
         assert_eq!(error.code, "skill_settings_unreadable");
         same(broken);
     }
     // Codex does not accept what was written, so it goes back.
     std::fs::write(&file, HASTY).unwrap();
     std::fs::write(home.path().join("stubborn-codex"), "").unwrap();
-    let error = workspace.wait_longer(Agent::Codex).await.unwrap_err();
+    let error = workspace.wait_longer(ToolAgent::Codex).await.unwrap_err();
     assert_eq!(error.code, "agent_failed");
     same(HASTY);
     // The connection counts all the same.
     workspace
-        .connect_tools(Agent::Codex, Path::new("/new"))
+        .connect_tools(ToolAgent::Codex, Path::new("/new"))
         .await
         .unwrap();
     assert_eq!(codex(&workspace).await, (Some(50), true));
@@ -204,7 +222,7 @@ async fn claude_code_says_how_long_it_waits() {
         assert_eq!(claude_entry(home.path()), own(timeout));
     }
     write(&own(None));
-    workspace.wait_longer(Agent::Claude).await.unwrap();
+    workspace.wait_longer(ToolAgent::Claude).await.unwrap();
     assert_eq!(claude().await, (Some(600), false));
     assert_eq!(claude_entry(home.path()), own(Some(1_800_000)));
     let text = std::fs::read_to_string(claude_file(home.path())).unwrap();
@@ -221,7 +239,7 @@ async fn claude_code_is_connected_even_if_it_takes_no_limit() {
     std::fs::write(home.path().join("stubborn-claude"), "").unwrap();
     let program = Path::new("/opt/owo");
     workspace
-        .connect_tools(Agent::Claude, program)
+        .connect_tools(ToolAgent::Claude, program)
         .await
         .unwrap();
     let entry = claude_entry(home.path());
@@ -229,15 +247,134 @@ async fn claude_code_is_connected_even_if_it_takes_no_limit() {
         (&entry["command"], &entry["timeout"]),
         (&json!("/opt/owo"), &Value::Null)
     );
-    let error = workspace.wait_longer(Agent::Claude).await.unwrap_err();
+    let error = workspace.wait_longer(ToolAgent::Claude).await.unwrap_err();
     assert_eq!(error.code, "agent_failed");
     // Taken out and put back.
     assert_eq!(claude_entry(home.path()), entry);
     std::fs::write(claude_file(home.path()), "{").unwrap();
-    let error = workspace.wait_longer(Agent::Claude).await.unwrap_err();
+    let error = workspace.wait_longer(ToolAgent::Claude).await.unwrap_err();
     assert_eq!(error.code, "skill_settings_unreadable");
     assert_eq!(
         std::fs::read_to_string(claude_file(home.path())).unwrap(),
         "{"
+    );
+}
+
+fn antigravity_file(home: &Path) -> PathBuf {
+    let folder = home.join("user").join(".gemini").join("config");
+    std::fs::create_dir_all(&folder).unwrap();
+    folder.join("mcp_config.json")
+}
+
+async fn antigravity(workspace: &Workspace) -> (bool, bool, Option<u64>, bool) {
+    let found = &workspace.connected_tools().await[2];
+    (
+        found.installed,
+        found.connected,
+        found.waits,
+        found.is_hasty,
+    )
+}
+
+#[tokio::test]
+async fn antigravity_edits_only_its_entry_and_restores_every_byte() {
+    let home = tempfile::tempdir().unwrap();
+    let workspace = open(home.path(), "missing");
+    let file = antigravity_file(home.path());
+    let before = "{\r\n  \"mcpServers\": {\r\n    \"other\": { \"command\": \"node\", \"args\": [\"a.js\"] }\r\n  },\r\n  \"keep\": 1.50\r\n}";
+    std::fs::write(&file, before).unwrap();
+    assert_eq!(antigravity(&workspace).await, (true, false, None, false));
+
+    workspace
+        .connect_tools(ToolAgent::Antigravity, Path::new("/opt/owo git agent"))
+        .await
+        .unwrap();
+    assert_eq!(
+        antigravity(&workspace).await,
+        (true, true, Some(600), false)
+    );
+    let written = std::fs::read_to_string(&file).unwrap();
+    assert!(written.contains("\"other\": { \"command\": \"node\", \"args\": [\"a.js\"] }"));
+    assert!(written.contains("\"keep\": 1.50"));
+    let parsed: Value = serde_json::from_str(&written).unwrap();
+    assert_eq!(
+        parsed["mcpServers"]["owo-git-agent"],
+        json!({ "command": "/opt/owo git agent", "args": ["mcp"], "timeoutSeconds": 1800 })
+    );
+
+    workspace
+        .disconnect_tools(ToolAgent::Antigravity)
+        .await
+        .unwrap();
+    assert_eq!(antigravity(&workspace).await, (true, false, None, false));
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), before);
+}
+
+#[tokio::test]
+async fn antigravity_leaves_unreadable_file_and_updates_timeout() {
+    let home = tempfile::tempdir().unwrap();
+    let workspace = open(home.path(), "missing");
+    let file = antigravity_file(home.path());
+
+    // Without a file yet, disconnect creates nothing and connect writes valid JSON.
+    workspace
+        .disconnect_tools(ToolAgent::Antigravity)
+        .await
+        .unwrap();
+    assert!(!file.exists());
+    workspace
+        .connect_tools(ToolAgent::Antigravity, Path::new("/opt/owo"))
+        .await
+        .unwrap();
+    assert_eq!(
+        antigravity(&workspace).await,
+        (true, true, Some(600), false)
+    );
+    workspace
+        .disconnect_tools(ToolAgent::Antigravity)
+        .await
+        .unwrap();
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "{}\n");
+
+    // Unreadable JSON is refused without touching the file.
+    let broken = "{\n  // comment\n  \"mcpServers\": {}\n}\n";
+    std::fs::write(&file, broken).unwrap();
+    assert_eq!(antigravity(&workspace).await, (true, false, None, false));
+    let error = workspace
+        .connect_tools(ToolAgent::Antigravity, Path::new("/opt/owo"))
+        .await
+        .unwrap_err();
+    assert_eq!(error.code, "skill_settings_unreadable");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), broken);
+    let error = workspace
+        .disconnect_tools(ToolAgent::Antigravity)
+        .await
+        .unwrap_err();
+    assert_eq!(error.code, "skill_settings_unreadable");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), broken);
+
+    // An older entry without timeoutSeconds is hasty (3-minute default minus margin).
+    let old = "{\"mcpServers\":{\"owo-git-agent\":{\"command\":\"/old\",\"args\":[\"mcp\"]}}}";
+    std::fs::write(&file, old).unwrap();
+    assert_eq!(antigravity(&workspace).await, (true, true, Some(170), true));
+    workspace.wait_longer(ToolAgent::Antigravity).await.unwrap();
+    assert_eq!(
+        antigravity(&workspace).await,
+        (true, true, Some(600), false)
+    );
+    let parsed: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+    assert_eq!(parsed["mcpServers"]["owo-git-agent"]["command"], "/old");
+    assert_eq!(
+        parsed["mcpServers"]["owo-git-agent"]["timeoutSeconds"],
+        1800
+    );
+
+    // Negative timeoutSeconds turns limits off.
+    let endless =
+        "{\"mcpServers\":{\"owo-git-agent\":{\"command\":\"/old\",\"timeoutSeconds\":-1}}}";
+    std::fs::write(&file, endless).unwrap();
+    assert_eq!(
+        antigravity(&workspace).await,
+        (true, true, Some(600), false)
     );
 }

@@ -7,7 +7,7 @@ import { useKit } from '../../parts/kit';
 import type { Look } from '../../parts/results';
 import { Tick } from '../../parts/Tick';
 import { ToolsList } from './PackTools';
-import { PackFiles, Where } from './PackWindow';
+import { PackFiles, Where, antigravityGlobalOnly } from './PackWindow';
 import './pack.css';
 
 const LOOKS: Record<PackState, Partial<Look>> = {
@@ -72,6 +72,9 @@ export function PackCard({ project, policy, onChanged }: Props) {
             ))}
           </ul>
         </>
+      )}
+      {data && project && !everywhere && antigravityGlobalOnly(data) && (
+        <p className={names.muted}>{t('pack.antigravity_global')}</p>
       )}
       {/* Nobody is asked while it is there for all projects. */}
       {data && !everywhere && (

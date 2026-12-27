@@ -163,6 +163,14 @@ impl Skills {
             if name.starts_with('.') || !path.is_dir() {
                 continue;
             }
+            if place == SkillPlace::Project
+                && !agent.follows_outside_project_links
+                && self
+                    .project()
+                    .is_some_and(|project| !is_inside_project(project, &path))
+            {
+                continue;
+            }
             let Some(text) = read_text(&path.join("SKILL.md")) else {
                 let problem = SkillProblem {
                     path: path.display().to_string(),
@@ -261,6 +269,18 @@ impl Skills {
         }
         market::install(skill, &folders)
     }
+}
+
+/// Whether the home folder shows signs that an agent is in use.
+pub(crate) fn agent_installed(id: &str, home: &Path) -> bool {
+    find_agent(id).is_some_and(|agent| agent.installed(home))
+}
+
+fn is_inside_project(project: &Path, path: &Path) -> bool {
+    let Ok(root) = true_path(project) else {
+        return false;
+    };
+    true_path(path).is_ok_and(|real| real.starts_with(&root))
 }
 
 fn list_files(root: &Path, folder: &Path, depth: usize, files: &mut Vec<String>) {

@@ -43,14 +43,54 @@ async fn agents_that_read_the_same_folder_share_one_link() {
 }
 
 #[tokio::test]
-async fn antigravity_shares_the_common_pack_link_without_gemini_cli() {
+async fn antigravity_shares_the_common_pack_link_only_globally() {
     let world = World::new(&[".gemini/config"]).await;
-    let places = world.places(true).await;
+    assert!(world.places(true).await.is_empty());
+    let places = world.places(false).await;
     let found: Vec<_> = places
         .iter()
         .map(|place| (place.folder, place.agents.clone(), place.state))
         .collect();
     assert_eq!(found, [(COMMON, vec!["Antigravity"], CopyState::Missing)]);
+}
+
+#[tokio::test]
+async fn project_pack_and_outside_links_skip_antigravity() {
+    let world = World::new(&[".codex", ".gemini/config"]).await;
+    let project: Vec<_> = world
+        .places(true)
+        .await
+        .into_iter()
+        .map(|place| (place.folder, place.agents))
+        .collect();
+    assert_eq!(project, [(COMMON, vec!["Codex"])]);
+    let global: Vec<_> = world
+        .places(false)
+        .await
+        .into_iter()
+        .map(|place| (place.folder, place.agents))
+        .collect();
+    assert_eq!(global, [(COMMON, vec!["Codex", "Antigravity"])]);
+
+    world.install(true, &[COMMON]).await;
+    let local = world.repo.path.join(COMMON).join("local-note");
+    std::fs::create_dir_all(&local).unwrap();
+    std::fs::write(
+        local.join("SKILL.md"),
+        "---\nname: local-note\ndescription: In project.\n---\n",
+    )
+    .unwrap();
+
+    let list = world.workspace.skills(Some(&world.project)).await.unwrap();
+    let seen = |agent: &str, folder: &str| {
+        list.skills
+            .iter()
+            .any(|skill| skill.agent == agent && skill.folder == folder)
+    };
+    assert!(seen("codex", NAME));
+    assert!(!seen("antigravity", NAME));
+    assert!(seen("codex", "local-note"));
+    assert!(seen("antigravity", "local-note"));
 }
 
 #[tokio::test]

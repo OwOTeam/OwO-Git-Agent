@@ -146,6 +146,7 @@
 | FR-104 | 添加、移除子模块，改它的地址，换到服务器上最新的提交，都停在“已暂存”，由用户提交。把子模块当成项目打开；两边指向不同的提交时选一个 | `domain/submodule`、`git/submodule_edit.rs`、`git/submodule_conflict.rs`、`workspace/submodules/edit.rs`、`remove.rs`、`newest.rs`、`open.rs`、`logic/submoduleEdits.ts`、`submoduleOpen.ts`、`submoduleConflict.ts`、`lib/filter.ts`、`features/submodules` | `domain/submodule`、`tests/submodule_edits.rs`、`tests/submodule_projects.rs`、`tests/submodule_conflicts.rs`、`submodules.test`、`lib.test`、`submodule-edits.spec`、`submodule-projects.spec` |
 | FR-122 | 看出谁在项目里做了什么：对话和子代理的状态、改过的文件、提交、清单、用量，以及谁派出了谁 | `domain/work`、`engine/talks/log`、`workspace/work.rs`、`app/api/work.rs`、`logic/conversations.ts`、`lib/actors.ts`、`features/board/Conversations.tsx`、`Conversation.tsx`、`TalkTiles.tsx`、`TalkMap.tsx`、`Bonds.tsx`、`MapLines.tsx`、`TreeMap.tsx`、`SharedMap.tsx`、`FreeMap.tsx`、`TalkTimeline.tsx` | `domain/work` 的单元测试、`talks/log` 的单元测试、`tests/work.rs`、`tests/bonds.rs`、`contract.rs`、`api.spec`、`actors.test`、`bonds.test`、`timeline.test`、`conversations.spec`、`talk-ways.spec` |
 | FR-123 | 看出对话在后台做什么：命令和子代理有几个在跑、结果怎样、属于哪一类、用了多久；命令显示前遮住密钥；子代理排成树，能读它的对话 | `domain/work/apart.rs`、`category.rs`、`programs.rs`、`line.rs`、`workspace/work.rs`、`logic/conversations.ts`、`features/board/Background.tsx` | 各自的单元测试、`tests/beside.rs`、`contract.rs`、`api.spec`、`actors.test`、`conversations.spec` |
+| FR-180 | Antigravity 一键接上本程序的 MCP 服务，并在“设置 → MCP”最上面集中管理本程序自己的服务、工具清单和复制命令；按项目装的技能包不把 Antigravity 列进去并提示装给所有项目 | `workspace/connect`（`connect.rs`、`connect/antigravity.rs`、`claude.rs`、`codex.rs`）、`skills/agents.rs`、`skills/pack.rs`、`skills/mod.rs`、`api/tasks.rs`、`logic/agentTools.ts`、`features/mcp/OwnServer.tsx`、`McpSettings.tsx`、`features/pack/PackTools.tsx`、`PackCard.tsx`、`PackWindow.tsx` | `connect/antigravity.rs`、`connect/codex.rs`、`tests/connect.rs`、`tests/skill_pack.rs`、`mcp-own.spec` |
 | FR-179 | 新版 Codex 用脚本调用的命令、改的文件和 MCP 工具照样看得到，只算一次；后台的命令和 Claude Code 的一样列出来，旧版没写的照实说 | `talks/log/codex`、`talks/transcript/codex.rs`、`talks/codex.rs`、`workspace/work.rs`、`features/board/Background.tsx` | `log/codex/tests`、`script/tests.rs`、`when.rs`、`transcript.rs`、`tests/work.rs`、`conversations.spec` |
 | FR-107 | 用量里本地模型单独一组，写明用时和速度；失败的请求按原因计数；分清智能体用的是订阅还是 API 密钥，用密钥的算出费用，分不清的写“未知” | `domain/usage.rs`、`engine/ledger.rs`、`agents/claude/count.rs`、`agents/codex/count.rs`、`features/usage/Groups` | `domain/usage/tests.rs`、`usage.rs`、`usage_agents.rs`、`usage.test`、`usage-groups.spec` |
 | FR-126 | 看清项目用了哪些别人的包：直接用的和带进来的、版本、许可、是不是只在开发时用、安装时会不会运行脚本；没有写的是“未知”，不支持的和读不懂的写明原因。现在有 npm、pnpm、Yarn、Cargo、Go 和 Dart（含 Flutter） | `domain/packages`、`engine/packages`、`workspace/packages.rs`、`api/packages.rs`、`lib/packages.ts`、`logic/packages.ts`、`features/packages` | `domain/packages`、`engine/packages/tests`、`tests/packages.rs`、`tests/packages_more.rs`、`packages.test`、`packages.spec` |
@@ -328,7 +329,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 依据是 2026-12-24 查阅的官方文档和源码（Antigravity 为 2026-12-27），对应表在 `skills/agents.rs`。
 
 - Gemini CLI 和 Antigravity 共用 `~/.gemini`，因此 `installed` 按各自独有的文件或文件夹判断（`signs`）：Gemini CLI 看 `.gemini/settings.json`、`.gemini/oauth_creds.json`、`.gemini/google_accounts.json`、`.gemini/trustedFolders.json`、`.gemini/skills`（Antigravity 不读它）；Antigravity 看 `.gemini/config`、`.gemini/antigravity`、`.gemini/antigravity-cli`。
-- Antigravity 的开关只读写 `skills.json` 顶层的 `exclude`（`entries`、`inherits` 等其他内容一字不动）；只扫描桌面版和命令行版共用的 `.gemini/config/skills` 与 `.agents/skills`，命令行版自己文件夹里的技能不列也不管。按项目开关写 `.agents/skills.json`，它会进 Git 并影响其他人，界面在开关行下方沿用说明文字（`aria-describedby`）提醒。程序自带的通用技能包（`skills/pack.rs`）通过 `.agents/skills` 对 Antigravity 直接生效，共用同一个链接。
+- Antigravity 的开关只读写 `skills.json` 顶层的 `exclude`（`entries`、`inherits` 等其他内容一字不动）；只扫描桌面版和命令行版共用的 `.gemini/config/skills` 与 `.agents/skills`，命令行版自己文件夹里的技能不列也不管。按项目开关写 `.agents/skills.json`，它会进 Git 并影响其他人，界面在开关行下方沿用说明文字（`aria-describedby`）提醒。2026-12-27 用真的 `agy` 1.6.4 核对：项目里指向项目外面的链接 Antigravity 不列出也不提示，全局 `~/.agents/skills` 里的链接能看到。因此 `Agent::follows_outside_project_links` 对 Antigravity 为假：按项目安装通用技能包时不含 Antigravity，并在界面提示“装给所有项目，Antigravity 才看得到”；技能页里项目文件夹中指向项目外面的链接也不算 Antigravity 的；装给所有项目时仍共用 `~/.agents/skills` 里的链接。
 - 这些文件属于用户：只改一个条目，其余内容、顺序和权限不变；读不懂的文件不写。JSON 不重新排版，只改原文里的那一处（`skills/patch.rs`，和 5.104 的钩子共用）。关掉时新加的那一组，打开时一起去掉；原来就空着的一组留在原处，判断方法是再关一次，看写出来的和现在是不是一样（`skills/switch/write.rs` 的 `without`）。所以关掉再打开，文件一字不差。TOML 也一样（`skills/patch/toml.rs`）：`toml_edit` 会把 CRLF 写成 LF、给最后一行补上换行，所以只从它写出来的内容里取有变化的那几行，其余用原文；没有变化就不写。有三种情况做不到一字不差，内容相同：原来就有一组空的 `"skillOverrides": {}`，而且样子和位置与新加的一样，打开时会一起去掉；`{ }` 会变成 `{}`；原来没有文件的，会留下一个空的（JSON 里是 `{}`）。
 - 安装前显示全部文件、指令和各家扫描结论。内容在查看后有变化就拒绝安装（`skill_changed`）；不覆盖同名文件夹，不运行任何脚本，也不设可执行权限。
 - 一个 skill 的各个 agent 开关并排，放不下才换行。不能开关的原因和按项目写入 Git 共享文件的提醒写在这一排下面，几个 agent 原因或提醒相同时只写一次，读屏软件在开关上就能读到。
@@ -788,7 +789,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 取舍见 [ADR-0024](adr/0024-tools-over-mcp.md) 和 [ADR-0042](adr/0042-agents-ask-for-git.md)。
 
 - 工具只读，只有给外部智能体的 `request_git` 例外：它提出申请，由用户决定（5.77）。只读的有：状态、预演、冲突、看板、CI，以及历史和占用空间（5.75）。任务的令牌只在它运行时有效，只能看自己的项目；界面的令牌从不交给智能体，因为它能打开终端。
-- 用户自己开的智能体启动 `owo-git-agent mcp`，由它转发到服务，并告诉服务自己是谁、在哪个文件夹（5.74）。它们的设置里没有密钥和端口，由它们自己的命令修改。
+- 用户自己开的智能体启动 `owo-git-agent mcp`，由它转发到服务，并告诉服务自己是谁、在哪个文件夹（5.74）。它们的设置里没有密钥和端口。Claude Code 和 Codex 由它们自己的命令修改；Antigravity 由本程序直接编辑 `~/.gemini/config/mcp_config.json` 中 `mcpServers.owo-git-agent` 一条（不启动 `agy`，时限 `timeoutSeconds: 1800`）。“设置 → MCP”最上面集中显示本程序自己的服务（`features/mcp/OwnServer.tsx`，FR-180）：已装智能体的连接开关（复用 `ToolsList` 和 `useAgentTools`）、折叠的 11 个工具清单（10 个只读、1 个 `request_git` 需用户同意）以及可复制的 `owo-git-agent mcp` 命令；下面的外部 MCP 服务加单独标题。能接上工具的程序用独立的 `ToolAgent`（`claude`、`codex`、`antigravity`），不给会落盘的 `domain::board::Agent` 加第三种。
 - 不允许云端的项目，工具一律拒绝：看板里有对话原文。
 - 外部的智能体在项目的某个工作目录里工作时，看到的是那个目录的分支和文件，不是主文件夹的（`place_around`，认得 5.65 的全部工作目录）。看板、许可和“别再问”按项目算。
 
@@ -1885,7 +1886,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 ```
 
 - **名字是它自己报的**：较早的 MCP 版本只在 `initialize` 里说一次 `clientInfo`，2026-07-28 版起写在每个请求的 `_meta` 里。`bridge.rs` 记住前一种，统一写进 `_meta`，服务只读这一处。没法核实，界面写明这一点；没有报的显示“未知程序”。
-- **名字不可信**（`Visitor`）：去掉控制字符、看不见的字符和改变文字方向的字符，合成一行，最多 40 个字。`claude-code` 和 `codex-mcp-client` 换成人们熟悉的名称，别的先用它的 `title`，再用 `name`。
+- **名字不可信**（`Visitor`）：去掉控制字符、看不见的字符和改变文字方向的字符，合成一行，最多 40 个字。`claude-code`、`codex-mcp-client` 和 `antigravity-client`（2026-12-27 用 `agy` 1.6.4 实测）换成人们熟悉的名称，别的先用它的 `title`，再用 `name`。
 - **一次连接一个编号**（`connection`）：`owo-git-agent mcp` 每次启动时随机生成。两个对话的名字一样时靠它分开，以后的“工位”和“接管”也用它。
 - **合并**：同一个对话接着做同一件事算一行，记次数和失败的次数。做别的事、换了结果（允许或拒绝）就另起一行。最多 200 行。
 - **“正在用”**：正在回答，或者离最后一次不到 60 秒。只是连着、没有用过工具的不显示。
@@ -1918,11 +1919,11 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 ### 5.76 技能包和工具一起装（FR-112）
 
 - 询问装技能包的弹窗（5.49）里多一组勾选，每个智能体一项，**默认不勾**：它会改动另一个程序的设置。
-- 只列出装在这台电脑上、支持接入、还没接上的，现在是 Claude Code 和 Codex。找不到程序就算没装（`installed`）。全部接上后不再出现。
+- 只列出装在这台电脑上、支持接入、还没接上的，现在是 Claude Code、Codex 和 Antigravity。Claude Code 和 Codex 找不到程序就算没装；Antigravity 按 `skills/agents.rs` 的 `signs` 判断。全部接上后不再出现。
 - 范围写在旁边：技能包可以只用于一个项目，工具接上后对所有项目有效。项目只允许本地模型，或者还没决定时，说明在这个项目里用不了（5.41）。
 - **两件事互不影响**：先装技能包，再逐个接上，哪个失败都接着做下一个。技能包装好而有智能体没接上时，弹窗留着，只剩没做完的，可以重试。
-- **不直接改它们的设置文件**：由智能体自己的命令 `mcp add`、`mcp remove` 改动名为 `owo-git-agent` 的那一个条目，别的条目不碰。它读不懂自己的设置时命令会失败，什么也不写，原因显示给用户。
-- 有没有接上每次都用 `mcp get` 问智能体，不另外保存。“设置 → Skills”的卡片和“设置 → AI 服务”用同一个 `useAgentTools`。
+- **Claude Code 和 Codex 不直接改它们的设置文件**：由智能体自己的命令 `mcp add`、`mcp remove` 改动名为 `owo-git-agent` 的那一个条目，别的条目不碰。它读不懂自己的设置时命令会失败，什么也不写，原因显示给用户。Antigravity 没有命令行时限选项、且桌面版可能没有 `agy`，所以由本程序用 `skills/patch.rs` 只改 `~/.gemini/config/mcp_config.json` 里的 `mcpServers.owo-git-agent` 一条（`connect/antigravity.rs`）：其余内容、顺序和格式一字不动；读不懂返回 `skill_settings_unreadable` 不写；断开后与原文一字不差（原本只有末尾空的 `mcpServers` 或原本没有文件时，与 5.11 相同）。
+- 有没有接上：Claude Code 和 Codex 每次用 `mcp get` 问，Antigravity 读 `mcp_config.json` 里有没有 `mcpServers.owo-git-agent` 对象，都不另外保存。“设置 → Skills”、“设置 → AI 服务”和“设置 → MCP”最上面用同一个 `useAgentTools`（前两处和 MCP 页都复用 `ToolsList`）。
 
 ### 5.77 智能体申请 Git 操作（FR-113）
 
@@ -1941,7 +1942,8 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - **时限按墙上的钟算**（`Deadline`）：电脑睡眠时程序自己的钟会停，所以两个钟哪个先到算哪个。
 - **在哪个文件夹执行**：智能体可以用 `inside` 说明，不说就是它启动时所在的文件夹。`checkout -- .` 只影响那个文件夹，弹窗里写明是哪个。
 - **看不见的字符要看得见**（`domain/hidden.rs`）：命令、文件名、分支名和提交标题里改变方向的、没有形状的和控制字符，显示成 `⟨U+202E⟩` 这样。任务和“问 AI”的预演也一样。
-- **等多久**（`domain/requests.rs` 的 `patience`）：智能体自己的时限减 10 秒，最多 10 分钟。Claude Code 读我们那一条里的时限，没写就按它默认的 30 分钟，所以等满 10 分钟；Codex 读它的设置，没设就按文档的 60 秒算；不认识的也按 60 秒。
+- **等多久**（`domain/requests.rs` 的 `patience`）：智能体自己的时限减 10 秒，最多 10 分钟。Claude Code 读我们那一条里的时限，没写就按它默认的 30 分钟，所以等满 10 分钟；Codex 读它的设置，没设就按文档的 60 秒算；Antigravity 在 `/agents/tools` 里读 `timeoutSeconds`（单位秒，`0` 或没写按文档默认的 180 秒算，负数表示不限时），因还没核实它报的 MCP 名称，`patience_with` 暂按不认识的处理（60 秒）。
+- **Antigravity 的时限**（`workspace/connect/antigravity.rs`，2026-12-27 核对 [官方文档](https://antigravity.google/docs/mcp)）：接上时写 `timeoutSeconds: 1800`（30 分钟，和 Claude Code 一样，给同意后的 Git 操作留时间）。旧条目没写或小于 600 秒时标为 `is_hasty`，提供“延长到 10 分钟”按钮，点了只把该条的 `timeoutSeconds` 改为 1800。界面同时提示它默认每次用工具都问，可在它的设置里放行 `mcp(owo-git-agent/*)`。
 - **Codex 的时限**（`workspace/connect.rs`）：接上时把我们那一段的 `tool_timeout_sec` 设成 600，别的一个字都不动。读不懂就不写；写完用 `codex mcp get --json` 核对，读不出就恢复原文，接上仍然算成功。以前接上的不自动改，只提示并给一个按钮。
 - **Claude Code 的时限**：用户可能给全部服务器设过更短的，我们看不到。所以接上时用它自己的 `claude mcp add-json`，在我们那一条里写明 `timeout`，官方说单个服务器的优先。写 30 分钟而不是 10 分钟：它算的是整个调用，用户同意以后 Git 还要时间。不接受这个写法时，用原来的 `claude mcp add` 接上。以前接上的没有这一项，同样只提示、给按钮；点了以后把原来那一条整个取出，只加上时限再放回，放不成就放回原样。设置文件（`~/.claude.json`）只读，只取我们那一条。
 - **能收回**：`bridge.rs` 同时处理几条消息，收到 `notifications/cancelled` 或智能体关闭时断开那一次请求。弹窗随即关闭，并写“智能体已经不等了，什么都没做”。对方不等了却没告诉我们时认不出来，见第 9 节。外部智能体的 `/mcp` 请求断开就停（`finish_changes` 不管它），已经开始的 Git 另有任务，不会中断。

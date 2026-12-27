@@ -12265,7 +12265,8 @@
             "type": "string",
             "enum": [
              "claude",
-             "codex"
+             "codex",
+             "antigravity"
             ]
            },
            "folder": {
@@ -15105,7 +15106,8 @@
             "type": "string",
             "enum": [
              "claude",
-             "codex"
+             "codex",
+             "antigravity"
             ]
            },
            "installed": {
@@ -15776,7 +15778,7 @@
    "put": {
     "summary": "Give an agent of the user the tools of this program",
     "operationId": "putAgentsAgentTools",
-    "description": "The agent changes its own settings",
+    "description": "Claude Code and Codex change their own settings; Antigravity has only the entry of this program edited in mcp_config.json",
     "parameters": [
      {
       "name": "agent",
@@ -15786,7 +15788,8 @@
        "type": "string",
        "enum": [
         "claude",
-        "codex"
+        "codex",
+        "antigravity"
        ]
       }
      },
@@ -15815,7 +15818,8 @@
        "type": "string",
        "enum": [
         "claude",
-        "codex"
+        "codex",
+        "antigravity"
        ]
       }
      },
@@ -15837,7 +15841,7 @@
    "put": {
     "summary": "Let an agent wait until the user has answered, in its own settings. Only the entry of this program changes",
     "operationId": "putAgentsAgentToolsLimit",
-    "description": "The agent changes its own settings",
+    "description": "Claude Code and Codex change their own settings; Antigravity has timeoutSeconds set in its entry",
     "parameters": [
      {
       "name": "agent",
@@ -15847,7 +15851,8 @@
        "type": "string",
        "enum": [
         "claude",
-        "codex"
+        "codex",
+        "antigravity"
        ]
       }
      },
