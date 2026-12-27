@@ -115,7 +115,9 @@ def spend():
 for line in sys.stdin:
     message = json.loads(line)
     if message["type"] == "control_request" and message["request"]["subtype"] == "get_usage":
-        answer = {"session": {"model_usage": spent}}
+        # Another version may know the question, and leave out what matters.
+        silent = notes().with_name("stand-in-claude-silent").exists()
+        answer = {"session": {} if silent else {"model_usage": spent}}
         send(type="control_response", response={"subtype": "success", "request_id": message["request_id"], "response": answer})
         continue
     if message["type"] == "control_request":

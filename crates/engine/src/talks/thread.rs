@@ -13,7 +13,8 @@ use serde_json::Value;
 pub struct Thread {
     /// Empty until a line names it.
     pub talk: String,
-    /// The one whose beginning it repeats, or itself.
+    /// The one in which the next answers were given: the one whose beginning it
+    /// repeats, and after that itself.
     pub source: String,
     /// An answer was given, so that beginning is over.
     is_under_way: bool,
@@ -42,14 +43,22 @@ impl Thread {
         is_own
     }
 
-    /// The only line that names the speed, and it is only written when somebody
-    /// changes a setting (`thread_settings.rs` of Codex, 2026-12-26). Without a
+    /// The only line that names the speed. It is written when somebody changes a
+    /// setting, and right after what a copy repeats (`thread_settings.rs` and
+    /// `record_initial_history` of Codex 0.150 and 0.169, 2026-12-27). Without a
     /// name, the model can have another speed of its own.
+    ///
+    /// It also names the conversation that it was written for, and keeps that
+    /// name in copies. So it says where the answers after it were given. Two
+    /// that have parted can reach the same sums.
     pub fn settles(&mut self, payload: &Value) {
         let whose = payload["thread_id"].as_str().unwrap_or(&self.source);
         if whose == self.talk {
             let speed = &payload["thread_settings"]["service_tier"];
             self.is_usual = speed.as_str() == Some("default");
+        }
+        if self.source != self.talk {
+            self.source = whose.to_owned();
         }
     }
 
@@ -104,6 +113,7 @@ mod tests {
         assert_eq!((&*thread.talk, &*thread.source), ("b", "a"));
         thread.settles(&settled("a", Some("default")));
         assert!(thread.answers(&last).unpriced);
+        assert_eq!(thread.source, "a");
         for (speed, unpriced) in [
             (Some("default"), false),
             (Some("priority"), true),
@@ -113,5 +123,35 @@ mod tests {
             thread.settles(&settled("b", speed));
             assert_eq!(thread.answers(&last).unpriced, unpriced, "{speed:?}");
         }
+    }
+
+    /// The third one was copied from the second one, and that from the first.
+    #[test]
+    fn each_answer_belongs_to_the_one_that_was_given_it() {
+        let mut thread = Thread::default();
+        let settled = |whose: Option<&str>| match whose {
+            Some(whose) => json!({ "thread_id": whose, "thread_settings": {} }),
+            None => json!({ "thread_settings": {} }),
+        };
+        for meta in [
+            json!({ "id": "c", "forked_from_id": "b" }),
+            json!({ "id": "b", "forked_from_id": "a" }),
+            json!({ "id": "a" }),
+        ] {
+            thread.begins(&meta);
+        }
+        let mut given = Vec::new();
+        for whose in [None, Some("a"), Some("b"), None, Some("c"), None] {
+            thread.settles(&settled(whose));
+            thread.answers(&json!({ "output_tokens": 5 }));
+            given.push(thread.source.clone());
+        }
+        assert_eq!(given, ["a", "a", "b", "b", "c", "c"]);
+
+        // What is not copied is only named: its record begins with its own.
+        let mut thread = Thread::default();
+        thread.begins(&json!({ "id": "b", "forked_from_id": "a" }));
+        thread.settles(&settled(Some("b")));
+        assert_eq!(thread.source, "b");
     }
 }

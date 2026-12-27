@@ -316,6 +316,11 @@ async fn the_board_knows_no_price_that_the_usage_does_not() {
         // With the same words, one would be taken for a copy of the other.
         lines[2]["payload"]["content"][0]["text"] = json!(format!("Round list {talk}"));
         lines.insert(2, codex_speed(talk, speed));
+        // Without a word in return, the board would put it into the trash.
+        let done = json!({ "type": "task_complete", "last_agent_message": "Done." });
+        lines.push(
+            json!({ "timestamp": rfc3339(midnight()), "type": "event_msg", "payload": done }),
+        );
         it.codex(talk, &lines);
     }
     let place = place_of(&it.repo.path);

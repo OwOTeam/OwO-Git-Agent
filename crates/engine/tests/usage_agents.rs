@@ -215,7 +215,8 @@ async fn what_was_used_in_a_terminal_belongs_to_no_turn() {
     let one = (1200, 8000, 340);
     assert_eq!(counted(&task), one);
     // The user goes on in a terminal, and ends it there.
-    let used = json!({ "inputTokens": 50_000, "outputTokens": 900, "costUSD": 0.1 });
+    let used = json!({ "inputTokens": 50_000, "outputTokens": 900, "costUSD": 0.1,
+        "cacheReadInputTokens": 7, "cacheCreationInputTokens": 7 });
     let left = all.repo.path.join(".git/stand-in-claude-spent");
     std::fs::write(left, json!({ "claude-test": used }).to_string()).unwrap();
     for turns in 2..=3 {
@@ -227,6 +228,15 @@ async fn what_was_used_in_a_terminal_belongs_to_no_turn() {
     }
     let total = all.usage().total;
     assert_eq!((total.requests, total.output), (3, 3 * 340));
+
+    // It no longer says where it begins. A sum with the terminal in it must not
+    // be taken for this turn, so nobody knows what this one has used.
+    std::fs::write(all.repo.path.join(".git/stand-in-claude-silent"), "").unwrap();
+    let more = all.workspace.say_to_task(&all.id, &task.id, "only talk");
+    more.await.unwrap();
+    all.ready(&task.id).await;
+    let total = all.usage().total;
+    assert_eq!((total.requests, total.output), (4, 3 * 340));
 }
 
 #[tokio::test]
