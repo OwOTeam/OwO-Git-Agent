@@ -1,7 +1,7 @@
 //! Changes in the meantime, secrets, several agents, and no window.
 
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use owo_git_domain::git_command::Operation;
 use owo_git_domain::requests::Warning;
@@ -12,10 +12,6 @@ use serde_json::json;
 
 use super::common::TestRepo;
 use super::{COMMIT, World, world};
-
-/// Much longer than anything here takes, also on a busy computer. Without it, a
-/// mistake would let a test wait forever.
-const PATIENCE: Duration = Duration::from_secs(60);
 
 #[tokio::test]
 async fn asks_again_if_it_would_do_something_else() {
@@ -201,9 +197,7 @@ async fn is_asked_again(world: &World, args: &[&str], change: impl Fn(&TestRepo)
     let first = world.shown(1).await;
     change(&world.repo);
     assert_eq!(world.decide(&first, Decided::Agree, ""), "ok");
-    let start = Instant::now();
-    loop {
-        assert!(start.elapsed() < PATIENCE, "{args:?}");
+    for _ in 0..3000 {
         if told.is_finished() {
             assert!(
                 told.await.unwrap().unwrap().starts_with("Done."),
@@ -220,6 +214,7 @@ async fn is_asked_again(world: &World, args: &[&str], change: impl Fn(&TestRepo)
         }
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
+    panic!("no answer: {args:?}");
 }
 
 #[tokio::test]
@@ -310,12 +305,14 @@ async fn two_windows_and_two_requests_of_the_same_agent() {
     let second = world.asks_in(folder(), "2", "claude-code", args);
     let other = world.asks_in(folder(), "3", "codex-mcp-client", args);
     let mut waiting = Vec::new();
-    let start = Instant::now();
-    while waiting.len() < 3 {
-        assert!(start.elapsed() < PATIENCE, "{} are shown", waiting.len());
-        tokio::time::sleep(Duration::from_millis(20)).await;
+    for _ in 0..3000 {
         waiting = world.workspace.requests(None).await.requests;
+        if waiting.len() == 3 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
     }
+    assert_eq!(waiting.len(), 3);
     world.decide(&waiting[0], Decided::Never, "Enough");
     for told in [first, second] {
         assert!(

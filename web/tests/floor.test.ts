@@ -52,10 +52,12 @@ describe('the plan of the office', () => {
         expect(way.length, chair.key).toBeGreaterThan(2);
         expect(way[0]).toEqual(office.door);
         expect(apart(way.at(-1)!, ahead(chair, -0.95))).toBeLessThan(0.001);
-        // Nobody walks over a desk.
-        for (let part = 0; part <= 1; part += 0.02) {
-          const at = walking(way, part);
-          for (const other of chairs) if (other !== chair) expect(apart(at, ahead(other, 0.25)), `${chair.key} at ${other.key}`).toBeGreaterThan(0.8);
+        // Nobody walks over a desk. It is asked once for each desk, because tens of thousands of questions take seconds.
+        const steps = Array.from({ length: 51 }, (_, step) => walking(way, step / 50));
+        for (const other of chairs) {
+          if (other === chair) continue;
+          const desk = ahead(other, 0.25);
+          expect(Math.min(...steps.map((at) => apart(at, desk))), `${chair.key} at ${other.key}`).toBeGreaterThan(0.8);
         }
         if (chair.guest) {
           const area = chair.key.split('/')[0]!;
