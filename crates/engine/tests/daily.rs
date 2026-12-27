@@ -7,7 +7,7 @@ use common::TestRepo;
 use owo_git_domain::model::{AiPolicy, Language, Settings};
 use owo_git_domain::status::ChangeKind;
 use owo_git_engine::git::{Integration, LogQuery, PushMode};
-use owo_git_engine::store::{Home, scan_for_repositories};
+use owo_git_engine::store::Home;
 use owo_git_engine::workspace::Workspace;
 
 fn names(paths: &[&str]) -> Vec<String> {
@@ -376,22 +376,6 @@ async fn a_damaged_list_is_reported_and_not_overwritten() {
             .unwrap();
         assert_eq!(error.code, code);
     }
-}
-
-#[tokio::test]
-async fn finds_repositories_but_not_inside_them() {
-    let root = tempfile::tempdir().unwrap();
-    for folder in [
-        "a/.git",
-        "a/vendored/.git",
-        "group/b/.git",
-        "node_modules/c/.git",
-        ".hidden/d/.git",
-    ] {
-        std::fs::create_dir_all(root.path().join(folder)).unwrap();
-    }
-    let found = scan_for_repositories(root.path(), 3);
-    assert_eq!(found, [root.path().join("a"), root.path().join("group/b")]);
 }
 
 #[test]

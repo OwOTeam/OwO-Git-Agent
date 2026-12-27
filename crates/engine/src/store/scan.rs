@@ -45,3 +45,31 @@ pub fn scan_for_repositories(root: &Path, depth: usize) -> Vec<PathBuf> {
     found.sort();
     found
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn finds_repositories_but_not_inside_them() {
+        let folder = tempfile::tempdir().unwrap();
+        let root = folder.path();
+        for place in [
+            "a",
+            "a/vendored",
+            "group/b",
+            "node_modules/c",
+            ".hidden/d",
+            "empty",
+        ] {
+            let git = root.join(place).join(".git");
+            std::fs::create_dir_all(&git).unwrap();
+            // One without anything in it is none.
+            if place != "empty" {
+                std::fs::write(git.join("HEAD"), "").unwrap();
+            }
+        }
+        let found = scan_for_repositories(root, 3);
+        assert_eq!(found, [root.join("a"), root.join("group").join("b")]);
+    }
+}
