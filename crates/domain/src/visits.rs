@@ -14,10 +14,12 @@ const MOST_LETTERS: usize = 40;
 /// Seconds after the last use in which an agent still counts as being here.
 const AROUND: i64 = 60;
 
-/// Names the two agents give themselves, where they are not meant for people.
-const KNOWN: [(&str, &str); 2] = [
+/// Names the agents give themselves, where they are not meant for people.
+/// Antigravity's was seen with agy 1.6.4 on 2026-12-27.
+const KNOWN: [(&str, &str); 3] = [
     ("claude-code", "Claude Code"),
     ("codex-mcp-client", "Codex"),
+    ("antigravity-client", "Antigravity"),
 ];
 
 /// Who uses this program. An agent says so itself, and nobody can check it.
@@ -210,6 +212,7 @@ mod tests {
     fn shows_the_name_an_agent_gives_itself() {
         assert_eq!(name("claude-code", "").unwrap(), "Claude Code");
         assert_eq!(name("codex-mcp-client", "Codex").unwrap(), "Codex");
+        assert_eq!(name("antigravity-client", "").unwrap(), "Antigravity");
         assert_eq!(name("some-tool", "Some Tool").unwrap(), "Some Tool");
         assert_eq!(name("some-tool", " ").unwrap(), "some-tool");
         assert_eq!(name("", ""), None);

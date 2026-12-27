@@ -84,7 +84,7 @@ pub use bonds::{TimeRow, Timeline};
 pub use branch_rules::{BranchRules, OlderView, ProtectedBranches, RulePages, Sight};
 pub use chatgpt::ChatGptView;
 pub use chats::{Answered, Chat, ChatSummary};
-pub use connect::ToolsView;
+pub use connect::{ToolAgent, ToolsView};
 pub use credit::{DayCredit, DayView};
 pub use desks::{Desk, DeskPage, DesksView, Followed};
 pub use dropped::Place;

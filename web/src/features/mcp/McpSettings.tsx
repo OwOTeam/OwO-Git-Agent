@@ -5,6 +5,7 @@ import { useToolServers } from '../../logic/servers';
 import { useShell } from '../../logic/shell';
 import { useKit } from '../../parts/kit';
 import { Market } from './Market';
+import { OwnServer } from './OwnServer';
 import { ToolServers } from './ToolServers';
 import './mcp.css';
 
@@ -19,6 +20,8 @@ export function McpSettings() {
   const { host, state } = market;
   return (
     <>
+      <OwnServer />
+      <h2 className="mcp-heading">{t('mcp.external_title')}</h2>
       <Card>
         {host && (
           <Views

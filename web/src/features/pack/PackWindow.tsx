@@ -98,6 +98,9 @@ function PackQuestion({ project, state }: { project: Project; state: State }) {
           ))}
         </fieldset>
       )}
+      {!everywhere && pack.data && antigravityGlobalOnly(pack.data) && (
+        <p className={names.muted}>{t('pack.antigravity_global')}</p>
+      )}
     </>
   );
 }
@@ -121,6 +124,11 @@ export function Where({ place, pack, everywhere }: WhereProps) {
     </span>
   );
 }
+
+/** Antigravity ignores project-level links pointing outside the project. */
+export const antigravityGlobalOnly = (pack: Pack) =>
+  pack.user.some((place) => place.agents.includes('Antigravity')) &&
+  !pack.project.some((place) => place.agents.includes('Antigravity'));
 
 /** Everything that is written to the disk, because it steers the agents. */
 export function PackFiles({ pack }: { pack: Pack }) {

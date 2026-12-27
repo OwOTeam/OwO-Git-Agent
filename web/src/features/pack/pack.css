@@ -11,3 +11,4 @@
 .pack-files > section { display: grid; gap: 4px; min-width: 0; }
 .pack-files h3 { margin: 0; padding: 0; }
 .pack-files pre { max-height: 320px; overflow: auto; }
+.pack-note { margin: 0; }

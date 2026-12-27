@@ -37,6 +37,9 @@ pub struct Agent {
     pub project_folders: &'static [&'static str],
     /// Skills that came with the agent.
     pub system_folders: &'static [&'static str],
+    /// Whether symlinks in a project's skill folders that point outside the
+    /// project are seen by the agent.
+    pub follows_outside_project_links: bool,
     pub switch: Switch,
 }
 
@@ -49,6 +52,7 @@ pub const AGENTS: &[Agent] = &[
         user_folders: &[".claude/skills"],
         project_folders: &[".claude/skills"],
         system_folders: &[],
+        follows_outside_project_links: true,
         switch: Switch::Overrides {
             user: ".claude/settings.json",
             project: [".claude/settings.local.json", ".claude/settings.json"],
@@ -61,6 +65,7 @@ pub const AGENTS: &[Agent] = &[
         user_folders: &[".agents/skills", ".codex/skills"],
         project_folders: &[".agents/skills", ".codex/skills"],
         system_folders: &[".codex/skills/.system"],
+        follows_outside_project_links: true,
         switch: Switch::CodexConfig {
             user: ".codex/config.toml",
         },
@@ -72,6 +77,7 @@ pub const AGENTS: &[Agent] = &[
         user_folders: &[".copilot/skills", ".agents/skills"],
         project_folders: &[".github/skills", ".agents/skills", ".claude/skills"],
         system_folders: &[],
+        follows_outside_project_links: true,
         switch: Switch::JsonList {
             keys: &["disabledSkills"],
             user: ".copilot/settings.json",
@@ -93,6 +99,7 @@ pub const AGENTS: &[Agent] = &[
         user_folders: &[".gemini/skills", ".agents/skills"],
         project_folders: &[".gemini/skills", ".agents/skills"],
         system_folders: &[],
+        follows_outside_project_links: true,
         switch: Switch::JsonList {
             keys: &["skills", "disabled"],
             user: ".gemini/settings.json",
@@ -112,6 +119,9 @@ pub const AGENTS: &[Agent] = &[
         user_folders: &[".gemini/config/skills", ".agents/skills"],
         project_folders: &[".agents/skills"],
         system_folders: &[],
+        // Verified with agy 1.6.4 on 2026-12-27: project links pointing outside
+        // the project are ignored, while global `~/.agents/skills` links work.
+        follows_outside_project_links: false,
         switch: Switch::JsonList {
             keys: &["exclude"],
             user: ".gemini/config/skills.json",
@@ -125,6 +135,7 @@ pub const AGENTS: &[Agent] = &[
         user_folders: &[".grok/skills", ".agents/skills", ".claude/skills"],
         project_folders: &[".grok/skills"],
         system_folders: &[],
+        follows_outside_project_links: true,
         switch: Switch::TomlList {
             user: ".grok/config.toml",
         },
@@ -141,6 +152,7 @@ pub const AGENTS: &[Agent] = &[
             ".codex/skills",
         ],
         system_folders: &[],
+        follows_outside_project_links: true,
         switch: Switch::None,
     },
     // Has rules in a JSON file with comments, which would be lost by writing.
@@ -155,6 +167,7 @@ pub const AGENTS: &[Agent] = &[
         ],
         project_folders: &[".opencode/skills", ".claude/skills", ".agents/skills"],
         system_folders: &[],
+        follows_outside_project_links: true,
         switch: Switch::None,
     },
 ];

@@ -11,7 +11,10 @@
 
 - **技能页认得 Antigravity 了。** 只装了 Antigravity 的电脑不再被误认成 Gemini CLI；两者同时安装时会分开列出。
   - 关掉技能会写进它自己的 `~/.gemini/config/skills.json`（只改 `exclude`，其他内容一字不动）。按项目关时写进项目的 `.agents/skills.json`，界面会提醒它进入 Git 并影响其他人。
-  - 自带的通用技能包通过 `.agents/skills` 直接共用同一个链接，不另放一份。
+  - 自带的通用技能包要装给所有项目，Antigravity 才看得到（它会忽略项目里指向外面的链接）。按项目安装时不再把它列进去，技能页里也不把项目里指向外面的链接算成它的。
+- **“设置 → MCP”里现在能管本程序自己的服务，并能一键接上 Antigravity。**
+  - 最上面新增“本程序自己的服务”：一键接上或断开 Claude Code、Codex 和 Antigravity，折叠清单里列出 11 个工具（10 个只读，1 个要你同意），下面还有可以复制的命令 `owo-git-agent mcp`，方便其他支持 MCP 的程序接入。原有连向外部服务的内容移到下面的标题下，原有入口都保留。
+  - 接上 Antigravity 时只改 `~/.gemini/config/mcp_config.json` 里的 `owo-git-agent` 一条（时限 30 分钟），不启动 `agy`，其他内容一字不动；读不懂就不写，断开后恢复原样。Antigravity 默认每次用工具都问你，可在它的设置里放行 `mcp(owo-git-agent/*)`；申请 Git 操作仍要在本程序里同意。
 - 新建 GitHub 仓库后首次推送、推送标签、下载 Wiki 和更新子模块时也能看到进度。一次更新多个子模块时，会显示正在处理第几个。
 - **一个项目从头到尾用了多少 token**，在看板 → 对话的最上面：
   - 终端和桌面版里的对话、从这里派出的任务和“问 AI”加在一起，同一条回答只算一次。
@@ -28,7 +31,8 @@
 
 ### English summary
 
-- The Skills page now recognizes Antigravity apart from Gemini CLI: only installed agents are shown, toggling writes `~/.gemini/config/skills.json` (only `exclude`, leaving everything else untouched), and project toggles write `.agents/skills.json` with a note that it goes into Git and affects others. The built-in skill pack already works through the shared `.agents/skills` link.
+- The Skills page now recognizes Antigravity apart from Gemini CLI: only installed agents are shown, toggling writes `~/.gemini/config/skills.json` (only `exclude`, leaving everything else untouched), and project toggles write `.agents/skills.json` with a note that it goes into Git and affects others. Antigravity ignores project symlinks pointing outside the project, so the built-in skill pack must be installed for all projects for Antigravity to see it; project installs no longer list it and say why, and the Skills page skips outside symlinks for it.
+- Settings → MCP now manages this program's own MCP server at the top and can connect Antigravity in one click (editing only `mcpServers.owo-git-agent` in `~/.gemini/config/mcp_config.json` with a 30-minute timeout, never launching `agy`, leaving everything else byte-for-byte intact and refusing unreadable files). A folded list shows all 11 tools (10 read-only, 1 needing your consent), and `owo-git-agent mcp` can be copied for other MCP-capable programs. External servers stay below under their own heading.
 - Agents in your own terminal can ask you before they change something with Git. Claude Code or Codex stops, you see the whole command and its preview here, and it goes on only after your yes. A “no” can carry a sentence for the agent. It is off until you connect an agent and choose projects under Settings → AI services.
 - It waits for up to 10 minutes, and no answer counts as “no”. While this program is closed, commands run as before, and the next time you open it you see which ones. This is a reminder, not a lock: Git inside scripts gets past it.
 

@@ -131,6 +131,8 @@ ADR-0023 当时没选 ACP，写的是“以后要支持别的智能体时再考�
 
 ### 第 3 步（高）：把我们的工具接给它
 
+- [x] 已完成（2026-12-27，FR-180）：`workspace/connect.rs` 拆成 `connect/{claude,codex,antigravity}.rs`，用独立类型 `ToolAgent`（不改 `domain::board::Agent`）；直接改写 `~/.gemini/config/mcp_config.json` 中 `mcpServers.owo-git-agent` 一条（`timeoutSeconds: 1800`），不启动 `agy`，其他内容一字不动、读不懂不写；“设置 → MCP”最上面新增“本程序自己的服务”，并修正按项目装技能包时对 Antigravity 的说明。**尚未验证**：全局设置（`~/.gemini/config/mcp_config.json`）里的服务在哪个文件夹启动。它报的名字是 `antigravity-client`，已写进 `domain/visits.rs`，等用户同意的时间按它设置里的时限算。
+
 - **现在**：在 Antigravity 里说“看看看板上还有什么没做”，它看不到看板。它要提交，就直接提交了。
 - **改完**：在“设置 → AI 服务”点“接上”，桌面版和命令行版都能读看板、历史和 CI；想推送时可以先申请，你在本程序里看过预演再同意（5.77）。它自己直接运行 `git`，这里仍然管不到，和另外两家一样。
 - **代价**：`workspace/connect.rs` 加一种写法，技能包的说明加上它的名字。**建议由我们写那一个条目**，不用 `agy mcp add`：只装桌面版时可能没有 `agy`，它又不能设时限，还会去掉文件里的注释。这和 5.76 “不直接改它们的文件”不同，所以照钩子的做法：别的内容一字不动，读不懂就不写。时限写 30 分钟，和 Claude Code 一样。
