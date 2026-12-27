@@ -139,10 +139,6 @@
 .hub-counts a { display: inline-flex; gap: 5px; align-items: center; min-height: 26px; padding-inline: 10px; border: 1px solid var(--v-line); border-radius: 999px; background: var(--v-soft); color: var(--v-ink); font-size: var(--v-small); font-weight: 500; font-variant-numeric: tabular-nums; line-height: 1; text-decoration: none; }
 .hub-counts a:hover { border-color: var(--v-muted); }
 .hub-counts svg { flex: none; color: var(--v-muted); }
-/* The title of a text with something next to it. */
-.prose-title { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
-.prose-title > :first-child { min-width: 0; }
-.prose-title :is(h1, h2) { margin: 0; }
 .hub-card { display: grid; gap: 6px; padding: 16px; }
 .hub-card p { margin: 0; overflow-wrap: anywhere; }
 .hub-card__owner { display: flex; flex-wrap: wrap; gap: 2px var(--v-gap-small); align-items: center; }
@@ -154,10 +150,18 @@
 .hub-home { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: var(--v-gap); height: 100%; min-height: 0; }
 .hub-home:has(> .find-bar-slot:not(:empty)) { grid-template-rows: auto auto minmax(0, 1fr); }
 .hub-home__head > * { justify-items: start; }
-.hub-home__text { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--v-gap-small); align-content: start; min-height: 0; margin-inline: -2px; padding: 2px; overflow: auto; }
-/* Starts where the sections do. Lines stay short enough to read. */
-.hub-home__text > p, .hub-home__text .prose-text, .hub-home__plain { max-width: 62rem; }
-.hub-home__file { display: flex; gap: 6px; align-items: center; margin: 0 0 var(--v-gap-small); font-size: var(--v-small); }
+.hub-home__text { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; min-height: 0; margin-inline: -2px; padding: 2px; overflow: auto; scrollbar-gutter: stable; }
+/* Two parts, each in its frame: the repository, and what its README says. Lines stay short enough to read. */
+.hub-part { min-width: 0; border: 1px solid var(--v-line); border-radius: var(--p-radius); background: var(--v-ground); }
+.hub-part--about { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 14px 20px; }
+.hub-part--about > p { max-width: 62rem; margin: 0; overflow-wrap: anywhere; }
+.hub-part__name { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+.hub-part__name > h2 { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.hub-part__name > h2 > span { color: var(--v-muted); font-weight: 400; }
+.hub-part__file { display: flex; gap: 8px; align-items: center; margin: 0; padding: 10px 20px; border-bottom: 1px solid var(--v-line); font-size: var(--v-small); font-weight: 600; overflow-wrap: anywhere; }
+.hub-part__file > svg { flex: none; }
+.hub-part__text { min-width: 0; padding: 16px 20px 20px; }
+.hub-part__text .prose-text, .hub-home__plain { max-width: 62rem; }
 .hub-home__plain { margin: 0; font: 400 var(--v-small)/1.6 var(--v-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .hub-line { display: flex; flex-wrap: wrap; gap: var(--v-gap-small) var(--v-gap); align-items: center; justify-content: space-between; min-width: 0; }
 .hub-line h2 { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }

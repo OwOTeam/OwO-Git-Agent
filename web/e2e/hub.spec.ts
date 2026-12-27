@@ -126,39 +126,39 @@ test('begins with the README, if there is one', async ({ page, world, outside, u
   await expect(page.getByRole('button', { name: 'Home', exact: true })).toHaveCount(0);
 });
 
-test('shows stars and forks next to the name of a public repository', async ({ page, world, outside, ui }) => {
+test('the repository and its README stand in two parts, with stars and forks at the name', async ({ page, world, outside, ui }) => {
   const home = page.locator('.hub-home');
-  const stars = home.getByRole('link', { name: '12345 stars' });
-  /** Whether the numbers stand right of the name and in its line. */
-  const beside = async (name: string) => {
-    const [title, count] = await Promise.all([home.getByRole('heading', { name }).boundingBox(), stars.boundingBox()]);
-    const middle = count!.y + count!.height / 2;
-    return count!.x > title!.x && middle > title!.y && middle < title!.y + title!.height;
-  };
+  const [about, readme] = [home.locator('.hub-part').first(), home.locator('.hub-part').last()];
+  const stars = about.getByRole('link', { name: '12345 stars' });
+  const forks = about.getByRole('link', { name: '1 fork', exact: true });
   outside.hub.readme = '# <img src="docs/plan.svg" alt="" width="40"> Our Shop\n\nWords.\n';
   await shop(page, world);
+  await expect(about.getByRole('heading')).toHaveText('ann / shop');
+  await expect(about).toContainText('A shop');
   await expect(stars).toHaveText('12.3K');
-  const forks = home.getByRole('link', { name: '1 fork', exact: true });
   await expect(forks).toHaveText('1');
   // The lists behind the numbers are a 404 for whoever is not signed in.
   for (const count of [stars, forks]) await expect(count).toHaveAttribute('href', 'https://github.com/ann/shop');
-  await expect.poll(() => beside('Our Shop')).toBe(true);
+  // Right of the name, and in its line
+  const [name, count] = await Promise.all([about.getByRole('heading').boundingBox(), stars.boundingBox()]);
+  expect(count!.x).toBeGreaterThan(name!.x + name!.width);
+  expect(Math.abs(count!.y + count!.height / 2 - name!.y - name!.height / 2)).toBeLessThan(4);
+  // The README has a title of its own, and nothing of the program in it.
+  await expect(readme).toContainText('README.md');
+  await expect(readme.getByRole('heading', { name: 'Our Shop' })).toBeVisible();
+  await expect(readme.locator('.hub-counts')).toHaveCount(0);
+  const [upper, lower] = await Promise.all([about.boundingBox(), readme.boundingBox()]);
+  expect(lower!.y - upper!.y - upper!.height).toBeGreaterThanOrEqual(8);
+  expect([lower!.x, lower!.width]).toEqual([upper!.x, upper!.width]);
   await check(page, `${ui}-hub-counts-title`);
-
-  // A README without a title gets the name of the repository above it.
-  outside.hub.readme = 'Just words.\n';
-  await page.reload();
-  await openView(page, 'GitHub');
-  await expect.poll(() => beside('shop')).toBe(true);
-  await check(page, `${ui}-hub-counts-name`);
 
   // Nobody can star what nobody sees.
   outside.hub.details = { private: true };
   await page.reload();
   await openView(page, 'GitHub');
-  await expect(home.getByText('Just words.')).toBeVisible();
+  await expect(readme).toContainText('Words.');
+  await expect(about.getByRole('heading')).toHaveText('ann / shop');
   await expect(stars).toHaveCount(0);
-  await expect(home.getByRole('heading')).toHaveCount(0);
 });
 
 test('leads to the repository and says more about it on request', async ({ page, world, outside, ui }) => {

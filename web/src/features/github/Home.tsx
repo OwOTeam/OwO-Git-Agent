@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useRef } from 'react';
 import { useI18n } from '../../i18n';
 import { formatOf } from '../../lib/formats';
-import { beginsWithTitle, resolvePath, type PageLink } from '../../lib/markdown';
+import { resolvePath, type PageLink } from '../../lib/markdown';
 import { showHeading } from '../../lib/wiki';
 import { readHosted } from '../../logic/hosting';
 import { useFindable } from '../../logic/find';
@@ -16,7 +16,7 @@ import { Popularity } from './Popularity';
 /** What visitors of the repository read first. */
 export function Home({ project, repository, readme, head }: SectionProps) {
   const { t } = useI18n();
-  const { Card, Page, names } = useKit();
+  const { Page, names } = useKit();
   const area = useRef<HTMLDivElement>(null);
   const online = useOnlinePictures();
   const { path = '', text = '' } = readme ?? {};
@@ -43,32 +43,35 @@ export function Home({ project, repository, readme, head }: SectionProps) {
   }, [repository.url, repository.default_branch, path]);
   const follow = ({ anchor }: PageLink) => showHeading(area.current, decodeURIComponent(anchor));
   const markdown = formatOf(path) === 'markdown';
-  const titled = useMemo(() => markdown && beginsWithTitle(text), [markdown, text]);
-  const counts = repository.private ? null : <Popularity repository={repository} />;
   return (
     <Page label={t('hub.home')}>
       <div className="hub-home">
         <div className="hub-home__head">{head}</div>
         <FindBar slot="hub-home" />
         <div className="hub-home__text" ref={area} tabIndex={0} role="region" aria-label={path}>
-          {counts && !titled && (
-            <div className="prose-title">
-              <h2>{repository.name}</h2>
-              {counts}
+          {/* What the program knows about the repository, apart from what its README says. */}
+          <section className="hub-part hub-part--about" aria-label={repository.name}>
+            <div className="hub-part__name">
+              <h2>
+                <span>{repository.owner} /</span> {repository.name}
+              </h2>
+              <Popularity repository={repository} />
             </div>
-          )}
-          {repository.description && <p className={names.muted}>{repository.description}</p>}
-          <Card>
-            <p className={`hub-home__file ${names.muted}`}>
+            {repository.description && <p className={names.muted}>{repository.description}</p>}
+          </section>
+          <article className="hub-part">
+            <p className="hub-part__file">
               <FileIcon path={path} size={16} />
               {path}
             </p>
-            {markdown ? (
-              <Prose {...{ text, load, online, link, outside }} figures onLink={follow} beside={titled && counts} />
-            ) : (
-              <pre className="hub-home__plain">{text}</pre>
-            )}
-          </Card>
+            <div className="hub-part__text">
+              {markdown ? (
+                <Prose {...{ text, load, online, link, outside }} figures onLink={follow} />
+              ) : (
+                <pre className="hub-home__plain">{text}</pre>
+              )}
+            </div>
+          </article>
         </div>
       </div>
     </Page>

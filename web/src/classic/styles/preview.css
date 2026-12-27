@@ -16,6 +16,8 @@
 
 /* One file over the whole width */
 .whole { height: 100%; padding: var(--space-md) var(--page) var(--page); }
+/* The scroll bar stands in the margin of the page, so that the frames end where everything else does */
+@media (pointer: fine) { .whole .hub-home__text { margin-inline-end: calc(-2px - var(--bar)); } }
 /* Wiki and GitHub */
 @media (min-width: 761px) { .split--hub { grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); } }
 .hub-detail { gap: var(--space-md); padding-top: var(--space-md); }
