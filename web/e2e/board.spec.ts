@@ -55,7 +55,7 @@ test('conversations become a board that remembers what the user decides', async 
   await expect(dialog).toContainText('needs a decision about the columns');
   await expect(dialog.locator('code .code-title')).toHaveText(['git', 'status']);
   await expect(dialog.getByText('[done] User list')).toBeVisible();
-  await dialog.getByLabel('Status').selectOption('planned');
+  await dialog.getByRole('combobox', { name: 'Status' }).selectOption('planned');
   await dialog.getByLabel('Notes').fill('Name and last login are enough');
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(dialog).toBeHidden();

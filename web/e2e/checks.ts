@@ -43,6 +43,8 @@ async function badlyPlaced(page: Page) {
       const text = [...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim());
       // Text that runs through because the mouse happens to be on it shows everything.
       if (element.dataset.marquee !== undefined) return false;
+      // The colours over a field of one line scroll with it.
+      if (element.matches('.writing__mirror')) return false;
       if (!text || element.clientWidth < 8 || !element.checkVisibility({ visibilityProperty: true })) return false;
       const style = getComputedStyle(element);
       const hides = ['hidden', 'clip'].includes(style.overflowX);
