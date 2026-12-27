@@ -3427,6 +3427,7 @@
   "pace.title": "订阅额度够不够用",
   "pace.close": "收起",
   "pace.which": "看哪一种额度",
+  "pace.which_group": "看哪一组",
   "pace.used": "已用",
   "pace.until_out": "后用完，已用 {{used}}%",
   "pace.until_back": "后恢复",

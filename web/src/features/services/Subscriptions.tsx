@@ -1,10 +1,10 @@
 import { Copy, RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import type { Plan } from '../../api/types';
+import type { Plan, Program } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { lacksName } from '../../lib/agentModels';
 import { toClipboard } from '../../lib/clipboard';
-import { useCreditsText, useKindName, usePlanForm, usePlans, useRefreshPlans, useWindowName } from '../../logic/plans';
+import { isTaskAgent, useCreditsText, useKindName, usePeriodName, usePlanForm, usePlans, useRefreshPlans, useWindowName, windowGroups } from '../../logic/plans';
 import { useAgentTools } from '../../logic/agentTools';
 import { useShell } from '../../logic/shell';
 import { useKit } from '../../parts/kit';
@@ -21,10 +21,12 @@ export function Subscriptions({ onAccount }: { onAccount: () => Promise<unknown>
   const { refresh, busy } = useRefreshPlans();
   const [editing, edit] = useState<Plan | null>(null);
   const nameOf = useWindowName();
+  const periodOf = usePeriodName();
   const kindOf = useKindName();
   const creditsOf = useCreditsText();
+  const shown = plans.data?.filter((plan) => plan.installed || plan.agent !== 'antigravity');
   // Whoever looks here wants to know, although nothing was used yet.
-  const unknown = plans.data?.some((plan) => !plan.checked_at && !plan.error && plan.installed);
+  const unknown = shown?.some((plan) => !plan.checked_at && !plan.error && plan.installed);
   useEffect(() => {
     if (unknown) void refresh();
   }, [unknown, refresh]);
@@ -32,11 +34,12 @@ export function Subscriptions({ onAccount }: { onAccount: () => Promise<unknown>
     <Card title={t('services.subscriptions')}>
       {!plans.data && (plans.error ? <Problem error={plans.error} onRetry={plans.reload} /> : <Loading />)}
       <ul className="usage-list" aria-label={t('services.subscriptions')}>
-        {plans.data?.map((plan) => {
+        {shown?.map((plan) => {
           const missing = !plan.installed ? 'missing' : busy ? 'asking' : plan.gateway ? 'gateway' : plan.error ? (plan.windows.length ? null : 'failed') : !plan.signed_in ? 'signed_out' : null;
           // The desktop app of Claude has a sign-in of its own. People have one and wonder about the other.
           const why = missing === 'signed_out' && plan.agent === 'claude' ? 'plan.signed_out_claude' : `plan.${missing}_text`;
           const kind = !busy && kindOf(plan);
+          const groups = windowGroups(plan.windows);
           const left = plan.windows.map((window) => t('plan.left_in', { name: nameOf(window), left: window.left }));
           return (
             <li key={plan.agent}>
@@ -46,9 +49,17 @@ export function Subscriptions({ onAccount }: { onAccount: () => Promise<unknown>
                   {kind && <Tag>{kind}</Tag>}
                   {plan.installed && !plan.signed_in && !plan.error && !busy && !plan.gateway && <Tag tone="warning">{t('plan.signed_out')}</Tag>}
                 </span>
-                <span className={names.muted}>
-                  {missing ? t(why) : left.length ? left.join(' · ') : t(plan.subscription ? 'plan.no_limits' : 'plan.with_key')}
-                </span>
+                {!missing && groups ? (
+                  groups.map(({ scope, windows }) => (
+                    <span key={scope} className={names.muted}>
+                      {[scope, ...windows.map((window) => t('plan.left_in', { name: periodOf(window), left: window.left }))].join(' · ')}
+                    </span>
+                  ))
+                ) : (
+                  <span className={names.muted}>
+                    {missing ? t(why) : left.length ? left.join(' · ') : t(plan.subscription ? 'plan.no_limits' : 'plan.with_key')}
+                  </span>
+                )}
                 {!missing && plan.credits && <span className={names.muted}>{creditsOf(plan)}</span>}
               </span>
               {plan.installed && <Button onClick={() => edit(plan)}>{t('services.set_up')}</Button>}
@@ -57,7 +68,7 @@ export function Subscriptions({ onAccount }: { onAccount: () => Promise<unknown>
         })}
         <ChatGptAccount onChanged={onAccount} asking={busy} />
       </ul>
-      {plans.data?.some((plan) => plan.installed) && (
+      {shown?.some((plan) => plan.installed) && (
         <div className={names.row}>
           {/* After signing in to another account in a terminal. */}
           <Button icon={RefreshCw} busy={busy} onClick={() => void refresh()}>
@@ -70,7 +81,7 @@ export function Subscriptions({ onAccount }: { onAccount: () => Promise<unknown>
   );
 }
 
-const SIGN_IN = { claude: 'claude auth login', codex: 'codex login' } as const;
+const SIGN_IN: Record<Program, string> = { claude: 'claude auth login', codex: 'codex login', antigravity: 'agy login' };
 
 export function AgentWindow({ plan, onClose }: { plan: Plan; onClose: () => void }) {
   const { t } = useI18n();
@@ -78,16 +89,21 @@ export function AgentWindow({ plan, onClose }: { plan: Plan; onClose: () => void
   const { notify } = useShell();
   const form = usePlanForm(plan, onClose);
   const tools = useAgentTools();
+  const taskAgent = isTaskAgent(plan.agent);
+  const tool = tools.agents?.find((item) => item.agent === plan.agent);
+  const showTools = !tools.agents || Boolean(tool);
+  const toolsHint = plan.agent === 'antigravity' ? `${t('plan.tools_text')} ${t('pack.antigravity_tools')}` : t('plan.tools_text');
   const steps = [...new Set([0, 10, 20, 30, 50, form.threshold])].sort((a, b) => a - b);
   const keepBad = form.keepSessionBad || form.keepWeekBad;
-  const cannotSave = lacksName(form.model) || keepBad;
+  const missingModel = taskAgent && lacksName(form.model);
+  const cannotSave = missingModel || keepBad;
   return (
     <Window
       title={plan.name}
       onClose={onClose}
       footer={
         <>
-          {lacksName(form.model) ? (
+          {missingModel ? (
             <span className={names.muted}>{t('model.name_missing')}</span>
           ) : (
             keepBad && <span className={names.muted}>{t('plan.keep_invalid')}</span>
@@ -114,7 +130,7 @@ export function AgentWindow({ plan, onClose }: { plan: Plan; onClose: () => void
           </div>
         </>
       )}
-      {plan.installed && <ModelFields agent={plan.agent} value={form.model} onChange={form.setModel} />}
+      {plan.installed && isTaskAgent(plan.agent) && <ModelFields agent={plan.agent} value={form.model} onChange={form.setModel} />}
       <Field label={t('plan.warn_at')} hint={t('plan.warn_hint')}>
         <select className={names.input} value={form.threshold} onChange={(event) => form.setThreshold(Number(event.target.value))}>
           {steps.map((percent) => (
@@ -150,19 +166,21 @@ export function AgentWindow({ plan, onClose }: { plan: Plan; onClose: () => void
           onChange={(event) => form.setKeepWeek(event.target.value)}
         />
       </Field>
-      {/* Counts at once, unlike what is saved below. */}
-      <Choice label={t('plan.tools', { name: plan.name })} hint={t('plan.tools_text')}>
-        <Tick
-          type="checkbox"
-          role="switch"
-          className="switch"
-          aria-label={t('plan.tools', { name: plan.name })}
-          checked={tools.agents?.find((item) => item.agent === plan.agent)?.connected ?? false}
-          busy={tools.busy !== null}
-          disabled={!tools.agents}
-          onChange={(event) => void tools.set(plan.agent, event.target.checked)}
-        />
-      </Choice>
+      {showTools && (
+        /* Counts at once, unlike what is saved below. */
+        <Choice label={t('plan.tools', { name: plan.name })} hint={toolsHint}>
+          <Tick
+            type="checkbox"
+            role="switch"
+            className="switch"
+            aria-label={t('plan.tools', { name: plan.name })}
+            checked={tool?.connected ?? false}
+            busy={tools.busy !== null}
+            disabled={!tool}
+            onChange={(event) => void tools.set(plan.agent, event.target.checked)}
+          />
+        </Choice>
+      )}
     </Window>
   );
 }

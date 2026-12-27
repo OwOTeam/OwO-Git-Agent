@@ -29,6 +29,7 @@ pub use wishes::Verdict;
 
 use super::board::{fingerprint_now, now, now_exactly};
 use super::cards::id_now;
+use super::programs::Program;
 use super::{Workspace, lock};
 use crate::agents::{self, Order};
 use crate::error::{EngineError, Result};
@@ -125,11 +126,16 @@ impl Workspace {
         let _ = self.tasks.guard.set(folder);
     }
 
-    pub(super) fn program_of(&self, agent: Agent) -> &Path {
-        match agent {
-            Agent::Claude => &self.claude,
-            Agent::Codex => &self.tasks.codex,
+    pub(super) fn path_of(&self, program: Program) -> &Path {
+        match program {
+            Program::Claude => &self.claude,
+            Program::Codex => &self.tasks.codex,
+            Program::Antigravity => &self.antigravity,
         }
+    }
+
+    pub(super) fn program_of(&self, agent: Agent) -> &Path {
+        self.path_of(Program::from(agent))
     }
 
     /// Latest first.

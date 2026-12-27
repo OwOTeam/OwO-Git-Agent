@@ -15,7 +15,7 @@ use owo_git_domain::quota::Level;
 use owo_git_domain::task::{Check, Outcome, Permission, State, Step};
 use owo_git_engine::EngineError;
 use owo_git_engine::store::Home;
-use owo_git_engine::workspace::{Agreed, NewTask, Task, Workspace};
+use owo_git_engine::workspace::{Agreed, NewTask, Program, Task, Workspace};
 
 struct Fixture {
     repo: TestRepo,
@@ -304,7 +304,7 @@ async fn tells_what_is_left_of_a_subscription() {
     let plans = all.workspace.plans(true).await.unwrap();
     let codex = plans
         .iter()
-        .find(|plan| plan.agent == Agent::Codex)
+        .find(|plan| plan.agent == Program::Codex)
         .unwrap();
     assert!(codex.installed && codex.signed_in && codex.subscription);
     assert_eq!(
@@ -313,7 +313,7 @@ async fn tells_what_is_left_of_a_subscription() {
     );
     let claude = plans
         .iter()
-        .find(|plan| plan.agent == Agent::Claude)
+        .find(|plan| plan.agent == Program::Claude)
         .unwrap();
     assert!(!claude.installed && claude.error.is_none());
 }

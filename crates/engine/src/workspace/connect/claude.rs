@@ -5,7 +5,7 @@ use std::path::Path;
 use owo_git_domain::board::Agent;
 use serde_json::{Value, json};
 
-use super::{NAME, ToolAgent};
+use super::{NAME, Program};
 use crate::error::{EngineError, Result};
 use crate::talks::claude_settings;
 use crate::workspace::Workspace;
@@ -20,7 +20,7 @@ pub(super) const CLAUDE_LIMIT: u64 = 30 * 60;
 impl Workspace {
     pub(super) async fn connect_claude(&self, program: &Path) -> Result<()> {
         // It may have been moved since, and then the old entry leads nowhere.
-        let _ = self.disconnect_tools(ToolAgent::Claude).await;
+        let _ = self.disconnect_tools(Program::Claude).await;
         let program = program.to_string_lossy();
         let entry = json!({ "type": "stdio", "command": program, "args": ["mcp"] });
         match self.add_to_claude(&with_claude_limit(entry)).await {
@@ -42,13 +42,13 @@ impl Workspace {
     pub(super) async fn claude_waits_longer(&self) -> Result<()> {
         let missing = || EngineError::new("skill_settings_unreadable", ".claude.json");
         let before = self.entry_in_claude().ok_or_else(missing)?;
-        self.disconnect_tools(ToolAgent::Claude).await?;
+        self.disconnect_tools(Program::Claude).await?;
         let added = self.add_to_claude(&with_claude_limit(before.clone())).await;
         if added.is_ok() && self.claude_limit() == Some(CLAUDE_LIMIT) {
             return Ok(());
         }
         // Back to what it was. Without an entry, the agent would have no tools.
-        let _ = self.disconnect_tools(ToolAgent::Claude).await;
+        let _ = self.disconnect_tools(Program::Claude).await;
         self.add_to_claude(&before).await?;
         added.and(Err(EngineError::new("agent_failed", "timeout")))
     }

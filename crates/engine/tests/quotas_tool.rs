@@ -9,13 +9,12 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use common::TestRepo;
-use owo_git_domain::board::Agent;
 use owo_git_domain::model::AiPolicy;
 use owo_git_domain::time::rfc3339;
 use owo_git_domain::visits::Visitor;
 use owo_git_engine::ledger::now;
 use owo_git_engine::store::Home;
-use owo_git_engine::workspace::{Caller, PlanChange, VisitsChange, Workspace};
+use owo_git_engine::workspace::{Caller, PlanChange, Program, VisitsChange, Workspace};
 use serde_json::{Value, json};
 
 const HOUR: i64 = 3600;
@@ -145,7 +144,7 @@ async fn keep_defaults_partial_updates_and_bounds() {
     signed_in_claude(home.path(), 88, 95, now() + 3 * HOUR);
     let world = world(&claude, Path::new("/no/codex"), AiPolicy::Allow).await;
     let views = world.workspace.plans(false).await.unwrap();
-    let view = views.iter().find(|p| p.agent == Agent::Claude).unwrap();
+    let view = views.iter().find(|p| p.agent == Program::Claude).unwrap();
     assert_eq!((view.keep_session, view.keep_week), (10, 5));
     assert!(
         !Home::isolated_in(world.home.path())
@@ -162,7 +161,7 @@ async fn keep_defaults_partial_updates_and_bounds() {
     };
     world
         .workspace
-        .change_plan(Agent::Claude, &warn)
+        .change_plan(Program::Claude, &warn)
         .await
         .unwrap();
     let only_session = PlanChange {
@@ -171,7 +170,7 @@ async fn keep_defaults_partial_updates_and_bounds() {
     };
     let changed = world
         .workspace
-        .change_plan(Agent::Claude, &only_session)
+        .change_plan(Program::Claude, &only_session)
         .await
         .unwrap();
     assert_eq!((changed.watched, changed.threshold), (true, 30));
@@ -184,7 +183,7 @@ async fn keep_defaults_partial_updates_and_bounds() {
     };
     let changed = world
         .workspace
-        .change_plan(Agent::Claude, &back)
+        .change_plan(Program::Claude, &back)
         .await
         .unwrap();
     assert_eq!((changed.keep_session, changed.keep_week), (10, 5));
@@ -206,7 +205,7 @@ async fn keep_defaults_partial_updates_and_bounds() {
     ] {
         let error = world
             .workspace
-            .change_plan(Agent::Claude, &bad)
+            .change_plan(Program::Claude, &bad)
             .await
             .unwrap_err();
         assert_eq!(error.code, "bad_request");

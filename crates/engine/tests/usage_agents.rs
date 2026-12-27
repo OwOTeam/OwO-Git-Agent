@@ -16,7 +16,7 @@ use owo_git_domain::task::{Permission, State};
 use owo_git_domain::usage::Paid;
 use owo_git_domain::zone::Zone;
 use owo_git_engine::store::Home;
-use owo_git_engine::workspace::{NewTask, Task, UsageView, Workspace};
+use owo_git_engine::workspace::{NewTask, Program, Task, UsageView, Workspace};
 use serde_json::json;
 
 struct Fixture {
@@ -99,7 +99,7 @@ impl Fixture {
     /// another address, and then nobody knows who pays.
     async fn elsewhere(&self) -> bool {
         let plans = self.workspace.plans(true).await.unwrap();
-        let plan = plans.iter().find(|plan| plan.agent == Agent::Claude);
+        let plan = plans.iter().find(|plan| plan.agent == Program::Claude);
         plan.unwrap().gateway
     }
 
@@ -145,7 +145,7 @@ async fn credits_beside_the_subscription_are_charged() {
     let plans = all.workspace.plans(true).await.unwrap();
     let codex = plans
         .iter()
-        .find(|plan| plan.agent == Agent::Codex)
+        .find(|plan| plan.agent == Program::Codex)
         .unwrap();
     let credits = codex.credits.as_ref().unwrap();
     assert_eq!(credits.left.as_deref(), Some("1240"));
@@ -171,7 +171,7 @@ async fn credits_that_nobody_mentions_are_not_free() {
     let paid: Vec<_> = all.usage().models.iter().map(|model| model.paid).collect();
     assert!(paid.contains(&Some(Paid::Credits)), "{paid:?}");
     let plans = all.workspace.plans(false).await.unwrap();
-    let codex = plans.iter().find(|plan| plan.agent == Agent::Codex);
+    let codex = plans.iter().find(|plan| plan.agent == Program::Codex);
     assert!(codex.unwrap().credits.is_some());
 }
 

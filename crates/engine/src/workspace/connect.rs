@@ -13,30 +13,20 @@ use std::time::Duration;
 use owo_git_domain::board::Agent;
 use owo_git_domain::requests::{WANTED_LIMIT, patience};
 use owo_git_domain::visits::Visitor;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 use self::claude::CLAUDE_LIMIT;
 use super::Workspace;
+use super::programs::Program;
 use crate::agents::{Pushing, command};
 use crate::error::{EngineError, Result};
 
 const NAME: &str = "owo-git-agent";
 const TIMEOUT: Duration = Duration::from_secs(30);
 
-/// Programs whose settings can be connected to the MCP server of this program.
-/// Kept apart from `domain::board::Agent`, which is stored in files read by
-/// older versions.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ToolAgent {
-    Claude,
-    Codex,
-    Antigravity,
-}
-
 #[derive(Debug, Clone, Serialize)]
 pub struct ToolsView {
-    pub agent: ToolAgent,
+    pub agent: Program,
     /// Whether the agent is on this computer.
     pub installed: bool,
     pub connected: bool,
@@ -64,12 +54,8 @@ impl Workspace {
             true => Some(self.cli_limit_of(agent).await),
             false => None,
         };
-        let tool_agent = match agent {
-            Agent::Claude => ToolAgent::Claude,
-            Agent::Codex => ToolAgent::Codex,
-        };
         ToolsView {
-            agent: tool_agent,
+            agent: Program::from(agent),
             installed: !known.as_ref().is_err_and(missing),
             connected: known.is_ok(),
             waits: limit.map(|limit| match agent {
@@ -82,11 +68,11 @@ impl Workspace {
     }
 
     /// `program` is this program itself. It carries the messages.
-    pub async fn connect_tools(&self, agent: ToolAgent, program: &Path) -> Result<()> {
+    pub async fn connect_tools(&self, agent: Program, program: &Path) -> Result<()> {
         match agent {
-            ToolAgent::Claude => self.connect_claude(program).await,
-            ToolAgent::Codex => self.connect_codex(program).await,
-            ToolAgent::Antigravity => self.connect_antigravity(program).await,
+            Program::Claude => self.connect_claude(program).await,
+            Program::Codex => self.connect_codex(program).await,
+            Program::Antigravity => self.connect_antigravity(program).await,
         }
     }
 
@@ -112,20 +98,20 @@ impl Workspace {
 
     /// Lets an agent wait until the user has answered. Nothing else in the entry
     /// of this program changes.
-    pub async fn wait_longer(&self, agent: ToolAgent) -> Result<()> {
+    pub async fn wait_longer(&self, agent: Program) -> Result<()> {
         let _alone = self.skill_lock.lock().await;
         match agent {
-            ToolAgent::Claude => self.claude_waits_longer().await,
-            ToolAgent::Codex => self.codex_waits_longer().await,
-            ToolAgent::Antigravity => self.antigravity_waits_longer().await,
+            Program::Claude => self.claude_waits_longer().await,
+            Program::Codex => self.codex_waits_longer().await,
+            Program::Antigravity => self.antigravity_waits_longer().await,
         }
     }
 
-    pub async fn disconnect_tools(&self, agent: ToolAgent) -> Result<()> {
+    pub async fn disconnect_tools(&self, agent: Program) -> Result<()> {
         let cli = match agent {
-            ToolAgent::Claude => Agent::Claude,
-            ToolAgent::Codex => Agent::Codex,
-            ToolAgent::Antigravity => return self.disconnect_antigravity().await,
+            Program::Claude => Agent::Claude,
+            Program::Codex => Agent::Codex,
+            Program::Antigravity => return self.disconnect_antigravity().await,
         };
         let mut args = vec!["mcp", "remove"];
         if cli == Agent::Claude {

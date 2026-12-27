@@ -41,6 +41,7 @@ mod people;
 mod pictures;
 mod places;
 mod plans;
+mod programs;
 mod proposals;
 mod providers;
 mod quota;
@@ -85,7 +86,7 @@ pub use bonds::{TimeRow, Timeline};
 pub use branch_rules::{BranchRules, OlderView, ProtectedBranches, RulePages, Sight};
 pub use chatgpt::ChatGptView;
 pub use chats::{Answered, Chat, ChatSummary};
-pub use connect::{ToolAgent, ToolsView};
+pub use connect::ToolsView;
 pub use credit::{DayCredit, DayView};
 pub use desks::{Desk, DeskPage, DesksView, Followed};
 pub use dropped::Place;
@@ -105,6 +106,7 @@ pub use logo::{Picture, ProjectLogo};
 pub use papers::{LabelChange, WrittenLine};
 pub use people::CommitCount;
 pub use plans::{PlanChange, PlanView};
+pub use programs::Program;
 pub use providers::{ProviderChange, ProviderView};
 pub use quota::{QuotaChange, QuotaView};
 pub use requests::{Decided, REQUEST, RequestAnswer, RequestView, RequestsView};
@@ -179,6 +181,8 @@ pub struct Workspace {
     records: OneThread,
     /// Program that opens conversations in the Claude app.
     claude: std::path::PathBuf,
+    /// Program that reports Antigravity subscription limits (`agy`).
+    antigravity: std::path::PathBuf,
     terminals: terminals::Terminals,
     ledger: Ledger,
     talk_usage: talk_usage::TalkUsage,
@@ -229,6 +233,7 @@ impl Workspace {
             seen: desks::LastSeen::default(),
             records: OneThread::default(),
             claude: talk::locate_claude(),
+            antigravity: crate::agents::locate("agy", "OWO_GIT_AGENT_ANTIGRAVITY"),
             terminals: terminals::Terminals::default(),
             ledger: Ledger::open(&home)?,
             talk_usage: talk_usage::TalkUsage::new(&home),
@@ -255,9 +260,17 @@ impl Workspace {
     }
 
     /// Other programs in place of Claude Code and Codex, for tests.
+    /// Also disables the real `agy` so tests never touch it by accident.
     pub fn with_agents(mut self, claude: &Path, codex: &Path) -> Self {
         self.claude = claude.to_owned();
         self.tasks.set_codex(codex);
+        self.antigravity = std::path::PathBuf::from("/no/antigravity");
+        self
+    }
+
+    /// Another program in place of Antigravity (`agy`), for tests.
+    pub fn with_antigravity(mut self, antigravity: &Path) -> Self {
+        self.antigravity = antigravity.to_owned();
         self
     }
 

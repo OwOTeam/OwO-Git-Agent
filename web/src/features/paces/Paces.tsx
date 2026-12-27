@@ -36,7 +36,7 @@ export function Paces() {
     toggle();
   };
   return (
-    <section className="paces" ref={section} aria-label={t('pace.title')} data-open={isOpen || undefined} data-worst={worst || undefined}>
+    <section className="paces" ref={section} aria-label={t('pace.title')} data-open={isOpen || undefined} data-worst={worst || undefined} data-many={places.length > 2 || undefined}>
       <div className="paces__part" inert={isOpen}>
         <button type="button" className="pace-line" data-fold aria-expanded={false} onClick={fold}>
           <Gauge size={18} aria-hidden />

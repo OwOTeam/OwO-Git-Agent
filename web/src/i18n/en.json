@@ -3427,6 +3427,7 @@
   "pace.title": "Does the plan last?",
   "pace.close": "Close",
   "pace.which": "Which limit",
+  "pace.which_group": "Which group",
   "pace.used": "used",
   "pace.until_out": "left, {{used}}% used",
   "pace.until_back": "until it is back",

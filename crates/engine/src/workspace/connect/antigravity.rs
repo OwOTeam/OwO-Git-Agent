@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use owo_git_domain::requests::{WANTED_LIMIT, patience};
 use serde_json::{Map, Value, json};
 
-use super::{NAME, ToolAgent, ToolsView};
+use super::{NAME, Program, ToolsView};
 use crate::error::{EngineError, Result};
 use crate::skills::{agent_installed, patched, read, rewrite, unreadable};
 use crate::workspace::Workspace;
@@ -35,7 +35,7 @@ impl Workspace {
             };
             let limit = limit_in(&entry);
             Ok(ToolsView {
-                agent: ToolAgent::Antigravity,
+                agent: Program::Antigravity,
                 installed,
                 connected: true,
                 waits: Some(patience(Some(limit.unwrap_or(DEFAULT_LIMIT)))),
@@ -92,7 +92,7 @@ impl Workspace {
 
 fn empty_view(installed: bool) -> ToolsView {
     ToolsView {
-        agent: ToolAgent::Antigravity,
+        agent: Program::Antigravity,
         installed,
         connected: false,
         waits: None,

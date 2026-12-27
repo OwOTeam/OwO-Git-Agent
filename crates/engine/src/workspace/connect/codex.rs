@@ -7,7 +7,7 @@ use owo_git_domain::requests::WANTED_LIMIT;
 use serde_json::Value;
 use toml_edit::value;
 
-use super::{NAME, ToolAgent};
+use super::{NAME, Program};
 use crate::error::{EngineError, Result};
 use crate::skills::{patched_toml, replace, replace_if, unreadable};
 use crate::talks::folder_of;
@@ -19,11 +19,11 @@ const LIMIT: &str = "tool_timeout_sec";
 impl Workspace {
     pub(super) async fn connect_codex(&self, program: &Path) -> Result<()> {
         // It may have been moved since, and then the old entry leads nowhere.
-        let _ = self.disconnect_tools(ToolAgent::Codex).await;
+        let _ = self.disconnect_tools(Program::Codex).await;
         let program = program.to_string_lossy();
         let args = ["mcp", "add", NAME, "--", &program, "mcp"];
         self.tell(Agent::Codex, &args).await?;
-        if let Err(error) = self.wait_longer(ToolAgent::Codex).await {
+        if let Err(error) = self.wait_longer(Program::Codex).await {
             // It works, only with less time for the user to answer.
             tracing::warn!(code = error.code, "the limit of an agent stays as it was");
         }

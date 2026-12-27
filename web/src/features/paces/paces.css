@@ -13,7 +13,7 @@
 .pace-line > svg { flex: none; color: var(--p-muted); }
 .pace-line__all { display: flex; flex: 1; flex-wrap: wrap; gap: 6px 36px; min-width: 0; padding-block: 11px; }
 .pace-brief { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: center; min-width: 0; min-height: 28px; font-variant-numeric: tabular-nums; }
-.pace-brief > span:not(:last-child) { color: var(--p-muted); }
+.pace-brief > span:not(:last-child) { min-width: 0; color: var(--p-muted); overflow-wrap: anywhere; }
 
 .paces__cards { position: relative; display: flex; gap: 12px; align-items: stretch; }
 .paces__part > .paces__cards { overflow: clip; overflow-clip-margin: 24px; }
@@ -34,6 +34,9 @@
 @keyframes pace-beat { 50% { opacity: .1; } }
 
 .pace__top { display: flex; grid-column: 1 / -1; flex-wrap: wrap; gap: 4px 12px; align-items: center; min-width: 0; min-height: 32px; }
+.pace__picks { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; max-width: 100%; }
+.pace__top .seg { max-width: 100%; min-width: 0; }
+.pace__top .seg button { flex: 1 1 auto; min-width: 0; max-width: 100%; padding-block: 4px; white-space: normal; text-align: center; line-height: 1.25; }
 .pace__top > h3 { font-size: .9375rem; line-height: 1.4; }
 .pace__top > small { color: var(--p-muted); font-size: var(--p-small); }
 .pace__top > :last-child { margin-inline-start: auto; }
@@ -78,6 +81,14 @@
 .pace-ask > p { flex: 1 1 14rem; }
 .paces__part + .pace-ask { margin-top: 12px; }
 
+@container paces (max-width: 1199px) {
+  .paces[data-many] .paces__cards { flex-direction: column; }
+  .paces[data-many] .paces__place { flex: none; }
+  .paces[data-many] .paces__place:last-child .pace__top { padding-inline-end: 0; }
+  .paces[data-many] .paces__fold + .paces__place .pace__top { padding-inline-end: 34px; }
+  .paces[data-many][data-worst] .paces__place:not([data-main]) .pace { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .paces[data-many][data-worst] .paces__place:not([data-main]) :is(.pace__chart, .pace__hero) { display: none; }
+}
 @container paces (max-width: 899px) {
   .paces__cards { flex-direction: column; }
   .paces__place { flex: none; }

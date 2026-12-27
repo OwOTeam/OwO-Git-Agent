@@ -4,7 +4,7 @@ import type { PlanWindow } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { alarmsOf, countdown, isOver, levelsOf, pressuresOf, shownOf, usedOf, windowKey, type PacePlace, type Pick, type Pressure } from '../../lib/pace';
 import { clock, type PaceWords } from '../../logic/pace';
-import { planName } from '../../logic/plans';
+import { planName, windowGroups } from '../../logic/plans';
 import { useKit } from '../../parts/kit';
 import { PACES } from '../../parts/results';
 import { PaceChart, useSecondsUntil } from './PaceChart';
@@ -29,12 +29,41 @@ export function PaceCard({ place, words, unseen, onHush, onShowUse }: PaceCardPr
   const loud = unseen.find((alarm) => alarm.window === window);
   const { pace } = window;
   const isAlarm = pace.mood === 'short';
+  const groups = windowGroups(windows);
+  const activeGroup = groups?.find((group) => group.scope === window.scope) ?? groups?.[0];
+  const pickWindow = (target: PlanWindow) => choose({ key: windowKey(target), known: levelsOf(pressuresOf(place)) });
   const facts = [words.nameOf(window), pace.resets_at !== null && t('pace.at_reset', { time: words.when(pace.resets_at) })];
   return (
     <div className="pace" role="group" aria-label={planName(plan)} data-mood={pace.mood} data-loud={loud ? true : undefined} data-alarm={alarmsOf(place).find((alarm) => alarm.window === window)?.key} data-pressing={pace.pressing || undefined}>
       <header className="pace__top">
         <h3>{planName(plan)}</h3>
-        {windows.length > 1 ? (
+        {groups && activeGroup ? (
+          <div className="pace__picks">
+            <Views
+              label={t('pace.which_group')}
+              value={activeGroup.scope}
+              options={groups.map((group) => ({ id: group.scope, label: group.scope }))}
+              onChange={(scope) => {
+                const next = groups.find((group) => group.scope === scope);
+                if (!next) return;
+                pickWindow(next.windows.find((one) => one.minutes === window.minutes) ?? next.windows[0]!);
+              }}
+            />
+            {activeGroup.windows.length > 1 ? (
+              <Views
+                label={t('pace.which')}
+                value={windowKey(window)}
+                options={activeGroup.windows.map((one) => ({ id: windowKey(one), label: words.periodOf(one) }))}
+                onChange={(key) => {
+                  const target = activeGroup.windows.find((one) => windowKey(one) === key);
+                  if (target) pickWindow(target);
+                }}
+              />
+            ) : (
+              <small>{words.periodOf(window)}</small>
+            )}
+          </div>
+        ) : windows.length > 1 ? (
           <Views label={t('pace.which')} value={windowKey(window)} options={windows.map((one) => ({ id: windowKey(one), label: words.nameOf(one) }))} onChange={(key) => choose({ key, known: levelsOf(pressuresOf(place)) })} />
         ) : (
           <small>{facts.filter(Boolean).join(' · ')}</small>
