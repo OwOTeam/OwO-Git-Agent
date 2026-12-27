@@ -143,7 +143,8 @@ test('one search scopes staging and keeps the keyboard on its file while Git ref
   const [needs, has] = await page.getByRole('list', { name: 'Not staged', exact: true }).evaluate(height);
   expect(has).toBe(needs);
   const query = search(page);
-  await query.fill('fRoNT SRC');
+  // With real keys: filled in at once right after a click, it would count as the answer to that click, and rows would glide away.
+  await query.pressSequentially('fRoNT SRC');
   const list = page.getByRole('list', { name: 'Not staged', exact: true });
   await expect(list.getByRole('listitem')).toHaveCount(2);
   await query.press('ArrowDown');
