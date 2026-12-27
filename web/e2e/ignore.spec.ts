@@ -28,7 +28,7 @@ const status = (repo: { git: (...words: string[]) => string }) => repo.git('stat
 async function openRules(page: Page) {
   await page.getByRole('button', { name: /^shop/ }).first().click({ button: 'right' });
   await item(page, 'Rules for ignored files').click();
-  await expect(dialog(page).getByRole('list', { name: 'Rules for ignored files' })).toBeVisible();
+  await expect(dialog(page).getByRole('list', { name: 'Project rules' })).toBeVisible();
 }
 
 test('the tree shows ignored files on request and says why', async ({ page, world, ui }) => {
@@ -64,13 +64,15 @@ test('rules are tried out before they are saved', async ({ page, world, ui }) =>
   const repo = shop(world);
   await open(page, world, [repo]);
   await openRules(page);
-  const files = dialog(page).getByRole('list', { name: 'Rules for ignored files' });
-  await expect(files.getByRole('button')).toHaveText([/\.gitignore3 rules/, /web\/\.gitignore1 rule/, /Only on this computer/, /All of your projects/]);
+  const files = dialog(page).getByRole('list', { name: 'Project rules' });
+  const fixed = dialog(page).getByRole('list', { name: 'Other rule files' });
+  await expect(files.getByRole('button')).toHaveText([/\.gitignore3 rules/, /\.gitignoreweb\/1 rule/]);
+  await expect(fixed.getByRole('button')).toHaveText([/Only on this computer/, /All of your projects/]);
   await check(page, `ignore-rules-${ui}`);
-  await files.getByRole('button', { name: /All of your projects/ }).click();
+  await fixed.getByRole('button', { name: /All of your projects/ }).click();
   await expect(dialog(page).getByRole('button', { name: 'Edit' })).toHaveCount(0);
 
-  await files.getByRole('button', { name: /^\.gitignore/ }).click();
+  await files.getByTitle('.gitignore', { exact: true }).click();
   await dialog(page).getByRole('button', { name: 'Edit' }).click();
   const text = dialog(page).getByRole('textbox', { name: 'Edit .gitignore' });
   await text.click();

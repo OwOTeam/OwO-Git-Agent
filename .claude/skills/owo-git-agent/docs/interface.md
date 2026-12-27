@@ -53,6 +53,7 @@
 | 高低不一的卡片 | `parts/Packed.tsx` |
 | 点一下才展开的内容 | `parts/Unfold.tsx`：`<Unfold>{open && …}</Unfold>`；`<details>` 用 `Details`，或 Kit 的 `Disclose` |
 | 会增删、换位置的清单 | `parts/Gliding.tsx`，代替 `<ul>`、`<ol>` |
+| 可能很长的路径清单 | `features/files/PathList.tsx`，标题右侧切换列表和文件夹，超过 8 行可搜索，清单自己滚动。搜索后的批量操作写明范围和数量，见设计文档 5.132。 |
 | 切换后换掉的内容 | `parts/useBrings.ts`；Kit 的 `Views` 已经带了 |
 | 选择项目 | `features/ProjectSelect.tsx`，带项目的标志 |
 | 一排可能放不下的标签页 | `parts/useTabRow.ts`：能拖动，选中的始终看得见 |

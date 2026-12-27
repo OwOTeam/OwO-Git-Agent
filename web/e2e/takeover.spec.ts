@@ -58,7 +58,7 @@ test('a folder without Git becomes a project, up to its first commit', async ({ 
   expect(existsSync(join(path, '.gitignore'))).toBe(false);
   await dialog(page).getByRole('checkbox', { name: /\.env/ }).uncheck();
   await button(page, 'Ignore 1 entry').click();
-  await expect(dialog(page).getByRole('list')).toContainText('src/a page.ts');
+  await expect(dialog(page).getByRole('list').getByTitle('src/a page.ts')).toBeVisible();
   expect(repo.read('.gitignore')).toBe('node_modules/\n');
   await expect(dialog(page).getByRole('list')).not.toContainText('node_modules');
   await check(page, `takeover-3-files-${ui}`);

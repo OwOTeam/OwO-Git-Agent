@@ -5,7 +5,7 @@ import type { FileChange, Project, Status } from '../api/types';
 import { announce, useChanged } from '../lib/changed';
 import { useKept } from '../lib/kept';
 import { withRules } from '../lib/rules';
-import { useResource } from '../lib/useResource';
+import { sameContent, useResource } from '../lib/useResource';
 import type { Workspace } from './Root';
 import { useAdding } from './adding';
 import { useSecretCheck } from './secrets';
@@ -113,7 +113,7 @@ export function useFirstCommit(project: Project) {
   const check = useSecretCheck();
   const base = `/projects/${project.id}`;
   const prepared = useResource(`first:${project.id}`, () => api.get<Preparation>(`${base}/first-commit`));
-  const status = useResource(`first-status:${project.id}`, () => api.get<Status>(`${base}/status`));
+  const status = useResource(`first-status:${project.id}`, () => api.get<Status>(`${base}/status`), 0, sameContent);
   useChanged(project.id, prepared.reload);
   useChanged(project.id, status.reload);
   const [kept, setKept] = useState<ReadonlySet<string>>(new Set());
@@ -122,10 +122,12 @@ export function useFirstCommit(project: Project) {
 
   const suggestions = prepared.data?.suggestions ?? [];
   const chosen = suggestions.filter((one) => !kept.has(one.name));
-  const { head = null, staged = [], unstaged = [] } = status.data ?? {};
-  const loose = unstaged.filter(isFile).map((file) => file.path);
-  const files = [...new Set([...staged.map((file) => file.path), ...loose])].sort();
-  const step = head ? 'done' : suggestions.length && !decided ? 'rules' : 'files';
+  const { files, loose } = useMemo(() => {
+    const { staged = [], unstaged = [] } = status.data ?? {};
+    const loose = unstaged.filter(isFile).map((file) => file.path);
+    return { loose, files: [...new Set([...staged.map((file) => file.path), ...loose])].sort() };
+  }, [status.data]);
+  const step = status.data?.head ? 'done' : suggestions.length && !decided ? 'rules' : 'files';
 
   return {
     step: step as 'rules' | 'files' | 'done',

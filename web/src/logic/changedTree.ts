@@ -1,12 +1,13 @@
 import { useMemo, useState, useSyncExternalStore } from 'react';
-import type { FileChange } from '../api/types';
 import type { Folds, FoldState } from '../lib/folds';
-import { buildTree, countInside, foldersOf, openFolders, rowFor, rowId, visibleRows } from '../lib/tree';
+import { buildTree, countInside, findFiles, foldersOf, openFolders, rowFor, rowId, visibleRows } from '../lib/tree';
 
 export type FilesView = 'list' | 'folders';
 
 /** Looking at what was done and getting a commit ready are two things, so each has its own view. */
 const KEYS = { commit: 'owo-files-view', changes: 'owo-changes-view' };
+const SEARCH_AFTER = 8;
+const NO_FOLDS: Folds = {};
 const listeners = new Set<() => void>();
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
@@ -24,7 +25,7 @@ export function useFilesView(of: keyof typeof KEYS): [FilesView, (view: FilesVie
 }
 
 /** Changed files in their folders. All folders are open until somebody folds them. */
-export function useFolders(files: FileChange[], selected: string | null, { folds, change }: FoldState) {
+export function useFolders(files: { path: string }[], selected: string | null, { folds, change }: FoldState) {
   const paths = useMemo(() => files.map((file) => file.path), [files]);
   const tree = useMemo(() => buildTree(paths), [paths]);
   const inside = useMemo(() => countInside(paths), [paths]);
@@ -52,11 +53,32 @@ export function useFolders(files: FileChange[], selected: string | null, { folds
 
 export type FoldersState = ReturnType<typeof useFolders>;
 
-/** The files of a commit as a list or in their folders. What is folded there is forgotten with the commit. */
-export function useChangedTree(files: FileChange[], selected: string | null) {
+export const canSearchPaths = (count: number) => count > SEARCH_AFTER;
+
+/** Search all paths before limiting the number of rows drawn on screen. */
+export function matchingPaths<File extends { path: string }>(files: File[], query: string): File[] {
+  if (!query.trim()) return files;
+  const byPath = new Map(files.map((file) => [file.path, file]));
+  return findFiles([...byPath.keys()], query, Infinity).map((path) => byPath.get(path)!);
+}
+
+export function usePathMatches<File extends { path: string }>(files: File[], query: string) {
+  return useMemo(() => matchingPaths(files, query), [files, query]);
+}
+
+/** New search results start open. Folding them leaves the regular view as it was. */
+export function useSearchFolds(query: string, regular: FoldState): FoldState {
+  const [search, setSearch] = useState<{ query: string; folds: Folds }>();
+  const folds = search?.query === query ? search.folds : NO_FOLDS;
+  if (search && search.query !== query) setSearch(undefined);
+  return query ? { folds, change: (more) => setSearch({ query, folds: { ...folds, ...more } }) } : regular;
+}
+
+/** Path lists use the same view as commits. Their folds last as long as the panel. */
+export function useChangedTree(files: { path: string }[], selected: string | null, query: string) {
   const [view, setView] = useFilesView('commit');
   const [folds, setFolds] = useState<Folds>({});
-  const folders = useFolders(files, selected, { folds, change: (more) => setFolds({ ...folds, ...more }) });
+  const folders = useFolders(files, selected, useSearchFolds(query, { folds, change: (more) => setFolds({ ...folds, ...more }) }));
   return {
     view,
     show: (next: FilesView) => {

@@ -53,9 +53,11 @@ export function ChangesPane({ project, status, refresh, banner }: PaneProps & { 
             status={status}
             changes={changes}
             onSelect={select}
-            all={({ id, files, move, busy }) => (
-              <Btn small kind="quiet" busy={busy} onClick={() => move(files)}>
-                {t(id === 'staged' ? 'changes.unstage_all' : 'changes.stage_all')}
+            all={({ id, movable, move, busy }, searching) => (
+              <Btn small kind="quiet" busy={busy} disabled={searching && movable.length === 0} onClick={() => move(movable)}>
+                {searching
+                  ? t(id === 'staged' ? 'changes.unstage_matches' : 'changes.stage_matches', { count: movable.length })
+                  : t(id === 'staged' ? 'changes.unstage_all' : 'changes.stage_all')}
               </Btn>
             )}
           />

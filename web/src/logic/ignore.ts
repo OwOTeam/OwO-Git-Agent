@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { api } from '../api/client';
 import type { Affected, IgnoreReason, IgnoreRules, NewRule, RuleChoice, RuleFile, RuleTrial } from '../api/ignore';
 import type { Project } from '../api/types';
 import { useI18n } from '../i18n';
 import { announce, useChanged } from '../lib/changed';
 import { waysToIgnore } from '../lib/newRule';
-import { useResource } from '../lib/useResource';
+import { sameContent, useResource } from '../lib/useResource';
 import { useText } from './files';
 import { useAction, useShell, type Question } from './shell';
 
@@ -18,12 +18,16 @@ export const countRules = (text: string) => text.split('\n').filter((line) => li
 
 /** All files with rules. The one at the top is offered even if it is not there yet. */
 export function useIgnoreRules(project: Project) {
-  const rules = useResource(`rules:${project.id}`, () => api.get<IgnoreRules>(at(project)));
+  const rules = useResource(`rules:${project.id}`, () => api.get<IgnoreRules>(at(project)), 0, sameContent);
   useChanged(project.id, rules.reload);
   const [chosen, choose] = useState<RuleFile>(ROOT);
-  const known = rules.data?.files ?? [];
-  const files = known.some((file) => same(file, ROOT)) ? known : [ROOT, ...known];
-  return { rules, files, chosen: files.find((file) => same(file, chosen)) ?? files[0]!, choose };
+  const files = useMemo(() => {
+    const known = rules.data?.files ?? [];
+    return known.some((file) => same(file, ROOT)) ? known : [ROOT, ...known];
+  }, [rules.data?.files]);
+  const projectFiles = useMemo(() => files.filter((file) => file.place === 'project'), [files]);
+  const fixed = useMemo(() => files.filter((file) => file.place !== 'project'), [files]);
+  return { rules, projectFiles, fixed, chosen: files.find((file) => same(file, chosen)) ?? files[0]!, choose };
 }
 
 /** Says in words what new rules would do. */

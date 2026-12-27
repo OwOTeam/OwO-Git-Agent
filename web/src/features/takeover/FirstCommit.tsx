@@ -1,15 +1,13 @@
 import { GitFork } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import type { Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { openTab } from '../../logic/openTab';
 import { useFirstCommit } from '../../logic/takeover';
 import { useKit } from '../../parts/kit';
 import { Address } from '../Address';
+import { PathList } from '../files/PathList';
 import { Groups } from '../Groups';
-
-/** Nobody reads more. The rest is counted. */
-const SHOWN = 300;
 
 interface Props {
   project: Project;
@@ -80,8 +78,8 @@ function Files({ state, onClose }: { state: State; onClose: () => void }) {
   const { t, number, size } = useI18n();
   const { Button, Field, Window, names } = useKit();
   const { files, repositories } = state;
+  const entries = useMemo(() => files.map((path) => ({ path })), [files]);
   const count = files.length;
-  const items = count > SHOWN ? [...files.slice(0, SHOWN), t('ignore.and_more', { number: number(count - SHOWN) })] : files;
   const later = <Button onClick={onClose}>{t(count ? 'takeover.later' : 'common.close')}</Button>;
   return (
     <Window
@@ -105,12 +103,16 @@ function Files({ state, onClose }: { state: State; onClose: () => void }) {
       }
     >
       <p>{t(count ? 'takeover.first_text' : 'takeover.empty')}</p>
-      <Groups
-        groups={[
-          ...(count ? [{ title: `${t('takeover.count', { count, number: number(count) })} · ${size(state.size)}`, items }] : []),
-          ...(repositories.length ? [{ title: t('takeover.own'), items: repositories }] : []),
-        ]}
-      />
+      {count > 0 && (
+        <PathList
+          title={`${t('takeover.count', { count, number: number(count) })} · ${size(state.size)}`}
+          label={t('files.paths')}
+          files={entries}
+          selected={null}
+          countLabel="files.paths_inside"
+        />
+      )}
+      {repositories.length > 0 && <Groups groups={[{ title: t('takeover.own'), items: repositories }]} />}
       {count > 0 && (
         <>
           <Field label={t('commit.message')}>

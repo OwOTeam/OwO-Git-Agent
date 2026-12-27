@@ -1,18 +1,15 @@
 import { FileQuestion, Pencil } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { ChangeKind, DiffLine, FileChange, FileDiff, Hunk, Project, Status } from '../../api/types';
+import type { ChangeKind, DiffLine, FileDiff, Hunk, Project, Status } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { currentLines } from '../../lib/hunks';
-import type { MenuEntry } from '../../lib/menu';
 import type { Editing } from '../../logic/editing';
-import { useMenu } from '../../logic/menu';
 import { CodeRows, Pieces, PlainNote, useDiffColours } from '../../features/code';
 import { LineEditor } from '../../features/LineEditor';
+import { FlatPaths } from '../../features/files/FlatPaths';
 import { LineNumber } from '../../features/LineNumber';
-import { FileIcon } from '../../parts/FileIcon';
-import { Gliding } from '../../parts/Gliding';
+import type { FlatFilesProps, PathFile } from '../../parts/kit';
 import { LETTERS } from '../../parts/letters';
-import { useFirst } from '../../parts/useFirst';
 import { Btn, Empty } from '../kit';
 
 export interface PaneProps {
@@ -31,56 +28,10 @@ export function Kind({ of }: { of: ChangeKind }) {
   );
 }
 
-interface FilesProps {
-  files: FileChange[];
-  selected: string | null;
-  onSelect: (file: FileChange) => void;
-  actions?: (file: FileChange) => ReactNode;
-  menu?: (file: FileChange) => MenuEntry[];
-  label: string;
-  /** Files can go from one list to another of the same name. */
-  flock?: string;
-}
+const look = { list: 'rows', row: 'pickrow', name: 'name', folder: 'place', Kind, Button: Btn };
 
-/** A long list is drawn in parts. */
-export function Files(props: FilesProps) {
-  const { t } = useI18n();
-  const { first, left, more } = useFirst(props.files);
-  return (
-    <>
-      <Rows {...props} files={first} />
-      {left > 0 && <Btn onClick={more}>{t('files.more', { count: left })}</Btn>}
-    </>
-  );
-}
-
-/** The whole row can be clicked; buttons for one file are at its end. */
-function Rows({ files, selected, onSelect, actions, menu, label, flock }: FilesProps) {
-  const { open } = useMenu();
-  return (
-    <Gliding flock={flock} className="rows" aria-label={label}>
-      {files.map((file) => {
-        const cut = file.path.lastIndexOf('/') + 1;
-        return (
-          <li key={file.path} data-key={`row ${file.path}`} onContextMenu={menu && ((event) => open(event, file.path, menu(file)))}>
-            <button
-              type="button"
-              className="pickrow"
-              aria-current={file.path === selected || undefined}
-              title={file.old_path ? `${file.old_path} → ${file.path}` : file.path}
-              onClick={() => onSelect(file)}
-            >
-              <Kind of={file.kind} />
-              <FileIcon path={file.path} />
-              <span className="name">{file.path.slice(cut)}</span>
-              <span className="place">{file.path.slice(0, cut)}</span>
-            </button>
-            {actions?.(file)}
-          </li>
-        );
-      })}
-    </Gliding>
-  );
+export function Files<File extends PathFile>(props: FlatFilesProps<File>) {
+  return <FlatPaths {...props} look={look} />;
 }
 
 const SIGNS: Record<DiffLine['kind'], string> = { context: ' ', added: '+', removed: '-', no_newline: ' ' };

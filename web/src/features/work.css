@@ -13,12 +13,22 @@
 .files-tree__rows { min-height: 0; overflow: auto; }
 /* What a commit changed, in its folders. The switch goes below a title that needs the line. */
 .changed-tree { min-width: 0; }
+.path-list, .path-rows { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-gap); align-content: start; min-width: 0; }
+.path-list > .card-title > h2 { margin: 0; }
+.path-list > p { margin: 0; }
+.path-search input { width: 100%; min-width: 0; }
+.path-rows > :is(ul, [role='tree']) { position: relative; max-block-size: min(15rem, calc(var(--page-height) / 3)); margin-inline: 0; overflow: auto; }
+.path-rows > button { justify-self: start; }
+.path-rows :is(.tree-row, li) { content-visibility: auto; contain-intrinsic-block-size: auto var(--v-tree-row); }
+.path-rows .tree-row { padding-inline-start: min(calc(var(--depth, 0) * 12px + 4px), 34%); }
+.path-rows .flat-path__main:focus-visible { outline-offset: -3px; }
+.path-rows .tree-row[data-path-file=''] { cursor: auto; }
 .files-view { display: flex; gap: 4px; align-items: center; margin-inline-start: auto; }
 .card-title:has(> .files-view) { flex-wrap: wrap; row-gap: 4px; }
 .card-title:has(> .files-view) > h2 { flex: 1 1 auto; white-space: normal; }
 /* What is not staged and what is: one switch for both, and each can be folded */
 .change-head { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
-:is(.change-part, .change-part__in) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; min-width: 0; }
+.change-part { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; min-width: 0; }
 .change-part__head { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; min-width: 0; min-height: var(--v-control-height); }
 .change-part__head > h2 { flex: 1 1 auto; min-width: 0; margin: 0; }
 .change-part__fold { display: inline-flex; gap: 2px; align-items: center; max-width: calc(100% + 8px); min-height: var(--v-tree-row); margin-inline-start: -8px; padding: 0 2px; border: 0; border-radius: var(--v-radius-tag); background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
@@ -28,6 +38,7 @@
 .change-part__fold > [data-open] { transform: rotate(90deg); }
 .change-part__count { color: var(--v-muted); font-variant-numeric: tabular-nums; }
 .change-part .changed-tree { --v-tree-row: var(--v-tree-row-acts); }
+.change-part .path-rows > :is(ul, [role='tree']) { max-block-size: min(15rem, calc(var(--page-height) / 4)); }
 /* Hundreds of rows: only those in sight are laid out and painted. The ring around a button in one still shows */
 .change-part :is(.tree-row, li) { content-visibility: auto; contain-intrinsic-block-size: auto 36px; overflow-clip-margin: 8px; }
 .change-part .tree-row { padding-inline-end: 0; contain-intrinsic-block-size: auto var(--v-tree-row); }

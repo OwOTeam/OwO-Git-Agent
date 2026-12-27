@@ -1,9 +1,11 @@
 import { EyeOff, FileMinus, KeyRound, ListTree, ShieldCheck, TriangleAlert } from 'lucide-react';
+import { useMemo } from 'react';
 import type { Before, Finding, Screening } from '../../api/secrets';
 import type { Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { useFindings } from '../../logic/secrets';
 import { useKit } from '../../parts/kit';
+import { PathList } from '../files/PathList';
 import './secrets.css';
 
 interface Props {
@@ -19,6 +21,7 @@ export function Secrets({ project, before, first, answer }: Props) {
   const { Button, Empty, Note, Window, names } = useKit();
   const state = useFindings(project, before, first, answer);
   const { found, files, push } = state;
+  const unread = useMemo(() => [...new Set(found.unread)].map((path) => ({ path })), [found.unread]);
   const action = t(push ? 'secrets.push' : 'secrets.commit');
   return (
     <Window
@@ -79,12 +82,7 @@ export function Secrets({ project, before, first, answer }: Props) {
         {found.more > 0 && <p className={names.muted}>{t('secrets.more', { number: number(found.more), count: found.more })}</p>}
         {found.unread.length > 0 && (
           <section className="secrets__file">
-            <h3>{t('secrets.unread')}</h3>
-            <ul className={names.mono}>
-              {found.unread.map((path) => (
-                <li key={path}>{path}</li>
-              ))}
-            </ul>
+            <PathList title={t('secrets.unread')} label={t('leaks.unchecked_files')} files={unread} selected={null} countLabel="files.paths_inside" />
           </section>
         )}
         {state.tidy && files.length > 0 && (

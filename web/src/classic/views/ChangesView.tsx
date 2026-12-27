@@ -44,9 +44,11 @@ export function ChangesView({ project, status, refresh }: Props) {
             status={status}
             changes={changes}
             onSelect={select}
-            all={({ id, files, move, busy }) => (
-              <Button icon={id === 'staged' ? Minus : Plus} busy={busy} onClick={() => move(files)}>
-                {t(id === 'staged' ? 'changes.unstage_all' : 'changes.stage_all')}
+            all={({ id, movable, move, busy }, searching) => (
+              <Button icon={id === 'staged' ? Minus : Plus} busy={busy} disabled={searching && movable.length === 0} onClick={() => move(movable)}>
+                {searching
+                  ? t(id === 'staged' ? 'changes.unstage_matches' : 'changes.stage_matches', { count: movable.length })
+                  : t(id === 'staged' ? 'changes.unstage_all' : 'changes.stage_all')}
               </Button>
             )}
           />

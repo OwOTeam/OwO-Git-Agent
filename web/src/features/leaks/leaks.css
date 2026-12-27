@@ -4,8 +4,7 @@
 .leaks__clean { display: grid; justify-items: center; }
 .leaks__group { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-gap); justify-items: start; }
 .leaks__group ol { display: grid; gap: 4px; margin: 0; padding-inline-start: 1.4em; list-style: decimal; }
-.leaks__list, .leaks__guard, .leaks__files, .leak__places { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; margin: 0; padding: 0; list-style: none; }
-.leaks__files { gap: 4px; overflow-wrap: anywhere; }
+.leaks__list, .leaks__guard, .leak__places { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; margin: 0; padding: 0; list-style: none; }
 .leak { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding-block: 14px; border-top: 1px solid var(--p-line); }
 .leak > header { display: flex; flex-wrap: wrap; gap: 4px var(--p-gap); align-items: center; min-width: 0; }
 .leak > header h4 { min-width: 0; font-size: inherit; font-weight: 600; overflow-wrap: anywhere; }

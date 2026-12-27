@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 const STEP = 500;
 
@@ -10,5 +10,6 @@ const STEP = 500;
 export function useFirst<T>(all: T[], least = 0) {
   const [asked, setCount] = useState(STEP);
   const count = Math.max(asked, least);
-  return { first: all.slice(0, count), left: Math.max(0, all.length - count), more: () => setCount(count + STEP) };
+  const first = useMemo(() => (all.length <= count ? all : all.slice(0, count)), [all, count]);
+  return { first, left: Math.max(0, all.length - count), more: () => setCount(count + STEP) };
 }

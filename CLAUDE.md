@@ -167,7 +167,7 @@ Git 和服务：
 - 网络图片只经过 `engine/pictures.rs`，它挡住本机和局域网的地址；不要另外发请求，也不要把地址写进日志。`useOnlinePictures` 只给项目自己的文字用，**不要给 AI 的回答用**：模型能把读到的内容写进图片地址（ADR-0032）。
 - 依赖包的清单和锁文件来自项目，不可信：解析前先过 `packages/mod.rs` 的 `text_of`（个数上限），TOML 再过 `depth.rs`，否则一个很长的 `a.b.c…` 就能让程序崩溃；YAML 只经过 `yaml.rs`，它限制层数、不收别名。读它们用 `Git::small_file`。不要为了列出包去运行 npm、Cargo、Go 等包管理器（ADR-0052）。查不到的是“未知”，不支持的不能显示成“没有”。
 - 图和公式只用 `features/preview/figures.tsx`，由显示文字的部件主动传入 `figures`；**不要给 AI 的回答用**。Mermaid 画出的 SVG 只能放进 `<img>`，不要插进页面；公式只经过 `lib/figures/mathml.ts` 的允许清单（ADR-0053）。
-- 列出改动的文件用 `features/files/ChangedFiles.tsx`（“改动”页是 `ChangeLists.tsx`），它们有列表和文件夹两种视图，不要另写。记住收起了什么用 `lib/folds.ts` 的 `useFolds`；会合并的文件夹再加 `lib/tree.ts` 的 `openFolders`，否则收起的会自己展开。
+- 列出改动的文件用 `features/files/ChangedFiles.tsx`（“改动”页是 `ChangeLists.tsx`）。其他长路径清单用 `features/files/PathList.tsx`，沿用列表、文件夹、搜索和独立滚动区，见设计文档 5.132。记住收起了什么用 `lib/folds.ts` 的 `useFolds`，会合并的文件夹再加 `lib/tree.ts` 的 `openFolders`，否则收起的会自己展开。
 - 显示代码一律用 `features/code.tsx`，不要直接写文字；它负责语言、后台上色和“太长”的说明。命令用其中的 `Command`；复制按钮旁边的用 `Address` 的 `command`。可写的多行文字用 `features/WritingField.tsx`，保留原生输入并按 Markdown 上色；已知文件语言的就地编辑用 `CodeField`，完整文件用代码编辑器。
 - 经典界面的颜色只写在 `classic/styles/tokens.css`，数值以 `ui-ux-design` 为准，由 `scripts/check_classic.py` 比对。
 - 代码编辑器在 shadow root 里，外面的样式进不去，颜色用 `--code-*` 变量传入（ADR-0015）。

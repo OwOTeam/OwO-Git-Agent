@@ -16,8 +16,23 @@ export interface ButtonProps {
   first?: boolean;
   /** For a button whose words need the row around them. */
   label?: string;
+  tabIndex?: number;
   onClick?: () => void;
   children: ReactNode;
+}
+
+export type PathFile = Pick<FileChange, 'path'> & Partial<Pick<FileChange, 'kind' | 'old_path'>>;
+
+export interface FlatFilesProps<File extends PathFile> {
+  label: string;
+  files: File[];
+  selected: string | null;
+  onSelect?: (file: File) => void;
+  note?: (file: File) => ReactNode;
+  actions?: (file: File, tabIndex: number) => ReactNode;
+  menu?: (file: File) => MenuEntry[];
+  /** Files can go from one list to another of the same name. */
+  flock?: string;
 }
 
 /**
@@ -63,18 +78,7 @@ export interface Kit {
     children: ReactNode;
   }>;
   Empty: ComponentType<{ icon: LucideIcon; title: string; children?: ReactNode }>;
-  Files: ComponentType<{
-    label: string;
-    files: FileChange[];
-    selected: string | null;
-    onSelect: (file: FileChange) => void;
-    /** Buttons for one file, at the end of its row. */
-    actions?: (file: FileChange) => ReactNode;
-    /** For a right click on a file. */
-    menu?: (file: FileChange) => MenuEntry[];
-    /** Files can go from one list to another of the same name. */
-    flock?: string;
-  }>;
+  Files: <File extends PathFile>(props: FlatFilesProps<File>) => ReactNode;
   /** The letter for what happened to a file, as in the list of `Files`. */
   Kind: ComponentType<{ of: ChangeKind }>;
   Diff: ComponentType<{

@@ -24,11 +24,13 @@ interface Walk {
 const isForButton = (event: KeyboardEvent) =>
   (event.key === 'Enter' || event.key === ' ') && (event.target as HTMLElement).closest('button') !== null;
 
-const rowAt = (target: EventTarget) => (target as HTMLElement).closest<HTMLElement>('[data-row]')?.dataset.row;
+const rowAt = (target: EventTarget) =>
+  (target as HTMLElement).closest<HTMLElement>('[data-row]')?.dataset.row ??
+  (target as HTMLElement).closest<HTMLElement>('[data-row-owner]')?.dataset.rowOwner;
 
 /** Tab reaches one row of a tree. From there, the arrows move, unfold and fold. */
-export function useTreeWalk({ rows, selected, toggle, onOpen }: Walk) {
-  const box = useRef<HTMLDivElement>(null);
+export function useTreeWalk<Container extends HTMLElement = HTMLDivElement>({ rows, selected, toggle, onOpen }: Walk) {
+  const box = useRef<Container>(null);
   /** The row the keyboard is at. */
   const [at, setId] = useState<string | null>(null);
   const setAt = (row: TreeRow) => setId(rowId(row));
@@ -79,12 +81,14 @@ interface Props extends ComponentPropsWithoutRef<'div'> {
   reachable: boolean;
   /** In front of the picture. */
   mark?: ReactNode;
+  /** A file in a searchable list, with or without a default action. */
+  pathFile?: 'open' | '';
   /** After the name. */
   children?: ReactNode;
 }
 
 /** A folder or a file in a tree. */
-export function TreeLine({ row, selected, reachable, mark, children, ...rest }: Props) {
+export function TreeLine({ row, selected, reachable, mark, pathFile, children, ...rest }: Props) {
   return (
     <div
       className="tree-row"
@@ -94,6 +98,7 @@ export function TreeLine({ row, selected, reachable, mark, children, ...rest }: 
       aria-selected={selected}
       tabIndex={reachable ? 0 : -1}
       data-path={row.path}
+      data-path-file={pathFile}
       data-row={rowId(row)}
       title={row.path}
       style={{ '--depth': row.depth } as CSSProperties}
@@ -102,7 +107,7 @@ export function TreeLine({ row, selected, reachable, mark, children, ...rest }: 
       <span className="tree-row__fold">{row.folder && <ChevronRight size={14} aria-hidden data-open={row.open || undefined} />}</span>
       {mark}
       {row.folder ? <FolderIcon name={row.name} open={row.open} /> : <FileIcon path={row.path} />}
-      <span className="tree-row__name">{row.name}</span>
+      <span className="tree-row__name" data-copyable={pathFile === '' || undefined}>{row.name}</span>
       {children}
     </div>
   );

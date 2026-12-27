@@ -216,10 +216,19 @@ export function useFileMenu({ project, onStage, onUnstage, onDiscard, commit }: 
     icon: EyeOff,
     run: () => tools.open({ kind: 'ignore_file', project, path }),
   });
-  const move = (files: FileChange[]): MenuEntry[] => [
-    ...(onStage ? [{ label: t('changes.stage'), icon: Plus, disabled: !files.some(canStage), run: () => onStage(files) }] : []),
-    ...(onUnstage ? [{ label: t('changes.unstage'), icon: Minus, run: () => onUnstage(files) }] : []),
-  ];
+  const move = (files: FileChange[], searching = false): MenuEntry[] => {
+    const stageable = onStage ? files.filter(canStage).length : 0;
+    return [
+      ...(onStage ? [{
+        label: searching ? t('changes.stage_matches', { count: stageable }) : t('changes.stage'),
+        icon: Plus, disabled: stageable === 0, run: () => onStage(files),
+      }] : []),
+      ...(onUnstage ? [{
+        label: searching ? t('changes.unstage_matches', { count: files.length }) : t('changes.unstage'),
+        icon: Minus, run: () => onUnstage(files),
+      }] : []),
+    ];
+  };
   const discard = (files: FileChange[]): MenuEntry[] =>
     onDiscard ? [{ label: t('changes.discard'), icon: Trash2, danger: true, run: () => onDiscard(files) }] : [];
   const entries = (file: FileChange): MenuEntry[] => {
@@ -243,8 +252,8 @@ export function useFileMenu({ project, onStage, onUnstage, onDiscard, commit }: 
     ];
   };
   /** For a folder that is shown because of the changes in it. */
-  const folder = (path: string, files: FileChange[]): MenuEntry[] => [
-    ...move(files),
+  const folder = (path: string, files: FileChange[], searching = false): MenuEntry[] => [
+    ...move(files, searching),
     null,
     { label: t('file.copy_path'), icon: Copy, run: () => void git.copy(path) },
     ...(files.some((file) => file.kind === 'untracked') ? [ignore(`${path}/`)] : []),

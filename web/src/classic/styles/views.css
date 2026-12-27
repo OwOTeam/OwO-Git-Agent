@@ -12,8 +12,8 @@
 .files > li:hover { background: var(--color-on-surface-a04); }
 .files .files__current,
 .files .files__current:hover { background: var(--color-selected); }
-.files > li > button:first-child { display: flex; flex: 1; gap: var(--space-sm); align-items: center; min-width: 0; min-height: var(--row); padding: 2px 8px; border: 0; border-radius: inherit; background: transparent; text-align: start; }
-.files > li > button:first-child > svg { flex: none; }
+.files > li > :is(button:first-child, .flat-path__main) { display: flex; flex: 1; gap: var(--space-sm); align-items: center; min-width: 0; min-height: var(--row); padding: 2px 8px; border: 0; border-radius: inherit; background: transparent; text-align: start; }
+.files > li > :is(button:first-child, .flat-path__main) > svg { flex: none; }
 .files__name { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .files__folder { flex: 1 1 0; min-width: 0; overflow: hidden; color: var(--color-text-secondary); font-size: var(--font-size-label); text-overflow: ellipsis; white-space: nowrap; }
 .kind { flex: none; width: 18px; border-radius: 4px; background: var(--color-surface-container-highest); color: var(--color-primary-ink); font: 700 var(--font-size-label)/18px var(--font-family-mono); text-align: center; text-decoration: none; }
@@ -79,7 +79,6 @@ circle.lane--4 { fill: var(--color-lane-4); }
 circle.lane--5 { fill: var(--color-lane-5); }
 .commit { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-md); padding-top: var(--space-md); }
 .commit__diff { min-width: 0; }
-.commit .files, .commit .changed-tree { max-height: 240px; overflow-y: auto; }
 .page { display: grid; grid-template-columns: minmax(0, 1200px); gap: var(--space-md); justify-content: center; padding: var(--page); }
 
 /* Branches */

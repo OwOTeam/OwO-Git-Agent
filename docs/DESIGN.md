@@ -191,6 +191,7 @@
 | FR-181 | 让智能体集中看到并管好几家的额度：只读工具 `quotas` 返回各家剩余、重置时刻、预测和保留线；设置里可为 5 小时和每周分别设留给自己的百分比；技能包新增 `references/quota.md` | `domain/plan.rs`、`domain/pace/outlook.rs`、`store/more.rs`、`workspace/plans.rs`、`workspace/quotas.rs`、`logic/plans.tsx`、`features/services/Subscriptions.tsx`、`skills/work-with-owo-git-agent/references/quota.md` | `plan.rs`、`more.rs`、`older_files.rs`、`quotas_tool.rs`、`skill_pack.rs`、`skill_words.rs`、`plan-keep.spec` |
 | FR-182 | 查看文件、预览、差异、比较、文件历史、Wiki、GitHub 首页 README 和 CI 日志时都能用 `Ctrl+F`（macOS `⌘F`）查找；代码编辑器沿用自己的查找栏，其余用 CSS Custom Highlight API 标出，看板和终端不变 | `lib/textFind.ts`、`logic/find.tsx`、`logic/useFindBar.ts`、`logic/findPaint.ts`、`features/find/FindBar.tsx`、`features/find/find.css`、`features/files/FileView.tsx`、`CodeEditor.tsx`、`features/preview/Picture.tsx`、`Pdf.tsx`、`Media.tsx`、`Diagram.tsx`、`features/tools/Compare.tsx`、`FileStory.tsx`、`features/wiki/PageView.tsx`、`features/github/Home.tsx`、`Runs.tsx`、`glass/panes/ChangesPane.tsx`、`HistoryPane.tsx`、`classic/views/ChangesView.tsx`、`HistoryView.tsx` | `textFind.test`、`find.spec` |
 | FR-183 | 命令都带颜色：申请和拦住 Git 时的弹窗、预演、任务、对话里读到的后台命令、排队、MCP 服务器、可复制的命令，以及回答和 README 里的命令 | `lib/commandColours.ts`、`features/code.tsx` 的 `Command`、`lib/codeBlocks.ts` | `commandColours.test`、`code.spec`、`requests.spec` |
+| FR-184 | 长文件清单统一为列表或文件夹视图，可按路径搜索；搜索时批量停止跟踪、暂存和取消暂存只处理匹配项，并标明数量 | `features/files/PathList.tsx`、`PathSearch.tsx`、`ChangeLists.tsx`、`features/ignore/Rules.tsx`、`logic/changedTree.ts` | `pathLists.test`、`path-lists.spec` |
 | FR-185 | 两套界面的文本框、对话正文和摘录显示代码与命令的颜色，保留原生输入行为 | `features/WritingField.tsx`、`features/code.tsx`、`lib/textCode.ts`、`lib/codeBlocks.ts`、`domain/board/leftover.rs` | `textCode.test`、`writing-colours.spec`、`ask.spec`、`board.spec` |
 
 编号 FR-39 和章节 5.18、5.19 没有使用过，不补。
@@ -2698,6 +2699,12 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 - **按块查找和性能**：`lib/textFind.ts` 按行、段落、单元格把文字节点接起来找（跨 `<span>` 也找得到），不同块和 `\n` 之间不接。跳过隐藏、`aria-hidden`、折叠的 `<details>`、按钮、行号和 `+`/`-` 记号。大小写折叠按码点映射回原位置，避免德语 `ß`/`ẞ`、土耳其语 `İ` 和 emoji 错位；正则符号按原样匹配。结果上限 2,000 处，超出写“2,000 处以上”。节点结果按 `MutationObserver` 缓存，大文本延迟 60 毫秒，按 `Enter` / `F3` 先立刻算完再跳。
 - **操作和范围**：`Enter` / `F3` 下一处，`Shift+Enter` / `Shift+F3` 上一处，到头折返；`Esc` 在捕获阶段先关查找栏并把焦点还回去，不关弹窗和侧边栏。没找到写“没有找到”，读屏文字延迟播报（`role="status"`）。换文件保留查找栏和关键词；定时刷新或展开内容时尽量停在原处。覆盖文件页（含 Markdown、Word、PowerPoint、表格、压缩包）、改动和历史差异、比较、文件历史、Wiki、GitHub 首页 README、CI 日志。图片、PDF（本次不做）、声音和影片只用 `info` 提示“这里没有能查找的文字”。文件页和差异头部加放大镜按钮。
 
+### 5.132 长文件清单的视图和搜索（FR-184）
+
+- **共用部件**：`features/files/PathList.tsx` 把 `FilesViews` 放在标题右侧，下方是搜索和独立滚动区。列表先显示文件名，再用灰字显示文件夹。行末可以放规则数和操作。目录沿用 `ChangedFolders`、`TreeLine` 和 `buildTree`。提交、比较、任务和其他独立清单共用提交记录的视图记忆。“改动”用同一套行和搜索，保留单独的视图记忆及暂存分组。
+- **搜索和键盘**：超过 8 行显示搜索框。完整路径忽略大小写，每个以空白隔开的词都要匹配。搜索只显示包含结果的文件夹，新结果默认展开，清空后恢复原来的折叠。方向键先进入清单，之后由 `useTreeWalk` 走行。搜索框里的 `Enter` 打开第一个匹配文件，只有行末操作的清单则把焦点移到该行。`Esc` 先清空，再交给窗口。没有匹配时播报提示。
+- **操作范围**：忽略规则页顶部固定显示本机和全局规则文件，项目规则可搜索。仍在跟踪的文件按所见的整批、文件夹或单行停止跟踪，沿用 `useForget` 的确认。搜索时只处理匹配项，并在批量按钮列出数量。改动页的批量暂存和取消暂存也只处理匹配且可操作的文件，避免改动被搜索藏起来的文件。泄露检查的未读清单只供查看，接管文件夹的首次提交仍按提交按钮上的总数处理。
+- **长清单和刷新**：先匹配所有已加载的路径，再由 `useFirst` 从 500 行起逐次显示。滚动区限高，按路径保留行身份，用 `sameContent` 跳过内容相同的刷新。新数据继续使用现有搜索词和键盘位置。忽略规则接口依然只返回最多 2,000 条已跟踪路径，超过时显示提示。
 ### 5.133 编辑文字和对话里的代码颜色（FR-185）
 
 - **编辑文字**：两套界面的长文本框复用 `WritingField`。文件的就地编辑继续按路径选语言，完整文件继续用代码编辑器。Markdown 围栏优先用标明的语言，空着就用 `guessLanguage`；行内反引号只给能认出的命令和有明确语法的代码上色。普通文字、标题和列表符号用原色。MCP 的命令按 shell 上色，变量按 `.env` 上色。

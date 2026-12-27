@@ -1,5 +1,5 @@
 import { RefreshCw, ShieldCheck } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { Leak, LeaksView } from '../../api/leaks';
 import type { Project } from '../../api/types';
 import { useI18n } from '../../i18n';
@@ -7,6 +7,7 @@ import { inGroups, type LeakGroup } from '../../lib/leaks';
 import { useLeaks } from '../../logic/leaks';
 import { Gliding } from '../../parts/Gliding';
 import { useKit } from '../../parts/kit';
+import { PathList } from '../files/PathList';
 import { GitHubGuard } from './GitHubGuard';
 import { LeakItem } from './LeakItem';
 import './leaks.css';
@@ -21,6 +22,7 @@ export function Leaks({ project }: { project: Project }) {
   const { Button, Disclose, Empty, Loading, Problem, names } = useKit();
   const { view, running, busy, answer, again } = useLeaks(project);
   const { data } = view;
+  const unread = useMemo(() => (data?.unread ?? []).map((path) => ({ path })), [data?.unread]);
   if (!data) return view.error ? <Problem error={view.error} onRetry={view.reload} /> : <Loading />;
   const groups = inGroups(data.leaks);
   const complete = !running && !data.progress && !data.failure;
@@ -49,11 +51,7 @@ export function Leaks({ project }: { project: Project }) {
       {data.more > 0 && <p className={names.muted}>{t('secrets.more', { number: number(data.more), count: data.more })}</p>}
       {data.unread.length > 0 && (
         <Disclose summary={t('leaks.unread', { count: data.unread.length })}>
-          <ul className={`${names.mono} leaks__files`}>
-            {data.unread.map((path) => (
-              <li key={path}>{path}</li>
-            ))}
-          </ul>
+          <PathList title={t('files.paths')} label={t('leaks.unchecked_files')} files={unread} selected={null} countLabel="files.paths_inside" />
         </Disclose>
       )}
       <GitHubGuard project={project} />
