@@ -202,6 +202,7 @@ for (const [language, theme] of [
     await call(page, 'PUT', '/agents/visits', { paused: false });
     void agent.asks(['reset', '--hard', 'HEAD']);
     await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('button', { disabled: true })).toHaveCount(0);
     await shots('reset');
     agent.giveUp();
     await expect(dialog).toHaveCount(0);
