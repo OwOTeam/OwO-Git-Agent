@@ -9,6 +9,7 @@ mod branches;
 mod cards;
 mod changes;
 mod chats;
+mod feedback;
 mod following;
 mod forecast;
 mod github;
@@ -126,6 +127,7 @@ pub fn router(app: App) -> Router {
         .merge(projects::routes())
         .merge(changes::routes())
         .merge(chats::routes())
+        .merge(feedback::routes())
         .merge(following::routes())
         .merge(forecast::routes())
         .merge(leaks::routes())

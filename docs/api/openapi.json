@@ -5503,6 +5503,141 @@
     }
    }
   },
+  "/feedback": {
+   "get": {
+    "summary": "System and architecture running this service",
+    "operationId": "getFeedbackPlatform",
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "system",
+          "arch"
+         ],
+         "properties": {
+          "system": {
+           "type": "string"
+          },
+          "arch": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "summary": "Publish feedback as an issue on the project repository",
+    "operationId": "postFeedback",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "draft",
+         "login"
+        ],
+        "properties": {
+         "draft": {
+          "$ref": "#/components/schemas/FeedbackDraft"
+         },
+         "login": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "url"
+         ],
+         "properties": {
+          "url": {
+           "type": "string",
+           "format": "uri"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/feedback/preview": {
+   "post": {
+    "summary": "Prepare the exact title and Markdown that would be published",
+    "operationId": "previewFeedback",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FeedbackDraft"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "title",
+          "body"
+         ],
+         "properties": {
+          "title": {
+           "type": "string"
+          },
+          "body": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/keepsake": {
    "get": {
     "summary": "What stays in the window of a star for this program",
@@ -35678,6 +35813,176 @@
       "description": "The one file that is changed"
      }
     }
+   },
+   "FeedbackDraft": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "kind",
+     "title",
+     "fields"
+    ],
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "bug",
+       "feature",
+       "docs",
+       "other"
+      ]
+     },
+     "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 240
+     },
+     "fields": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "happened": {
+        "type": "string",
+        "maxLength": 8000
+       },
+       "reproduce": {
+        "type": "string",
+        "maxLength": 8000
+       },
+       "expected": {
+        "type": "string",
+        "maxLength": 8000
+       },
+       "wanted": {
+        "type": "string",
+        "maxLength": 8000
+       },
+       "example": {
+        "type": "string",
+        "maxLength": 8000
+       },
+       "workaround": {
+        "type": "string",
+        "maxLength": 8000
+       },
+       "location": {
+        "type": "string",
+        "maxLength": 8000
+       },
+       "problem": {
+        "type": "string",
+        "maxLength": 8000
+       },
+       "suggestion": {
+        "type": "string",
+        "maxLength": 8000
+       },
+       "content": {
+        "type": "string",
+        "maxLength": 8000
+       }
+      }
+     },
+     "impact": {
+      "type": "string",
+      "enum": [
+       "data_loss",
+       "blocked",
+       "minor"
+      ]
+     },
+     "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "version",
+       "build",
+       "interface",
+       "language"
+      ],
+      "properties": {
+       "version": {
+        "type": "string",
+        "pattern": "^\\d{1,4}\\.\\d{1,4}\\.\\d{1,4}$"
+       },
+       "build": {
+        "type": "string",
+        "pattern": "^(dev|\\d{12}(-[0-9a-fA-F]{7,40}\\+?)?)$"
+       },
+       "interface": {
+        "type": "string",
+        "enum": [
+         "glass",
+         "classic"
+        ]
+       },
+       "language": {
+        "type": "string",
+        "enum": [
+         "en",
+         "zh-CN",
+         "de"
+        ]
+       }
+      }
+     }
+    },
+    "oneOf": [
+     {
+      "properties": {
+       "kind": {
+        "const": "bug"
+       },
+       "fields": {
+        "required": [
+         "happened",
+         "reproduce"
+        ]
+       }
+      },
+      "required": [
+       "impact"
+      ]
+     },
+     {
+      "properties": {
+       "kind": {
+        "const": "feature"
+       },
+       "fields": {
+        "required": [
+         "wanted",
+         "example"
+        ]
+       }
+      }
+     },
+     {
+      "properties": {
+       "kind": {
+        "const": "docs"
+       },
+       "fields": {
+        "required": [
+         "location",
+         "problem"
+        ]
+       }
+      }
+     },
+     {
+      "properties": {
+       "kind": {
+        "const": "other"
+       },
+       "fields": {
+        "required": [
+         "content"
+        ]
+       }
+      }
+     }
+    ]
    },
    "Thanks": {
     "type": "object",

@@ -144,6 +144,16 @@ impl Workspace {
         Ok(client)
     }
 
+    /// An account may have changed outside the program since the preview.
+    pub(super) async fn feedback_client(&self) -> Result<GitHub> {
+        let (token, _) = self
+            .github_token()
+            .await
+            .ok_or_else(|| EngineError::code("github_signed_out"))?;
+        GitHub::for_feedback(&self.github.base_url, token)
+            .map_err(|error| EngineError::code(error.code))
+    }
+
     pub async fn github_state(&self) -> Result<GitHubState> {
         let gh_installed = match &self.github.gh {
             Some(gh) => gh.installed().await,

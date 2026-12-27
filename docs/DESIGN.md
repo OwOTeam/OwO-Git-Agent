@@ -197,6 +197,7 @@
 | FR-187 | 禁用当前不能执行的同步操作并说明原因，第一次推送可设置上游 | `logic/syncAvailability.ts`、`logic/sidebarMenus.ts`、`parts/usePress.ts`、`GET /status`、`GET /projects/summaries` | `no-upstream.spec` |
 | FR-188 | “问 AI”按项目接着写，切走后写好或等同意时能从提示回到原对话，收回许可会停 | `logic/assistant.ts`、`logic/chatAnswers.ts`、`logic/openAssistant.ts`、`workspace/chats/answer.rs` | `chatAnswers.test`、`ask-goes-on.spec`、`kept.spec`、`api.spec` |
 | FR-189 | 设置默认终端，或在新建时临时选择本机已安装的 shell。标签显示实际启动的程序，默认程序卸载后回退并提示 | `engine/terminal/shells`、`workspace/terminals.rs`、`store/more.rs`、`logic/terminals.ts`、`features/terminal` | `shells/tests.rs`、`tests/choose_shell.rs`、`older_files.rs`、`choose-shell.spec` |
+| FR-198 | 设置里的反馈按模板预览，用自己的 GitHub 账号公开提交到本项目的 Issue | `domain/feedback.rs`、`workspace/feedback.rs`、`github/feedback.rs`、`logic/feedback.ts`、`features/Feedback.tsx` | `feedback.rs`（单元和模拟 GitHub）、`feedback-entry.spec` |
 
 编号 FR-39 和章节 5.18、5.19 没有使用过，不补。
 
@@ -942,6 +943,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - **加星**（FR-162）：
   - 加星在 GitHub 上人人看得见，所以只由用户点击触发，智能体和“问 AI”没有这个工具。接口里不能写别的仓库，只能是本程序自己的。
   - 登录后点一下就加，再点一次取消。没有登录、登录失效，或者令牌没有权限时（GitHub 对没有权限的令牌回答 404），打开一个窗口：去 GitHub 加星的链接、捐赠链接，以及登录后能一键加星。
+- **反馈**（FR-198）：设置里单独一页，按 [5.139](#5139-设置里的反馈fr-198) 预览和发布本项目的 Issue。
   - **自己问一次**（`StarPrompt`）：做过 50 件事以后问一次（点了又取消的也算，自己加载的不算）。已经加过星的不问，没有登录的无法知道，所以有“已经加过了”。选了它、“不再提示”、去了 GitHub 或加了星，以后都不再问；只是关掉的，再做 500 件事后问第二次。不盖在别的弹窗上，用户正在打字时也等着；首次引导开着时不问。
   - 次数和回答记在窗口自己的存储里（`lib/deeds.ts`），不发送，也不写进设置文件：旧版本遇到不认识的设置会读不了整个文件。代价是窗口和浏览器各问一次。
   - 第一次加上以后的道谢，和留下来的星星，见 5.128。
@@ -2751,6 +2753,14 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 - 忽略相对 PATH、当前目录和项目及工作目录中的程序，也检查符号链接目标。浏览器只发送清单编号，服务打开前重新扫描并用完整路径启动。保存的编号存在 `settings.terminal.json`。1.0.0 已经严格读取 `settings.more.json`，终端偏好使用自己的补充文件。编号按程序名生成，增删其他程序时保持原编号。
 - 跟随系统沿用原来的启动方式。Windows 用 Windows PowerShell，Linux 和 macOS 用 `SHELL`，找不到时用 `/bin/sh`。如原来一样，macOS 以 `-l` 启动，Linux 不加参数。明确选用时，Git Bash 用 `--login -i` 并设置 `CHERE_INVOKING=1`，cmd 直接启动，PowerShell 7 用 `-NoLogo`，fish 和 Nushell 用 `--login`。
 - Windows 的 ConPTY 通道传 UTF‑8，传统 Windows 程序仍按自身代码页处理窄字符。明确选择的 Unix shell 和 Git Bash 在需要时得到仅本次生效的 UTF‑8 字符区域设置。参见 [ConPTY](https://learn.microsoft.com/en-us/windows/console/pseudoconsoles)、[fish](https://fishshell.com/docs/current/cmds/fish.html) 与 [Nushell](https://www.nushell.sh/book/configuration.html#nu-flags)。
+
+### 5.139 设置里的反馈（FR-198）
+
+- 两套界面都在“关于”之前放“反馈”，“关于”也有入口。沿用 GitHub 账号状态。没登录或发布时账号失效，打开登录提示，跳到“提交签名”里的 GitHub 登录区，也可发邮件或复制邮箱。
+- 问题、新功能、文档和其他各有固定英文小标题。切换类型保留标题和各栏草稿。可附上版本、构建号、服务运行的系统和架构、界面和语言。预览显示将公开的账号、仓库、标题和 Markdown 全文。
+- `domain/feedback.rs` 为预览和提交生成同一份 Issue，用现有密钥扫描规则校验。每个字段分别校验，标题最多 240 字，每个正文栏最多 8000 字。错误只指出字段，标题和正文不进日志。
+- 引擎发布前核对 GitHub 账号，用与加星相同的仓库常量。发布尝试附上 `bug`、`enhancement`、`documentation` 或 `question` 标签。GitHub 会丢掉没有推送权限的账号所附标签，前三类标题分别带 `[Bug]`、`[Feature]`、`[Docs]`。
+- 收到成功答复后清空草稿并给 Issue 链接。失败时保留草稿，送达未知时给本项目的 Issue 列表，等待用户核对。页面和引擎都不自动重发。
 
 ## 6. 数据
 

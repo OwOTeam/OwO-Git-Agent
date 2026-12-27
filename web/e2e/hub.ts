@@ -10,6 +10,14 @@ export interface Reply {
   body?: unknown;
 }
 
+export const FEEDBACK_REPOSITORY = 'https://github.com/OwOTeam/OwO-Git-Agent';
+const FEEDBACK_CALL = 'POST /repos/OwOTeam/OwO-Git-Agent/issues';
+interface FeedbackIssue {
+  title: string;
+  body: string;
+  labels: string[];
+}
+
 const TIME = '2026-12-24T07:00:00Z';
 const HOSTILE = '<img src=x onerror="document.title=1"><script>document.title=2</script>**Bold** text, `code` and [a link](https://example.com).';
 
@@ -22,6 +30,8 @@ export class Hub {
   readonly comments: string[] = [];
   readonly tags = new Set<string>();
   readonly issues = [{ number: 7, title: 'The menu is hard to read in dark mode', state: 'OPEN', reason: null as string | null, body: HOSTILE }];
+  readonly feedback: FeedbackIssue[] = [];
+  feedbackReply: Reply | undefined;
   readonly releases = [release(1, 'v0.9.0', false, '## First\n\n- Everything is new')];
   pull = { number: 12, title: 'Bring in the new menu', state: 'OPEN', merge: 'CLEAN' };
   uploaded = '';
@@ -52,6 +62,10 @@ export class Hub {
     }
     if (call === 'GET /repos/OwOTeam/OwO-Git-Agent' && this.stars !== null) {
       return { body: { private: false, stargazers_count: this.stars + (this.starred ? 1 : 0) } };
+    }
+    if (call === FEEDBACK_CALL) {
+      const number = this.feedback.push(JSON.parse(body) as FeedbackIssue);
+      return this.feedbackReply ?? { status: 201, body: { number, html_url: `${FEEDBACK_REPOSITORY}/issues/${number}` } };
     }
     if (address.startsWith('/user/orgs')) return { body: [{ login: 'club' }] };
     if (call === 'POST /user/repos') {

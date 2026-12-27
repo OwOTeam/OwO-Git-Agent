@@ -6,6 +6,7 @@ import type { Inside, Step, SubmoduleSides } from './submodules';
 import type { Label, Updates } from './moreTypes';
 
 export type * from './agentModels';
+export type * from './feedback';
 export type * from './taskTypes';
 import type { AgentModels } from './agentModels';
 import type { Rehearsing, TaskCheck } from './taskTypes';

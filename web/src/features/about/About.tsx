@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { useI18n } from '../../i18n';
 import { FULL_VERSION, SHOWN_NAME } from '../../lib/version';
 import { DEVELOPER, REPOSITORY, useAbout, type Component } from '../../logic/about';
+import { useShell } from '../../logic/shell';
 import { useKit } from '../../parts/kit';
 import { OutLink } from '../../parts/OutLink';
 import { Star } from './Star';
@@ -11,7 +12,8 @@ import './about.css';
 /** What this program is, who makes it, and what it is made of. */
 export function About() {
   const { t } = useI18n();
-  const { Card, Disclose, Loading, Problem, names } = useKit();
+  const { Button, Card, Disclose, Loading, Problem, names } = useKit();
+  const { openSettings } = useShell();
   const { list, stack, license, readLicense } = useAbout();
   const short = REPOSITORY.replace('https://github.com/', '');
   return (
@@ -26,6 +28,9 @@ export function About() {
         </div>
         <p>{t('about.intro')}</p>
         <Star />
+        <div className={names.row}>
+          <Button kind="quiet" onClick={() => openSettings('feedback')}>{t('feedback.title')}</Button>
+        </div>
         <Facts>
           <Fact label={t('about.repository')}>
             <OutLink href={REPOSITORY}>{short}</OutLink>

@@ -3,8 +3,9 @@ import type { InterfaceId, Language, Theme } from '../../api/types';
 import { LANGUAGES, useI18n } from '../../i18n';
 import { onTabKeys } from '../../lib/tabKeys';
 import { SERVICE_HINT, useQuit } from '../../logic/models';
-import { SECTIONS, useShell, type SettingsSection } from '../../logic/shell';
+import { SECTIONS, settingsLabel, useShell, type SettingsSection } from '../../logic/shell';
 import { About } from '../../features/about/About';
+import { Feedback } from '../../features/Feedback';
 import { useBrings } from '../../parts/useBrings';
 import { useTabRow } from '../../parts/useTabRow';
 import { SigningSettings } from '../../features/SigningSettings';
@@ -45,11 +46,11 @@ export function SettingsDialog({ section, onSection, onClose }: Props) {
             aria-selected={section === name}
             onClick={() => onSection(name)}
           >
-            {t(`settings.${name}`)}
+            {t(settingsLabel(name))}
           </button>
         ))}
       </div>
-      <div role="tabpanel" aria-label={t(`settings.${section}`)} className="settings">
+      <div role="tabpanel" aria-label={t(settingsLabel(section))} className="settings">
         {section === 'general' && <General />}
         {section === 'models' && <AiServices />}
         {section === 'usage' && <UsageSettings />}
@@ -57,6 +58,7 @@ export function SettingsDialog({ section, onSection, onClose }: Props) {
         {section === 'skills' && <SkillsSettings />}
         {section === 'mcp' && <McpSettings />}
         {section === 'board' && <TalkSourceSettings />}
+        {section === 'feedback' && <Feedback />}
         {section === 'about' && <About />}
       </div>
     </Dialog>

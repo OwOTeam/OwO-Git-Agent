@@ -80,7 +80,10 @@ pub async fn replay(State(app): State<App>, request: Request, next: Next) -> Res
         .get(HEADER)
         .and_then(|key| key.to_str().ok());
     let path = request.uri().path();
-    let left_out = path.contains("/assist/") || path.contains("/terminals/");
+    let left_out = path.contains("/assist/")
+        || path.contains("/terminals/")
+        || path.ends_with("/feedback/preview");
+    let feedback = path.ends_with("/feedback");
     let applies = request.method() == Method::POST && !left_out;
     let Some(key) = key.filter(|key| applies && (8..=64).contains(&key.len())) else {
         return next.run(request).await;
@@ -108,7 +111,8 @@ pub async fn replay(State(app): State<App>, request: Request, next: Next) -> Res
         .await
         .clone();
     // A failure of this program may be gone the next time.
-    if parts.status.is_server_error() {
+    // A feedback request may have made a public issue even after an error.
+    if parts.status.is_server_error() && !feedback {
         app.replays.forget(&key);
     }
     Response::from_parts(parts, Body::from(body))

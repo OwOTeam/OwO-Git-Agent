@@ -2,9 +2,10 @@ import type { ReactNode } from 'react';
 import type { InterfaceId, Language, Motion, Theme } from '../../api/types';
 import { LANGUAGES, useI18n } from '../../i18n';
 import { SERVICE_HINT, useQuit } from '../../logic/models';
-import { SECTIONS, useShell } from '../../logic/shell';
+import { SECTIONS, settingsLabel, useShell } from '../../logic/shell';
 import { onTabKeys } from '../../lib/tabKeys';
 import { About } from '../../features/about/About';
+import { Feedback } from '../../features/Feedback';
 import { useBrings } from '../../parts/useBrings';
 import { useTabRow } from '../../parts/useTabRow';
 import { SigningSettings } from '../../features/SigningSettings';
@@ -42,7 +43,7 @@ export function SettingsTabs() {
           tabIndex={id === chosen ? 0 : -1}
           onClick={() => openSettings(id)}
         >
-          {t(`settings.${id}`)}
+          {t(settingsLabel(id))}
         </button>
       ))}
     </div>
@@ -53,7 +54,7 @@ export function SettingsPanel() {
   const { t } = useI18n();
   const section = useShell().section ?? 'general';
   return (
-    <div id="settings-panel" role="tabpanel" aria-label={t(`settings.${section}`)} className="stack">
+    <div id="settings-panel" role="tabpanel" aria-label={t(settingsLabel(section))} className="stack">
       {section === 'general' && <General />}
       {section === 'models' && <AiServices />}
       {section === 'usage' && <UsageSettings />}
@@ -61,6 +62,7 @@ export function SettingsPanel() {
       {section === 'skills' && <SkillsSettings />}
       {section === 'mcp' && <McpSettings />}
       {section === 'board' && <TalkSourceSettings />}
+      {section === 'feedback' && <Feedback />}
       {section === 'about' && <About />}
     </div>
   );

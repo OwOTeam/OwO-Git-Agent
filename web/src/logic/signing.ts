@@ -31,6 +31,21 @@ export function useProjectSigning(project: Project) {
 const isOnGitHub = (key: SigningKey, github: GitHubState | undefined) =>
   github?.keys.find((known) => known.key_id && key.fingerprint.toUpperCase().endsWith(known.key_id.toUpperCase()));
 
+export function useGitHubAccount(refresh = 0) {
+  return useResource('github', () => api.get<GitHubState>('/github'), refresh);
+}
+
+export function useGitHubSettingsTarget(ready: boolean) {
+  const { settingsTarget } = useShell();
+  const target = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!ready || settingsTarget !== 'github') return;
+    target.current?.focus({ preventScroll: true });
+    target.current?.scrollIntoView({ block: 'start' });
+  }, [ready, settingsTarget]);
+  return target;
+}
+
 /** Key, defaults and the GitHub account, for all projects. */
 export function useSigning() {
   const { t } = useI18n();
@@ -40,7 +55,7 @@ export function useSigning() {
   const [waiting, setWaiting] = useState(false);
   const [signedOut, setSignedOut] = useState(false);
   // While the user is on the page of GitHub, look whether they are done.
-  const github = useResource('github', () => api.get<GitHubState>('/github'), waiting ? 2000 : 0);
+  const github = useGitHubAccount(waiting ? 2000 : 0);
   const login = github.data?.login ?? null;
   // Undefined until it is known, so that opening this does not count as a change.
   const account = github.data && (github.data.account?.login ?? null);

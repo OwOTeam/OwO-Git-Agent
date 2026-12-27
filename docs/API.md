@@ -296,6 +296,16 @@
 | `PUT /keepsake` | `{ put_away }`，收起来或重新摆出来 |
 | `POST /keepsake` | 用户说已经在 GitHub 网页上加过了 → 同 `PUT /github/star`，`number` 总是 `null` |
 
+### 反馈
+
+| 接口 | 请求与结果 |
+| --- | --- |
+| `GET /feedback` | 服务运行的平台 → `{ system, arch }` |
+| `POST /feedback/preview` | `FeedbackDraft` → `{ title, body }`，由本机校验并生成 Markdown |
+| `POST /feedback` | `{ draft: FeedbackDraft, login }` → `{ url }`。核对仍在使用预览确认的账号，向本项目的固定仓库提交 |
+
+`FeedbackDraft` 的 `kind` 为 `bug`、`feature`、`docs` 或 `other`，提供 `title` 和 `fields`。问题还需要 `impact`。可选的 `environment` 只有 `version`、`build`、`interface` 和 `language`。校验出错用 `bad_request`，详情给字段名和校验原因。Issue 关闭时用 `github_refused`，详情为 `issues_disabled`。送达未知时用 `github_failed`，详情为 `unconfirmed`；先查 Issue 列表，再决定是否重试。
+
 ## Skills
 
 `project` 为空时表示所有项目。

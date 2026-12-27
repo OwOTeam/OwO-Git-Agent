@@ -44,8 +44,9 @@ export interface Answer {
   option: string;
 }
 
-export const SECTIONS = ['general', 'models', 'usage', 'signing', 'skills', 'mcp', 'board', 'about'] as const;
+export const SECTIONS = ['general', 'models', 'usage', 'signing', 'skills', 'mcp', 'board', 'feedback', 'about'] as const;
 export type SettingsSection = (typeof SECTIONS)[number];
+export const settingsLabel = (section: SettingsSection) => section === 'feedback' ? 'feedback.title' : `settings.${section}`;
 
 export interface Shell {
   settings: Settings;
@@ -84,7 +85,8 @@ export interface Shell {
     onEvent?: (event: AssistEvent) => void,
   ) => Promise<T | null>;
   section: SettingsSection | null;
-  openSettings: (section: SettingsSection | null) => void;
+  openSettings: (section: SettingsSection | null, target?: 'github') => void;
+  settingsTarget?: 'github';
 }
 
 const Context = createContext<Shell | null>(null);
@@ -148,7 +150,10 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
   // A second question must not take the place of the first one under the pointer.
   const [questions] = useState(() => oneByOne(setQuestion));
   const [consents] = useState(() => oneByOne(setConsent));
-  const [section, openSettings] = useState<SettingsSection | null>(null);
+  const [{ section, settingsTarget }, setSettingsView] = useState<{ section: SettingsSection | null; settingsTarget?: 'github' }>({ section: null });
+  const openSettings = useCallback((section: SettingsSection | null, target?: 'github') => {
+    setSettingsView({ section, settingsTarget: target });
+  }, []);
   const counter = useRef(0);
 
   const clocks = useRef(new Map<number, ReturnType<typeof setTimeout>>());
@@ -322,6 +327,7 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
       assist,
       section,
       openSettings,
+      settingsTarget,
     }),
     [
       settings,
@@ -341,6 +347,8 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
       permit,
       assist,
       section,
+      openSettings,
+      settingsTarget,
     ],
   );
   return <Context value={value}>{children}</Context>;

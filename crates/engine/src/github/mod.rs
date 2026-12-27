@@ -3,6 +3,7 @@
 
 mod actions;
 mod classic;
+mod feedback;
 mod issues;
 mod keys;
 mod login;
@@ -69,7 +70,20 @@ pub struct GitHub {
 
 impl GitHub {
     pub fn new(base_url: &str, token: String) -> Result<Self> {
-        let client = Client::builder()
+        Self::open(base_url, token, Client::builder())
+    }
+
+    pub(crate) fn for_feedback(base_url: &str, token: String) -> Result<Self> {
+        // Creating an issue is a one-time request, even on a protocol error.
+        Self::open(
+            base_url,
+            token,
+            Client::builder().retry(reqwest::retry::never()),
+        )
+    }
+
+    fn open(base_url: &str, token: String, builder: reqwest::ClientBuilder) -> Result<Self> {
+        let client = builder
             .timeout(TIMEOUT)
             .pool_idle_timeout(IDLE)
             .user_agent("owo-git-agent")

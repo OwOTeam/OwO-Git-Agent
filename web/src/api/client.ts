@@ -45,7 +45,7 @@ export async function signInFromAddress(): Promise<string | null> {
 
 export type Headers = Record<string, string>;
 
-async function send(method: string, path: string, body?: unknown, signal?: AbortSignal, more?: Headers) {
+async function send(method: string, path: string, body?: unknown, signal?: AbortSignal, more?: Headers, retry = true) {
   const headers: Headers = { ...more };
   const token = localStorage.getItem(TOKEN_KEY);
   if (token) headers.authorization = `Bearer ${token}`;
@@ -59,7 +59,7 @@ async function send(method: string, path: string, body?: unknown, signal?: Abort
   let response: Response;
   try {
     response = await fetch(`/api/v1${path}`, options).catch((error) => {
-      if (signal?.aborted || (method !== 'POST' && method !== 'GET')) throw error;
+      if (!retry || signal?.aborted || (method !== 'POST' && method !== 'GET')) throw error;
       // The connection broke, so nobody knows whether the change happened. The
       // key makes sure that asking again cannot carry it out twice. Reading can
       // always be repeated.
@@ -79,8 +79,9 @@ async function request<T>(
   body?: unknown,
   headers?: Headers,
   signal?: AbortSignal,
+  retry = true,
 ): Promise<T> {
-  const response = await send(method, path, body, signal, headers);
+  const response = await send(method, path, body, signal, headers, retry);
   return response.status === 204 ? (undefined as T) : ((await response.json()) as T);
 }
 
@@ -90,6 +91,8 @@ export const api = {
   get: <T>(path: string, query?: Query, headers?: Headers, signal?: AbortSignal) =>
     request<T>('GET', withQuery(path, query), undefined, headers, signal),
   post: <T = void>(path: string, body: unknown = {}, headers?: Headers) => request<T>('POST', path, body, headers),
+  /** Publishing has its own recovery when delivery cannot be confirmed. */
+  postOnce: <T>(path: string, body: unknown) => request<T>('POST', path, body, undefined, undefined, false),
   put: <T>(path: string, body: unknown, headers?: Headers) => request<T>('PUT', path, body, headers),
   remove: <T = void>(path: string, headers?: Headers) => request<T>('DELETE', path, undefined, headers),
   bytes: async (path: string, query?: Query, headers?: Headers) =>

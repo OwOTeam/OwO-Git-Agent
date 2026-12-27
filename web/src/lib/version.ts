@@ -8,6 +8,7 @@ export const NAME = 'OwO! Git Agent';
 export const EDITION = 'Community';
 export const SHOWN_NAME = `${NAME} (${EDITION})`;
 export { version };
+export const build = __BUILD__;
 
 /** For reports and comparisons: with its code name and the commit it was made from. */
 export const FULL_VERSION = `${version} ${codename} (build ${__BUILD__})`;

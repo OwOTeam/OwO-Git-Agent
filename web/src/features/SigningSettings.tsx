@@ -2,7 +2,7 @@ import { BadgeCheck, Check, Copy, KeyRound, LogIn, LogOut, TriangleAlert } from 
 import { useState } from 'react';
 import { useI18n } from '../i18n';
 import { useCopy } from '../logic/copy';
-import { usePublicKey, useSigning, type SigningSettings as State } from '../logic/signing';
+import { useGitHubSettingsTarget, usePublicKey, useSigning, type SigningSettings as State } from '../logic/signing';
 import { useKit } from '../parts/kit';
 import { LinkButton, OutLink } from '../parts/OutLink';
 import { Tick } from '../parts/Tick';
@@ -16,13 +16,16 @@ export function SigningSettings() {
   const { Loading, Problem } = useKit();
   const state = useSigning();
   const { signing } = state;
+  const githubTarget = useGitHubSettingsTarget(Boolean(signing.data && (state.github.data || state.github.error)));
   if (signing.error && !signing.data) return <Problem error={signing.error} onRetry={signing.reload} />;
   if (!signing.data) return <Loading />;
   return (
     <>
       <Defaults state={state} />
       <Keys state={state} />
-      <Account state={state} />
+      <div ref={githubTarget} data-github-signing tabIndex={-1} role="region" aria-label="GitHub">
+        <Account state={state} />
+      </div>
     </>
   );
 }

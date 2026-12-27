@@ -1,6 +1,7 @@
 //! A small local server that pretends to be GitHub.
 
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use owo_git_engine::store::Home;
 use owo_git_engine::workspace::Workspace;
@@ -36,6 +37,15 @@ impl FakeHub {
     /// `reply` gets the first line, such as `GET /user`, the body, and the
     /// address of this server.
     pub async fn start(reply: impl Fn(&str, &str, &str) -> Answer + Send + 'static) -> Self {
+        Self::start_delaying("", Duration::ZERO, reply).await
+    }
+
+    /// Waits before answering one kind of request to simulate a timeout.
+    pub async fn start_delaying(
+        delayed: &'static str,
+        delay: Duration,
+        reply: impl Fn(&str, &str, &str) -> Answer + Send + 'static,
+    ) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("http://{}", listener.local_addr().unwrap());
         let seen: Arc<Mutex<Vec<String>>> = Arc::default();
@@ -69,7 +79,14 @@ impl FakeHub {
                 }
                 head.push_str("connection: close\r\n\r\n");
                 let whole = [head.into_bytes(), body].concat();
-                let _ = socket.write_all(&whole).await;
+                if line == delayed {
+                    tokio::spawn(async move {
+                        tokio::time::sleep(delay).await;
+                        let _ = socket.write_all(&whole).await;
+                    });
+                } else {
+                    let _ = socket.write_all(&whole).await;
+                }
             }
         });
         FakeHub { url, seen }
