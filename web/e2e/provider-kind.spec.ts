@@ -69,19 +69,27 @@ test('says below the name whether a provider is local or in the cloud', async ({
     await check(page, `${ui}-provider-kind-${look.language}-${look.width}`);
     await page.keyboard.press('Escape');
   }
+});
 
-  // Nobody answers at this address, so the name can be typed.
-  await call(page, 'PUT', `/projects/${project.id}`, { ...project, ai_policy: 'allow' });
-  await page.setViewportSize({ width: 1360, height: 860 });
-  await speak(page, 'en');
+test('the name of a model can be typed when nobody says which ones there are', async ({ page, world, model, ui }) => {
+  const repo = world.repo('shop');
+  repo.write('a.txt', '1\n');
+  repo.commit('feat: start');
+  await open(page, world, [repo]);
+  await useModel(page, model);
+  await call(page, 'PUT', '/providers/deepseek', { base_url: CLOUD, model: 'large', key: 'test-only' });
+  await page.reload();
   await page.getByRole('button', { name: 'Ask AI' }).first().click();
   await page.getByRole('button', { name: /^Model that/ }).click();
   await dialog(page).locator('select').selectOption({ label: 'DeepSeek' });
   await expect(dialog(page)).toContainText('Cloud · API key');
   await expect(dialog(page)).toContainText('The list could not be loaded');
   await dialog(page).getByRole('combobox', { name: 'Model' }).fill('one-of-my-own');
-  await expect(dialog(page).getByRole('button', { name: 'Use this model' })).toBeEnabled();
+  const use = dialog(page).getByRole('button', { name: 'Use this model' });
+  await expect(use).toBeEnabled();
   await check(page, `${ui}-provider-kind-unlisted`);
+  await use.click();
+  await expect(page.getByRole('button', { name: /^Model that/ })).toContainText('DeepSeek · one-of-my-own');
 });
 
 test('says the same in the settings', async ({ page, world, model, ui }) => {
