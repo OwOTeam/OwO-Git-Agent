@@ -1,4 +1,4 @@
-import { Download, RefreshCw, X } from 'lucide-react';
+import { Download, RefreshCw } from 'lucide-react';
 import type { Pack, PackPlace, Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { usePackQuestion } from '../../logic/skillPack';
@@ -15,7 +15,7 @@ interface Props {
 /** Asks whether the agents should get the skill of the program. */
 export function PackWindow({ project, onClose }: Props) {
   const { t } = useI18n();
-  const { Button, IconButton, Window, names } = useKit();
+  const { Button, Window, names } = useKit();
   const state = usePackQuestion(project, onClose);
   const { pack } = state;
   return (
@@ -26,7 +26,7 @@ export function PackWindow({ project, onClose }: Props) {
       footer={
         <>
           {state.installed ? (
-            <IconButton icon={X} label={t('common.close')} onClick={onClose} />
+            <Button onClick={onClose}>{t('common.close')}</Button>
           ) : (
             <>
               <Button kind="quiet" disabled={state.busy} onClick={() => void state.refuse(true)}>
