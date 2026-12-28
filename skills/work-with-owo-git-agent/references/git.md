@@ -3,7 +3,7 @@
 ## Merge and rebase
 
 1. `project_status`: nothing uncommitted that belongs to somebody else, and no unfinished operation.
-2. `preview_integration` with the branch to bring in, such as `origin/main`. It tries both ways without touching a file.
+2. `preview_integration` with the branch to bring in, such as `origin/main`. It tries both ways in a temporary copy.
 3. Tell the user the recommendation, the reason, and which files will be in conflict. Wait for the yes.
 4. Without the tools: `git merge-tree --write-tree HEAD <branch>` shows conflicts and changes no file.
 
@@ -21,7 +21,7 @@
 | You see | It means | Do |
 | --- | --- | --- |
 | The command takes long | User is viewing the preview | Wait |
-| `The user is still looking at a preview of this command.` | Wait exceeded your shell timeout | Run the exact same command again |
+| `The user is still looking at a preview of this command.` | The Git stand-in reached its local waiting limit | Run the exact same command again |
 | `fatal: …` with a reason, nothing changed | User refused or Git would fail | Do not repeat. Say what you wanted and ask |
 | `OwO! Git Agent does not answer, so nothing was changed.` | Program is closed | Stop and tell the user |
 | `This would replace files that Git ignores, …` | Ignored file (e.g. `.env`) would be overwritten | Ask the user to rename or move it first |
@@ -51,7 +51,8 @@ program runs it. Prefer it for merge, rebase, push, reset and branch deletion.
 - The command approval waits up to 600 seconds, ending 10 seconds before the client timeout when that is shorter.
   Without a configured timeout, the approval waits 50 seconds for Codex or an unnamed client, 170 seconds for
   Antigravity and 600 seconds for Claude Code. The program's connection settings allow 590 seconds for Codex and
-  600 seconds for Claude Code and Antigravity. At most one command request waits per connection and five in total.
+  600 seconds for Claude Code and Antigravity. The project-read prompt and command approval share this time. At most
+  one command request waits per connection and five in total.
 - **One-shot modes:** `codex exec` cancels `request_git` itself (“interactive approval is unavailable”), and `agy -p`
   rejects commands that need approval. Leave Git that changes the history to the user then, and say what you wanted.
 

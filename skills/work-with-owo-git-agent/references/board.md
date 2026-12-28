@@ -76,9 +76,10 @@ timeline; Antigravity records are not read yet. Continued Claude Code files merg
 - **Title subagents and sessions** after their slice of work.
 - **Edit files with file tools.** Command-made edits are missing from the list and same-file clash warnings.
 - **End turns clearly.** Desks and the Conversations list share one rule for the last turn:
+  - A current question or permission request for the user appears even while a background job or subagent is running.
+    An unconfirmed question is gray and stays off the list of items that need you.
   - Running, queued, or waiting on background jobs/subagents (Codex 0.162+/0.176+; up to 1 h quiet) → working.
   - Clean end, no question or open steps → done.
-  - Question in last line, or unanswered question/plan → waits for your answer (turns gray once closed or > 24 h quiet).
   - Unfinished task list → stopped with N steps left.
   - Title `[WIP]`/`[waiting]`/`[paused]`/`[todo]` at rest → stopped, waiting to go on. `[done]` overrides open steps
     and questions (not stopped/failed). `[review]`, `[idea]` and `[backend]` do not decide it.
@@ -86,7 +87,8 @@ timeline; Antigravity records are not read yet. Continued Claude Code files merg
   - **Subagents:** a subagent's questions and plans go to its parent conversation, not the user. They show as stopped
     (not orange) and do not alert the user or light the project lamp; only permission prompts still alert. Handle
     subagent questions in the parent.
-- A board card can be assigned to a conversation, so you need not write your name into it.
+- “Needs you” also includes pending project-read and conversation permissions, Git requests with their operation,
+  and reserve notices that still need a decision. A board card can be assigned to a conversation.
 
 ## What the board finds in your answers
 

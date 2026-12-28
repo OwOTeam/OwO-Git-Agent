@@ -2,17 +2,7 @@
 
 ## [Unreleased]
 
-- 任务可以交给订阅、API 或本地模型。新安装时选模型只列 Claude Code 和 Codex。设好的提供商会加入清单，面板底部可添加提供商。即使删除设置，也能看到项目上次用的模型和当前任务的模型。可按来源搜索，看到费用、可用权限和用不了的原因。第一次派发前可测试工具并随时停止。试用前会核对预演时的地址、模型和密钥。任务清单、详情、看板和工位显示模型、提供商和累计费用。只回话、没动手时可以接着说或换个模型。
-
-- 同项目的智能体可以互看对话、向 Claude Code 或 Codex 的对话副本问一句。首次弹窗可选“允许这个项目”或“只这一次”，旧的互看许可继续只管阅读。按量计费或计费不明的提问逐次确认。
-- 提问前显示重读的对话约有多长，问答记录里也会分别显示对话长度和实际用量。可随时在“设置 → 许可”收回许可、停止提问或清空已结束的记录。
-- “设置 → MCP”现在列出 15 个工具。13 个只读，`request_git` 和新增的 `ask_talk` 按各自的规则取得许可。
-- 同一项目里有原地任务正在启动、改文件或运行检查时，撤回旧任务会停下，保留正在做的改动。
-- 手动删掉任务文件夹后，撤回前仍会列出子模块里没推送的提交和备份，同意后才清理。
-- 从其他工作目录派发“直接在项目里做”的任务时，看差异、采用和撤回都使用主项目。
-- 任务里的 Git 替身只向验证过的本机服务申请写入。每轮单独发放口令，项目命令不再从环境变量拿到 MCP 口令，任务内的 MCP 连接也不会退回全局身份。
-
-## [1.0.0] - 2026-12-27
+## [1.0.0] - 2026-12-28
 
 代号 **Big Bang**，第一个公开版本。OwO! Git Agent 是在自己电脑上运行的 Git 客户端：一处管理所有项目，动手之前先看结果，也可以让 AI、Claude Code 和 Codex 帮忙。[安装方法](https://github.com/OwOTeam/OwO-Git-Agent#下载安装)。
 
@@ -84,13 +74,13 @@
 
 ### 工位
 
-- “工位”把带队的对话和它派出的对话、子代理围在一起，显示各自状态、步骤和结果；要你处理的单独列在最上面，包括等你同意的 Git 操作，先列等你回答的，包括智能体最后问你的那句话，后台还有东西在跑时也马上列出来；支持回放今天任意时刻。人多时每个只写状态，指上去或点开看其余的。
+- “工位”把带队的对话和它派出的对话、子代理围在一起，显示各自状态、步骤和结果；要你处理的单独列在最上面，包括项目读许可、对话访问申请和等你同意的 Git 操作，并直接写明是哪种 Git 操作。先列等你回答的，包括智能体最后问你的那句话，后台还有东西在跑时也马上列出来；支持回放今天任意时刻。人多时每个只写状态，指上去或点开看其余的。
 - 每张桌子上立着一块名牌，例如 Kim、Wang Liang、ゆき，几个同样的智能体坐在一起也叫得出是哪一个。名字随机、来自 20 种语言，同一个对话一直用同一个，同一间办公室里不重名；只在工位里看得到，不改对话的标题。
 - 提供可旋转的立体办公室视图：每个带队对话一个办公区，新对话和子代理从门口走入就座，派活、汇报和合并看得见传递过程；窗口太窄、无显卡加速、动效关闭或太慢时自动换用平面版，右上角可随时切换。
 - 与“对话”列表使用同一套完成状态判断，带 `[WIP]` 等标记而停下的对话同样显示为“停下了，等你接着说”。
 - 子代理（含 Codex 子代理）归在派出它的对话下面，遇到问题交给上级；刚回复的对话显示正在工作，钩子先报收尾但清单未做完时会写明还差几步。
-- 读得出新版 Codex 短脚本里实际执行的命令、修改的文件和 MCP 工具（各算一次），并列出 Codex 后台命令的类别、用时和结果；0.176 起运行中可见，0.162 到 0.175 结束后可见，更早版本会提示可能不全。后台命令还在跑时对话保持“正在工作”。
-- 工位最上方一行展示各家订阅照当前速度撑不撑得到重置。
+- 读得出新版 Codex 短脚本里实际执行的命令、修改的文件和 MCP 工具（各算一次），并列出 Codex 后台命令的类别、用时和结果；0.176 起运行中可见，0.162 到 0.175 结束后可见，更早版本会提示可能不全。后台命令还在跑时显示“正在工作”。有要你回答的问题时，先显示问题。
+- 工位的额度行在“要你处理”下面，显示各家订阅照当前速度撑不撑得到重置。
 - 侧边栏项目图标下有两盏小灯提示智能体正在开发，悬停看详情、点击直达工位；等你决定显示橙色问号，额度用完显示灰色时钟，收起或折叠时也有提示，可在“设置 → 通用”关闭“小灯闪动”。
 - 同一份动作记录只在内存里留一份，三天未打开的项目会释放占用；很久没打开的大项目再次打开会多花几秒。
 
@@ -99,7 +89,7 @@
 - 可写提交说明、解释冲突和集成方式、改选中的几行、回答项目问题。写提交说明时切到别的页面或项目也不会中断，随时能停；写完之前不能提交，也不能改动已暂存的内容；你改过的说明，重写前能先看原稿再决定。支持 Claude、OpenAI API、DeepSeek 等云端模型，以及 Ollama、LM Studio 等本地模型和可命名的自定义网关；不配置就不会用到 AI。
 - “设置 → AI 服务”按付费方式分组（订阅账号、API 密钥、自己的设备），把 OpenAI API 和 ChatGPT 订阅分开标明，并写明当前选中由谁付费。
 - “问 AI”会自行查阅文件、历史、占用空间和 CI 并列出查过哪里，但只提议 Git 操作，先预演、经你同意才执行。路径写得不标准也能认出是哪个文件，哪一步没做成，指上去或点开就看到原因。切到别的项目或页面时接着回答，写好或等你同意时会提醒，点一下回到那段对话；没发出去的话按对话保留。
-- 独立的“设置 → MCP”页：最上方是“本程序自己的服务”，支持一键接上或断开 Claude Code、Codex 和 Antigravity，可展开查看 14 个工具（13 个只读，1 个需你同意）并复制 `owo-git-agent mcp` 命令；接上 Antigravity 时只改它自己那一条且不启动 `agy`，文件读不懂就不写。
+- 独立的“设置 → MCP”页：最上方是“本程序自己的服务”，支持一键接上或断开 Claude Code、Codex 和 Antigravity，可展开查看 15 个工具（13 个只读，另有 `request_git` 和 `ask_talk`）并复制 `owo-git-agent mcp` 命令；接上 Antigravity 时只改它自己那一条且不启动 `agy`，文件读不懂就不写。
 - 下方管理外部 MCP 服务器，支持令牌和其他请求头（如 `X-API-Key`），对需要在网页登录的服务器会明确提示原因。
 - 内置 MCP 市场：搜索 GitHub 的 MCP 目录，第一次先征得同意，添加前展示完整命令和所需变量；添加后默认关闭，点“运行一次”才启动，下载时可随时停止，版本固定并手动检查更新。支持 npm、PyPI、Docker 和 https 网址。
 
@@ -107,7 +97,7 @@
 
 - “设置 → 用量”提供年度日历和费用估算，分“本程序”“派出的任务”“外面的对话”三组并各带说明；本地模型单独成组。套餐内与按量付费分开统计，分不清的标为“未知”，一个提供商可存多个密钥（保存在系统密钥环里），在它的“设置”里点一下就切换。
 - 显示 Antigravity 的套餐，例如 Pro。
-- 有几个账号时，订阅额度和 API 额度按账号收成文件夹，前面有小标记，收起时就写着还剩多少；只有一个账号时平铺。
+- 有几个账号时，订阅额度按账号收成文件夹，API 额度按提供商收成文件夹，前面有小标记，收起时就写着还剩多少；只有一个账号时平铺。
 - “外面的对话”把终端、Claude 桌面版和编辑器里的 Claude Code、Codex 对话按天、模型、项目和程序统计（须先允许读取对话）；只留数字不留内容，关掉许可即删除，有读不出的记录会写明，走 API 估算仅作比较。
 - 看板 → 对话最上方有一张卡片写着整个项目从头到尾用了多少 token（外面的对话、派出的任务和问 AI 去重相加），点开分成新读取、写入缓存、输出和从缓存重读四项，可按月、模型、智能体和前十个对话展开。更早缺失记录按有提交的天数另行估算，数过的数字即使原记录被删也会保留。
 - 在终端里接着 Claude Code 任务对话说过话后，任务每一轮只计算自己的用量，终端里的部分归入“外面的对话”。看板上的对话只在明确知道速度档位时估算金额（如 Codex 普通速度），否则标为“未知”。
@@ -117,11 +107,16 @@
 
 ### 智能体与技能
 
-- 把任务交给 Claude Code 或 Codex：在一个输入框里写下要做什么，旁边选模型（清单点开就能看，不用先允许）、思考档位、四种权限、做完以后的检查，以及在哪个文件夹里做，按 Enter 就开始；过程实时可见，验收时可采用、退回或整笔撤回。默认禁止推送；因为它们直接读取文件（包括 `.env`），每个项目单独询问许可。外部智能体第一次读一个项目前也会先问你，所有项目的许可都在“设置 → 许可”里管理。
+- 把任务交给 Claude Code 或 Codex：在一个输入框里写下要做什么，旁边选模型（可先看清单，部分订阅型号需要许可后才会读取）、思考档位、四种权限、做完以后的检查，以及在哪个文件夹里做，按 Enter 就开始；过程实时可见，验收时可采用、退回或整笔撤回。默认禁止推送；因为它们直接读取文件（包括 `.env`），每个项目单独询问许可。外部智能体第一次读一个项目前也会先问你，所有项目的许可都在“设置 → 许可”里管理。
+- 任务可以交给订阅、API 或本地模型。新安装时选模型只列 Claude Code 和 Codex。设好的提供商会加入清单，面板底部可添加提供商。即使删除设置，也能看到项目上次用的模型和当前任务的模型。可按来源搜索，看到费用、可用权限和用不了的原因。第一次派发前可测试工具并随时停止。试用前会核对预演时的地址、模型和密钥。任务清单、详情、看板和工位显示模型和提供商。任务清单和详情还显示累计费用。只回话、没动手时可以接着说或换个模型。
 - 看板卡片可以直接变成任务的草稿，草稿跟着卡片走，不会混到别的任务里。
 - 任务的 Git 命令先预演并备份再等你同意，会丢掉未提交内容、储藏或无分支提交时会停下或列出。
+- 任务里的 Git 替身只向验证过的本机服务申请写入。每轮单独发放口令，项目命令不再从环境变量拿到 MCP 口令，任务内的 MCP 连接也不会退回全局身份。
+- 从其他工作目录派发“直接在项目里做”的任务时，看差异、采用和撤回都使用主项目。
+- 同一项目里有原地任务正在启动、改文件或运行检查时，撤回旧任务会停下，保留正在做的改动。独立工作树撤回中断后可以重试。手动删掉任务文件夹后，撤回前仍会列出子模块里没推送的提交和备份，同意后才清理。子模块里只被本机标签指到的提交也会查。启动失败时，若新的工作树已有改动，会保留目录和失败的任务。
 - 外部智能体在自己终端里也能接入本程序查看状态、看板、冲突、CI、历史、占用空间和额度，并申请 Git 操作；界面会列出谁在访问什么，可随时暂停。不在项目列表里的，写出它在哪个文件夹；能加的旁边就有添加按钮，不能加的说明该在哪里打开。
-- 同一个项目里的智能体可以互相看对话，默认每次先问你，也能按项目或全部允许，随时收回；给出去之前遮住密钥。
+- 同项目的智能体可以互看对话、向 Claude Code 或 Codex 的对话副本问一句。首次弹窗可选“允许这个项目”或“只这一次”，旧的互看许可继续只管阅读。按量计费或计费不明的提问逐次确认。给出去之前遮住密钥。
+- 提问前显示重读的对话约有多长，问答记录里也会分别显示对话长度和实际用量。可随时在“设置 → 许可”收回许可、停止提问或清空已结束的记录。
 - 可开启“外部的智能体用 Git 之前先问我”（默认关）：在终端里的 Claude Code 或 Codex 执行会改东西的 Git 命令前先停住，经你看过命令和预演并同意后才继续，拒绝可附理由。命令按程序、选项、引号里的文字和连接符号分颜色，一行里有几条命令一眼看得出。看不清在哪里运行、没法预演的也会问，一行改动几个项目时一次看全。最多等 10 分钟，超时算拒绝；退出程序前会说还有几条在等，它们不会运行。本程序未打开时命令照常运行并在下次打开时列出漏看的条目。这是提醒，不是保险。
 - 可开启“实时跟随”（默认关），让工位和对话实时显示外部智能体的进度和等待状态，开启前会列出要写入的设置。
 - 技能页单独识别 Antigravity 与 Gemini CLI（两者共存时分开列出），开关技能只修改对应设置里的那一处并保留原有排版和换行，按项目关闭 Antigravity 技能会提醒它进入 Git 并影响他人。
@@ -146,14 +141,15 @@
 
 - 安装包仅提供 Windows 和 Linux，macOS 需自行从源码构建，尚未有人在 Mac 上实际打开界面。
 - 在 Linux 上开发和日常使用。Windows 11 上实际试过安装、打开、签名密钥、命令行登录 GitHub 和任务栏（无黑窗口、覆盖安装后自动启动）；其余功能只有自动测试。Windows 程序未购买系统认可的签名，首次打开会提示来源不明。
-- Windows 上尚未实际试过：令牌登录 GitHub 和识别已有公钥、退出再登录、开机自启、系统通知（含跟随系统语言）、两套界面完整交互、排队的命令、换一种终端（cmd、Git Bash、PowerShell 7）、Claude Code 的两种钩子（实时跟随和用 Git 之前先问）。Codex 的在真机上接上试过，要 0.180 或更新的版本。
+- Windows 上尚未实际试过：令牌登录 GitHub 和识别已有公钥、退出再登录、开机自启、系统通知（含跟随系统语言）、两套界面完整交互、排队的命令、换一种终端（cmd、Git Bash、PowerShell 7）、Claude Code 的两种钩子（实时跟随和用 Git 之前先问）。Codex 的钩子曾在 Windows 上接过，要 0.180 或更新的版本。
 - Claude、OpenAI API、DeepSeek 等云端模型只用模拟服务器测试过（DeepSeek 余额于 2026-12-24 用真实账号查过）；ChatGPT 于 2026-12-25 用 Pro 账号登录成功，但提问、从同账号 Codex 读额度以及一小时后续期尚未核对。“问 AI”的工具用本机 Qwen3.5-9B 实际试过。
 - Codex 只用真实账号试过手动模式；Claude Code 用真程序加本地假模型试过四种模式，真实账号、自动审查、套餐等级和 credits 以及 `quotas` 的真实读数尚未验证。
-- 申请 Git 操作只用替身试过；拦住外部智能体 Git 命令的钩子只在 Linux 上用真程序加假模型试过拦截和等待，接上本程序后的完整流程尚未用真智能体跑过。跟随外部智能体的钩子也未用真程序测量耗时和 token 变化。
+- 申请 Git 操作只用替身试过。跟随钩子的耗时和 token 变化还没用真程序量过。
 - 新建仓库、合并 PR、发布版本、上传 GPG 公钥等修改 GitHub 的操作，以及分支保护和推送前提醒，只用模拟 GitHub 测试过（规则集接口曾在真实 GitHub 上逐条核对）。
 - 尚未从真实的 MCP 市场目录添加并运行服务器；GitHub 也未明确说明是否允许桌面程序直接查询其目录。
 - 1.0.0 是第一个公开版本，自动更新只在自动测试里走过完整流程。对话记录里的输出 token 是不是最终值、Codex 记录的 `source`/`originator` 分类、手机宽度、读屏软件、Safari 和 Firefox 尚未核对或测试。
-- 到线停下、第一次读代码前询问、互看对话和托盘菜单，只用替身和自动测试试过，还没有用真的智能体走完一遍；托盘菜单也没有在真的桌面上点过。
+- Linux 上已经用真实的 Claude Code 或 Codex 走过互看对话、互相问一句、到线停下、读代码前询问和 Git 的“先问我”。互相问一句用真实订阅试过 Codex 问 Codex，向 Claude Code 提问还没试。Codex 的到线停下和“先问我”还没试，钩子须在 Codex 里手动确认。
+- 还没用真的在线 API 或本地模型派任务。这些流程还没在 Windows 真机上试过，托盘菜单也还没在真实桌面上点过。
 - 完整限制见[设计文档](https://github.com/OwOTeam/OwO-Git-Agent/blob/main/docs/DESIGN.md)第 9 节。
 
 ### English summary
@@ -168,9 +164,9 @@
 - **GitHub and Wiki**: Home, CI logs, PRs, issues, releases, branch protection rulesets with before/after diffs and pre-push rule warnings, plus project-folder or GitHub wikis.
 - **Board**: Reads plan files and, with your consent, Claude Code and Codex conversations into five columns plus archive. Keeps card metadata when task files are renamed; merges multi-file conversations into one card; shows each conversation's outcome without relying on title marks; separates your trash from program-sorted entries and keeps archived conversations (including Claude desktop's) apart.
 - **Desks**: Shows lead conversations, delegated talks and subagents (including Codex) with live status, steps, replay, a rotatable 3D office (with automatic flat fallback), a name plate for every desk in one of 20 languages, only the state of each desk when there are many, sidebar activity lamps, Codex script/background commands, quota pace, and lower memory use with three-day eviction of idle projects.
-- **AI and MCP**: Optional AI help across providers grouped by how you pay (`OpenAI API` separated from `ChatGPT`), read-only Ask AI tools and proposed Git actions, a dedicated MCP page with this program's own 14-tool server (one-click connect for Claude Code, Codex and Antigravity, plus `owo-git-agent mcp`), external MCP servers with custom headers, and an MCP market (npm, PyPI, Docker, https) that pins versions and waits for “Run once”.
-- **Usage and quotas**: One folder for each account; Annual calendar and cost estimates grouped into this program, dispatched tasks and outside conversations; a lifetime project token total split into four kinds (with kept counts and commit-day estimates); per-round Claude Code counting and speed-aware Codex cost rules; balance alerts and credits; and the read-only `quotas` tool with per-agent 5-hour (default 10%) and weekly (default 5%) reserve lines, including Antigravity via `agy usage --json` (shown per verbatim group name in Settings, the desks pace bar and `quotas`, hidden when `agy` is missing, with no plan kind, credits, model or effort controls).
-- **Agents and skills**: Dispatch tasks to Claude Code or Codex with rehearsed Git actions and backups; let external agents inspect projects and request Git actions; optionally hold terminal Git changes for up to 10 minutes before they run (reminder, not a lock) and follow agents live; Antigravity recognized separately on the Skills page with targeted config edits; an updated built-in skill pack (global install required for Antigravity, includes quota rules); and `owo-git-agent queue -- command` for heavy work.
+- **AI and MCP**: Optional AI help across providers grouped by how you pay (`OpenAI API` separated from `ChatGPT`), read-only Ask AI tools and proposed Git actions, a dedicated MCP page with this program's own 15-tool server (one-click connect for Claude Code, Codex and Antigravity, plus `owo-git-agent mcp`), external MCP servers with custom headers, and an MCP market (npm, PyPI, Docker, https) that pins versions and waits for “Run once”.
+- **Usage and quotas**: One folder for each account; Annual calendar and cost estimates grouped into this program, dispatched tasks and outside conversations; a lifetime project token total split into four kinds (with kept counts and commit-day estimates); per-round Claude Code counting and speed-aware Codex cost rules; balance alerts and credits; and the read-only `quotas` tool with per-agent 5-hour (default 10%) and weekly (default 5%) reserve lines, including Antigravity via `agy usage --json` (shown per verbatim group name in Settings, the desks pace bar and `quotas`, hidden when `agy` is missing, with the reported plan name and no credits, model or effort controls).
+- **Agents and skills**: Dispatch tasks in one box using Claude Code or Codex subscriptions, configured APIs, or local models. Check tool use before dispatch, review the result and retry an interrupted discard. Let external agents inspect projects with consent, request Git actions, read conversations in the same project and ask a question on a copy. Optionally hold terminal Git changes for up to 10 minutes before they run (reminder, not a lock) and follow agents live. The Skills page recognizes Antigravity separately and edits only the chosen setting. The built-in skill pack includes quota rules and needs a global install for Antigravity. Use `owo-git-agent queue -- command` for heavy work.
 - **Interface and system**: Feedback from the settings becomes an issue of this project, after you have seen it in full; Glass and classic interfaces, smooth transitions with a motion toggle, focus-preserving keyboard controls, own window/tray/system notifications (following system language on launch errors and on Windows), a 75-second auto-playing guide with an optional tour, version and build number, a star surprise and 3D office keepsake, signed daily auto-updates, local-only data with no tracking, and the non-commercial Community license.
 
-Not yet verified in real environments: macOS packages (source build only); Windows beyond install, launch, signing keys, CLI GitHub sign-in, taskbar and connecting Codex 0.180 or later (unsigned binary; the hooks of Claude Code not tried there); real-account tests for cloud AI models (except DeepSeek balance), ChatGPT prompts/quotas/renewal, Claude Code tasks and `quotas` readings, GitHub write actions and branch protection UI, end-to-end agent Git-hold and live-follow hooks, real MCP market runs, updates from an earlier public release, transcript output-token accuracy, Codex origin labels, phone widths, screen readers, Safari and Firefox.
+Not yet verified in real environments: macOS packages (source build only); Windows beyond install, launch, signing keys, CLI GitHub sign-in, taskbar and connecting Codex 0.180 or later (unsigned binary; the hooks of Claude Code not tried there); real-account tests for cloud AI models (except DeepSeek balance), ChatGPT prompts/quotas/renewal, Claude Code tasks and `quotas` readings, GitHub write actions and branch protection UI, Git hold and reserve enforcement in Codex (its hooks require confirmation), live-follow timing and token impact, dispatch to real APIs or local models, these new agent flows on a physical Windows machine, real MCP market runs, updates from an earlier public release, transcript output-token accuracy, Codex origin labels, phone widths, screen readers, Safari and Firefox. The conversation, read-consent, reserve and Git-hold flows were exercised on Linux with Claude Code or Codex. Codex has asked another conversation of Codex with a real subscription; asking Claude Code has only been tried with a local stand-in for the model.

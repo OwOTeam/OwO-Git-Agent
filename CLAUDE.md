@@ -24,7 +24,7 @@
 
 B 档。与规范的差异：
 
-- 允许直接提交主干：只有一个开发者，CI 在每次推送时照样检查。
+- 允许直接提交主干：只有一个开发者，推送到主分支会触发 CI，单改 Markdown、`docs/images/` 里的图片或许可证除外。
 - 引擎的直接依赖超过 5 个，理由见 ADR-0003。
 - 接口没有限流：只监听本机，且只有一个用户。
 - 没有指标和链路追踪，只有日志，理由见设计文档 5.8 节。
@@ -48,7 +48,7 @@ skills/         随程序发布、给使用者的技能包；开发本项目用�
 desktop/        自己的窗口（Electron），可选；只管窗口，没有业务
 ```
 
-只能 app → engine → domain，以及 界面 → features → logic → api / lib。`glass` 和 `classic` 互不引用。`scripts/check_layers.py` 会检查，也会检查单个文件不超过 400 行。
+只能 app → engine → domain，以及 界面 → features → logic → api / lib。`glass` 和 `classic` 互不引用。`scripts/check_layers.py` 会检查，也会检查 Rust、网页源码、浏览器测试和脚本的文件行数，上限 400 行。复制来的 `scripts/check_ui.py` 例外。
 
 **新功能先写进 `logic/`，再在两套界面里都加上。** 浏览器测试对两套各跑一遍，缺一套就失败。
 
@@ -57,7 +57,7 @@ desktop/        自己的窗口（Electron），可选；只管窗口，没有�
 ```bash
 scripts/setup.sh            # 构建并安装到当前用户（Windows 用 scripts/setup.ps1）
 scripts/check.sh            # 全部检查，约 20 分钟，大部分是浏览器测试
-scripts/check.sh --quick    # 不含浏览器测试，约 20 到 50 秒
+scripts/check.sh --quick    # 跳过内嵌界面的构建和浏览器测试，仍检查 Rust 和桌面外壳
 python3 scripts/caches.py   # 各个工作树的编译缓存占多少；--trim 清旧结果，--clean 全清
 python3 scripts/merge_json.py git rebase main   # 变基时按键合并接口说明和译文，不报假冲突
 python3 scripts/measure_memory.py   # 另开一份发布版，量 7 分钟内存（上限 400 MB）；--compare <旧程序> 比较回答
@@ -93,7 +93,7 @@ Git 和服务：
 - rebase 时 Git 的 ours / theirs 含义相反。界面只显示 `SideRole` 对应的说法。
 - 改动仓库的接口必须用 `git_exclusive`；访问远程用 `git_with_remote` 或 `lock_remote`，否则卡住的服务器会挡住提交。锁按仓库分，同一个仓库的几个 worktree 共用一把（`workspace/locks.rs`），不要按项目编号另建锁。
 - 打开的可能是项目的另一个工作目录（worktree），它的编号不在项目列表里。运行 Git 用 `repo(id)`；按项目保存的东西（看板、任务、对话、标记、用量）用 `project(id)` 或 `project_id(id)`。界面里对应 `useFamily().home(project)`（设计文档 5.65）。
-- `finish_changes` 把写请求交给独立任务，关窗口也不会让已经开始的 Git 操作中途结束。`/api/v1/mcp`、终端钩子的等待和 GET 请求直接处理。AI 请求相反：断开就取消，避免继续计费；“问 AI”在切页和收起面板时由页面保留同一个请求。
+- `finish_changes` 把写请求交给独立任务，关窗口也不会让已经开始的 Git 操作中途结束。`/api/v1/mcp`、`/api/v1/agents/tries`、`/api/v1/agents/holds` 和 GET 请求直接处理。AI 请求相反：断开就取消，避免继续计费；“问 AI”在切页和收起面板时由页面保留同一个请求。
 - GitHub 的令牌只能发给接口地址；要请求别的地址（日志、下载）就不带令牌。`github/mod.rs` 的 `request_to` 会带上令牌，用之前先核对地址。
 - 删掉整个文件夹之前，先用 `git/inner.rs` 查里面有没有别的 Git 仓库，并让用户看到：它们不进提交，也不进备份。被忽略的文件也一样，用 `Git::only_here`。没有提交的仓库还会让 `git add --all` 整个失败，要存快照就用 `Git::snapshot`，它会绕开。
 - 新的推送入口要带上 `Git::submodules_on_push`（`send` 和 `carry_out` 已经带了），否则用户的设置会让 Git 把子模块一起推出去，演练里却看不到。
@@ -139,7 +139,7 @@ Git 和服务：
 - 订阅的读数只经过 `Plans::learn`，预测只写在 `domain/pace`，从最后一次读数算起（ADR-0056）；页面不要自己按“现在”再算一遍，否则会一直跳。浏览器测试用 `e2e/limits.ts` 摆出各种额度。
 - 给智能体的进程一律用 `agents::command` 启动，它负责清理环境变量和禁止推送。不要把界面的令牌交给智能体。
 - 预演在用户同意之前执行智能体给的命令，所以不能运行命令里夹带的程序。给 `git/rehearse` 加选项或设置之前，先确认它不会启动任何东西，并在 `starts_no_program_that_an_agent_brings_along` 里加一条。
-- 智能体的模型和档位只用 `domain/agent_model.rs` 的 `AgentModel`，存之前和用之前都查 `is_valid`：它们会成为命令的参数。列表问智能体（`agents::offers`），不要写死；谁在付钱只用 `plan::Payer` 判断，分不清就是未知（设计文档 5.101、5.102）。
+- 智能体的模型和档位只用 `domain/agent_model.rs` 的 `AgentModel`，存之前和用之前都查 `is_valid`：它们会成为命令的参数。订阅模型列表问智能体（`agents::offers`）。API 和本地模型走 `workspace/relay/models.rs`（设计文档 5.144）。订阅是否另计费由 `plan::Payer` 判断（5.102），转发任务按实际来源计费。
 - 智能体给的路径先过 `Git::reach`，副本里的下一条 Git 之前先比 `Git::seal`。允许清单里加了会带路径的选项时，`trial::parse` 要能把它的值认成路径。
 - 用户同意之后、执行之前，比较 `Git::basis`。新的一类操作要在 `basis.rs` 的 `needs` 里写明它依赖什么；拿不准就多写。
 - 新的 Git 命令要在 `domain/git_command.rs` 里归类，否则每次都会当作“没法预演”来问。会删掉或换掉别处内容的（工作目录、子模块、另一个仓库），在 `rehearse/apart.rs` 里列出会丢什么，并在 `tests/spare_work.rs` 或 `tests/spare_submodules.rs` 加一条。判断一条命令是不是关于这个项目的，只用 `Git::about`。
@@ -253,18 +253,19 @@ Git 和服务：
 | 模型价格 | 先核对官方页面；`domain/prices.rs` 的表和 `PRICES_CHECKED`、`README.md` 的日期；发布前检查一次 |
 | 智能体的接入 | 核对接入对象的现行文档、`crates/engine/tests/agents` 的替身、`docs/DESIGN.md` 对应功能和 `README.md` 的支持表。升级 Claude Code 或 Codex 后，用本机假模型运行 `cargo test -p owo-git-engine --test real_copies -- --ignored` |
 | 工具调用、MCP、ChatGPT 登录 | 先核对现行文档；`docs/DESIGN.md` 5.44 到 5.46、ADR-0026、ADR-0027；替身在 `crates/engine/tests/agents`（`mcp`、`openai`） |
-| 外部智能体的许可、额度保留、互看对话 | `docs/DESIGN.md` 5.140 到 5.142、`README.md`、随附英文技能包。引擎测试 `read_consent`、`reserves`、`shared_talks` 和 `talk_consent` |
-| 看板的标记和限制、给智能体的工具、预演的提示、任务的规则 | 给使用者的技能包 `skills/work-with-owo-git-agent`：说法要和程序一致，写英文，不写所有者的个人习惯；`docs/DESIGN.md` 5.49 |
-| MCP 目录的格式、能添加哪几种 | 先用普通的词查一次真的目录（不登录、不下载）；`engine/mcp/entry.rs`、`domain/mcp_market`；两份替身 `tests/common/directory.rs`、`e2e/directory.ts`；`docs/DESIGN.md` 5.120、`README.md` 的“MCP 市场” |
+| 外部智能体的许可、额度保留、互看对话 | `docs/DESIGN.md` 5.140 到 5.142、`README.md`、`skills/work-with-owo-git-agent`。引擎测试在 `crates/engine/tests/`，看 `read_consent.rs`、`reserves.rs`、`shared_talks.rs` 和 `talk_consent.rs` |
+| API 或本地模型派任务 | `docs/DESIGN.md` 5.144、`docs/API.md`、`docs/api/openapi.json`、`web/src/api/taskModels.ts`、`web/src/api/taskTypes.ts`、`skills/work-with-owo-git-agent` |
+| 看板的标记和限制、给智能体的工具、预演的提示、任务的规则 | 给使用者的技能包 `skills/work-with-owo-git-agent`：说法要和程序一致，写英文，不写所有者的个人习惯；`docs/DESIGN.md` 5.14、5.39 到 5.41、5.49 |
+| MCP 目录的格式、能添加哪几种 | 先用普通的词查一次真的目录（不登录、不下载）；`crates/engine/src/mcp/entry.rs`、`crates/domain/src/mcp_market`；两份替身 `crates/engine/tests/common/directory.rs`、`web/e2e/directory.ts`；`docs/DESIGN.md` 5.120、`README.md` 的“MCP 市场” |
 | 支持的 agent、skill 开关 | `skills/agents.rs`、`docs/DESIGN.md` 5.11；先核对该 agent 的现行文档 |
 | 看板的规则、对话记录的格式、读取哪些计划文件 | `docs/DESIGN.md` 5.14、ADR-0011、ADR-0021、三种语言的 `board_help.*` 和 `tour.*`、`lib/boardMarks.ts` 的用法说明；改阈值或词表后用真实对话核对一次误报 |
 | 版本、代号 | 版本以 `Cargo.toml` 为准，代号以 `domain/release.rs` 的 `CODE_NAME` 为准，运行 `scripts/check_versions.py` |
-| 更新、安装、发布的压缩包 | `app/tests/update.rs`（真的替换一次）、`scripts/windows/no-consoles.ps1`（只在 CI 的 Windows 上运行）、`domain/release.rs` 与 `release.yml` 的文件名、`docs/DESIGN.md` 5.37、ADR-0022 |
+| 更新、安装、发布的压缩包 | `crates/app/tests/update.rs`（真的替换一次）、`scripts/windows/no-consoles.ps1`（只在 CI 的 Windows 上运行）、`domain/release.rs` 与 `release.yml` 的文件名、`docs/DESIGN.md` 5.37、ADR-0022 |
 | `clear-glass-ui` 有更新 | `web/src/glass/styles`、`scripts/check_ui.py`（规范里脚本的副本） |
 | `ui-ux-design` 有更新 | `web/src/classic/styles/tokens.css`、`scripts/check_classic.py` |
 | 标志 `web/public/icon.svg` | 重新生成 `crates/app/assets` 的 256 和 512 像素 PNG |
 | 窗口的地址或浏览器列表（`window.rs`） | 菜单条目的 `StartupWMClass` 必须和窗口标识一致，见 `docs/DESIGN.md` 5.29 |
-| 窗口外壳 `desktop/` | `shell.spec`；`desktop/scripts/test.sh`，它在看不见的屏幕上跑 `electron.spec` |
+| 窗口外壳 `desktop/` | `web/e2e/shell.spec.ts`；`desktop/scripts/test.sh`，它在看不见的屏幕上跑 `web/e2e/electron.spec.ts` |
 | Electron 的版本 | 先读它的不兼容变化；`docs/THIRD_PARTY.md`、`desktop/package.json`；重跑 `electron.spec` |
 | 可预览的格式 | `lib/formats.ts`、`lib/fileIcon.ts`、声音和影片还有 `domain/media.rs`（由测试比对）、`README.md` 的“预览和对比”、`docs/DESIGN.md` 5.13 |
 | GitHub 的接口 | 先核对现行文档；`e2e/hub.ts`、`tests/hosting.rs` 和 `tests/publishing.rs` 的替身要跟着改；`docs/DESIGN.md` 5.17 |

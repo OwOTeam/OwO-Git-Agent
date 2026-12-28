@@ -14933,7 +14933,7 @@
    "post": {
     "summary": "Hand a task to an agent",
     "operationId": "postProjectsIdTasks",
-    "description": "A route overrides agent, model and seen_model. Anthropic requires a Claude model and runs Claude Code. Other API and local models run Codex. The configured agent must be allowed. Only subscription tasks use the reserve. A tool trial at dispatch may cost money.",
+    "description": "A route overrides agent, model and seen_model. Anthropic requires a Claude model and runs Claude Code. Other API and local models run Codex. The configured agent must be allowed. Only subscription tasks use the reserve. A tool trial at dispatch may cost money. If startup fails after files have changed in the new worktree, the service returns `file_changed` and keeps the failed task and worktree.",
     "parameters": [
      {
       "name": "id",
@@ -15358,7 +15358,7 @@
    "get": {
     "summary": "Work in submodules that would be lost with the task's own folder",
     "operationId": "getProjectsIdTasksTaskSubmodules",
-    "description": "The history of a submodule is kept with the folder. Lists commits that were not pushed, files with changes, backups and ignored files. Empty if the task works in the project itself",
+    "description": "The history of a submodule is kept with the folder. Lists commits that were not pushed, files with changes, backups and ignored files. Empty if the task works in the project itself. Worktree records are checked even if the task directory was removed.",
     "parameters": [
      {
       "name": "id",
@@ -15520,7 +15520,7 @@
    "post": {
     "summary": "Put everything back to how it was before the task",
     "operationId": "postProjectsIdTasksTaskDiscard",
-    "description": "A backup stays, without other Git repositories and the history of submodules in the task's own folder, and without ignored files there",
+    "description": "Backs up the task before taking it back. An in-place task uses its main project and is refused with `task_running` while another in-place write task holds that folder. For a separate worktree, check submodule records even if the directory is already gone. An external worktree lock returns `tree_locked`. Cleanup can be retried after a partial removal. Other Git repositories, submodule history and ignored files are outside the backup.",
     "parameters": [
      {
       "name": "id",
@@ -26062,6 +26062,10 @@
      "state",
      "branch",
      "updated_at",
+     "route",
+     "provider_name",
+     "payer",
+     "result",
      "starting"
     ],
     "properties": {
