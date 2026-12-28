@@ -160,9 +160,13 @@ impl Workspace {
         let root = self.home.data.join("relay");
         std::fs::create_dir_all(&root)?;
         let directory = root.join(session);
-        let mut builder = std::fs::DirBuilder::new();
+        let builder = std::fs::DirBuilder::new();
         #[cfg(unix)]
-        std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+        let builder = {
+            let mut private = builder;
+            std::os::unix::fs::DirBuilderExt::mode(&mut private, 0o700);
+            private
+        };
         if let Err(error) = builder.create(&directory)
             && (error.kind() != std::io::ErrorKind::AlreadyExists
                 || !directory.symlink_metadata()?.is_dir())

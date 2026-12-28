@@ -88,7 +88,7 @@ pub fn git(folder: &Path, args: &[&str]) -> String {
         .arg("-C")
         .arg(folder)
         .args(["-c", "user.name=Agent", "-c", "user.email=a@example.com"])
-        .args(["-c", "commit.gpgsign=false"])
+        .args(["-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false"])
         .args(["-c", "protocol.file.allow=always"])
         .args(args)
         .output()

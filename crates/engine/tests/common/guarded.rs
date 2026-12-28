@@ -142,7 +142,7 @@ impl Fixture {
     }
 
     pub fn token(&self) -> String {
-        owo_git_engine::hold::Gate::find(&Home::isolated_in(&self.gate_folder()))
+        owo_git_engine::hold::Gate::find(&Home::isolated_in(self.gate_folder()))
             .unwrap()
             .key
     }

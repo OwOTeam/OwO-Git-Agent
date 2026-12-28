@@ -174,7 +174,7 @@ async fn only_a_tag_keeps_a_detached_commit_after_the_folder_is_gone() {
     git(&inside, &["switch", "--detach", "published"]);
     assert!(losses().await.is_empty());
     git(&inside, &["commit", "--allow-empty", "-m", "private"]);
-    git(&inside, &["tag", "--no-sign", "local"]);
+    git(&inside, &["tag", "local"]);
     git(&inside, &["switch", "--detach", "published"]);
     let shown = losses().await;
     assert_eq!(shown[0].commits, 1);
