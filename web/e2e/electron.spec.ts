@@ -295,7 +295,7 @@ test('the native tray restores the hidden window and opens the desk that asked',
       return install.call(this, menu);
     };
   });
-  await keepQuiet(page.context(), { tellsEdition: false, tellsGuide: false });
+  await keepQuiet(page.context(), { tellsEdition: false, tellsGuide: false, asksOnAdd: false });
   await call(page, 'POST', '/projects', { paths: [shop.path] });
   await page.reload();
   const labels = () => app.evaluate(() => (globalThis as Capture).entries?.slice(0, 6).map(({ label, enabled }) => [label, enabled]));
