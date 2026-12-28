@@ -336,7 +336,8 @@ export async function inItsPlace(page: Page, words: string | RegExp) {
     const button = (await close.boundingBox())!;
     if (Math.abs(box.y - DISTANCE.above - button.y - button.height) < 1) above = button.y + button.height;
   }
-  expect({ right: Math.round(width - box.x - box.width), above: Math.round(box.y - above) }).toEqual(DISTANCE);
+  // A bar can end at half a pixel. The messages begin at a whole one.
+  expect({ right: Math.round(width - box.x - box.width), above: Math.round(box.y) - Math.round(above) }).toEqual(DISTANCE);
   expect(Math.round(box.width)).toBe(Math.min(400, width - 32));
   return Math.round(box.y);
 }
