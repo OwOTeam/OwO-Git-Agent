@@ -1,4 +1,4 @@
-import { Check, Plus } from 'lucide-react';
+import { Check, Plus, Search as SearchIcon } from 'lucide-react';
 import { useState } from 'react';
 import type { McpMarketServer, Runner } from '../../api/mcp';
 import type { ToolServer } from '../../api/types';
@@ -7,6 +7,7 @@ import { isAt, lacks, usable, type Place } from '../../lib/mcp';
 import type { McpMarketState } from '../../logic/mcpMarket';
 import type { ToolServersState } from '../../logic/servers';
 import { useKit } from '../../parts/kit';
+import { Tick } from '../../parts/Tick';
 import { OutLink } from '../../parts/OutLink';
 import { AddWindow } from './AddWindow';
 import { RunWindow } from './RunWindow';
@@ -23,7 +24,7 @@ interface Props {
 /** Finds servers in the directory. Before the user agrees, nobody is asked. */
 export function Market({ market, servers, onLeave }: Props) {
   const { t } = useI18n();
-  const { Button, names } = useKit();
+  const { Choice } = useKit();
   // The button that was pressed is gone then, and the field takes over.
   const [opened, setOpened] = useState(false);
   if (!market.agreed) return <Asking market={market} onYes={() => setOpened(true)} onLeave={onLeave} />;
@@ -31,12 +32,17 @@ export function Market({ market, servers, onLeave }: Props) {
     <>
       <Search market={market} first={opened} />
       <Results market={market} servers={servers} />
-      <div className="mcp-link">
-        <p className={names.muted}>{t('mcp.market_on')}</p>
-        <Button kind="quiet" busy={market.busy === 'agree'} onClick={() => void market.agree(false)}>
-          {t('mcp.market_leave')}
-        </Button>
-      </div>
+      <Choice label={t('mcp.market_access')}>
+        <Tick
+          type="checkbox"
+          role="switch"
+          className="switch"
+          aria-label={t('mcp.market_access')}
+          busy={market.busy === 'agree'}
+          checked={market.agreed}
+          onChange={() => void market.agree(false)}
+        />
+      </Choice>
     </>
   );
 }
@@ -108,7 +114,7 @@ function Search({ market, first }: { market: McpMarketState; first: boolean }) {
 
 function Results({ market, servers }: { market: McpMarketState; servers: ToolServersState }) {
   const { t } = useI18n();
-  const { Button, Card, Loading, Problem, Views, names } = useKit();
+  const { Button, Card, Empty, Loading, Problem, Views, names } = useKit();
   const [adding, setAdding] = useState<McpMarketServer | null>(null);
   const [added, setAdded] = useState<ToolServer | null>(null);
   const [byHand, setByHand] = useState(false);
@@ -148,7 +154,13 @@ function Results({ market, servers }: { market: McpMarketState; servers: ToolSer
           />
         </div>
       )}
-      {shown.length === 0 && <p className={names.muted}>{t(all.length ? 'mcp.none_there' : 'mcp.nothing', { words: asked })}</p>}
+      {shown.length === 0 && (
+        <Empty icon={SearchIcon} title={t(all.length ? 'mcp.none_there' : 'mcp.no_match', { words: asked })}>
+          <Button kind="quiet" onClick={() => all.length ? market.setPlace('all') : market.setTyped('')}>
+            {t(all.length ? 'skills.clear_filter' : 'common.clear_search')}
+          </Button>
+        </Empty>
+      )}
       {shown.length > 0 && (
         <ul className="skills" aria-label={t('mcp.found')}>
           {shown.map((server) => (

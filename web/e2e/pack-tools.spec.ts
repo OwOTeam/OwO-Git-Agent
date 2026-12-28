@@ -29,7 +29,7 @@ test('the tools come with the skill, and only for the agents that were chosen', 
   await expect(tools(page)).toContainText('In all projects, agents can see the board');
   await expect(tools(page)).toContainText('You’ll be asked before an agent reads this project’s code.');
   await tools(page).getByRole('checkbox', { name: 'Codex' }).check();
-  await question(page).getByRole('button', { name: 'Install', exact: true }).click();
+  await question(page).getByRole('button', { name: 'Install skill', exact: true }).click();
   await expect(question(page)).toBeHidden();
   await expect(page.getByText('Installed. New conversations will use it.')).toBeVisible();
   await expect(page.getByText('Codex is connected. It works in new conversations.')).toBeVisible();
@@ -41,7 +41,7 @@ test('the tools come with the skill, and only for the agents that were chosen', 
   await expect(tools(page).getByRole('checkbox')).toHaveCount(1);
   await expect(tools(page).getByRole('checkbox', { name: 'Claude Code' })).toBeVisible();
   // The skill alone leaves the agents as they are.
-  await question(page).getByRole('button', { name: 'Install', exact: true }).click();
+  await question(page).getByRole('button', { name: 'Install skill', exact: true }).click();
   await expect(question(page)).toBeHidden();
   expect(await connected(page)).toEqual({ antigravity: false, codex: true, claude: false });
 });
@@ -53,9 +53,9 @@ test('one that fails does not stop the others, and can be tried again', async ({
   await open(page, world, [repo]);
   await expect(tools(page).getByRole('checkbox')).toHaveCount(2);
   for (const box of await tools(page).getByRole('checkbox').all()) await box.check();
-  await question(page).getByRole('button', { name: 'Install', exact: true }).click();
+  await question(page).getByRole('button', { name: 'Install skill', exact: true }).click();
   const left = page.getByRole('dialog', { name: 'Skill pack of OwO! Git Agent' });
-  await expect(left).toContainText('The skill is installed, but an agent could not be connected.');
+  await expect(left).toContainText('The skill is installed, but some agents still need connecting');
   await expect(left).toContainText('Not connected');
   await expect(left.getByRole('checkbox', { name: /^Claude Code/ })).toBeDisabled();
   expect(repo.read(SKILL)).toContain('name: work-with-owo-git-agent');
@@ -74,14 +74,14 @@ test('the settings connect and disconnect, and say where it does not work', asyn
   await settings(page);
   const list = page.getByRole('region', { name: 'Agents that may use this program' });
   await expect(list.getByRole('listitem')).toHaveCount(2);
-  await list.getByRole('button', { name: 'Let Claude Code use this program' }).click();
-  const off = list.getByRole('button', { name: 'Stop Claude Code from using this program' });
-  await expect(off).toBeVisible();
+  const toggle = list.getByRole('switch', { name: 'Let Claude Code use this program' });
+  await toggle.click();
+  await expect(toggle).toBeChecked();
   expect(await connected(page)).toEqual({ antigravity: false, codex: false, claude: true });
   // For all of the user's projects, not only for the folder it was started in.
   expect(readFileSync(file(world, 'tools-claude'), 'utf8')).toContain('--scope user');
-  await off.click();
-  await expect(off).toBeHidden();
+  await toggle.click();
+  await expect(toggle).not.toBeChecked();
   expect(await connected(page)).toEqual({ antigravity: false, codex: false, claude: false });
 
   const only = 'This project only allows local models, so it does not work here.';
@@ -151,8 +151,8 @@ for (const [language, theme, width] of [
     const gear = page.locator('[data-tour="settings"]:visible');
     if (!(await gear.count())) await page.locator('button:has(.lucide-panel-left, .lucide-menu):visible').first().click();
     await gear.click();
-    await page.getByRole('tab', { name: 'Skills' }).click();
-    const last = page.locator('.pack-places').last();
+    await page.getByRole('tab', { name: language === 'zh-CN' ? '技能包' : 'Skills' }).click();
+    const last = page.locator('section[aria-label] > .pack-places');
     await expect(last.locator('li')).toHaveCount(2);
     await last.scrollIntoViewIfNeeded();
     await settled(page);

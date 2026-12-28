@@ -15,6 +15,8 @@ import { OutLink } from '../parts/OutLink';
 import { Tick } from '../parts/Tick';
 import { useBrings } from '../parts/useBrings';
 import { Code } from './code';
+import { Prose } from './preview/Prose';
+import './feedback/feedback.css';
 import { WritingField } from './WritingField';
 
 type State = ReturnType<typeof useFeedback>;
@@ -80,15 +82,22 @@ function FeedbackForm({ state }: { state: State }) {
   const fields = FEEDBACK_FIELDS[draft.kind];
   const tooLong = feedbackRemaining('title', draft.title) < 0 ||
     fields.some(({ name }) => feedbackRemaining(name, draft.fields[name] ?? '') < 0);
-  const invalid = (field: string) => problem?.field === field || undefined;
+  const error = problem && t(problem.key, { ...problem.values, field: problem.field ? t(feedbackFieldKey(problem.field)) : '' });
+  const forField = (field: string) => problem?.field === field ? error : undefined;
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (problem?.field) form.current?.querySelector<HTMLElement>('[aria-invalid=true]')?.focus();
+  }, [problem]);
   return (
     <form
+      ref={form}
       className={names.stack}
       onSubmit={(event) => {
         event.preventDefault();
         if (!tooLong) state.showPreview();
       }}
     >
+      <Note><span data-copyable>{t('feedback.destination', { login: state.login!, repo: FEEDBACK_REPO })}</span></Note>
       <Field label={t('feedback.type')}>
         <select
           className={names.input}
@@ -102,7 +111,7 @@ function FeedbackForm({ state }: { state: State }) {
           {FEEDBACK_KINDS.map((kind) => <option key={kind} value={kind}>{t(`feedback.kind_${kind}`)}</option>)}
         </select>
       </Field>
-      <TextField name="title" value={draft.title} readOnly={Boolean(busy)} invalid={invalid('title')} onChange={(title) => change({ title })} />
+      <TextField name="title" value={draft.title} readOnly={Boolean(busy)} error={forField('title')} onChange={(title) => change({ title })} />
       {fields.map(({ name, optional }) => (
         <TextField
           key={name}
@@ -110,7 +119,7 @@ function FeedbackForm({ state }: { state: State }) {
           value={draft.fields[name] ?? ''}
           optional={optional}
           readOnly={Boolean(busy)}
-          invalid={invalid(name)}
+          error={forField(name)}
           onChange={(value) => change({ fields: { ...draft.fields, [name]: value } })}
         />
       ))}
@@ -119,7 +128,7 @@ function FeedbackForm({ state }: { state: State }) {
           <select
             required
             aria-label={t('feedback.impact')}
-            aria-invalid={invalid('impact')}
+            aria-invalid={Boolean(forField('impact'))}
             className={names.input}
             value={draft.impact}
             disabled={Boolean(busy)}
@@ -128,6 +137,7 @@ function FeedbackForm({ state }: { state: State }) {
             <option value="">{t('feedback.impact_choose')}</option>
             {FEEDBACK_IMPACTS.map((impact) => <option key={impact} value={impact}>{t(`feedback.impact_${impact}`)}</option>)}
           </select>
+          {forField('impact') && <span className="feedback-error" role="alert">{error}</span>}
         </Field>
       )}
       <p className={names.muted}>{t('feedback.required')}</p>
@@ -142,15 +152,15 @@ function FeedbackForm({ state }: { state: State }) {
       ) : (
         <Loading />
       )}
-      {problem && (
+      {problem && (!problem.field || problem.field === 'environment') && (
         <Note>
-          <span role="alert">{t(problem.key, { ...problem.values, field: problem.field ? t(feedbackFieldKey(problem.field)) : '' })}</span>{' '}
+          <span role="alert">{error}</span>{' '}
           {problem.uncertain && <OutLink href={FEEDBACK_ISSUES}>{t('feedback.check_issues')}</OutLink>}
         </Note>
       )}
       <div className={names.row}>
         <Button kind="primary" type="submit" busy={Boolean(busy)} disabled={tooLong || (draft.attach && !attachment)}>
-          {t('feedback.preview')}
+          {t('feedback.review')}
         </Button>
         {result && <OutLink href={result.url}>{t('feedback.view')}</OutLink>}
       </div>
@@ -163,26 +173,26 @@ interface TextFieldProps {
   value: string;
   optional?: boolean;
   readOnly: boolean;
-  invalid?: boolean;
+  error?: string;
   onChange: (value: string) => void;
 }
 
-function TextField({ name, value, optional, readOnly, invalid, onChange }: TextFieldProps) {
+function TextField({ name, value, optional, readOnly, error, onChange }: TextFieldProps) {
   const { t } = useI18n();
   const { Field, names } = useKit();
   const hintId = useId();
   const label = t(feedbackFieldKey(name));
   const remaining = feedbackRemaining(name, value);
-  const hint = remaining <= 100
+  const hint = error ?? (remaining <= 100
     ? t(remaining < 0 ? 'feedback.over' : 'feedback.remaining', { count: Math.abs(remaining) })
-    : name === 'example' ? t('feedback.example_hint') : undefined;
+    : name === 'example' ? t('feedback.example_hint') : undefined);
   const attrs = {
     className: names.input,
     required: !optional,
     readOnly,
     'aria-label': label,
     'aria-describedby': hint ? hintId : undefined,
-    'aria-invalid': invalid || remaining < 0 || undefined,
+    'aria-invalid': Boolean(error) || remaining < 0 || undefined,
     value,
     'data-kept': true,
     onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => onChange(event.target.value),
@@ -190,7 +200,7 @@ function TextField({ name, value, optional, readOnly, invalid, onChange }: TextF
   return (
     <Field
       label={`${label} ${optional ? t('feedback.optional') : '*'}`}
-      hint={hint && <span id={hintId}>{hint}</span>}
+      hint={hint && <span id={hintId} className={error ? 'feedback-error' : undefined} role={error ? 'alert' : undefined}>{hint}</span>}
     >
       {name === 'title' ? <input {...attrs} /> : <WritingField {...attrs} rows={3} />}
     </Field>
@@ -199,7 +209,8 @@ function TextField({ name, value, optional, readOnly, invalid, onChange }: TextF
 
 function PublicPreview({ state }: { state: State }) {
   const { t } = useI18n();
-  const { Button, Window, names } = useKit();
+  const { Button, Views, Window, names } = useKit();
+  const [view, setView] = useState('rendered');
   const preview = state.preview!;
   const footer = (
     <>
@@ -209,14 +220,19 @@ function PublicPreview({ state }: { state: State }) {
   );
   return (
     <Window wide title={t('feedback.public_preview')} stays onClose={state.closePreview} footer={footer}>
-      <div className={names.stack}>
-        <p>{t('feedback.public_repo', { repo: FEEDBACK_REPO })}</p>
-        <p>{t('feedback.public_account', { login: preview.request.login })}</p>
-        <p>{t('feedback.public_part')}</p>
-        <pre data-feedback-title className={names.raw}>{preview.title}</pre>
-        <pre data-feedback-body className={names.raw} tabIndex={0} role="region" aria-label={t('feedback.markdown')}>
-          <Code text={preview.body} path="feedback.md" />
-        </pre>
+      <div className={`${names.stack} feedback-content`}>
+        <p data-copyable>{t('feedback.destination', { login: preview.request.login, repo: FEEDBACK_REPO })}</p>
+        <Views label={t('feedback.public_preview')} value={view} onChange={setView} options={[
+          { id: 'rendered', label: t('feedback.rendered') },
+          { id: 'raw', label: t('feedback.markdown') },
+        ]} />
+        <h3 data-feedback-title data-copyable>{preview.title}</h3>
+        {view === 'raw' ? (
+          <pre data-feedback-body className={names.raw}><Code text={preview.body} path="feedback.md" /></pre>
+        ) : (
+          <div data-feedback-body><Prose text={preview.body} /></div>
+        )}
+        <p className={names.muted}>{t('feedback.public_part')}</p>
       </div>
     </Window>
   );

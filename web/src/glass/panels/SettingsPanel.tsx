@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { Power } from 'lucide-react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import type { InterfaceId, Language, Motion, Theme } from '../../api/types';
 import { LANGUAGES, useI18n } from '../../i18n';
 import { SERVICE_HINT, useQuit } from '../../logic/models';
@@ -16,6 +17,7 @@ import { LampSetting } from '../../features/lamps/LampSetting';
 import { LeakSettings } from '../../features/leaks/LeakSettings';
 import { McpSettings } from '../../features/mcp/McpSettings';
 import { Folders } from '../../features/Folders';
+import { SettingsTarget } from '../../features/guide/SettingsTarget';
 import { GuideSettings } from '../../features/guide/GuideSettings';
 import { QueueSettings } from '../../features/queue/QueueSettings';
 import { TakeoverSetting } from '../../features/takeover/Entries';
@@ -44,7 +46,7 @@ export function SettingsTabs() {
           tabIndex={id === chosen ? 0 : -1}
           onClick={() => openSettings(id)}
         >
-          {t(settingsLabel(id))}
+          {t(id === 'skills' ? 'skills.tab' : settingsLabel(id))}
         </button>
       ))}
     </div>
@@ -53,10 +55,15 @@ export function SettingsTabs() {
 
 export function SettingsPanel({ list }: { list: ProjectList }) {
   const { t } = useI18n();
-  const section = useShell().section ?? 'general';
+  const { section: selected, settingsTarget } = useShell();
+  const section = selected ?? 'general';
+  const panel = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (selected && !settingsTarget) panel.current?.parentElement?.scrollTo(0, 0);
+  }, [selected, settingsTarget]);
   return (
-    <div id="settings-panel" role="tabpanel" aria-label={t(settingsLabel(section))} className="stack">
-      {section === 'general' && <General />}
+    <div ref={panel} id="settings-panel" role="tabpanel" aria-label={t(section === 'skills' ? 'skills.tab' : settingsLabel(section))} className="stack">
+      {selected === 'general' && <General />}
       {section === 'models' && <AiServices />}
       {section === 'usage' && <UsageSettings />}
       {section === 'signing' && <SigningSettings />}
@@ -190,13 +197,15 @@ function General() {
       <LeakSettings />
       <ShellSetting />
       <QueueSettings />
-      <UpdateSettings />
+      <SettingsTarget label={t('update.title')} from={(opener) => opener?.textContent === t('update.look')}>
+        <UpdateSettings />
+      </SettingsTarget>
       <GuideSettings />
       <div className="card">
         <TakeoverSetting />
         <Folders />
         <Row label={t('settings.service')} hint={t(SERVICE_HINT)}>
-          <Btn onClick={quit}>{t('settings.quit')}</Btn>
+          <Btn icon={Power} onClick={quit}>{t('settings.quit')}</Btn>
         </Row>
       </div>
     </>

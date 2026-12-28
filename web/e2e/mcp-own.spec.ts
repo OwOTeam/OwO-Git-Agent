@@ -41,9 +41,9 @@ test('MCP settings manage this program own server and connect Antigravity', asyn
   const agents = page.getByRole('region', { name: 'Agents that may use this program' });
   await expect(agents.getByRole('listitem')).toHaveCount(1);
   await expect(agents).toContainText('mcp(owo-git-agent/*)');
-  await agents.getByRole('button', { name: 'Let Antigravity use this program' }).click();
-  const disconnect = agents.getByRole('button', { name: 'Stop Antigravity from using this program' });
-  await expect(disconnect).toBeVisible();
+  const toggle = agents.getByRole('switch', { name: 'Let Antigravity use this program' });
+  await toggle.click();
+  await expect(toggle).toBeChecked();
 
   const written = readFileSync(agyFile(world), 'utf8');
   expect(written).toContain('"other": { "command": "node", "args": ["a.js"] }');
@@ -53,14 +53,14 @@ test('MCP settings manage this program own server and connect Antigravity', asyn
     timeoutSeconds: 1800,
   });
 
-  await disconnect.click();
-  await expect(agents.getByRole('button', { name: 'Let Antigravity use this program' })).toBeVisible();
+  await toggle.click();
+  await expect(toggle).not.toBeChecked();
   expect(readFileSync(agyFile(world), 'utf8')).toBe(before);
 
   // Unreadable config stays untouched and surfaces an error.
   const broken = '{ // not valid JSON';
   writeFileSync(agyFile(world), broken);
-  await agents.getByRole('button', { name: 'Let Antigravity use this program' }).click();
+  await toggle.click();
   await expect(page.getByText('The settings of the agent could not be read. They were left unchanged.')).toBeVisible();
   expect(readFileSync(agyFile(world), 'utf8')).toBe(broken);
 });

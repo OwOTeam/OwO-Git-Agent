@@ -65,13 +65,16 @@ export function Facts({ facts }: { facts: Fact[] }) {
 /** The same requests by model, project and feature. */
 export function Breakdown({ usage, state }: { usage: Usage; state: UsageState }) {
   const { t } = useI18n();
-  const { IconButton, Note, Tag } = useKit();
+  const { IconButton, Note, Tag, names } = useKit();
   const { agents, edit, nameOf, projects } = state;
   const { unpriced } = usage.total;
   const models = usage.models.filter(({ local }) => !local);
   return (
     <>
-      {unpriced > 0 && <Note>{t(agents ? 'usage.agents_unpriced' : 'usage.unpriced', { count: unpriced })}</Note>}
+      {unpriced > 0 && (agents
+        ? <p className={names.muted}>{t('usage.agents_unpriced', { count: unpriced })}</p>
+        : <Note>{t('usage.unpriced', { count: unpriced })}</Note>
+      )}
       <List
         title={t(agents ? 'usage.agents' : 'usage.models')}
         items={models.map((item) => ({

@@ -95,8 +95,8 @@ test('the first start leads through everything and is over afterwards', async ({
 
   await expect(dialog(page)).toContainText('1 of 2');
   await dialog(page).getByLabel('Folder').fill(world.projects);
-  await dialog(page).getByRole('button', { name: 'Search' }).click();
-  await expect(dialog(page)).toContainText('Found 1 project');
+  await dialog(page).getByRole('button', { name: 'Find projects' }).click();
+  await expect(dialog(page)).toContainText('Selected 1 / 1');
   await dialog(page).getByRole('button', { name: 'Add 1 project' }).click();
   await expect(dialog(page)).toContainText('1 project is in the list already');
   // It is not offered a second time.

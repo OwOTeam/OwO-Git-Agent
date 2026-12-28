@@ -100,6 +100,13 @@ function useForbidden(allowed: string[]) {
   };
 }
 
+/** The engine reports one code for both kinds of address. Ignore replies for an earlier edit. */
+export function serverPlaceError(code: string | undefined, attempted: Reach | undefined, kind: Reach['kind'], place: string) {
+  if (code !== 'mcp_bad_address' || !attempted || attempted.kind !== kind) return;
+  if (attempted.kind === 'program') return attempted.line === place ? 'servers.bad_line' : undefined;
+  return attempted.url === place.trim() ? 'servers.bad_url' : undefined;
+}
+
 /** A new server, or one that was added by hand and is changed. */
 export function useServerForm(server: ToolServer | null, servers: ToolServersState) {
   /** As it is stored, as far as this window knows. */
@@ -111,9 +118,11 @@ export function useServerForm(server: ToolServer | null, servers: ToolServersSta
   const [secret, setSecret] = useState<string | null>(null);
   const { allowed, forbid, forbidden } = useForbidden(server?.allowed ?? []);
   const { tools, error, busy, test } = useServerTest(servers);
+  const [attempted, setAttempted] = useState<Reach>();
   const save = () =>
     test(async () => {
       const reach: Reach = kind === 'program' ? { kind, line: place } : { kind, url: place.trim() };
+      setAttempted(reach);
       const moved = JSON.stringify(reach) !== JSON.stringify(stored?.reach);
       const saved = await (stored
         ? change(stored.id, {
@@ -140,7 +149,8 @@ export function useServerForm(server: ToolServer | null, servers: ToolServersSta
     allowed,
     forbid,
     tools,
-    error,
+    error: error?.code === 'mcp_bad_address' ? null : error,
+    placeError: serverPlaceError(error?.code, attempted, kind, place),
     busy,
     valid: name.trim() !== '' && place.trim() !== '',
     save,

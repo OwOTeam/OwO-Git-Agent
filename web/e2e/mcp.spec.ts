@@ -51,11 +51,28 @@ const dialog = (page: Page) => page.getByRole('dialog').last();
 const searchField = (page: Page) => page.getByRole('search').getByRole('searchbox');
 const found = (page: Page) => page.getByRole('list', { name: 'Servers that were found' }).locator(':scope > li');
 
+test('the address error belongs to the URL field and clears when the kind changes', async ({ page, world }) => {
+  await start(page, world);
+  await openMcp(page);
+  await page.getByRole('button', { name: 'Add a server' }).click();
+  const box = dialog(page);
+  await box.getByRole('textbox', { name: 'Name' }).fill('Example');
+  await box.getByRole('button', { name: 'Address', exact: true }).click();
+  const address = box.getByRole('textbox', { name: 'Address' });
+  await address.fill('docs');
+  await box.getByRole('button', { name: 'Save and connect' }).click();
+  await expect(address).toHaveAccessibleDescription('Enter a full URL such as https://example.com/mcp');
+  await expect(box.getByRole('alert')).not.toContainText(/command/i);
+  await box.getByRole('button', { name: 'Program', exact: true }).click();
+  await expect(box.getByRole('alert')).toHaveCount(0);
+  expect(await call(page, 'GET', '/mcp-servers')).toEqual([]);
+});
+
 test('a server is found, looked at, added, and run once', async ({ page, world, outside, programs, ui }) => {
   test.slow();
   await start(page, world);
   await openMcp(page);
-  await expect(page.getByText('None yet. Add one by hand, or find one in the market.')).toBeVisible();
+  await expect(page.getByText('No servers added yet.')).toBeVisible();
   await page.getByRole('button', { name: 'Find more' }).click();
   await expect(page.getByRole('heading', { name: 'The market needs the internet' })).toBeVisible();
   await checkAll(page, `${ui}-mcp-asks`);
@@ -265,7 +282,7 @@ test('the command of a server from the market stays, and its key can change', as
   // A project without cloud models lets it in by itself.
   await dialog(page).getByRole('checkbox', { name: 'shop' }).check();
   await checkAll(page, `${ui}-mcp-settings`);
-  await dialog(page).getByRole('button', { name: 'Save', exact: true }).click();
+  await dialog(page).getByRole('button', { name: 'Save server settings', exact: true }).click();
   await expect(page.getByRole('list', { name: 'MCP servers' })).toContainText('My database');
   const { projects } = await call(page, 'GET', '/projects');
   const [server] = await call(page, 'GET', '/mcp-servers');
@@ -289,7 +306,9 @@ test('without the directory, everything that was added goes on', async ({ page, 
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(found(page)).toHaveCount(4);
 
-  await page.getByRole('button', { name: 'Switch the market off' }).click();
+  const access = page.getByRole('switch', { name: 'Allow online MCP market searches' });
+  await expect(access).toBeChecked();
+  await access.click();
   await expect(page.getByRole('heading', { name: 'The market needs the internet' })).toBeVisible();
   await page.getByRole('button', { name: 'Not now' }).click();
   await expect(page.getByRole('button', { name: 'Look for new versions' })).toBeDisabled();

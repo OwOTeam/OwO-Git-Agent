@@ -79,6 +79,9 @@ test('tells once of a new version, and where to get it', async ({ page, world, o
   await expect(page.getByRole('listitem').filter({ hasText: 'The history opens faster' })).toBeVisible();
 
   await expect.poll(async () => (await call(page, 'GET', '/update')).told).toBe(true);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Take a look' }).click();
+  await expect(page.getByRole('region', { name: 'Start and updates' })).toBeFocused();
   await page.reload();
   await expect(settings(page)).toHaveAccessibleName('Settings, version 9.1.0 is available');
   await expect(page.getByRole('button', { name: 'Take a look' })).toBeHidden();

@@ -1,14 +1,13 @@
-import { Check, CircleDashed, FolderSearch, Import, MapPin } from 'lucide-react';
+import { Check, CircleDashed, FolderSearch, Import, MapPin, RefreshCw, Settings } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { PAGES, useGuide, useReadiness, type CheckState } from '../../logic/guide';
-import { useAddProjects } from '../../logic/projects';
+import { projectStep, useAddProjects, type AddProjects } from '../../logic/projects';
 import { useShell, type SettingsSection } from '../../logic/shell';
 import { useKit } from '../../parts/kit';
-import { Tick } from '../../parts/Tick';
 import { FolderField } from '../FolderField';
-import { Found } from '../Found';
+import { ProjectChoices } from './ProjectChoices';
 import { Film } from './film/Film';
 import { Tour } from './Tour';
 import './guide.css';
@@ -21,7 +20,7 @@ interface Props {
 
 /** The first start: a film about what one can do, which projects, what is left, and where things are if somebody asks. */
 export function Guide({ projects, sublimeMerge, onAdded }: Props) {
-  const { page, leaveTour, finish } = useGuide();
+  const { page } = useGuide();
   switch (page) {
     case null:
       return null;
@@ -30,29 +29,23 @@ export function Guide({ projects, sublimeMerge, onAdded }: Props) {
     case 'more':
       return <Film hasProjects={projects.length > 0} />;
     case 'projects':
-      return <Projects projects={projects} sublimeMerge={sublimeMerge} onAdded={onAdded} />;
     case 'tour':
-      return <Tour projects={projects} onLeave={leaveTour} />;
     case 'ready':
-      return <Ready hasProjects={projects.length > 0} onFinish={finish} />;
+      return <Steps projects={projects} sublimeMerge={sublimeMerge} onAdded={onAdded} />;
   }
 }
 
+/** Keep the folder and the selection through the second step, including its optional tour. */
+function Steps({ projects, sublimeMerge, onAdded }: Props) {
+  const { page, leaveTour, finish } = useGuide();
+  const add = useAddProjects(onAdded);
+  if (page === 'tour') return <Tour projects={projects} onLeave={leaveTour} />;
+  if (page === 'ready') return <Ready hasProjects={projects.length > 0} onFinish={finish} />;
+  return <Projects projects={projects} sublimeMerge={sublimeMerge} add={add} />;
+}
+
 /** Every page can be left, and says how far it is. */
-function Page({
-  title,
-  next,
-  quietNext,
-  onNext,
-  children,
-}: {
-  title: string;
-  next: string;
-  /** Something on the page comes first. */
-  quietNext?: boolean;
-  onNext: () => void;
-  children: ReactNode;
-}) {
+function Page({ title, actions, children }: { title: string; actions: ReactNode; children: ReactNode }) {
   const { t } = useI18n();
   const { Button, Window, names } = useKit();
   const { page, finish } = useGuide();
@@ -68,9 +61,7 @@ function Page({
           <Button kind="quiet" onClick={finish}>
             {t('guide.skip')}
           </Button>
-          <Button kind={quietNext ? undefined : 'primary'} onClick={onNext}>
-            {next}
-          </Button>
+          {actions}
         </>
       }
     >
@@ -79,18 +70,36 @@ function Page({
   );
 }
 
-function Projects({ projects, sublimeMerge, onAdded }: Props) {
+function Projects({ projects, sublimeMerge, add }: Omit<Props, 'onAdded'> & { add: AddProjects }) {
   const { t } = useI18n();
   const { go, stopped } = useGuide();
-  const { Button, Card, Field, names } = useKit();
-  const add = useAddProjects(onAdded);
+  const { Button, IconButton, Field, names } = useKit();
+  const next = () => go('ready');
+  const step = projectStep(add.folder, add.found, projects.length > 0);
+  const busy = add.busy !== null;
+  const actions = step === 'next' ? (
+    <Button kind="primary" disabled={busy} onClick={next}>{t('common.next')}</Button>
+  ) : (
+    <>
+      <Button disabled={busy} onClick={next}>{t('guide.not_now')}</Button>
+      {step === 'add' ? (
+        <Button kind="primary" busy={busy} disabled={!add.chosen.size} onClick={() => void add.add()}>
+          {t('guide.add', { count: add.chosen.size })}
+        </Button>
+      ) : (
+        <Button kind="primary" icon={FolderSearch} busy={busy} disabled={step === 'later'} onClick={() => void add.scan()}>
+          {t('guide.search_projects')}
+        </Button>
+      )}
+    </>
+  );
   return (
-    <Page title={t('guide.projects')} next={t('common.next')} quietNext={add.fresh > 0} onNext={() => go('ready')}>
-      <p>{projects.length ? t('guide.projects_have', { count: projects.length }) : t('guide.projects_text')}</p>
+    <Page title={t('guide.projects')} actions={actions}>
+      <p>{projects.length ? t('guide.listed', { count: projects.length }) : t('guide.projects_text')}</p>
       {stopped && <p className={names.muted}>{t('film.stopped', { chapter: t(`film.${stopped}`) })}</p>}
       {sublimeMerge && (
         <div className={names.row}>
-          <Button icon={Import} busy={add.busy === 'sublime'} onClick={() => void add.importSublime()}>
+          <Button icon={Import} busy={add.busy === 'sublime'} disabled={add.busy === 'add'} onClick={() => void add.importSublime()}>
             {t('add.sublime_button')}
           </Button>
         </div>
@@ -99,40 +108,17 @@ function Projects({ projects, sublimeMerge, onAdded }: Props) {
         className="guide-scan"
         onSubmit={(event) => {
           event.preventDefault();
-          void add.scan();
+          if (!busy && step === 'find') void add.scan();
         }}
       >
-        <Field label={t('add.folder')} hint={t('guide.folder_hint')}>
-          <FolderField value={add.folder} placeholder="~/projects" onText={add.setFolder} onPick={add.pick} />
+        <Field label={t('add.folder')} hint={t('guide.drag')}>
+          <FolderField data-focus value={add.folder} placeholder="~/projects" onText={add.setFolder} onPick={add.pick} />
         </Field>
-        <Button type="submit" icon={FolderSearch} busy={add.busy === 'scan'} disabled={!add.folder.trim()}>
-          {t('add.search')}
-        </Button>
+        {!!add.found?.length && add.folder.trim() && (
+          <IconButton icon={RefreshCw} label={t('guide.search_projects')} busy={busy} onClick={() => void add.scan()} />
+        )}
       </form>
-      <Found state={add}>
-        <Card>
-          <ul className="guide-found" tabIndex={add.listFocus}>
-            {add.found?.map((item) => (
-              <li key={item.path}>
-                <label className={names.check}>
-                  <Tick
-                    type="checkbox"
-                    checked={item.added || add.chosen.has(item.path)}
-                    disabled={item.added}
-                    onChange={() => add.toggle(item.path)}
-                  />
-                  <span className="break-anywhere">{item.path}</span>
-                </label>
-              </li>
-            ))}
-          </ul>
-          {add.fresh > 0 && (
-            <Button kind="primary" busy={add.busy === 'add'} disabled={!add.chosen.size} onClick={() => void add.add()}>
-              {t('guide.add', { count: add.chosen.size })}
-            </Button>
-          )}
-        </Card>
-      </Found>
+      <ProjectChoices state={add} />
     </Page>
   );
 }
@@ -141,14 +127,22 @@ function Ready({ hasProjects, onFinish }: { hasProjects: boolean; onFinish: () =
   const { t } = useI18n();
   const { openSettings, settings, saveSettings } = useShell();
   const { Button, names } = useKit();
-  const { showAround } = useGuide();
+  const { go, showAround } = useGuide();
   const state = useReadiness();
   const setUp = (section: SettingsSection) => () => {
     onFinish();
     openSettings(section);
   };
   return (
-    <Page title={t('guide.ready')} next={t('guide.start')} onNext={onFinish}>
+    <Page
+      title={t('guide.ready')}
+      actions={
+        <>
+          <Button onClick={() => go('projects')}>{t('film.back')}</Button>
+          <Button kind="primary" onClick={onFinish}>{t('guide.start')}</Button>
+        </>
+      }
+    >
       <p>{t('guide.ready_text')}</p>
       <ul className="guide-checks">
         {/* Without a project there is nothing to show around. */}
@@ -208,11 +202,11 @@ function Item({ state, title, text, onSetUp }: ItemProps) {
         <span className={names.muted}>{text}</span>
       </span>
       {state !== 'unknown' && (
-        <Tag tone={ready ? 'active' : 'open'} icon={ready ? Check : CircleDashed}>
+        <Tag tone={ready ? 'good' : 'open'} icon={ready ? Check : CircleDashed}>
           {t(ready ? 'guide.done' : 'guide.later')}
         </Tag>
       )}
-      {!ready && onSetUp && <Button onClick={onSetUp}>{t('guide.set_up')}</Button>}
+      {!ready && onSetUp && <Button icon={Settings} onClick={onSetUp}>{t('guide.set_up')}</Button>}
     </li>
   );
 }

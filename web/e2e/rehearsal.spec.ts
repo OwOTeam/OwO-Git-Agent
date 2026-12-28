@@ -142,7 +142,7 @@ test('each operation has a switch, and one is for all of them', async ({ page, w
   const repo = await start(page, world);
   await page.getByRole('button', { name: 'Settings' }).first().click();
   await page.getByRole('tab', { name: 'AI services' }).click();
-  await page.getByRole('checkbox', { name: 'Tags' }).uncheck();
+  await page.getByRole('switch', { name: 'Tags' }).uncheck();
   await check(page, `${ui}-rehearsal-settings`);
   await page.keyboard.press('Escape');
   await wish(page, 'git tag v1\ngit tag -d v1 && git branch extra');

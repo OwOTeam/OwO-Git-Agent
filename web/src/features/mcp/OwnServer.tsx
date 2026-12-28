@@ -11,7 +11,7 @@ const COMMAND = 'owo-git-agent mcp';
 export function OwnServer() {
   const { t } = useI18n();
   const copy = useCopy();
-  const { Button, Card, Disclose, Tag, names } = useKit();
+  const { IconButton, Card, Disclose, Tag, names } = useKit();
   const summary = t('mcp.own_tools', { count: TOOLS.length });
   return (
     <Card title={t('mcp.own_title')}>
@@ -37,9 +37,7 @@ export function OwnServer() {
           <code className={names.mono} data-copyable>
             {COMMAND}
           </code>
-          <Button icon={Copy} onClick={() => void copy(COMMAND, t('plan.copied'))}>
-            {t('plan.copy')}
-          </Button>
+          <IconButton icon={Copy} label={t('servers.copy_command')} onClick={() => void copy(COMMAND, t('plan.copied'))} />
         </span>
       </div>
     </Card>

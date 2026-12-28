@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api/client';
-import type { Provider } from '../api/types';
+import type { Provider, Settings } from '../api/types';
 import { useI18n } from '../i18n';
 import { announceUsage } from '../lib/changed';
 import { desktop } from '../lib/desktop';
@@ -27,6 +27,10 @@ export function useProviders() {
   };
 }
 
+export function missingProviderKey(provider: Pick<Provider, 'needs_key' | 'plan' | 'key_place'>, typed: string) {
+  return provider.needs_key && !provider.plan && !provider.key_place && !typed.trim();
+}
+
 /** Address, model and key of one provider. */
 export function useProviderForm(provider: Provider, onSaved: () => Promise<void>) {
   const { t } = useI18n();
@@ -42,13 +46,21 @@ export function useProviderForm(provider: Provider, onSaved: () => Promise<void>
   const called = isGateway(provider) ? name.trim() || t('models.gateway') : provider.name;
   useEffect(() => setModel(provider.current_model), [provider.current_model]);
 
+  const missingKey = missingProviderKey(provider, key);
   const path = `/providers/${provider.id}`;
   const store = async () => {
-    await api.put(path, { base_url: url, model, key: key || null, ...(isGateway(provider) && { name }) });
+    await api.put(path, { base_url: url, model, key: key.trim() || null, ...(isGateway(provider) && { name }) });
     setKey('');
     await onSaved();
   };
   return {
+    switchTo: (next: Provider) => {
+      setName(next.named ? next.name : '');
+      setUrl(next.current_url);
+      setModel(next.current_model);
+      setModels([]);
+      setKey('');
+    },
     isGateway: isGateway(provider),
     name,
     setName,
@@ -61,20 +73,25 @@ export function useProviderForm(provider: Provider, onSaved: () => Promise<void>
     models,
     inUse,
     busy,
-    save: () =>
+    missingKey,
+    save: () => !missingKey && !busy &&
       run('save', async () => {
         await store();
-        if (!inUse) await saveSettings({ default_provider: provider.id });
+        if (!inUse) {
+          await saveSettings({ default_provider: provider.id });
+          // saveSettings reports errors and rolls back the optimistic choice.
+          if ((await api.get<Settings>('/settings')).default_provider !== provider.id) return;
+        }
         notify({ tone: 'ok', title: t('models.saved', { provider: called }) });
       }),
-    loadModels: () =>
+    loadModels: () => !missingKey && !busy &&
       run('models', async () => {
         await store();
         const names = await api.get<string[]>(`${path}/models`);
         setModels(names);
         if (!model && names[0]) setModel(names[0]);
       }),
-    test: () =>
+    test: () => !missingKey && !busy &&
       run('test', async () => {
         await store();
         const { answer } = await api.post<{ answer: string }>(`${path}/test`).finally(announceUsage);
@@ -84,7 +101,7 @@ export function useProviderForm(provider: Provider, onSaved: () => Promise<void>
     hasKeys: provider.keys.some((key) => key.place !== 'environment'),
     keyHint: provider.key_place
       ? t('models.key_from', { variable: provider.variable ?? '' })
-      : t(provider.needs_key ? 'models.key_missing' : 'models.key_optional'),
+      : t(provider.needs_key ? 'models.need_key' : 'models.key_optional'),
   };
 }
 

@@ -1,4 +1,4 @@
-import { Play, StepForward } from 'lucide-react';
+import { Play, RotateCcw, StepForward } from 'lucide-react';
 import type { InterfaceId, Language, Theme } from '../../../api/types';
 import { LANGUAGES, useI18n } from '../../../i18n';
 import { useMotionIsOn } from '../../../lib/appearance';
@@ -65,7 +65,7 @@ export function Hello({ onSkip }: { onSkip: () => void }) {
             <Button kind="primary" icon={moving ? Play : StepForward} first onClick={() => watch({ goesOn: true })}>
               {goesOn}
             </Button>
-            <Button onClick={() => watch()}>{t('film.from_start')}</Button>
+            <Button icon={RotateCcw} onClick={() => watch()}>{t('film.from_start')}</Button>
           </>
         ) : (
           <>

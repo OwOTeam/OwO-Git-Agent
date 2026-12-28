@@ -75,7 +75,13 @@ test('a desk waits until the user has answered, and is right at once', async ({ 
   await expect(typo).not.toContainText('Live');
   await follow(page, 'Follow live', true);
   // Nobody tells anything yet, and the page says so.
-  await expect(page.getByRole('button', { name: 'Connect an agent' })).toBeVisible();
+  await page.getByRole('button', { name: 'Connect an agent' }).click();
+  const target = page.getByRole('region', { name: 'Follow agents outside of this program' });
+  await expect(target).toBeFocused();
+  await expect(target.getByRole('heading').first()).toBeInViewport();
+  await expect(target).toHaveClass(/settings-target/);
+  await expect(target).not.toHaveClass(/settings-target/);
+  await page.keyboard.press('Escape');
   await call(page, 'PUT', '/agents/claude/hook', { on: true });
   await expect(typo).toContainText('Updated seconds ago');
 

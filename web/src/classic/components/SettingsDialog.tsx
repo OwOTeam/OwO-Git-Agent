@@ -1,5 +1,7 @@
 import { Power } from 'lucide-react';
-import type { InterfaceId, Language, Theme } from '../../api/types';
+import { useLayoutEffect, useRef } from 'react';
+import { useKit } from '../../parts/kit';
+import type { InterfaceId, Language, Motion, Theme } from '../../api/types';
 import { LANGUAGES, useI18n } from '../../i18n';
 import { onTabKeys } from '../../lib/tabKeys';
 import { SERVICE_HINT, useQuit } from '../../logic/models';
@@ -16,6 +18,7 @@ import { LampSetting } from '../../features/lamps/LampSetting';
 import { LeakSettings } from '../../features/leaks/LeakSettings';
 import { McpSettings } from '../../features/mcp/McpSettings';
 import { Folders } from '../../features/Folders';
+import { SettingsTarget } from '../../features/guide/SettingsTarget';
 import { GuideSettings } from '../../features/guide/GuideSettings';
 import { QueueSettings } from '../../features/queue/QueueSettings';
 import { TakeoverSetting } from '../../features/takeover/Entries';
@@ -36,6 +39,11 @@ interface Props {
 export function SettingsDialog({ list, section, onSection, onClose }: Props) {
   const { t } = useI18n();
   const row = useTabRow(section);
+  const body = useRef<HTMLDivElement>(null);
+  const { settingsTarget } = useShell();
+  useLayoutEffect(() => {
+    if (!settingsTarget) body.current?.scrollTo(0, 0);
+  }, [section, settingsTarget]);
   return (
     <Dialog title={t('settings.title')} size="large" onClose={onClose}>
       <div ref={row} className="tabs" role="tablist" aria-label={t('settings.title')} onKeyDown={onTabKeys} onClickCapture={useBrings(section)}>
@@ -48,11 +56,11 @@ export function SettingsDialog({ list, section, onSection, onClose }: Props) {
             aria-selected={section === name}
             onClick={() => onSection(name)}
           >
-            {t(settingsLabel(name))}
+            {t(name === 'skills' ? 'skills.tab' : settingsLabel(name))}
           </button>
         ))}
       </div>
-      <div role="tabpanel" aria-label={t(settingsLabel(section))} className="settings">
+      <div ref={body} role="tabpanel" aria-label={t(section === 'skills' ? 'skills.tab' : settingsLabel(section))} className="settings">
         {section === 'general' && <General />}
         {section === 'models' && <AiServices />}
         {section === 'usage' && <UsageSettings />}
@@ -72,6 +80,7 @@ function General() {
   const { t, language } = useI18n();
   const { settings, saveSettings } = useShell();
   const quit = useQuit();
+  const { Choice, Views } = useKit();
   const languages = LANGUAGES.map((item) => (
     <option key={item.id} value={item.id} lang={item.id}>
       {item.name}
@@ -107,6 +116,13 @@ function General() {
           </label>
         ))}
       </fieldset>
+      <Choice label={t('settings.motion')} hint={t('settings.motion_hint')}>
+        <Views label={t('settings.motion')} value={settings.motion} options={[
+          { id: 'system', label: t('settings.theme_system') },
+          { id: 'on', label: t('settings.motion_on') },
+          { id: 'off', label: t('settings.motion_off') },
+        ]} onChange={(motion) => void saveSettings({ motion: motion as Motion })} />
+      </Choice>
       <LampSetting />
       <Field label={t('settings.language')}>
         <select
@@ -139,33 +155,25 @@ function General() {
           ))}
         </select>
       </Field>
-      <div className="field">
-        <label className="check">
+      {(['confirm_changes', 'online_pictures'] as const).map((key) => (
+        <Choice key={key} label={t(`settings.${key}`)} hint={t(`settings.${key}_hint`)}>
           <input
             type="checkbox"
-            checked={settings.confirm_changes}
-            onChange={(event) => saveSettings({ confirm_changes: event.target.checked })}
+            role="switch"
+            className="switch"
+            aria-label={t(`settings.${key}`)}
+            checked={settings[key]}
+            onChange={(event) => void saveSettings({ [key]: event.target.checked })}
           />
-          {t('settings.confirm_changes')}
-        </label>
-        <span className="field__hint">{t('settings.confirm_changes_hint')}</span>
-      </div>
-      <div className="field">
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={settings.online_pictures}
-            onChange={(event) => saveSettings({ online_pictures: event.target.checked })}
-          />
-          {t('settings.online_pictures')}
-        </label>
-        <span className="field__hint">{t('settings.online_pictures_hint')}</span>
-      </div>
+        </Choice>
+      ))}
       <DesktopSettings />
       <LeakSettings />
       <ShellSetting />
       <QueueSettings />
-      <UpdateSettings />
+      <SettingsTarget label={t('update.title')} from={(opener) => opener?.textContent === t('update.look')}>
+        <UpdateSettings />
+      </SettingsTarget>
       <TakeoverSetting />
       <Folders />
       <GuideSettings />

@@ -96,3 +96,5 @@
 
 /* 引导的短片占满窗口，用整页最底下那一层环境光；画面是一块安静的灰底 */
 .film{background:linear-gradient(color-mix(in srgb,var(--bg) var(--sheer),transparent) 0 0),var(--ambient)} .film-scene{background:var(--group)}
+
+#settings-panel .choice:has(> .switch){grid-template-columns:minmax(0,1fr) auto}

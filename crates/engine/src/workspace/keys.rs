@@ -84,7 +84,30 @@ pub(super) fn short(name: &str, field: &str) -> Result<String> {
     Ok(name)
 }
 
+fn outside(spec: &ProviderSpec) -> Option<String> {
+    std::env::var(spec.variable?)
+        .ok()
+        .filter(|key| !key.trim().is_empty())
+}
+
 impl Workspace {
+    /// Check the actual store, including the original unnamed key and any
+    /// secondary keys. Saved aliases alone are not proof that a key remains.
+    pub(super) fn check_default(&self, id: &str) -> Result<()> {
+        let spec = known(id)?;
+        if spec.plan || !spec.needs_key || outside(spec).is_some() {
+            return Ok(());
+        }
+        if self.secrets.has_saved_key(id)
+            || self.choice(id).keys.iter().any(|key| {
+                key.id != MAIN_KEY && self.secrets.has_saved_key(&secret_name(id, &key.id))
+            })
+        {
+            return Ok(());
+        }
+        Err(EngineError::code("ai_key_missing"))
+    }
+
     /// All keys of a provider that exist, the one in the environment last.
     pub(super) async fn keys(&self, spec: &ProviderSpec) -> Vec<FoundKey> {
         let choice = self.choice(spec.id);
@@ -100,6 +123,7 @@ impl Workspace {
         for KeyEntry { id, alias } in entries {
             // Somebody may have tidied up the keyring.
             if let Some((secret, place)) = self.secrets.get(&secret_name(spec.id, &id), None).await
+                && !secret.trim().is_empty()
             {
                 found.push(FoundKey {
                     id,
@@ -110,8 +134,7 @@ impl Workspace {
                 });
             }
         }
-        let outside = spec.variable.and_then(|name| std::env::var(name).ok());
-        if let Some(secret) = outside.filter(|secret| !secret.is_empty()) {
+        if let Some(secret) = outside(spec) {
             found.push(FoundKey {
                 id: ENVIRONMENT.to_owned(),
                 alias: spec.variable.unwrap_or_default().to_owned(),

@@ -1,4 +1,4 @@
-import { Trash2 } from 'lucide-react';
+import { Trash2, TriangleAlert, X } from 'lucide-react';
 import { CommandField, WritingField } from '../WritingField';
 import type { Reach, ToolServer } from '../../api/types';
 import { useI18n } from '../../i18n';
@@ -9,7 +9,7 @@ import { AllowedTools, Tools } from './Tools';
 /** Adds a server by hand, or changes one. */
 export function ServerWindow({ server, state, onClose }: { server: ToolServer | null; state: ToolServersState; onClose: () => void }) {
   const { t } = useI18n();
-  const { Button, Choice, Field, Problem, Views, Window, names } = useKit();
+  const { Button, IconButton, Choice, Field, Problem, Views, Window, names } = useKit();
   const form = useServerForm(server, state);
   const program = form.kind === 'program';
   const kept = form.hasSecret && form.secret === null;
@@ -20,7 +20,7 @@ export function ServerWindow({ server, state, onClose }: { server: ToolServer | 
       footer={
         <>
           {server && <RemoveButton server={server} state={state} onGone={onClose} />}
-          {form.tools && <Button onClick={onClose}>{t('common.close')}</Button>}
+          {form.tools && <IconButton icon={X} label={t('common.close')} onClick={onClose} />}
           <Button kind="primary" busy={form.busy} disabled={!form.valid} onClick={() => void form.save()}>
             {t('servers.save')}
           </Button>
@@ -41,12 +41,19 @@ export function ServerWindow({ server, state, onClose }: { server: ToolServer | 
       <Field label={t(program ? 'servers.line' : 'servers.url')} hint={program ? t('servers.line_hint') : undefined}>
         <CommandField
           className={names.input}
+          aria-invalid={Boolean(form.placeError)}
+          aria-describedby={form.placeError ? 'server-place-error' : undefined}
           command={program}
           value={form.place}
           spellCheck={false}
           placeholder={program ? 'npx -y @modelcontextprotocol/server-everything' : 'https://…/mcp'}
           onChange={(event) => form.setPlace(event.target.value)}
         />
+        {form.placeError && (
+          <span className="mcp-why" role="alert" id="server-place-error">
+            <TriangleAlert size={16} aria-hidden />{t(form.placeError)}
+          </span>
+        )}
       </Field>
       <Field label={t(program ? 'servers.variables' : 'servers.token')} hint={t(kept ? 'servers.secret_kept' : program ? 'servers.variables_hint' : 'servers.token_hint')}>
         {program ? (

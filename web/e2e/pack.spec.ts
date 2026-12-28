@@ -61,7 +61,7 @@ test('asks in every project, and closing the question puts it off', async ({ pag
   await expect(window.getByText('# Working in a project managed with OwO! Git Agent')).toBeVisible();
   await window.getByText('See what it says').click();
   await check(page, `${ui}-pack-question`);
-  await window.getByRole('button', { name: 'Install', exact: true }).click();
+  await window.getByRole('button', { name: 'Install skill', exact: true }).click();
   await expect(window).toBeHidden();
   await expect(page.getByText('Installed. New conversations will use it.')).toBeVisible();
   expect(first.read(CLAUDE)).toMatch(/checksum: [0-9a-f]{16}\n/);
@@ -90,7 +90,7 @@ test('for all projects at once, and then nobody asks', async ({ page, world }) =
   const window = question(page);
   await window.getByRole('radio', { name: 'For all projects on this computer' }).check();
   await window.getByRole('checkbox', { name: /^Codex/ }).uncheck();
-  await window.getByRole('button', { name: 'Install', exact: true }).click();
+  await window.getByRole('button', { name: 'Install skill', exact: true }).click();
   await expect(window).toBeHidden();
   expect(existsSync(join(user(world), CLAUDE))).toBe(true);
   expect(existsSync(join(user(world), COMMON))).toBe(false);
@@ -166,10 +166,10 @@ test('one new version for all projects, but never over what the user has changed
   prepare(world, ['.claude']);
   const [first, second] = ['one', 'two'].map((name) => shop(world, name)) as [Repo, Repo];
   await open(page, world, [first, second]);
-  await question(page).getByRole('button', { name: 'Install', exact: true }).click();
+  await question(page).getByRole('button', { name: 'Install skill', exact: true }).click();
   await expect(question(page)).toBeHidden();
   await project(page, 'two').click();
-  await question(page).getByRole('button', { name: 'Install', exact: true }).click();
+  await question(page).getByRole('button', { name: 'Install skill', exact: true }).click();
   await expect(question(page)).toBeHidden();
   const file = join(source(world), 'SKILL.md');
   const fresh = readFileSync(file, 'utf8');
@@ -270,7 +270,7 @@ for (const [language, theme, width] of [
     // In a narrow window, the list of projects has to be opened first.
     if (!(await gear.count())) await page.locator('button:has(.lucide-panel-left, .lucide-menu):visible').first().click();
     await gear.click();
-    await page.getByRole('tab', { name: 'Skills' }).click();
+    await page.getByRole('tab', { name: language === 'zh-CN' ? '技能包' : 'Skills' }).click();
     await page.locator('dialog select, select').first().selectOption(id);
     await expect(page.locator('.pack-places li')).toHaveCount(3);
     await check(page, `${ui}-pack-${name}-3-settings`);

@@ -2,7 +2,7 @@
 #![allow(clippy::unwrap_used)]
 
 use owo_git_engine::store::Home;
-use owo_git_engine::workspace::{ProviderChange, Workspace};
+use owo_git_engine::workspace::{NewKey, ProviderChange, Workspace};
 
 #[tokio::test]
 async fn a_gateway_of_the_user_can_have_a_name() {
@@ -46,4 +46,69 @@ async fn a_gateway_that_was_set_up_before_names_is_still_there() {
     let custom = all.iter().find(|view| view.spec.id == "custom").unwrap();
     assert!(custom.ready && !custom.named);
     assert_eq!(custom.current_model, "large");
+}
+
+#[tokio::test]
+async fn a_missing_key_cannot_replace_the_default_even_via_settings() {
+    let home = tempfile::tempdir().unwrap();
+    let workspace = Workspace::open(Home::isolated_in(home.path())).unwrap();
+    let mut settings = workspace.settings();
+    settings.default_provider = Some("ollama".into());
+    workspace.save_settings(settings.clone()).unwrap();
+    // Do not change process-wide variables in a test.
+    let spec = workspace
+        .providers()
+        .await
+        .into_iter()
+        .find(|view| view.spec.needs_key && !view.spec.plan && view.key_place.is_none())
+        .unwrap()
+        .spec;
+    let change = ProviderChange {
+        name: None,
+        base_url: String::new(),
+        model: "changed".into(),
+        key: Some("  ".into()),
+    };
+    let failed = workspace.save_provider(spec.id, change.clone()).await;
+    assert_eq!(failed.unwrap_err().code, "ai_key_missing");
+    assert!(!workspace.home().config.join("providers.json").exists());
+    settings.default_provider = Some(spec.id.into());
+    assert_eq!(
+        workspace.save_settings(settings.clone()).unwrap_err().code,
+        "ai_key_missing"
+    );
+    let again = Workspace::open(workspace.home().clone()).unwrap();
+    assert_eq!(again.settings().default_provider.as_deref(), Some("ollama"));
+
+    let with_key = ProviderChange {
+        key: Some("test-only".into()),
+        ..change.clone()
+    };
+    workspace.save_provider(spec.id, with_key).await.unwrap();
+    assert!(
+        workspace
+            .save_provider(spec.id, change)
+            .await
+            .unwrap()
+            .ready
+    );
+    workspace.save_settings(settings.clone()).unwrap();
+    // A named key still works after the original one has gone.
+    let other = NewKey {
+        alias: "Other".into(),
+        key: "test-only-other".into(),
+    };
+    workspace.add_key(spec.id, other).await.unwrap();
+    let remaining = workspace.remove_key(spec.id, "main").await.unwrap();
+    let mut local = settings.clone();
+    local.default_provider = Some("ollama".into());
+    workspace.save_settings(local).unwrap();
+    workspace.save_settings(settings.clone()).unwrap();
+    // Losing the key later must not prevent changes to unrelated preferences.
+    workspace
+        .remove_key(spec.id, &remaining.keys[0].id)
+        .await
+        .unwrap();
+    settings.online_pictures = !settings.online_pictures;
+    workspace.save_settings(settings).unwrap();
 }

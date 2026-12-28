@@ -70,7 +70,7 @@ export function UpdateWindow({ server, state, onClose }: { server: ToolServer; s
       {changed && (
         <div className={names.row}>
           <Button icon={RefreshCw} onClick={() => void lookAgain()}>
-            {t('mcp.look_again')}
+            {t('common.try_again')}
           </Button>
         </div>
       )}

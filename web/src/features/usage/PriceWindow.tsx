@@ -1,3 +1,4 @@
+import { RotateCcw } from 'lucide-react';
 import type { ModelUsage } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { usePriceForm } from '../../logic/usage';
@@ -21,12 +22,12 @@ export function PriceWindow({ item, onClose, onSaved }: Props) {
       footer={
         <>
           {item.own_price && (
-            <Button disabled={form.busy} onClick={() => void form.reset()}>
+            <Button icon={RotateCcw} busy={form.busy} onClick={() => void form.reset()}>
               {t('usage.price_reset')}
             </Button>
           )}
           <Button kind="primary" busy={form.busy} disabled={!form.valid} onClick={() => void form.save()}>
-            {t('common.save')}
+            {t('usage.save_price')}
           </Button>
         </>
       }

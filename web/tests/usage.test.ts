@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { canChat, costKind, isAllPlan, isPassedOn, paidBy, priceOf, readPrice, runsWhere, timeText } from '../src/lib/usage';
+import { heatLevel, totalPeriod } from '../src/features/usage/calendarMarks';
+import { addDays, calendarDays, daysShown } from '../src/lib/calendar';
+import { PERIODS, canChat, costKind, isAllPlan, isPassedOn, paidBy, priceOf, readPrice, runsWhere, timeText } from '../src/lib/usage';
 
 const sum = { requests: 1, input: 10, cached: 0, output: 5, cost: 7, unpriced: 0 };
 
@@ -23,6 +25,36 @@ describe('usage', () => {
     expect(costKind(sum, true)).toBe('local');
     // What is known costs nothing, so "at least" would say nothing.
     expect(costKind({ ...sum, requests: 3, unpriced: 1, cost: 0 })).toBe('unknown');
+  });
+
+  it('distinguishes no use, free use, unknown prices and partly priced days', () => {
+    const from = '2026-03-01';
+    const days = [
+      { ...sum, day: '2026-03-02', cost: 0 },
+      { ...sum, day: '2026-03-03', cost: 0, unpriced: 1 },
+      { ...sum, day: '2026-03-04', requests: 2, unpriced: 1 },
+    ];
+    const year = { from, to: '2026-03-04', days };
+    expect(calendarDays(year, 'cost').map((item) => heatLevel(item, 'cost'))).toEqual([0, 1, 'unknown', 4]);
+    expect(calendarDays(year, 'tokens').map((item) => heatLevel(item, 'tokens'))).toEqual([0, 4, 4, 4]);
+  });
+
+  it('outlines the same dates that count, including today and partial weeks', () => {
+    // Every possible last weekday, across the leap day and the change to summer time.
+    for (let at = 0; at < 7; at++) {
+      const to = addDays('2024-03-31', at);
+      const days = calendarDays({ from: addDays(to, 1 - daysShown(to)), to, days: [] }, 'tokens');
+      for (const period of PERIODS) {
+        const { includes, edges } = totalPeriod(to, period);
+        expect(days.filter((item) => edges(item) !== undefined)).toEqual(days.slice(-period));
+        expect(includes(addDays(to, -period))).toBe(false);
+        expect(includes(addDays(to, 1 - period))).toBe(true);
+        expect(includes(addDays(to, 1))).toBe(false);
+        expect(edges(days.at(-period)!)).toMatch(/top.*left/);
+        expect(edges(days.at(-1)!)).toMatch(/bottom.*right/);
+        if (period >= 30) expect(edges(days[days.length - 17]!)).not.toMatch(/left|right/);
+      }
+    }
   });
 
   it('says that a subscription pays only if it pays for everything', () => {

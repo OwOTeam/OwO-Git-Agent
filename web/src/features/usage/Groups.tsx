@@ -15,7 +15,7 @@ export function Tokens({ sum }: { sum: UsageSum }) {
 export function PaidTag({ paid }: { paid: ModelUsage['paid'] }) {
   const { t } = useI18n();
   const { Tag } = useKit();
-  return <Tag tone={paid ? 'plain' : 'warning'}>{t(`usage.paid_${paid ?? 'unknown'}`)}</Tag>;
+  return <Tag>{t(`usage.paid_${paid ?? 'unknown'}`)}</Tag>;
 }
 
 /** They cost nothing. What counts is how long they take. */

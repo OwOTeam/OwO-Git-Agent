@@ -3,15 +3,15 @@ import type { Usage } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { addDays, calendarDays, dayForKey, monthMarks, type CalendarDay, type Measure } from '../../lib/calendar';
 import { costKind } from '../../lib/usage';
-import type { UsageSource } from '../../logic/usage';
+import type { UsageSource, UsageState } from '../../logic/usage';
 import { useKit } from '../../parts/kit';
+import { heatLevel, totalPeriod } from './calendarMarks';
 
 interface Props {
   usage: Pick<Usage, 'from' | 'to' | 'days'>;
-  source: UsageSource;
+  state: UsageState;
   measure: Measure;
-  chosen: string | null;
-  onChoose: (day: string | null) => void;
+  onMeasure?: (measure: Measure) => void;
 }
 
 interface Pointed {
@@ -23,8 +23,35 @@ interface Pointed {
   above: boolean;
 }
 
+/** The unit belongs to the figure, not to the total or its breakdown. */
+export function Calendar({ onMeasure, ...props }: Props) {
+  const { t } = useI18n();
+  const { Card, Views } = useKit();
+  const talks = props.state.source === 'talks';
+  const choices = talks ? ['tokens', 'cost'] : ['cost', 'tokens'];
+  const toggle = onMeasure && (
+    <div className="heat__toggle">
+      <Views
+        label={t('people.measure')}
+        value={props.measure}
+        options={choices.map((id) => ({ id, label: t(`usage.measure_${id === 'cost' && talks ? 'would' : id}`) }))}
+        onChange={(id) => onMeasure(id as Measure)}
+      />
+    </div>
+  );
+  return (
+    <Card title={`${t('usage.calendar')} · ${t('usage.past_year')}`} mark={toggle}>
+      <HeatMap {...props} />
+    </Card>
+  );
+}
+
 /** A year of days, one column for each week. One colour, because it is one thing: the darker, the more. */
-export function Calendar({ usage, source, measure, chosen, onChoose }: Props) {
+function HeatMap({ usage, state, measure }: Props) {
+  const { source, day: chosen, choose: onChoose } = state;
+  const period = totalPeriod(usage.to, state.period);
+  const tokens = measure === 'tokens';
+  const unit = tokens ? 'usage.measure_tokens' : source === 'talks' ? 'usage.would_unit' : 'usage.cost_unit';
   const { t, month, weekday } = useI18n();
   const { names } = useKit();
   const figure = useRef<HTMLElement>(null);
@@ -110,7 +137,8 @@ export function Calendar({ usage, source, measure, chosen, onChoose }: Props) {
                 key={item.day}
                 className="heat__slot"
                 data-day={item.day}
-                data-level={item.level}
+                data-level={heatLevel(item, measure)}
+                data-range={period.edges(item)}
                 data-on={item.day === pointed?.day || undefined}
                 data-chosen={item.day === chosen || undefined}
                 style={{ gridColumn: item.week + 1, gridRow: item.weekday + 2 }}
@@ -123,8 +151,12 @@ export function Calendar({ usage, source, measure, chosen, onChoose }: Props) {
       </div>
       <figcaption className="heat__legend">
         <span className={names.muted}>{t('usage.calendar_hint')}</span>
-        <span className="heat__scale" aria-hidden>
-          <span className={names.muted}>{t('usage.less')}</span>
+        <span className="heat__range">{t('usage.counted_days')}</span>
+        {!tokens && days.some((item) => heatLevel(item, measure) === 'unknown') && (
+          <span className="heat__unknown">{t(source === 'talks' ? 'usage.would_unknown' : 'usage.unknown')}</span>
+        )}
+        <span className="heat__scale">
+          <span className={names.muted}>{t(unit)} · {t('usage.less')}</span>
           {[0, 1, 2, 3, 4].map((level) => (
             <span key={level} className="heat__slot" data-level={level}>
               <i />
@@ -142,6 +174,7 @@ export function Calendar({ usage, source, measure, chosen, onChoose }: Props) {
           role="status"
         >
           <About {...{ item: shown, source, measure }} />
+          {!period.includes(shown.day) && <span>{t('usage.outside_period')}</span>}
         </span>
       )}
     </figure>
@@ -166,6 +199,9 @@ function About({ item, source, measure }: { item: CalendarDay; source: UsageSour
   return (
     <>
       <strong>{amount()}</strong>
+      {measure === 'tokens' && sum && costKind(sum) === 'unknown' && (
+        <span>{t(source === 'talks' ? 'usage.would_unknown' : 'usage.unknown')}</span>
+      )}
       <span>
         {day(item.day)}
         {sum && ` · ${t('usage.requests', { count: sum.requests, number: number(sum.requests) })}`}

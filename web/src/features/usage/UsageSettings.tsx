@@ -1,8 +1,8 @@
-import { ChartColumn } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { useI18n } from '../../i18n';
-import type { Measure } from '../../lib/calendar';
 import { useUsage, type UsageSource, type UsageState } from '../../logic/usage';
 import { useKit } from '../../parts/kit';
+import { SettingsTarget } from '../guide/SettingsTarget';
 import { Calendar } from './Calendar';
 import { Day } from './Day';
 import { Periods } from './Periods';
@@ -21,10 +21,16 @@ export function UsageSettings() {
   const state = useUsage();
   const { source, setSource, mayTalks } = state;
   const sources: UsageSource[] = mayTalks ? ['models', 'agents', 'talks'] : ['models', 'agents'];
+  const accounts = (
+    <SettingsTarget label={t('quota.show')} from={(opener) => opener?.textContent === t('quota.show')}>
+      <div className={`usage-accounts ${names.stack}`}>
+        <Plans />
+        <Quotas />
+      </div>
+    </SettingsTarget>
+  );
   return (
     <>
-      <Plans />
-      <Quotas />
       <Views
         label={t('usage.source')}
         value={source}
@@ -32,56 +38,30 @@ export function UsageSettings() {
         onChange={(id) => setSource(id as UsageSource)}
       />
       {source !== 'talks' && <p className={names.muted}>{t(`usage.about_${source}`)}</p>}
-      {source === 'talks' ? <Talks state={state} /> : <Ledger state={state} />}
+      {source === 'talks' ? <Talks state={state}>{accounts}</Talks> : <Ledger state={state}>{accounts}</Ledger>}
     </>
   );
 }
 
 /** What this program has written down itself: requests to models, and its tasks. */
-function Ledger({ state }: { state: UsageState }) {
+function Ledger({ state, children }: { state: UsageState; children: ReactNode }) {
   const { t, day: dayText } = useI18n();
-  const { Card, Disclose, Empty, Loading, Problem, Views, names } = useKit();
-  const { source, agents, mayTalks, usage, year, day, choose, measure, setMeasure, editing, edit } = state;
+  const { Disclose, Problem, names } = useKit();
+  const { agents, mayTalks, usage, year, day, measure, setMeasure, editing, edit } = state;
   const { data } = usage;
   return (
     <>
+      <Periods state={state} shown={usage} year={year} empty={data?.total.requests === 0}>
+        {data && data.total.requests > 0 && <Totals usage={data} />}
+      </Periods>
       {year.data && (
-        <Card title={t('usage.calendar')}>
-          {/* Nobody pays for single requests with a plan. */}
-          {state.canMeasure && (
-            <Views
-              label={t('people.measure')}
-              value={measure}
-              options={(['cost', 'tokens'] as const).map((id) => ({ id, label: t(`usage.measure_${id}`) }))}
-              onChange={(id) => setMeasure(id as Measure)}
-            />
-          )}
-          <Calendar usage={year.data} source={source} measure={measure} chosen={day} onChoose={choose} />
-        </Card>
+        <Calendar state={state} usage={year.data} measure={measure} onMeasure={state.canMeasure ? setMeasure : undefined} />
       )}
       {year.error && !year.data && <Problem error={year.error} onRetry={year.reload} />}
       {year.data && day && <Day state={state} from={year.data.from} to={year.data.to} />}
-      {!day && (
-        <>
-          <Periods state={state} />
-          {usage.error && <Problem error={usage.error} onRetry={usage.reload} />}
-          {usage.loading && <Loading />}
-          {data?.total.requests === 0 && (
-            <Empty icon={ChartColumn} title={t('usage.none')}>
-              <p>{t('usage.none_text')}</p>
-            </Empty>
-          )}
-          {data && data.total.requests > 0 && (
-            <>
-              <Card>
-                <Totals usage={data} />
-              </Card>
-              <Breakdown usage={data} state={state} />
-            </>
-          )}
-          {data && <Failures usage={data} state={state} />}
-        </>
-      )}
+      {children}
+      {!day && data && data.total.requests > 0 && <Breakdown usage={data} state={state} />}
+      {!day && data && <Failures usage={data} state={state} />}
       {data && (
         <>
           {agents && !mayTalks && <p className={names.muted}>{t('usage.talks_hint')}</p>}

@@ -1,4 +1,4 @@
-import { Play, Square } from 'lucide-react';
+import { Play, Square, X } from 'lucide-react';
 import type { ToolServer } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { useServerTest, type ToolServersState } from '../../logic/servers';
@@ -17,7 +17,7 @@ interface Props {
 /** The first start of a server from the directory. Nothing of it has run before. */
 export function RunWindow({ server, state, fresh, onClose }: Props) {
   const { t } = useI18n();
-  const { Button, Loading, Problem, Window, names } = useKit();
+  const { Button, IconButton, Loading, Problem, Window, names } = useKit();
   const { tools, error, busy, test } = useServerTest(state);
   const program = server.reach.kind === 'program';
   // The user did that. It is no problem.
@@ -29,9 +29,7 @@ export function RunWindow({ server, state, fresh, onClose }: Props) {
       onClose={onClose}
       footer={
         tools ? (
-          <Button kind="primary" onClick={onClose}>
-            {t('common.close')}
-          </Button>
+          <IconButton icon={X} label={t('common.close')} onClick={onClose} />
         ) : busy ? (
           <>
             <Button onClick={onClose}>{t('mcp.in_background')}</Button>

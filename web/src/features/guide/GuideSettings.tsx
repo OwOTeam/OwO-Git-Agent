@@ -1,4 +1,4 @@
-import { Check, MapPin, Play } from 'lucide-react';
+import { Check, MapPin, Play, RotateCcw } from 'lucide-react';
 import { useI18n } from '../../i18n';
 import { lengthsOf, roughly, total } from '../../lib/film';
 import { readWatched } from '../../lib/watched';
@@ -29,7 +29,7 @@ export function GuideSettings() {
               {t('film.go_on', { chapter: t(`film.${stopped}`) })}
             </Button>
           )}
-          <Button icon={stopped ? undefined : Play} onClick={() => watch({ way: 'settings' })}>
+          <Button icon={stopped ? RotateCcw : Play} onClick={() => watch({ way: 'settings' })}>
             {t(stopped ? 'film.from_start' : 'settings.guide_open')}
           </Button>
           <Button icon={MapPin} onClick={() => showAround('settings')}>

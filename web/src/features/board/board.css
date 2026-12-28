@@ -1,5 +1,6 @@
 /* Parts of the board that both interfaces share */
 .talk-sources { display: grid; gap: var(--p-gap); margin: 0; padding: 0; list-style: none; }
+.talk-sources .talk-sources__switch { display: flex; justify-content: space-between; }
 .talk-sources label { align-items: start; }
 .talk-sources__text { display: grid; min-width: 0; }
 .read-from { display: inline-flex; flex-wrap: wrap; gap: 0 4px; align-items: center; color: var(--p-muted); font-size: var(--p-small); }

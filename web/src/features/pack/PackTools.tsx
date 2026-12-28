@@ -1,4 +1,4 @@
-import { Check, Clock, Plug } from 'lucide-react';
+import { Check, Clock } from 'lucide-react';
 import type { AiPolicy } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { TOOL_AGENT_NAMES, useAgentTools, type useToolsQuestion } from '../../logic/agentTools';
@@ -75,16 +75,16 @@ export function ToolsList({ policy }: { policy: AiPolicy | undefined }) {
                   <Tag tone={connected ? 'good' : 'plain'} icon={connected ? Check : undefined}>
                     {t(connected ? 'pack.tools_connected' : 'pack.tools_missing')}
                   </Tag>
-                  <Button
-                    kind={connected ? 'remove' : undefined}
-                    icon={connected ? undefined : Plug}
+                  <Tick
+                    type="checkbox"
+                    role="switch"
+                    className="switch"
+                    aria-label={t('pack.connect_label', { name })}
+                    checked={connected}
                     busy={busy === agent}
-                    disabled={busy !== null}
-                    label={t(connected ? 'pack.disconnect_label' : 'pack.connect_label', { name })}
-                    onClick={() => void set(agent, !connected)}
-                  >
-                    {t(connected ? 'pack.disconnect' : 'pack.connect')}
-                  </Button>
+                    disabled={busy !== null && busy !== agent}
+                    onChange={(event) => void set(agent, event.target.checked)}
+                  />
                 </div>
               </div>
               {is_hasty && (

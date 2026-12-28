@@ -1,7 +1,7 @@
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
-import { check, colourOf } from './checks';
+import { check, colourOf, settled } from './checks';
 import { onPhone } from './phones';
 import { dayAgo, earlier, openUsage, start } from './spent';
 import { call, expect, test, useModel, type World } from './world';
@@ -45,9 +45,9 @@ test('shows what the models used and cost, and takes a price of one’s own', as
   const id = await start(page, world);
   await openUsage(page);
   await expect(page.getByText('No AI was used in this period')).toBeVisible();
+  await expect(page.locator('.heat')).toBeVisible();
   earlier(world, id);
-  await page.reload();
-  await openUsage(page);
+  await page.getByRole('button', { name: 'Try again' }).click();
 
   const total = page.locator('.usage-total');
   await expect(total).toContainText('at least $0.95');
@@ -63,7 +63,7 @@ test('shows what the models used and cost, and takes a price of one’s own', as
   const house = models.getByRole('listitem').filter({ hasText: 'house-model' });
   await expect(house).toContainText('Cost unknown');
   await house.getByRole('button', { name: 'Change the price of house-model' }).click();
-  const save = dialog(page).getByRole('button', { name: 'Save' });
+  const save = dialog(page).getByRole('button', { name: 'Save price' });
   await expect(save).toBeDisabled();
   await dialog(page).getByLabel('Sent', { exact: true }).fill('1,5');
   await dialog(page).getByLabel('Received').fill('6');
@@ -73,14 +73,32 @@ test('shows what the models used and cost, and takes a price of one’s own', as
   await expect(house).not.toContainText('Cost unknown');
   await expect(total).not.toContainText('at least');
 
-  // The calendar shows a year, and the period below it stays as it is.
-  await page
-    .getByRole('button', { name: '7 days' })
-    .or(page.getByRole('radio', { name: '7 days' }))
-    .first()
-    .click();
+  // The range controls the total and its outline, not which days can be inspected.
+  const source = page.getByRole('group', { name: 'Source' });
+  const period = page.getByRole('group', { name: 'Period', exact: true });
+  const unit = page.getByRole('group', { name: 'What is counted' });
+  const heat = page.locator('.heat');
+  await expect(page.getByRole('heading', { name: /Usage per day · Past year/ })).toBeVisible();
+  await expect(heat.locator('.heat__scale')).toContainText('Cost (USD)');
+  await expect(heat.locator('[data-range]')).toHaveCount(30);
+  await settled(page);
+  const [scope, span, figures, measure] = await Promise.all([source, period, total, unit].map((item) => item.boundingBox()));
+  expect(scope!.y).toBeLessThan(span!.y);
+  expect(span!.y).toBeLessThan(figures!.y);
+  expect(figures!.y).toBeLessThan(measure!.y);
+  expect(measure!.width).toBeLessThan(scope!.width / 2);
+  await period.getByRole('button', { name: '7 days' }).click();
   await expect(total).toContainText('Requests14');
-  await expect(page.locator('.heat__area .heat__slot:not([data-level="0"])')).toHaveCount(24);
+  await expect(heat.locator('[data-range]')).toHaveCount(7);
+  await expect(heat.locator('.heat__area .heat__slot:not([data-level="0"])')).toHaveCount(24);
+  await heat.locator(`[data-day="${dayAgo(19)}"]`).click();
+  await page.mouse.move(0, 0);
+  await expect(page.locator('.usage-day')).toContainText('This day is outside the total');
+  await expect(period.getByRole('button', { name: '7 days' })).toHaveAttribute('aria-pressed', 'true');
+  await check(page, `${ui}-usage-outside`);
+  await period.getByRole('button', { name: '30 days' }).click();
+  await expect(page.locator('.usage-day')).toHaveCount(0);
+  await expect(total).toContainText('Requests39');
 });
 
 test('a day of the calendar shows its usage and credit', async ({ page, world, ui }) => {
@@ -129,6 +147,8 @@ test('a day of the calendar shows its usage and credit', async ({ page, world, u
   await expect(page.getByRole('button', { name: 'Day before' })).toBeDisabled();
   await page.getByRole('button', { name: 'Back to the totals' }).click();
   await expect(total).toContainText('Requests39');
+  await expect(total).toBeInViewport();
+  await expect(page.getByRole('button', { name: '30 days', exact: true })).toBeFocused();
 });
 
 test('the calendar shows agents by their tokens', async ({ page, world, ui }) => {
@@ -143,7 +163,11 @@ test('the calendar shows agents by their tokens', async ({ page, world, ui }) =>
   const total = page.locator('.usage-total');
   await expect(total).toContainText('Requests2');
   await expect(total).toContainText('Cost unknown');
-  await calendar.locator(`[data-day="${dayAgo(2)}"]`).click();
+  await expect(page.locator('.heat__scale')).toContainText('Tokens');
+  const used = calendar.locator(`[data-day="${dayAgo(2)}"]`);
+  await used.hover();
+  await expect(page.locator('.heat__tip')).toContainText('Cost unknown');
+  await used.click();
   const agents = page.getByRole('list', { name: 'By agent' });
   await expect(agents.getByRole('listitem')).toHaveCount(2);
   await expect(agents.getByRole('listitem').first()).toContainText('Claude Code');
@@ -314,7 +338,7 @@ test('warns before the credit is gone', async ({ page, world, model, ui }) => {
   await expect(row('Claude')).toContainText('This provider does not tell what is left');
 
   await row('Claude').getByRole('button', { name: 'Set credit' }).click();
-  const save = dialog(page).getByRole('button', { name: 'Save' });
+  const save = dialog(page).getByRole('button', { name: 'Save credit settings' });
   await expect(save).toBeDisabled();
   await dialog(page).getByLabel('Start (USD)').fill('20');
   await expect(dialog(page).getByLabel('Warn at (USD)')).toHaveAttribute('placeholder', '4');
@@ -334,6 +358,7 @@ test('warns before the credit is gone', async ({ page, world, model, ui }) => {
   await expect(page.locator('.model-button')).toContainText('only ¥8.40 left');
   await check(page, `${ui}-quota-low`);
   await page.getByRole('button', { name: 'Show credit' }).click();
+  await expect(page.getByRole('region', { name: 'Show credit' })).toBeFocused();
   await expect(row('DeepSeek')).toContainText('Almost used up');
   // Green, yellow and red say how much is left. A fifth or less is red.
   const bar = (name: string) => row(name).getByRole('meter').locator('> span');
@@ -353,6 +378,8 @@ test('warns before the credit is gone', async ({ page, world, model, ui }) => {
   // Paying in is a new beginning.
   model.balance = '100.00';
   await openUsage(page);
-  await page.getByRole('button', { name: 'Ask again' }).click();
+  const refresh = page.locator('.card-title').getByRole('button', { name: 'Ask again' });
+  await expect(refresh).toHaveText('');
+  await refresh.click();
   await expect(row('DeepSeek')).toContainText('of ¥100.00 · warns at ¥20.00');
 });

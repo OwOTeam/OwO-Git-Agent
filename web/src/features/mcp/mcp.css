@@ -35,3 +35,5 @@ pre.mcp-command.mcp-command { max-height: none; margin: 0; padding: 10px 12px; b
 .mcp-copy { display: grid; gap: 6px; padding-top: var(--p-gap); border-top: 1px solid var(--p-line); min-width: 0; }
 .mcp-copy__row { display: flex; flex-wrap: wrap; gap: var(--p-gap); align-items: center; min-width: 0; }
 .mcp-copy__row > code { overflow-wrap: anywhere; }
+.mcp-empty { display: grid; justify-items: center; gap: var(--p-gap); padding: 16px; text-align: center; }
+.mcp-empty > p { margin: 0; }

@@ -174,6 +174,14 @@ impl Workspace {
         if spec.id != CUSTOM && name.as_ref().is_some_and(|name| !name.is_empty()) {
             return Err(EngineError::new("bad_request", "name"));
         }
+        let key = change
+            .key
+            .as_deref()
+            .map(str::trim)
+            .filter(|key| !key.is_empty());
+        if spec.needs_key && !spec.plan && key.is_none() && self.keys(spec).await.is_empty() {
+            return Err(EngineError::code("ai_key_missing"));
+        }
         let model = change.model.trim().to_owned();
         self.choose(id, |choice| {
             if let Some(name) = name {
@@ -182,9 +190,7 @@ impl Workspace {
             choice.base_url = base_url;
             choice.model = model;
         })?;
-        if let Some(key) = change.key.as_deref().map(str::trim)
-            && !key.is_empty()
-        {
+        if let Some(key) = key {
             self.set_key(spec, key).await?;
         }
         Ok(self.view(spec).await)

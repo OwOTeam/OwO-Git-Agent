@@ -128,6 +128,7 @@ test('a server of the user is added, tested, asked about once, and taken back', 
   await expect(page.getByText('None yet. Add them under “MCP”.')).toBeVisible();
   await page.getByRole('button', { name: 'Open “MCP”' }).click();
   await expect(page.getByRole('tab', { name: 'MCP' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('region', { name: 'MCP servers' })).toBeFocused();
   await page.getByRole('button', { name: 'Add a server' }).click();
   const dialog = page.getByRole('dialog').last();
   await dialog.getByLabel('Name').fill('Weather');
@@ -147,7 +148,7 @@ test('a server of the user is added, tested, asked about once, and taken back', 
   expect(knob).toBe('16px');
   await check(page, `${ui}-servers`);
   await page.getByRole('button', { name: 'Open “AI services”' }).click();
-  await expect(page.getByText('1 server, 1 on. The list is under “MCP”.')).toBeVisible();
+  await expect(page.getByText('1 server, 1 on. The list is under “MCP”.')).toBeInViewport();
   await check(page, `${ui}-servers-line`);
   await page.keyboard.press('Escape');
   await page.reload();

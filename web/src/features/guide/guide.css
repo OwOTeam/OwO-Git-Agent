@@ -2,9 +2,13 @@
 .guide-place { margin-inline-end: auto; align-self: center; }
 .opening-done { display: flex; gap: 12px; align-items: center; margin: 0; font-size: var(--p-title); }
 .opening-done > svg { flex: none; width: 32px; height: 32px; color: var(--p-accent); }
-.guide-scan { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--p-gap); align-items: start; }
+.guide-scan { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-gap); align-items: start; }
+.guide-scan:has(> button) { grid-template-columns: minmax(0, 1fr) auto; }
 .guide-scan > button { margin-top: 1.5rem; }
-.guide-found { display: grid; grid-auto-rows: max-content; max-height: 240px; margin: 0; padding: 0; overflow: auto; list-style: none; }
+.guide-choices > [role='status'] { margin-inline-end: auto; }
+.guide-found { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-gap); overflow-wrap: anywhere; }
+.guide-found > fieldset { min-width: 0; }
+.guide-found legend { max-width: 100%; font-size: var(--p-small); }
 .guide-checks { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .guide-checks > li { display: flex; flex-wrap: wrap; gap: var(--p-gap) 12px; align-items: center; }
 .guide-checks__text { display: grid; flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
@@ -19,10 +23,11 @@ html[data-desktop] .tour { height: auto; clip-path: inset(0); }
 .tour__card p { margin: 0; }
 .tour__foot { display: flex; flex-wrap: wrap; gap: var(--p-gap); align-items: center; justify-content: flex-end; padding-top: 4px; }
 .tour__foot > span { margin-inline-end: auto; }
-@media (max-width: 480px) { .guide-scan { grid-template-columns: minmax(0, 1fr); } .guide-scan > button { margin-top: 0; justify-self: start; } }
+@media (max-width: 480px) { .guide-scan:has(> button) { grid-template-columns: minmax(0, 1fr); } .guide-scan > button { margin-top: 0; justify-self: start; } }
 @media (forced-colors: active) { .tour__light { outline: 3px solid Highlight; } .tour__card { border: 1px solid; } }
 [data-motion='off'] .tour__light { transition: none; }
 .guide-again { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .guide-again p { margin: 0; }
 .guide-again > [role='group'] { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
 .guide-again__name { font-size: var(--p-small); font-weight: 600; }
+.settings-target { outline: 2px solid var(--p-accent); outline-offset: -2px; border-radius: var(--p-radius); }

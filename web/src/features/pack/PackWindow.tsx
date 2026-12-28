@@ -1,4 +1,4 @@
-import { Download, RefreshCw } from 'lucide-react';
+import { Download, RefreshCw, X } from 'lucide-react';
 import type { Pack, PackPlace, Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { usePackQuestion } from '../../logic/skillPack';
@@ -15,7 +15,7 @@ interface Props {
 /** Asks whether the agents should get the skill of the program. */
 export function PackWindow({ project, onClose }: Props) {
   const { t } = useI18n();
-  const { Button, Window, names } = useKit();
+  const { Button, IconButton, Window, names } = useKit();
   const state = usePackQuestion(project, onClose);
   const { pack } = state;
   return (
@@ -26,7 +26,7 @@ export function PackWindow({ project, onClose }: Props) {
       footer={
         <>
           {state.installed ? (
-            <Button onClick={onClose}>{t('common.close')}</Button>
+            <IconButton icon={X} label={t('common.close')} onClick={onClose} />
           ) : (
             <>
               <Button kind="quiet" disabled={state.busy} onClick={() => void state.refuse(true)}>
@@ -38,21 +38,21 @@ export function PackWindow({ project, onClose }: Props) {
             </>
           )}
           <Button
-            kind="primary"
+            kind={state.installed ? undefined : 'primary'}
             icon={state.installed ? RefreshCw : Download}
             busy={state.installing}
             disabled={state.none}
             onClick={() => void state.install()}
           >
-            {t(state.installed ? 'common.retry' : 'skills.install')}
+            {t(state.installed ? 'common.try_again' : 'skills.install_pack')}
           </Button>
         </>
       }
     >
-      {state.installed ? <p>{t('pack.tools_left')}</p> : <PackQuestion project={project} state={state} />}
+      {state.installed ? <p>{t('pack.retry_tools')}</p> : <PackQuestion project={project} state={state} />}
       <ToolsQuestion tools={state.tools} policy={project.ai_policy} />
       {!state.installed && pack.data && <PackFiles pack={pack.data} />}
-      {!state.installed && <p className={names.muted}>{t('pack.later')}</p>}
+      {!state.installed && <p className={names.muted}>{t('pack.manage_later')}</p>}
     </Window>
   );
 }

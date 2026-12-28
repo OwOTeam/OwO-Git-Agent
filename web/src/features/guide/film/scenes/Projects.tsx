@@ -53,7 +53,7 @@ export function ProjectsScene({ step, beat, still }: SceneProps) {
               <input className={names.input} readOnly value="~/projects" tabIndex={-1} />
             </Field>
             <span data-at="search">
-              <Button icon={FolderSearch}>{t('add.search')}</Button>
+              <Button icon={FolderSearch} kind={isFound ? undefined : 'primary'}>{t('guide.search_projects')}</Button>
             </span>
           </div>
           <ul className="film-found">
@@ -62,7 +62,6 @@ export function ProjectsScene({ step, beat, still }: SceneProps) {
                 <li key={id} data-key={`project ${id}`}>
                   <FolderGit2 size={18} aria-hidden />
                   <strong>{id}</strong>
-                  <span className={names.muted}>~/projects/{id}</span>
                   <Check size={16} aria-hidden />
                 </li>
               ))}
@@ -70,7 +69,7 @@ export function ProjectsScene({ step, beat, still }: SceneProps) {
           <div className="film-find__end">
             {isFound && (
               <>
-                <p className={names.muted}>{t('add.found', { count: PROJECTS.length })}</p>
+                <p>{t('add.selection', { selected: PROJECTS.length, total: PROJECTS.length })}</p>
                 <span data-at="add">
                   <Button kind="primary">{t('add.confirm', { count: PROJECTS.length })}</Button>
                 </span>

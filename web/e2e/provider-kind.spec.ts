@@ -92,6 +92,31 @@ test('the name of a model can be typed when nobody says which ones there are', a
   await expect(page.getByRole('button', { name: /^Model that/ })).toContainText('DeepSeek · one-of-my-own');
 });
 
+test('a provider without a key cannot replace the default', async ({ page, world, model }) => {
+  await open(page, world, []);
+  await useModel(page, model);
+  await page.reload();
+  await page.getByRole('button', { name: 'Settings' }).first().click();
+  await page.getByRole('tab', { name: 'AI services' }).click();
+  await page.getByRole('button', { name: 'Add a provider' }).click();
+  const box = dialog(page);
+  await box.getByRole('combobox', { name: 'Provider' }).selectOption('deepseek');
+  const save = box.getByRole('button', { name: 'Save and use' });
+  await expect(save).toBeDisabled();
+  await expect(box).toContainText('Enter an API key to switch from Custom gateway.');
+  const key = box.getByLabel(/^API key/);
+  await key.fill('   ');
+  await key.press('Enter');
+  await expect(save).toBeDisabled();
+  expect((await call(page, 'GET', '/settings')).default_provider).toBe('custom');
+  await key.fill('test-only');
+  await expect(save).toBeEnabled();
+  await box.getByRole('combobox', { name: 'Provider' }).selectOption('openai');
+  await expect(key).toHaveValue('');
+  await expect(save).toBeDisabled();
+  await expect(box.locator('footer').getByRole('button', { name: 'Save and use' })).toBeInViewport();
+});
+
 test('says the same in the settings', async ({ page, world, model, ui }) => {
   await open(page, world, []);
   await useModel(page, model);
@@ -115,6 +140,7 @@ test('says the same in the settings', async ({ page, world, model, ui }) => {
     await check(page, `${ui}-services-kind-${width}`);
 
     await row('DeepSeek').getByRole('button', { name: 'Set up DeepSeek' }).click();
+    await expect(dialog(page).getByRole('button', { name: 'Save and use' })).toBeEnabled();
     await endsTheLine(dialog(page).getByRole('heading', { name: 'DeepSeek' }), dialog(page).getByText('Cloud', { exact: true }));
     await check(page, `${ui}-service-window-${width}`);
     await dialog(page).getByRole('button', { name: 'Close' }).click();

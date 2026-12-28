@@ -1,4 +1,4 @@
-import { CircleAlert, Pencil, RefreshCw } from 'lucide-react';
+import { CircleAlert, Pencil, RefreshCw, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
 import type { Quota } from '../../api/types';
 import { useI18n } from '../../i18n';
@@ -14,7 +14,7 @@ import { LevelTag } from './LevelTag';
 /** What is left with every provider that costs something. */
 export function Quotas() {
   const { t, money } = useI18n();
-  const { Button, Card, Problem, names } = useKit();
+  const { Card, IconButton, Problem, names } = useKit();
   const quotas = useQuotas();
   const folds = useFolds('owo-quota-folds');
   const { refresh, busy } = useRefreshQuotas();
@@ -48,7 +48,12 @@ export function Quotas() {
     />
   );
   return (
-    <Card title={t('quota.title')}>
+    <Card
+      title={t('quota.title')}
+      mark={all.some((quota) => quota.reported || quota.error) && (
+        <IconButton icon={RefreshCw} label={t('quota.refresh')} busy={busy} onClick={() => void refresh()} />
+      )}
+    >
       <p className={names.muted}>{t('quota.text')}</p>
       <Gliding className="usage-list" aria-label={t('quota.title')}>
         {providers.map(({ id, name, purses }) =>
@@ -68,13 +73,6 @@ export function Quotas() {
           ),
         )}
       </Gliding>
-      {all.some((quota) => quota.reported || quota.error) && (
-        <div className={names.row}>
-          <Button icon={RefreshCw} busy={busy} onClick={() => void refresh()}>
-            {t('quota.refresh')}
-          </Button>
-        </div>
-      )}
       {editing && <QuotaWindow quota={editing} name={nameOf(all, editing)} onClose={() => edit(null)} />}
     </Card>
   );
@@ -144,7 +142,7 @@ function Row({ quota, name, marked, showCurrency, onEdit }: RowProps) {
         )}
       </span>
       {left === null ? (
-        <Button onClick={onEdit}>{t('quota.set')}</Button>
+        <Button icon={Pencil} onClick={onEdit}>{t('quota.set')}</Button>
       ) : (
         <>
           <strong className="usage-list__cost">{amount(left)}</strong>
@@ -182,6 +180,7 @@ function QuotaWindow({ quota, name, onClose }: { quota: Quota; name: string; onC
         <>
           {quota.left !== null && (
             <Button
+              icon={RotateCcw}
               busy={form.busy === 'restart'}
               disabled={!form.valid || form.busy !== null}
               onClick={() => void form.restart()}
@@ -195,7 +194,7 @@ function QuotaWindow({ quota, name, onClose }: { quota: Quota; name: string; onC
             disabled={!form.valid || form.busy !== null}
             onClick={() => void form.save()}
           >
-            {t('common.save')}
+            {t('quota.save_credit')}
           </Button>
         </>
       }

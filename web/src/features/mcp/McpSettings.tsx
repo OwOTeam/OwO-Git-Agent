@@ -4,6 +4,7 @@ import { useMcpMarket } from '../../logic/mcpMarket';
 import { useToolServers } from '../../logic/servers';
 import { useShell } from '../../logic/shell';
 import { useKit } from '../../parts/kit';
+import { SettingsTarget } from '../guide/SettingsTarget';
 import { Market } from './Market';
 import { OwnServer } from './OwnServer';
 import { ToolServers } from './ToolServers';
@@ -41,8 +42,10 @@ export function McpSettings() {
         <Market market={market} servers={servers} onLeave={() => setView('added')} />
       ) : (
         <>
-          <ToolServers state={servers} market={market} />
-          <div className="mcp-link">
+          <SettingsTarget label={t('servers.title')} from={(opener) => Boolean(opener?.closest('[data-to-mcp]'))}>
+            <ToolServers state={servers} market={market} />
+          </SettingsTarget>
+          <div className="mcp-link" data-from-mcp>
             <p className={names.muted}>{t('servers.other_way')}</p>
             <Button kind="quiet" label={t('servers.open_services')} onClick={() => openSettings('models')}>
               {t('servers.open')}

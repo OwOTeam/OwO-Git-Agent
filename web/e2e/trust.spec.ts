@@ -240,10 +240,10 @@ test('finds skills, turns them off for one project, and installs after a look', 
   await page.getByRole('button', { name: 'Details of pdf' }).click();
   await expect(page.getByText('Scanner One')).toBeVisible();
   await expect(page.getByText('scripts/read.py')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Install', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Install skill', exact: true })).toBeDisabled();
   await check(page, `${ui}-market`);
   await page.getByRole('checkbox', { name: 'Claude Code' }).check();
-  await page.getByRole('button', { name: 'Install', exact: true }).click();
+  await page.getByRole('button', { name: 'Install skill', exact: true }).click();
   await expect.poll(() => existsSync(join(user, '.claude/skills/pdf/scripts/read.py'))).toBe(true);
   expect(existsSync(join(user, '.codex/skills/pdf'))).toBe(false);
   expect(outside.keys).toEqual([]);
@@ -284,12 +284,12 @@ for (const [language, scheme, width, names] of [
     await page.getByRole('tab', { name: names[2] }).click();
     await expect(page.getByText('Verified', { exact: true }).last()).toBeVisible();
     await check(page, `${prefix}-signing`);
-    await page.getByRole('tab', { name: 'Skills' }).click();
+    await page.getByRole('tab', { name: language === 'zh-CN' ? '技能包' : 'Skills' }).click();
     await expect(page.getByRole('heading', { name: 'a-skill-with-a-rather-long-name' })).toBeVisible();
     const agent = page.getByRole('switch', { name: 'a-skill-with-a-rather-long-name' });
     const gap = await agent.evaluate((element) => {
       const name = element.parentElement!.querySelector('span')!;
-      return name.getBoundingClientRect().left - element.getBoundingClientRect().right;
+      return element.getBoundingClientRect().left - name.getBoundingClientRect().right;
     });
     expect(gap, 'the switch does not cover the name').toBeGreaterThanOrEqual(4);
     await check(page, `${prefix}-skills`);

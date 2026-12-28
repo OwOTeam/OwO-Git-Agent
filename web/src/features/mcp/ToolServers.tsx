@@ -1,4 +1,4 @@
-import { Play, Plus, RefreshCw, Square } from 'lucide-react';
+import { Play, Plus, RefreshCw, Settings2, Square } from 'lucide-react';
 import { useState } from 'react';
 import type { ToolServer } from '../../api/types';
 import { useI18n } from '../../i18n';
@@ -19,7 +19,7 @@ type Open = { what: 'new' } | { what: 'settings' | 'run' | 'update'; server: Too
 /** MCP servers, whose tools the model may use for an answer. */
 export function ToolServers({ state, market }: { state: ToolServersState; market: McpMarketState }) {
   const { t } = useI18n();
-  const { Button, Card, Problem, names } = useKit();
+  const { Button, Card, IconButton, Problem, names } = useKit();
   const { list } = state;
   const [open, setOpen] = useState<Open | null>(null);
   const versions = useNewVersions(state);
@@ -29,7 +29,6 @@ export function ToolServers({ state, market }: { state: ToolServersState; market
     <>
       <Card title={t('servers.title')}>
         {list.error && !list.data && <Problem error={list.error} onRetry={list.reload} />}
-        {list.data?.length === 0 && <p className={names.muted}>{t('mcp.none')}</p>}
         {list.data && list.data.length > 0 && (
           <Gliding className="usage-list" aria-label={t('servers.title')}>
             {list.data.map((server) => (
@@ -37,14 +36,13 @@ export function ToolServers({ state, market }: { state: ToolServersState; market
             ))}
           </Gliding>
         )}
-        <div className={names.row}>
+        <div className={list.data?.length === 0 ? 'mcp-empty' : names.row}>
+          {list.data?.length === 0 && <p className={names.muted}>{t('mcp.empty')}</p>}
           <Button icon={Plus} onClick={() => setOpen({ what: 'new' })}>
             {t('servers.add')}
           </Button>
           {fromMarket && market.host && (
-            <Button icon={RefreshCw} busy={versions.busy} disabled={!market.agreed} onClick={() => void versions.check()}>
-              {t('mcp.check')}
-            </Button>
+            <IconButton icon={RefreshCw} label={t('mcp.check')} busy={versions.busy} disabled={!market.agreed} onClick={() => void versions.check()} />
           )}
         </div>
         {fromMarket && market.host && <p className={names.muted}>{t(market.agreed ? 'mcp.check_text' : 'mcp.check_off')}</p>}
@@ -87,10 +85,13 @@ function Row({ server, state, onOpen }: { server: ToolServer; state: ToolServers
       </span>
       <span className="mcp-end">
         {news?.kind === 'newer' && (
-          <Button label={t('mcp.see_update_one', { name })} onClick={() => onOpen('update')}>
+          <Button kind="quiet" label={t('mcp.see_update_one', { name })} onClick={() => onOpen('update')}>
             {t('mcp.see_update')}
           </Button>
         )}
+        <Button icon={Settings2} label={t('services.set_up_one', { name })} onClick={() => onOpen('settings')}>
+          {t('services.set_up')}
+        </Button>
         {fresh && starting ? (
           <Button
             kind="caution"
@@ -116,9 +117,6 @@ function Row({ server, state, onOpen }: { server: ToolServer; state: ToolServers
             onChange={(event) => void state.turn(server, event.target.checked)}
           />
         )}
-        <Button label={t('services.set_up_one', { name })} onClick={() => onOpen('settings')}>
-          {t('services.set_up')}
-        </Button>
       </span>
     </li>
   );

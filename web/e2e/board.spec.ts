@@ -252,7 +252,15 @@ test('without permission the board has only what the user noted, and can ask aga
   await expect(choice).toBeChecked();
   await expect(page.getByRole('dialog').getByRole('switch', { name: /Codex/ })).toBeDisabled();
   await check(page, `${ui}-board-sources`);
-  await choice.uncheck();
+  await choice.click();
+  const stop = page.getByRole('button', { name: 'Stop reading and clear totals' });
+  await expect(stop).toBeVisible();
+  await expect(page.getByText(/only conversations still on disk/)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(choice).toBeChecked();
+  await choice.click();
+  await stop.click();
+  await expect(choice).not.toBeChecked();
   await expect(page.getByText('Conversations with Claude are no longer read')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(card(page, 'Done', 'User list')).toHaveCount(0);

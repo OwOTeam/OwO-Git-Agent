@@ -52,11 +52,18 @@ test('conversations elsewhere have a group of their own', async ({ page, world, 
   await check(page, `${ui}-talk-usage`);
 
   // The calendar shows tokens first, and amounts only under their real name.
+  await page.getByRole('group', { name: 'Period', exact: true }).getByRole('button', { name: '7 days' }).click();
+  await expect(page.locator('.heat [data-range]')).toHaveCount(7);
+  await expect(page.locator('.heat__scale')).toContainText('Tokens');
   const day = page.locator(`[data-day="${dayAgo(1)}"]`);
   await day.hover();
   await expect(page.locator('.heat').getByRole('status')).toContainText('522K tokens');
   await page.getByRole('group', { name: 'What is counted' }).getByRole('button', { name: 'API price' }).click();
   await expect(page.getByRole('application', { name: /would have cost through the API/ })).toBeVisible();
+  await expect(page.locator('.heat__scale')).toContainText('API price (USD)');
+  await expect(page.locator('.heat__legend')).toContainText('API price unknown');
+  await page.locator(`[data-day="${dayAgo(0)}"]`).click();
+  await expect(page.locator('.usage-day .usage-total')).toContainText('API price unknown');
   await day.hover();
   await expect(page.locator('.heat').getByRole('status')).toContainText('through the API');
   await day.click();

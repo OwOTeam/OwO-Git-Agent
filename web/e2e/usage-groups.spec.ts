@@ -122,13 +122,20 @@ test('tells a subscription from a key', async ({ page, world, ui }) => {
   await expect(row('claude-sonnet-5-6')).toContainText('$1.24');
   await expect(row('Payment unknown')).toHaveCount(2);
   await expect(row('Payment unknown').first()).toContainText('Cost unknown');
-  expect(await colourOf(agents.getByText('Payment unknown').first())).toBe('orange');
+  expect(await colourOf(agents.getByText('Payment unknown').first())).toBe('grey');
   await expect(page.locator('.usage-total')).toContainText('at least $1.55');
   await expect(page.getByText(/^The cost of 2 entries is unknown/)).toBeVisible();
   // There is a price now, so the calendar can show it.
   await expect(page.getByRole('application', { name: /^Tokens per day/ })).toBeVisible();
   await page.getByRole('group', { name: 'What is counted' }).getByRole('button', { name: 'Cost' }).click();
   await expect(page.getByRole('application', { name: /^Cost per day/ })).toBeVisible();
+  // A day whose price is missing is different from a day paid by a plan.
+  const unknown = page.locator(`[data-day="${dayAgo(2)}"]`);
+  await expect(unknown.locator('i')).toHaveCSS('border-top-style', 'dashed');
+  await expect(page.locator('.heat__legend')).toContainText('Cost unknown');
+  await unknown.hover();
+  await expect(page.locator('.heat').getByRole('status')).toContainText('Cost unknown');
+  await expect(page.locator(`[data-day="${dayAgo(6)}"] i`)).toHaveCSS('border-top-style', 'solid');
   // Only the subscription was used on that day.
   await page.locator(`[data-day="${dayAgo(6)}"]`).hover();
   await expect(page.locator('.heat').getByRole('status')).toContainText('Part of your subscription');

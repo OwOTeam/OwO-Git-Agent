@@ -1,5 +1,5 @@
-import { Check, Plus, RefreshCw } from 'lucide-react';
-import { useState } from 'react';
+import { Check, Plus, RefreshCw, Settings2, Plug } from 'lucide-react';
+import { useRef, useState, type RefObject } from 'react';
 import { GIT_OPERATIONS } from '../../api/taskTypes';
 import type { Agent, GitOperation, Provider } from '../../api/types';
 import { useI18n } from '../../i18n';
@@ -11,6 +11,7 @@ import { useShell } from '../../logic/shell';
 import { useKit } from '../../parts/kit';
 import { PickField } from '../../parts/PickField';
 import { ProviderOptions } from './ProviderOptions';
+import { SettingsTarget } from '../guide/SettingsTarget';
 import { HookCard } from '../follow/HookCard';
 import { HoldCard } from '../holding/HoldCard';
 import { ServersLine } from '../mcp/ServersLine';
@@ -20,6 +21,7 @@ import { AccountMark } from '../usage/AccountMark';
 import { VisitsCard } from '../visits/VisitsCard';
 import { Subscriptions } from './Subscriptions';
 import '../usage/usage.css';
+import './services.css';
 
 /** OpenAI and ChatGPT are one company, and differ in who pays. So the list is sorted by that. */
 const PAYS = { plan: 'services.pays_plan', key: 'services.pays_key', own: 'services.pays_own' } as const;
@@ -32,6 +34,14 @@ export function AiServices() {
   const { t } = useI18n();
   const { Card, Choice, Loading, Problem, names } = useKit();
   const { settings, saveSettings } = useShell();
+  // Capture the opener before the window takes focus and the provider list loads.
+  const [destination] = useState(() => {
+    const opener = document.activeElement;
+    if (opener?.closest('[data-from-mcp]')) return 'servers';
+    const label = opener?.closest('.desks__follow')?.querySelector('[role=switch]')?.getAttribute('aria-label');
+    if (label === t('follow.project')) return 'follow';
+    if (label === t('hold.project')) return 'hold';
+  });
   const state = useProviders();
   const { providers, all, isUsed } = state;
   if (providers.error && !providers.data) return <Problem error={providers.error} onRetry={providers.reload} />;
@@ -50,7 +60,7 @@ export function AiServices() {
             onChange={(event) => void saveSettings({ default_provider: event.target.value })}
           >
             {!settings.default_provider && <option value="">{t('services.nobody')}</option>}
-            <ProviderOptions all={ready} />
+            <ProviderOptions all={ready} refuses={(item) => !item.ready} />
           </select>
         </Choice>
         <Choice label={t('services.tasks')} hint={t('services.each_project')}>
@@ -71,10 +81,16 @@ export function AiServices() {
       <Rehearsing />
       <Subscriptions onAccount={providers.reload} />
       <Keys all={keyed} shown={ready.filter((item) => !item.plan && (item.key_place || !item.needs_key || isUsed(item)))} state={state} />
-      <ServersLine />
+      <SettingsTarget label={t('servers.title')} from={() => destination === 'servers'}>
+        <ServersLine />
+      </SettingsTarget>
       <VisitsCard />
-      <HookCard />
-      <HoldCard />
+      <SettingsTarget label={t('follow.title')} from={() => destination === 'follow'}>
+        <HookCard />
+      </SettingsTarget>
+      <SettingsTarget label={t('hold.title')} from={() => destination === 'hold'}>
+        <HoldCard />
+      </SettingsTarget>
     </>
   );
 }
@@ -106,12 +122,14 @@ function Rehearsing() {
           <legend className={names.muted}>{t('rehearse.which')}</legend>
           {GIT_OPERATIONS.map((operation) => (
             <label key={operation} className={names.check}>
+              {t(`operation_kind.${operation}`)}
               <input
                 type="checkbox"
+                role="switch"
+                className="switch"
                 checked={!without.includes(operation)}
                 onChange={(event) => toggle(operation, event.target.checked)}
               />
-              {t(`operation_kind.${operation}`)}
             </label>
           ))}
         </fieldset>
@@ -142,7 +160,7 @@ function Keys({ all, shown, state }: { all: Provider[]; shown: Provider[]; state
               <span className="usage-list__text">
                 <span className="usage-list__name">
                   <strong>{item.name}</strong>
-                  {state.isUsed(item) && <Tag tone="active" icon={Check}>{t('models.in_use')}</Tag>}
+                  {state.isUsed(item) && <Tag icon={Check}>{t('models.in_use')}</Tag>}
                 </span>
                 <span className={names.muted}>
                   {[item.current_model, alias(item), credit && t('services.left', { left: credit })]
@@ -153,7 +171,7 @@ function Keys({ all, shown, state }: { all: Provider[]; shown: Provider[]; state
               <span className="usage-list__end">
                 <Where provider={item} />
               </span>
-              <Button label={t('services.set_up_one', { name: item.name })} onClick={() => setOpen(item.id)}>
+              <Button icon={Settings2} label={t('services.set_up_one', { name: item.name })} onClick={() => setOpen(item.id)}>
                 {t('services.set_up')}
               </Button>
             </li>
@@ -179,9 +197,16 @@ function Where({ provider }: { provider: Provider }) {
 
 function ProviderWindow({ all, first, state, onClose }: { all: Provider[]; first: string; state: ReturnType<typeof useProviders>; onClose: () => void }) {
   const { t } = useI18n();
-  const { Field, Window, names } = useKit();
+  const { Button, Field, Window, names } = useKit();
   const [id, choose] = useState(first || all.find((item) => !item.ready)?.id || all[0]!.id);
   const provider = all.find((item) => item.id === id)!;
+  const form = useProviderForm(provider, state.providers.reload);
+  const fields = useRef<HTMLFormElement>(null);
+  const blocked = form.missingKey || form.busy !== null;
+  const select = (next: string) => {
+    form.switchTo(all.find((item) => item.id === next)!);
+    choose(next);
+  };
   const options = (list: Provider[]) =>
     list.map((item) => (
       <option key={item.id} value={item.id}>
@@ -189,11 +214,25 @@ function ProviderWindow({ all, first, state, onClose }: { all: Provider[]; first
       </option>
     ));
   return (
-    <Window title={first ? provider.name : t('services.add')} mark={first && <Where provider={provider} />} onClose={onClose}>
+    <Window
+      title={first ? provider.name : t('services.add')}
+      mark={first && <Where provider={provider} />}
+      onClose={onClose}
+      footer={
+        <>
+          <Button icon={Plug} disabled={blocked} busy={form.busy === 'test'} onClick={() => void form.test()}>
+            {t('models.test')}
+          </Button>
+          <Button kind="primary" disabled={blocked} busy={form.busy === 'save'} onClick={() => fields.current?.requestSubmit()}>
+            {t(form.inUse ? 'models.save_provider' : 'models.use')}
+          </Button>
+        </>
+      }
+    >
       {!first && (
         <Field label={t('models.provider')}>
           <span className="card-title">
-            <select className={names.input} aria-label={t('models.provider')} value={id} onChange={(event) => choose(event.target.value)}>
+            <select className={names.input} aria-label={t('models.provider')} value={id} disabled={form.busy !== null} onChange={(event) => select(event.target.value)}>
               <optgroup label={t('models.main')}>{options(all.filter((item) => item.primary))}</optgroup>
               <optgroup label={t('models.other')}>{options(all.filter((item) => !item.primary))}</optgroup>
             </select>
@@ -203,15 +242,19 @@ function ProviderWindow({ all, first, state, onClose }: { all: Provider[]; first
       )}
       {/* First, because changing the key is what people come back for. */}
       {provider.keys.some((key) => key.place !== 'environment') && <ProviderKeys provider={provider} onSaved={state.providers.reload} />}
-      <ProviderForm key={id} provider={provider} onSaved={state.providers.reload} />
+      <ProviderForm current={state.all.find(state.isUsed)?.name} key={id} provider={provider} form={form} fields={fields} />
     </Window>
   );
 }
 
-function ProviderForm({ provider, onSaved }: { provider: Provider; onSaved: () => Promise<void> }) {
+function ProviderForm({ provider, current, form, fields }: {
+  provider: Provider;
+  current?: string;
+  form: ReturnType<typeof useProviderForm>;
+  fields: RefObject<HTMLFormElement | null>;
+}) {
   const { t } = useI18n();
   const { Button, Field, Tag, names } = useKit();
-  const form = useProviderForm(provider, onSaved);
   const { busy, inUse, models } = form;
   const address = (
     <Field label={t('models.url')} hint={t(form.isGateway ? 'models.gateway_url' : 'models.url_hint')}>
@@ -227,6 +270,7 @@ function ProviderForm({ provider, onSaved }: { provider: Provider; onSaved: () =
   );
   return (
     <form
+      ref={fields}
       className={names.stack}
       onSubmit={(event) => {
         event.preventDefault();
@@ -235,7 +279,7 @@ function ProviderForm({ provider, onSaved }: { provider: Provider; onSaved: () =
     >
       {(inUse || !(provider.primary || form.isGateway)) && (
         <div className={names.row}>
-          {inUse && <Tag tone="active" icon={Check}>{t('models.in_use')}</Tag>}
+          {inUse && <Tag icon={Check}>{t('models.in_use')}</Tag>}
           {!(provider.primary || form.isGateway) && <Tag tone="open">{t('models.untested')}</Tag>}
         </div>
       )}
@@ -248,11 +292,14 @@ function ProviderForm({ provider, onSaved }: { provider: Provider; onSaved: () =
         </>
       )}
       {!form.hasKeys && (
-        <Field label={t('models.key')} hint={form.keyHint}>
+        <Field label={t('models.key')} hint={form.missingKey && current && !inUse
+          ? t('models.need_key_current', { provider: current })
+          : form.keyHint}>
           <input
             className={names.input}
             type="password"
             autoComplete="off"
+            required={provider.needs_key && !provider.key_place}
             value={form.key}
             onChange={(event) => form.setKey(event.target.value)}
           />
@@ -269,7 +316,7 @@ function ProviderForm({ provider, onSaved }: { provider: Provider; onSaved: () =
         />
       </Field>
       <div className={names.row}>
-        <Button icon={RefreshCw} busy={busy === 'models'} onClick={() => void form.loadModels()}>
+        <Button icon={RefreshCw} disabled={form.missingKey || busy !== null} busy={busy === 'models'} onClick={() => void form.loadModels()}>
           {t('models.load')}
         </Button>
         {models.length > 0 && (
@@ -279,14 +326,8 @@ function ProviderForm({ provider, onSaved }: { provider: Provider; onSaved: () =
         )}
       </div>
       {!form.isGateway && address}
-      <div className={names.row}>
-        <Button busy={busy === 'test'} onClick={() => void form.test()}>
-          {t('models.test')}
-        </Button>
-        <Button type="submit" kind="primary" busy={busy === 'save'}>
-          {t(inUse ? 'common.save' : 'models.use')}
-        </Button>
-      </div>
+      {/* Preserve native Enter submission when the visible action is in the window footer. */}
+      <input type="submit" hidden disabled={form.missingKey || busy !== null} />
     </form>
   );
 }

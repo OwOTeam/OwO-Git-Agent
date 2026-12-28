@@ -1,4 +1,4 @@
-import { Check, Download, Pencil, RefreshCw } from 'lucide-react';
+import { Check, Download, Pencil, RefreshCw, Replace } from 'lucide-react';
 import type { AiPolicy, Pack, PackPlace, PackState } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { usePack } from '../../logic/skillPack';
@@ -44,9 +44,13 @@ export function PackCard({ project, policy, onChanged }: Props) {
       <p>{t('pack.text')}</p>
       {error && <Problem error={error} onRetry={reload} />}
       {!data && !error && <Loading />}
-      {data?.user.length === 0 && <p className={names.muted}>{t('skills.no_agents')}</p>}
+      {data?.user.length === 0 && <p className={names.muted}>{t('skills.missing_agents')}</p>}
       {data && data.user.length > 0 && (
         <label className={`${names.check} pack-switch`}>
+          <span className="ways__text">
+            <strong>{t('pack.everywhere')}</strong>
+            <span className={names.muted}>{t(everywhere ? 'pack.everywhere_on' : 'pack.everywhere_hint')}</span>
+          </span>
           <Tick
             type="checkbox"
             role="switch"
@@ -55,12 +59,22 @@ export function PackCard({ project, policy, onChanged }: Props) {
             busy={state.busy !== null}
             onChange={(event) => void state.switchEverywhere(event.target.checked).then(onChanged)}
           />
-          <span className="ways__text">
-            <strong>{t('pack.everywhere')}</strong>
-            <span className={names.muted}>{t(everywhere ? 'pack.everywhere_on' : 'pack.everywhere_hint')}</span>
-          </span>
         </label>
       )}
+      {/* Nobody is asked while it is there for all projects. */}
+      {data && !everywhere && (
+        <label className={`${names.check} pack-offer`}>
+          {t('pack.global_offer')}
+          <input
+            type="checkbox"
+            role="switch"
+            className="switch"
+            checked={settings.offer_skill_pack}
+            onChange={(event) => void saveSettings({ offer_skill_pack: event.target.checked })}
+          />
+        </label>
+      )}
+      <ToolsList policy={policy} />
       {data && places.length > 0 && (
         <>
           {project && <h3 className="pack-title">{t('pack.only_here')}</h3>}
@@ -76,20 +90,6 @@ export function PackCard({ project, policy, onChanged }: Props) {
       {data && project && !everywhere && antigravityGlobalOnly(data) && (
         <p className={names.muted}>{t('pack.antigravity_global')}</p>
       )}
-      {/* Nobody is asked while it is there for all projects. */}
-      {data && !everywhere && (
-        <label className={names.check}>
-          <input
-            type="checkbox"
-            role="switch"
-            className="switch"
-            checked={settings.offer_skill_pack}
-            onChange={(event) => void saveSettings({ offer_skill_pack: event.target.checked })}
-          />
-          {t('pack.offer')}
-        </label>
-      )}
-      <ToolsList policy={policy} />
       {data && <PackFiles pack={data} />}
     </Card>
   );
@@ -129,6 +129,7 @@ function Place({ place, pack, everywhere, state, onChanged }: PlaceProps) {
           )}
           {place.state === 'edited' && (
             <Button
+              icon={Replace}
               busy={busy === `install:${place.folder}`}
               disabled={busy !== null}
               label={t('pack.replace_label', { agents })}

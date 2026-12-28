@@ -118,10 +118,8 @@ html[data-desktop] .film { height: auto; }
 .film-find__form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
 .film-find__end { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; min-height: 36px; }
 .film-found { display: grid; gap: 4px; min-height: 172px; }
-.film-found > li { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 40px; padding-inline: 12px; border-radius: 10px; background: var(--p-hover); box-sizing: border-box; }
-.film-found > li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.film-found > li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 40px; padding-inline: 12px; border-radius: 10px; background: var(--p-hover); box-sizing: border-box; }
 .film-found > li > svg { color: var(--p-muted); }
-.film-found > li > svg:last-child { color: var(--p-good-ink); }
 
 /* A file and a conversation, and the cards that they become */
 .film-origins { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
@@ -249,8 +247,7 @@ html[data-desktop] .film { height: auto; }
   .film-detail:has(.film-backup) { gap: 10px; }
   .film-detail:has(.film-backup) h2 { display: none; }
   .film-detail:has(.film-backup) > section { padding-block: 10px !important; }
-  .film-found > li { grid-template-columns: auto minmax(0, 1fr) auto; min-height: 32px; }
-  .film-found > li > span { display: none; }
+  .film-found > li { min-height: 32px; }
   .film-found { min-height: 140px; }
   .film-origins { gap: 8px; }
   .film-origins > section { padding: 10px; }

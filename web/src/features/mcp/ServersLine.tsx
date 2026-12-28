@@ -1,3 +1,4 @@
+import { ArrowRight } from 'lucide-react';
 import { useI18n } from '../../i18n';
 import { useToolServers } from '../../logic/servers';
 import { useShell } from '../../logic/shell';
@@ -16,11 +17,11 @@ export function ServersLine() {
     <Card title={t('servers.title')}>
       {list.error && !list.data && <Problem error={list.error} onRetry={list.reload} />}
       <ul className="usage-list">
-        <li>
+        <li data-to-mcp>
           <span className="usage-list__text">
             <span>{list.data && t(count ? 'servers.moved' : 'servers.moved_none', { count, on })}</span>
           </span>
-          <Button label={t('servers.open_page')} onClick={() => openSettings('mcp')}>
+          <Button icon={ArrowRight} label={t('servers.open_page')} onClick={() => openSettings('mcp')}>
             {t('servers.open')}
           </Button>
         </li>

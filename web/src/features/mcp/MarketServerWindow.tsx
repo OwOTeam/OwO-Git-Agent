@@ -1,3 +1,4 @@
+import { X } from 'lucide-react';
 import type { ToolServer } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { usePrivateProjects } from '../../logic/mcpMarket';
@@ -10,7 +11,7 @@ import { Part, shownOf, Whole } from './words';
 /** The settings of a server from the directory. Its command stays as it was shown. */
 export function MarketServerWindow({ server, state, onClose }: { server: ToolServer; state: ToolServersState; onClose: () => void }) {
   const { t } = useI18n();
-  const { Button, Field, Problem, Window, names } = useKit();
+  const { Button, IconButton, Field, Problem, Window, names } = useKit();
   const form = useMarketServerForm(server, state);
   const program = server.reach.kind === 'program';
   const title = t(program ? 'servers.line' : 'servers.url');
@@ -21,14 +22,14 @@ export function MarketServerWindow({ server, state, onClose }: { server: ToolSer
       footer={
         <>
           <RemoveButton server={server} state={state} onGone={onClose} />
-          {form.tools && <Button onClick={onClose}>{t('common.close')}</Button>}
+          {form.tools && <IconButton icon={X} label={t('common.close')} onClick={onClose} />}
           <Button
             kind="primary"
             busy={form.busy}
             disabled={!form.valid}
             onClick={() => void form.save().then((saved) => saved && !form.ran && onClose())}
           >
-            {t(form.ran ? 'servers.save' : 'common.save')}
+            {t(form.ran ? 'servers.save' : 'servers.save_settings')}
           </Button>
         </>
       }

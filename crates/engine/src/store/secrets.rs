@@ -53,6 +53,30 @@ impl SecretStore {
         (!key.is_empty()).then_some((key, KeyPlace::Environment))
     }
 
+    /// Saving settings is synchronous. Only a change of provider needs this check.
+    pub(crate) fn has_saved_key(&self, id: &str) -> bool {
+        let read = || entry(id).and_then(|entry| entry.get_password());
+        if self.use_keyring {
+            let key = match tokio::runtime::Handle::try_current() {
+                Ok(runtime)
+                    if runtime.runtime_flavor() == tokio::runtime::RuntimeFlavor::MultiThread =>
+                {
+                    tokio::task::block_in_place(read)
+                }
+                _ => read(),
+            };
+            if let Ok(key) = key {
+                return !key.trim().is_empty();
+            }
+        }
+        self.read_file().is_ok_and(|content| {
+            content
+                .keys
+                .get(id)
+                .is_some_and(|key| !key.trim().is_empty())
+        })
+    }
+
     pub async fn set(&self, id: &str, key: &str) -> Result<KeyPlace> {
         let secret = key.to_owned();
         if self.use_keyring
@@ -105,19 +129,21 @@ fn connect() -> keyring_core::Result<()> {
     Ok(())
 }
 
+fn entry(id: &str) -> keyring_core::Result<keyring_core::Entry> {
+    if !*KEYRING {
+        return Err(keyring_core::Error::NoDefaultStore);
+    }
+    keyring_core::Entry::new(SERVICE, id)
+}
+
 /// The keyring library waits for the system, so it runs on its own thread.
 async fn with_entry<T: Send + 'static>(
     id: &str,
     action: impl FnOnce(&keyring_core::Entry) -> keyring_core::Result<T> + Send + 'static,
 ) -> Result<T> {
     let id = id.to_owned();
-    tokio::task::spawn_blocking(move || {
-        if !*KEYRING {
-            return Err(keyring_core::Error::NoDefaultStore);
-        }
-        keyring_core::Entry::new(SERVICE, &id).and_then(|entry| action(&entry))
-    })
-    .await
-    .map_err(|error| EngineError::broken("keyring_failed", &error))?
-    .map_err(|error| EngineError::new("keyring_failed", error.to_string()))
+    tokio::task::spawn_blocking(move || entry(&id).and_then(|entry| action(&entry)))
+        .await
+        .map_err(|error| EngineError::broken("keyring_failed", &error))?
+        .map_err(|error| EngineError::new("keyring_failed", error.to_string()))
 }

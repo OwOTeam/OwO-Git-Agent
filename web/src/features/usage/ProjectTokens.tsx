@@ -1,3 +1,4 @@
+import { Settings } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import type { Project, ProjectTokens as Counted, TalkTokens, TokenSum } from '../../api/types';
 import { useI18n } from '../../i18n';
@@ -56,7 +57,7 @@ export function ProjectTokens({ project, sources, onOpen }: Props) {
         {data && missing.length > 0 && (
           <div className="tokens__missing">
             <span>{t('tokens.missing', { names: missing.join(', ') })}</span>
-            <Button onClick={() => openSettings('board')}>{t('tokens.allow')}</Button>
+            <Button icon={Settings} onClick={() => openSettings('board')}>{t('tokens.allow')}</Button>
           </div>
         )}
         {some && (

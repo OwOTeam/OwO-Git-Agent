@@ -1,4 +1,4 @@
-import { ArrowLeft, Download, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Download, Search, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { useId, useState } from 'react';
 import { ApiError } from '../api/client';
 import type { MarketSkillDetail, Skill, SkillInfo } from '../api/types';
@@ -21,7 +21,7 @@ export function SkillsSettings() {
   return (
     <>
       <Card>
-        <Field label={t('skills.place')} hint={t(state.place ? 'skills.place_project_hint' : 'skills.place_all_hint')}>
+        <Field label={t('skills.place')}>
           <ProjectSelect
             projects={state.projects}
             all={t('skills.all_projects')}
@@ -47,7 +47,7 @@ export function SkillsSettings() {
             policy={state.projects.find((project) => project.id === state.place)?.ai_policy}
             onChanged={() => void state.list.reload()}
           />
-          <Installed state={state} />
+          <Installed state={state} find={() => setView('market')} />
         </>
       ) : (
         <MarketView state={state} />
@@ -56,9 +56,9 @@ export function SkillsSettings() {
   );
 }
 
-function Installed({ state }: { state: SkillsState }) {
+function Installed({ state, find }: { state: SkillsState; find: () => void }) {
   const { t, explain } = useI18n();
-  const { Card, Disclose, Loading, Problem, names } = useKit();
+  const { Button, Card, Disclose, Empty, Loading, Problem, names } = useKit();
   const { list, groups, query } = state;
   if (list.error && !list.data) return <Problem error={list.error} onRetry={list.reload} />;
   if (!list.data) return <Loading />;
@@ -72,7 +72,17 @@ function Installed({ state }: { state: SkillsState }) {
         aria-label={t('skills.filter')}
         onChange={(event) => state.setQuery(event.target.value)}
       />
-      {groups.length === 0 && <p className={names.muted}>{t(query ? 'skills.no_hits' : 'skills.none', { query })}</p>}
+      {groups.length === 0 ? (
+        <Empty icon={Search} title={t(query ? 'skills.no_hits' : 'skills.empty', { query })}>
+          {query ? (
+            <Button kind="quiet" onClick={() => state.setQuery('')}>{t('skills.clear_filter')}</Button>
+          ) : (
+            <Button icon={Search} onClick={find}>{t('skills.search')}</Button>
+          )}
+        </Empty>
+      ) : (
+        <p className={names.muted}>{t(state.place ? 'skills.scope_project' : 'skills.scope_all')}</p>
+      )}
       <Gliding className="skills" aria-label={t('skills.view_installed')}>
         {groups.map((group) => (
           <li key={group.main.id}>
@@ -117,13 +127,13 @@ function Group({ group, state }: { group: SkillGroup; state: SkillsState }) {
       <div className="skill-head">
         <h3>{group.name}</h3>
         <Tag>{t(`skills.from_${main.place}`)}</Tag>
-        <Tag>{t(`skills.trigger_${main.trigger}`)}</Tag>
+        <Tag>{t(main.trigger === 'agent' ? 'skills.by_agent' : `skills.trigger_${main.trigger}`)}</Tag>
       </div>
       <p className="skill-text">{main.description || t('skills.no_description')}</p>
       <p className={names.muted}>
         {t('skills.by', { author: main.author ?? main.source ?? t('skills.unknown_author') })}
       </p>
-      <ul className="skill-agents" aria-label={t('skills.agents_of', { skill: group.name })}>
+      <ul className="skill-agents" aria-label={t('skills.owners', { skill: group.name })}>
         {group.members.map((skill) => (
           <li key={skill.id}>
             <Switch skill={skill} state={state} note={describe(skill)} />
@@ -159,6 +169,10 @@ function Switch({ skill, state, note }: { skill: Skill; state: SkillsState; note
   const special = mode && mode !== 'on' && mode !== 'off' ? mode : null;
   return (
     <label className={names.check}>
+      <span>
+        {agent}
+        {special && <span className={names.muted}> · {t('skills.mode', { mode: special })}</span>}
+      </span>
       <Tick
         type="checkbox"
         role="switch"
@@ -170,10 +184,6 @@ function Switch({ skill, state, note }: { skill: Skill; state: SkillsState; note
         disabled={!state.canSwitch(skill)}
         onChange={() => state.toggle(skill)}
       />
-      <span>
-        {agent}
-        {special && <span className={names.muted}> · {t('skills.mode', { mode: special })}</span>}
-      </span>
     </label>
   );
 }
@@ -202,7 +212,7 @@ function Usage({ info, name }: { info: SkillInfo; name: string }) {
   const { names } = useKit();
   const call = `/${name}${info.argument_hint ? ` ${info.argument_hint}` : ''}`;
   const facts: [string, string | null][] = [
-    ['trigger', t(`skills.trigger_${info.trigger}_text`)],
+    ['trigger', t({ automatic: 'skills.auto_use', paths: 'skills.path_use', agent: 'skills.agent_use', user: 'skills.trigger_user_text' }[info.trigger])],
     ['call', info.trigger === 'agent' ? null : call],
     ['when', info.when_to_use],
     ['paths', info.paths.join(', ')],
@@ -240,7 +250,7 @@ function Content({ text, files }: { text: string; files: string[] }) {
         ))}
       </ul>
       <p>
-        <strong>{t('skills.instructions')}</strong>
+        <strong>{t('skills.directions')}</strong>
       </p>
       <CodeLimit text={text} path="SKILL.md" />
       <pre className={names.raw} tabIndex={0}>
@@ -252,7 +262,7 @@ function Content({ text, files }: { text: string; files: string[] }) {
 
 function MarketView({ state }: { state: SkillsState }) {
   const { t, language } = useI18n();
-  const { Button, Card, Loading, Problem, names } = useKit();
+  const { Button, Card, Empty, Loading, Problem, names } = useKit();
   const market = useSkillMarket();
   const { found, detail } = market;
   if (market.chosen) {
@@ -283,14 +293,18 @@ function MarketView({ state }: { state: SkillsState }) {
       <p className={names.muted}>{t('skills.search_hint')}</p>
       {found.error && <Problem error={found.error} onRetry={found.reload} />}
       {found.loading && <Loading />}
-      {found.data?.length === 0 && <p className={names.muted}>{t('skills.no_hits', { query: market.typed })}</p>}
+      {found.data?.length === 0 && (
+        <Empty icon={Search} title={t('skills.no_hits', { query: market.typed })}>
+          <Button kind="quiet" onClick={() => market.setTyped('')}>{t('common.clear_search')}</Button>
+        </Empty>
+      )}
       <ul className="skills" aria-label={t('skills.view_market')} hidden={!found.data?.length}>
         {(found.data ?? []).map((skill) => (
           <li key={skill.id}>
             <Card>
               <div className="skill-head">
                 <h3>{skill.name}</h3>
-                <Button label={t('skills.show_label', { skill: skill.name })} onClick={() => market.choose(skill.id)}>
+                <Button kind="quiet" label={t('skills.show_label', { skill: skill.name })} onClick={() => market.choose(skill.id)}>
                   {t('skills.show')}
                 </Button>
               </div>
@@ -340,9 +354,9 @@ function MarketDetail({ skill, state }: { skill: MarketSkillDetail; state: Skill
         <Content text={skill.text} files={skill.files} />
       </Card>
       <Card title={t('skills.install')}>
-        <Note>{t('skills.install_warning')}</Note>
+        <Note>{t('skills.trust')}</Note>
         <fieldset className={names.stack}>
-          <legend>{t('skills.install_for')}</legend>
+          <legend>{t('skills.choose_agents')}</legend>
           <div className="skill-agents">
             {state.agents.map((agent) => (
               <label key={agent.id} className={names.check}>
@@ -351,7 +365,7 @@ function MarketDetail({ skill, state }: { skill: MarketSkillDetail; state: Skill
               </label>
             ))}
           </div>
-          {state.agents.length === 0 && <p className={names.muted}>{t('skills.no_agents')}</p>}
+          {state.agents.length === 0 && <p className={names.muted}>{t('skills.missing_agents')}</p>}
         </fieldset>
         <div className={names.row}>
           <Button
@@ -361,7 +375,7 @@ function MarketDetail({ skill, state }: { skill: MarketSkillDetail; state: Skill
             disabled={agents.length === 0}
             onClick={() => void state.install(skill, agents)}
           >
-            {t('skills.install')}
+            {t('skills.install_pack')}
           </Button>
         </div>
       </Card>

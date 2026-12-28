@@ -1,5 +1,4 @@
-import { ChartColumn } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { TalkUsage, UsageSum } from '../../api/types';
 import { useI18n } from '../../i18n';
 import type { Measure } from '../../lib/calendar';
@@ -14,10 +13,10 @@ import { Periods } from './Periods';
 import { Facts, List, Rough } from './Sums';
 
 /** Conversations in a terminal, the desktop program or an editor. Nobody has paid what they would have cost here. */
-export function Talks({ state }: { state: UsageState }) {
+export function Talks({ state, children }: { state: UsageState; children: ReactNode }) {
   const { t, day: dayText } = useI18n();
-  const { Card, Disclose, Empty, Loading, Note, Problem, Views, names } = useKit();
-  const { day, choose } = state;
+  const { Disclose, Note, Problem, names } = useKit();
+  const { day } = state;
   const { year, shown } = useTalkUsage(state);
   const [measure, setMeasure] = useState<Measure>('tokens');
   const { data } = shown;
@@ -35,20 +34,10 @@ export function Talks({ state }: { state: UsageState }) {
       {progress && <Note>{t(progress.all ? 'usage.reading' : 'usage.reading_begins', { ...progress })}</Note>}
       {data?.failed.map((agent) => <Note key={agent}>{t('usage.talks_failed', { name: AGENT_NAMES[agent] })}</Note>)}
       {data && data.unread > 0 && <Note>{t('usage.talks_unread', { count: data.unread })}</Note>}
-      {year.data && (
-        <Card title={t('usage.calendar')}>
-          <Views
-            label={t('people.measure')}
-            value={measure}
-            options={[
-              { id: 'tokens', label: t('usage.measure_tokens') },
-              { id: 'cost', label: t('usage.measure_would') },
-            ]}
-            onChange={(id) => setMeasure(id as Measure)}
-          />
-          <Calendar usage={year.data} source="talks" measure={measure} chosen={day} onChoose={choose} />
-        </Card>
-      )}
+      <Periods state={state} shown={shown} year={year} empty={Boolean(!some && complete)}>
+        {some && <Totals usage={data} />}
+      </Periods>
+      {year.data && <Calendar state={state} usage={year.data} measure={measure} onMeasure={setMeasure} />}
       {year.error && !year.data && <Problem error={year.error} onRetry={year.reload} />}
       {year.data && day && (
         <DayCard state={state} detail={shown} from={year.data.from} to={year.data.to}>
@@ -56,23 +45,7 @@ export function Talks({ state }: { state: UsageState }) {
           {!some && complete && <p>{t('usage.unused_day')}</p>}
         </DayCard>
       )}
-      {!day && (
-        <>
-          <Periods state={state} />
-          {shown.error && <Problem error={shown.error} onRetry={shown.reload} />}
-          {shown.loading && <Loading />}
-          {!some && complete && (
-            <Empty icon={ChartColumn} title={t('usage.talks_none')}>
-              <p>{t('usage.talks_none_text')}</p>
-            </Empty>
-          )}
-          {some && (
-            <Card>
-              <Totals usage={data} />
-            </Card>
-          )}
-        </>
-      )}
+      {children}
       {some && <Lists usage={data} state={state} />}
       {data && (
         <Disclose summary={t('usage.how_title')}>
@@ -99,7 +72,7 @@ function Totals({ usage: { total } }: { usage: TalkUsage }) {
   const { t, money, number, compact } = useI18n();
   const kind = costKind(total);
   const text = kind === 'part' ? 'usage.at_least' : 'usage.about';
-  const would = kind === 'unknown' ? t('talks.unknown') : <Rough key="would" text={text} cost={money(total.cost)} />;
+  const would = kind === 'unknown' ? t('usage.would_unknown') : <Rough key="would" text={text} cost={money(total.cost)} />;
   return (
     <Facts
       facts={[
@@ -115,12 +88,12 @@ function Totals({ usage: { total } }: { usage: TalkUsage }) {
 
 function Lists({ usage, state }: { usage: TalkUsage; state: UsageState }) {
   const { t } = useI18n();
-  const { Note } = useKit();
+  const { names } = useKit();
   const { unpriced } = usage.total;
   const about = (sum: UsageSum) => ({ sum, tokens: true, price: <Would sum={sum} /> });
   return (
     <>
-      {unpriced > 0 && <Note>{t('usage.talks_unpriced', { count: unpriced })}</Note>}
+      {unpriced > 0 && <p className={names.muted}>{t('usage.talks_unpriced', { count: unpriced })}</p>}
       <List
         title={t('usage.models')}
         items={usage.models.map((item) => ({

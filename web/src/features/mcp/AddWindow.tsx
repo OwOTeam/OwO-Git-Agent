@@ -36,7 +36,6 @@ export function AddWindow({ name, title, onAdded, onClose }: Props) {
             {t('common.cancel')}
           </Button>
           <Button
-            kind="primary"
             icon={Plus}
             busy={busy}
             disabled={!ready || Boolean(lacking) || changed}
@@ -83,7 +82,7 @@ export function AddWindow({ name, title, onAdded, onClose }: Props) {
       {changed && (
         <div className={names.row}>
           <Button icon={RefreshCw} onClick={() => void lookAgain()}>
-            {t('mcp.look_again')}
+            {t('common.try_again')}
           </Button>
         </div>
       )}

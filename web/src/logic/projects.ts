@@ -6,12 +6,40 @@ import { useAdding } from './adding';
 import { useAction, useShell } from './shell';
 import { useFamily } from './trees';
 
+/** Only these paths can be sent by "Select all", even when some have just been added. */
+export function newPaths(found: Candidate[]) {
+  return new Set(found.filter((item) => !item.added).map((item) => item.path));
+}
+
+/** Group by the parent once, keeping the original path for selection and for adding. */
+export function projectFolders(found: Candidate[]) {
+  const folders = new Map<string, (Candidate & { name: string })[]>();
+  for (const item of found) {
+    // A backslash can be part of a name on Unix.
+    const path = item.path.replace(item.path.startsWith('/') ? /\/+$/ : /[\\/]+$/, '');
+    const slash = path.startsWith('/') ? path.lastIndexOf('/') : Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
+    const name = path.slice(slash + 1);
+    const folder = path.slice(0, slash + 1);
+    const list = folders.get(folder) ?? [];
+    list.push({ ...item, name: name || item.path });
+    folders.set(folder, list);
+  }
+  return [...folders];
+}
+
+/** A typed folder must be searched before the guide offers to go on. */
+export function projectStep(folder: string, found: Candidate[] | null, hasProjects: boolean) {
+  if (found?.length) return found.some((item) => !item.added) ? 'add' : 'next';
+  if (folder.trim()) return 'find';
+  return hasProjects ? 'next' : 'later';
+}
+
 /** Adds one folder, everything below a folder, or the Sublime Merge list. */
 export function useAddProjects(onAdded: (projects: Project[]) => void) {
   const { busy, run } = useAction();
   // A project that is there already is shown in the same way as a new one.
   const add = useAdding((project) => onAdded([project]));
-  const [folder, setFolder] = useState('');
+  const [folder, changeFolder] = useState('');
   const [found, setFound] = useState<Candidate[] | null>(null);
   const [chosen, setChosen] = useState<Set<string>>(new Set());
   /** Searched without a result, so it may become a repository itself. */
@@ -19,6 +47,17 @@ export function useAddProjects(onAdded: (projects: Project[]) => void) {
   /** On the list of Sublime Merge, but without a folder that can be opened now. */
   const [missing, setMissing] = useState(0);
   const searches = useRef(0);
+
+  const setFolder = (path: string) => {
+    changeFolder(path);
+    if (path.trim() === folder.trim()) return;
+    // The old results no longer match, including any still on their way.
+    searches.current++;
+    setFound(null);
+    setEmpty(null);
+    setMissing(0);
+    setChosen(new Set());
+  };
 
   /** Only the last search counts: one before it can take longer, or fail later. */
   const search = async (look: () => Promise<{ projects: Candidate[]; missing?: number; searched?: string }>) => {
@@ -34,7 +73,7 @@ export function useAddProjects(onAdded: (projects: Project[]) => void) {
     setMissing(missing);
     setEmpty(!candidates.length && searched ? searched : null);
     setFound(candidates);
-    setChosen(new Set(candidates.filter((item) => !item.added).map((item) => item.path)));
+    setChosen(newPaths(candidates));
     // Whoever names a single project wants to add it, and there is nothing to choose.
     const [only] = candidates;
     if (candidates.length === 1 && only?.added) await add([only.path]);
@@ -57,6 +96,8 @@ export function useAddProjects(onAdded: (projects: Project[]) => void) {
     empty,
     missing,
     chosen,
+    selectAll: () => setChosen(newPaths(found ?? [])),
+    clear: () => setChosen(new Set()),
     toggle: (path: string) => {
       const next = new Set(chosen);
       if (!next.delete(path)) next.add(path);

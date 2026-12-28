@@ -9,6 +9,7 @@ import { useKit } from '../../parts/kit';
 interface Stop {
   /** Texts are `tour.<id>` and `tour.<id>_text`. */
   id: string;
+  text?: string;
   /** Value of `data-tour`. The first one that is visible is lit up. */
   target: string;
   /** A place inside of the view. Until something is there, `target` is lit up. */
@@ -32,8 +33,8 @@ const STOPS: Stop[] = [
   { id: 'sync', target: 'sync' },
   { id: 'menus', target: 'project' },
   { id: 'terminal', target: 'terminal' },
-  { id: 'ask', target: 'ask' },
-  { id: 'settings', target: 'settings' },
+  { id: 'ask', target: 'ask', text: 'permissions.tour' },
+  { id: 'settings', target: 'settings', text: 'guide.preferences' },
 ];
 
 const visible = (name: string) =>
@@ -151,7 +152,7 @@ export function Tour({ projects, onLeave }: { projects: Project[]; onLeave: () =
       )}
       <div ref={card} className="tour__card" style={place} aria-live="polite">
         <h2>{t(`tour.${stop.id}`)}</h2>
-        <p>{t(stop.id === 'ask' ? 'permissions.tour' : `tour.${stop.id}_text`)}</p>
+        <p>{t(stop.text ?? `tour.${stop.id}_text`)}</p>
         <div ref={next} className="tour__foot">
           <span className={names.muted}>{t('guide.place', { at: at + 1, of: route.stops.length })}</span>
           <Button kind="quiet" onClick={leave}>

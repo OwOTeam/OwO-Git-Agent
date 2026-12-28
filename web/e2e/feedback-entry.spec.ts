@@ -35,7 +35,7 @@ async function fillBug(area: Locator) {
 }
 
 async function preview(page: Page, area: Locator) {
-  await area.getByRole('button', { name: /^Preview and send/ }).click();
+  await area.getByRole('button', { name: /^Preview public content/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Public preview' });
   await expect(dialog).toBeVisible();
   return dialog;
@@ -53,6 +53,8 @@ test('publishes the issue exactly as previewed', async ({ page, world, outside }
   await page.getByRole('tab', { name: 'About', exact: true }).click();
   await page.getByRole('tabpanel', { name: 'About' }).getByRole('button', { name: 'Feedback', exact: true }).click();
   const area = page.getByRole('tabpanel', { name: 'Feedback', exact: true });
+  await expect(area).toContainText('OwOTeam/OwO-Git-Agent');
+  await expect(area).toContainText('as ann on GitHub');
   await fillBug(area);
   const type = area.getByRole('combobox', { name: 'Type', exact: true });
   await type.selectOption('feature');
@@ -65,12 +67,19 @@ test('publishes the issue exactly as previewed', async ({ page, world, outside }
   const dialog = await preview(page, area);
   await expect(dialog).toContainText('OwOTeam/OwO-Git-Agent');
   await expect(dialog).toContainText(/\bann\b/);
+  await expect(dialog.getByRole('heading', { name: 'What happened' })).toBeVisible();
+  await expect(dialog.locator('strong', { hasText: 'Changes' })).toBeVisible();
+  await expect(dialog.getByRole('heading', { name: 'Version and system' })).toBeVisible();
+  await expect(dialog.locator('script')).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Markdown body' }).click();
   const title = await dialog.locator('[data-feedback-title]').textContent();
   const body = await dialog.locator('[data-feedback-body]').textContent();
   expect(title).toBe(`[Bug] ${TITLE}`);
   expect(body).toContain(`### What happened\n\n${DETAILS}`);
   expect(body).toContain(`### Steps to reproduce\n\n${REPRODUCE}`);
   expect(body).toContain(line);
+  await expect(dialog.locator('[data-feedback-body]')).toHaveCSS('max-height', 'none');
+  await dialog.getByRole('button', { name: 'Rendered preview' }).click();
   await expect(dialog.locator('script')).toHaveCount(0);
   expect(outside.hub.feedback).toEqual([]);
   await publish(dialog);
@@ -147,7 +156,11 @@ test('offers sign-in again and keeps the draft after credentials expire', async 
   await open(page, world, [world.repo('shop')]);
   const area = await feedback(page);
   await fillBug(area);
+  await area.getByRole('checkbox', { name: /^Include version and system/ }).uncheck();
   const dialog = await preview(page, area);
+  await expect(dialog).not.toContainText('Version and system');
+  await dialog.getByRole('button', { name: 'Markdown body' }).click();
+  await expect(dialog.locator('[data-feedback-body]')).not.toContainText('Version and system');
   unlinkSync(join(world.folder, 'signed-in'));
   await publish(dialog);
   const expired = signIn(page);
@@ -184,3 +197,23 @@ for (const [language, settingsName, feedbackName] of LANGUAGES) {
     });
   }
 }
+
+test('tabs stay in view, each page starts at the top, and motion is shared', async ({ page, world, outside: _ }) => {
+  signedIn(world);
+  await open(page, world, [world.repo('shop')]);
+  const area = await feedback(page);
+  await page.setViewportSize({ width: 860, height: 640 });
+  await fillBug(area);
+  await area.getByRole('button', { name: 'Preview public content' }).scrollIntoViewIfNeeded();
+  const scroll = (panel: Locator) => panel.evaluate((node) =>
+    (node.classList.contains('settings') ? node : node.parentElement!).scrollTop);
+  await expect.poll(() => scroll(area)).toBeGreaterThan(0);
+  await expect(page.getByRole('tab', { name: 'Feedback', exact: true })).toBeInViewport();
+  await page.getByRole('tab', { name: 'General', exact: true }).click();
+  const general = page.getByRole('tabpanel', { name: 'General' });
+  await expect.poll(() => scroll(general)).toBe(0);
+  await expect(general.getByRole('switch', { name: 'Show pictures from the internet' })).toBeVisible();
+  await general.getByRole('group', { name: 'Motion' }).getByRole('button', { name: 'Off', exact: true }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-motion', 'off');
+  await expect.poll(async () => (await call(page, 'GET', '/settings')).motion).toBe('off');
+});

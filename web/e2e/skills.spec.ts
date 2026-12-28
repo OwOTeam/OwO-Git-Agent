@@ -61,6 +61,13 @@ for (const [width, scheme] of [
     await page.getByRole('option', { name: 'shop', exact: true }).click();
     await expect(choice.locator('button')).toHaveText('shop');
     await expect(choice.locator('button img')).toBeVisible();
+    const global = page.getByRole('switch', { name: 'Ask when a project is opened' });
+    const hint = page.getByText('These switches apply to new chats in this project only.');
+    await expect(hint).toBeVisible();
+    await expect(global).toBeVisible();
+    expect((await global.boundingBox())!.y).toBeLessThan((await hint.boundingBox())!.y);
+    const label = page.locator('.pack-offer');
+    expect((await global.boundingBox())!.x).toBeGreaterThan((await label.boundingBox())!.x + 25);
     // Codex cannot do it for one project. That is said once, below the switches.
     const codex = page.getByRole('switch', { name: 'notes in Codex' });
     await expect(codex).toBeDisabled();

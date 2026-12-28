@@ -1,0 +1,3 @@
+.feedback-content { min-width: 0; overflow-wrap: anywhere; }
+.feedback-content > pre[data-feedback-body] { max-height: none; overflow: visible; white-space: pre-wrap; }
+.feedback-error { color: var(--p-alarm); }

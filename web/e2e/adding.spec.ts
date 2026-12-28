@@ -240,6 +240,47 @@ test('a folder can be picked, and is searched at once', async ({ page, world, ui
   await check(page, `${ui}-pick-tree`);
 });
 
+test('the guide searches first, keeps the selection on return and discards it on a new path', async ({ page, world, ui }) => {
+  const [shop] = ['shop', 'greeting', 'notepad', 'empty-project'].map((name) => world.repo(name));
+  await open(page, world, []);
+  await call(page, 'PUT', '/settings', { ...(await call(page, 'GET', '/settings')), guide_done: false });
+  await page.reload();
+  await button(page, 'Skip').click();
+  const field = dialog(page).getByRole('textbox', { name: 'Folder' });
+  const primary = dialog(page).locator('footer .btn.primary, footer .button--primary');
+  await field.fill(world.projects);
+  await expect(primary).toHaveText('Find projects');
+  await expect(button(page, /^Next$/)).toHaveCount(0);
+  await button(page, 'Not now').click();
+  await button(page, /^Back$/).click();
+  await expect(field).toHaveValue(world.projects);
+  await primary.click();
+  await expect(answer(page, 'Selected 4 / 4')).toBeVisible();
+  await expect(primary).toHaveText('Add 4 projects');
+  await expect(dialog(page).getByRole('checkbox', { name: 'empty-project', exact: true })).toBeChecked();
+  await expect(dialog(page).locator('.guide-found')).toContainText(world.projects);
+  await expect(dialog(page).locator('.guide-found legend')).toHaveCount(1);
+  await check(page, `${ui}-guide-project-choice`);
+  await button(page, 'Clear selection').click();
+  await expect(primary).toBeDisabled();
+  await expect(answer(page, 'Selected 0 / 4')).toBeVisible();
+  await button(page, 'Select all').click();
+  await dialog(page).getByRole('checkbox', { name: 'notepad' }).uncheck();
+  await button(page, 'Not now').click();
+  await button(page, /^Back$/).click();
+  await expect(primary).toHaveText('Add 3 projects');
+  await expect(dialog(page).getByRole('checkbox', { name: 'notepad' })).not.toBeChecked();
+  expect(await paths(page)).toEqual([]);
+  await field.fill(shop!.path);
+  await expect(primary).toHaveText('Find projects');
+  await expect(dialog(page).getByRole('checkbox')).toHaveCount(0);
+  await primary.click();
+  await expect(primary).toHaveText('Add 1 project');
+  await primary.click();
+  await expect(primary).toHaveText('Next');
+  expect(await paths(page)).toEqual([shop!.path]);
+});
+
 test('the guide can pick a folder as well', async ({ page, world, ui }) => {
   world.repo('shop');
   await inWindow(page, [world.projects]);
@@ -249,12 +290,12 @@ test('the guide can pick a folder as well', async ({ page, world, ui }) => {
   // Without a project, adding one comes next, also for whoever skips the film.
   await button(page, 'Skip').click();
   await choose(page).click();
-  await expect(answer(page, 'Found 1 project. Choose and add.')).toBeVisible();
+  await expect(answer(page, 'Selected 1 / 1')).toBeVisible();
   await check(page, `${ui}-pick-guide`);
   await button(page, 'Add 1 project').click();
   await expect(success(page)).toContainText('Added shop');
   await dialog(page).getByRole('textbox', { name: 'Folder' }).fill(world.projects);
-  await button(page, 'Search').click();
+  await button(page, 'Find projects').click();
   // It would open behind the guide, where nobody sees it.
   await expect(warning(page, '“shop” is on the list already')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Open it' })).toHaveCount(0);

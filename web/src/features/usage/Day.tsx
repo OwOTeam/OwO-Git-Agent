@@ -7,6 +7,7 @@ import type { Resource } from '../../lib/useResource';
 import { useQuotaName, useQuotas } from '../../logic/quota';
 import type { UsageState } from '../../logic/usage';
 import { useKit } from '../../parts/kit';
+import { totalPeriod } from './calendarMarks';
 import { Failures } from './Groups';
 import { Breakdown, Totals } from './Sums';
 
@@ -69,6 +70,7 @@ export function DayCard({ state, detail, from, to, children }: DayProps) {
             onClick={() => choose(addDays(day, 1))}
           />
         </div>
+        {!totalPeriod(to, state.period).includes(day) && <p className={names.muted}>{t('usage.outside_period')}</p>}
         {detail.error && <Problem error={detail.error} onRetry={detail.reload} />}
         {detail.loading && <Loading />}
         {children}

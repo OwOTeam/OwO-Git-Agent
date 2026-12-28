@@ -14,24 +14,34 @@ export function TalkSourceSettings() {
   const { Card, Loading, Problem, names } = useKit();
   const state = useTalkSources();
   const { sources, allowed, change } = state;
+  const { confirm } = useShell();
+  const toggle = async (agent: keyof typeof AGENTS, on: boolean) => {
+    if (!on && !(await confirm({
+      title: t('sources.stop_ask', { agent: AGENTS[agent] }),
+      lines: [t('sources.usage_deleted'), t('sources.recount')],
+      confirm: t('sources.stop_reading'),
+      danger: true,
+    }))) return;
+    await change(agent, on);
+  };
   if (sources.error) return <Problem error={sources.error} onRetry={sources.reload} />;
   if (!sources.data) return <Loading />;
   return (
     <Card title={t('sources.title')}>
-      <p className={names.muted}>{t('sources.text')}</p>
+      <p className={names.muted}>{t('sources.for_all')}</p>
       <ul className="talk-sources">
         {sources.data.map((source) => (
           <li key={source.agent}>
-            <label className={names.check}>
+            <label className={`${names.check} talk-sources__switch`}>
+              <Where source={source} paused={source.found && !allowed(source.agent)} />
               <Tick
                 type="checkbox"
                 role="switch"
                 className="switch"
                 checked={allowed(source.agent)}
                 disabled={!source.found}
-                onChange={(event) => void change(source.agent, event.target.checked)}
+                onChange={(event) => void toggle(source.agent, event.target.checked)}
               />
-              <Where source={source} />
             </label>
           </li>
         ))}
@@ -40,13 +50,14 @@ export function TalkSourceSettings() {
   );
 }
 
-function Where({ source }: { source: NonNullable<State['sources']['data']>[number] }) {
+function Where({ source, paused }: { paused?: boolean; source: NonNullable<State['sources']['data']>[number] }) {
   const { t } = useI18n();
   const { names } = useKit();
   return (
     <span className="talk-sources__text">
       <strong>{AGENTS[source.agent]}</strong>
       <span className={names.muted}>
+        {paused && <>{t('sources.paused')} · </>}
         {source.found ? t('sources.count', { count: source.talks }) : t('sources.missing')}
       </span>
       {source.found && <span className={`${names.muted} break-anywhere`}>{source.folder}</span>}
