@@ -58,7 +58,7 @@ The projects and names in the pictures are made up.
 
 Install Git 2.45 or later first.
 
-1. Once 1.0.0 is published, download the archive for your system from the [releases page](https://github.com/OwOTeam/OwO-Git-Agent/releases/latest) and extract it:
+1. Download the archive for your system from the [releases page](https://github.com/OwOTeam/OwO-Git-Agent/releases/latest) and extract it:
 
    | System | The file name contains |
    | --- | --- |

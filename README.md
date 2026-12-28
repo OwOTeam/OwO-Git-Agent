@@ -60,7 +60,7 @@ OwO! Git Agent 是在你自己电脑上运行的 Git 客户端。Claude Code、C
 
 先装好 Git 2.45 或更新版本。
 
-1. 1.0.0 发布后，从[发布页](https://github.com/OwOTeam/OwO-Git-Agent/releases/latest)下载压缩包并解压：
+1. 从[发布页](https://github.com/OwOTeam/OwO-Git-Agent/releases/latest)下载压缩包并解压：
 
    | 系统 | 文件名里有 |
    | --- | --- |
