@@ -14,7 +14,7 @@
 .chips .chip:not([data-hot]) { background: none; }
 .chips .chip:not([data-hot]):is(:hover, [aria-expanded='true']) { background: var(--p-hover); }
 
-.panel.panel { display: flex; flex-direction: column; gap: 4px; box-sizing: border-box; width: min(22rem, calc(100vw - 24px)); padding: 10px; border-radius: var(--p-radius-float); overflow: auto; outline: 0; }
+.drop-panel.panel { display: flex; flex-direction: column; gap: 4px; box-sizing: border-box; width: min(22rem, calc(100vw - 24px)); padding: 10px; border-radius: var(--p-radius-float); overflow: auto; outline: 0; }
 .option-row.option-row.option-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; width: 100%; height: auto; min-height: var(--p-control-height); padding: 9px 36px 9px 12px; border: 0; border-radius: calc(var(--p-radius-float) - 10px); background: none; color: var(--p-ink); font: inherit; text-align: start; cursor: pointer; }
 .option-row.option-row.option-row:has(> svg) { grid-template-columns: auto minmax(0, 1fr) auto; }
 .option-row > svg { color: var(--p-muted); }

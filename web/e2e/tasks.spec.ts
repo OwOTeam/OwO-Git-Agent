@@ -180,7 +180,7 @@ test('an agent that asks for nothing is chosen anew for every task', async ({ pa
   await expect(may.getByRole('button', { name: 'Automatic', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(may.getByRole('switch', { name: 'May push' })).not.toBeChecked();
   await permit(page, 'Everything');
-  await expect(page.getByText(/can change anything on this computer/)).toBeVisible();
+  await expect(page.locator('.new-task').getByText(/can change anything on this computer/).last()).toBeVisible();
 });
 
 test('both permissions can be changed in the settings of the project', async ({ page, world, ui }) => {

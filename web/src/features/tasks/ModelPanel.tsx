@@ -40,29 +40,35 @@ export function useWeekLeft() {
 export function ModelPanel(props: Props) {
   const { t } = useI18n();
   const { agent, project, value, nextOf, onAgent } = props;
-  // The list comes from the agent, which is not started for somebody who only looks at a task.
-  const [asks, setAsks] = useState(!!onAgent);
-  const choice = useModelChoice(agent, project, value, nextOf(agent), asks);
-  const { title, level } = choice;
+  // The lists come from the agents, which are not started for somebody who only looks at a task.
+  // Both are kept here: choosing the other agent must neither ask again nor empty its list.
+  const [opened, setOpened] = useState(false);
+  const asks = (id: Agent) => (id === agent ? opened || !!onAgent : opened && !!onAgent);
+  const choices = {
+    claude: useModelChoice('claude', project, agent === 'claude' ? value : null, nextOf('claude'), asks('claude')),
+    codex: useModelChoice('codex', project, agent === 'codex' ? value : null, nextOf('codex'), asks('codex')),
+  };
+  const { title, level } = choices[agent];
   return (
     <Dropped
       icon={Terminal}
       side="end"
       label={t(onAgent ? 'task.who' : 'model.model')}
       hot={lacksName(value)}
-      onOpen={() => setAsks(true)}
+      onOpen={() => setOpened(true)}
       value={<><span>{title}</span>{level && <small>{level}</small>}</>}
       spoken={[AGENT_NAMES[agent], title !== AGENT_NAMES[agent] && title, level].filter(Boolean).join(' · ')}
       className={onAgent ? 'model-panel model-panel--both' : 'model-panel'}
     >
-      {() => <Choices {...props} choice={choice} />}
+      {() => <Choices {...props} choices={choices} />}
     </Dropped>
   );
 }
 
-function Choices({ project, agent, value, nextOf, onAgent, onChange, choice }: Props & { choice: ModelChoice }) {
+function Choices({ project, agent, value, onAgent, onChange, choices }: Props & { choices: Record<Agent, ModelChoice> }) {
   const { t } = useI18n();
   const { Button, Field, Views, names } = useKit();
+  const choice = choices[agent];
   const [source, setSource] = useState<Agent | 'all'>('all');
   const [query, setQuery] = useState('');
   const [typing, setTyping] = useState(value !== null && choice.strange !== null);
@@ -94,12 +100,10 @@ function Choices({ project, agent, value, nextOf, onAgent, onChange, choice }: P
         )}
         <div className="model-panel__list">
           {shown.map((id) => (
-            <ModelsOf
+            <Models
               key={id}
               agent={id}
-              project={project}
-              value={id === agent ? value : null}
-              next={nextOf(id)}
+              choice={choices[id]}
               isAgent={id === agent && !typing}
               query={query.trim().toLowerCase()}
               onChoose={(model, types) => {
@@ -151,22 +155,20 @@ function Choices({ project, agent, value, nextOf, onAgent, onChange, choice }: P
   );
 }
 
-interface OfProps {
+interface ListProps {
   agent: Agent;
-  project: Project;
-  value: AgentModel | null;
-  next: Next;
+  choice: ModelChoice;
   /** This agent does the work, and with a model from the list. */
   isAgent: boolean;
   query: string;
   onChoose: (value: AgentModel | null, types: boolean) => void;
 }
 
-function ModelsOf({ agent, project, value, next, isAgent, query, onChoose }: OfProps) {
+function Models({ agent, choice, isAgent, query, onChoose }: ListProps) {
   const { t } = useI18n();
   const { Loading, names } = useKit();
   const left = useWeekLeft()(agent);
-  const { offers, listed, follows, strange, canLeave, chosen, pick, followText, ownText, error, loading, allowed } = useModelChoice(agent, project, value, next);
+  const { offers, listed, follows, strange, canLeave, chosen, pick, followText, ownText, error, loading, allowed } = choice;
   const name = AGENT_NAMES[agent];
   const rows = [
     ...(follows ? [{ id: FOLLOW, title: followText! }] : []),

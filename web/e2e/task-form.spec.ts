@@ -5,21 +5,22 @@ import { expect, open, openView, speak, test } from './world';
 
 const AGENTS = join(import.meta.dirname, '../../crates/engine/tests/agents');
 
-test('a new task is one box, and its panels stay in the window', async ({ page, world, ui }) => {
-  const repo = world.repo('shop');
-  repo.write('greeting.ts', "export const greeting = 'Hi';\n");
-  repo.commit('feat: start');
-  world.env.OWO_GIT_AGENT_CLAUDE = join(AGENTS, 'claude');
-  world.env.OWO_GIT_AGENT_CODEX = join(AGENTS, 'codex');
-  await open(page, world, [repo]);
-  for (const [language, tab, theme, width] of [
-    ['en', 'Tasks', 'light', 1360],
-    ['zh-CN', '任务', 'light', 1360],
-    ['zh-CN', '任务', 'dark', 1360],
-    ['de', 'Aufgaben', 'light', 860],
-    ['de', 'Aufgaben', 'dark', 1360],
-    ['zh-CN', '任务', 'light', 860],
-  ] as const) {
+// One test for each, so that they can run beside each other.
+for (const [language, tab, theme, width] of [
+  ['en', 'Tasks', 'light', 1360],
+  ['zh-CN', '任务', 'light', 1360],
+  ['zh-CN', '任务', 'dark', 1360],
+  ['de', 'Aufgaben', 'light', 860],
+  ['de', 'Aufgaben', 'dark', 1360],
+  ['zh-CN', '任务', 'light', 860],
+] as const) {
+  test(`a new task is one box, and its panels stay in the window: ${language}, ${theme}, ${width}px`, async ({ page, world, ui }) => {
+    const repo = world.repo('shop');
+    repo.write('greeting.ts', "export const greeting = 'Hi';\n");
+    repo.commit('feat: start');
+    world.env.OWO_GIT_AGENT_CLAUDE = join(AGENTS, 'claude');
+    world.env.OWO_GIT_AGENT_CODEX = join(AGENTS, 'codex');
+    await open(page, world, [repo]);
     await page.setViewportSize({ width, height: width === 860 ? 720 : 860 });
     await page.emulateMedia({ colorScheme: theme });
     await speak(page, language);
@@ -30,7 +31,7 @@ test('a new task is one box, and its panels stay in the window', async ({ page, 
     await expect(chips).toHaveCount(4);
     for (let at = 0; at < 4; at++) {
       await chips.nth(at).click();
-      const opened = page.locator('.panel:not([data-leaving])');
+      const opened = page.locator('.drop-panel:not([data-leaving])');
       await expect(opened).toHaveCount(1);
       await settled(page);
       const box = (await opened.boundingBox())!;
@@ -45,8 +46,8 @@ test('a new task is one box, and its panels stay in the window', async ({ page, 
       await expect(opened).toHaveCount(0);
       await expect(chips.nth(at)).toBeFocused();
     }
-  }
-});
+  });
+}
 
 test('a panel closes when something else is pressed, and Enter in it sends nothing', async ({ page, world }) => {
   const repo = world.repo('shop');
@@ -98,4 +99,29 @@ test('a plan releases writing and pushing, including after switching back', asyn
   await shut(page, may);
   await expect(page.getByRole('button', { name: 'Afterwards: The check needs a command' })).toBeVisible();
   await expect(start).toBeDisabled();
+});
+
+test('choosing a model of the other agent keeps the list and the focus', async ({ page, world }) => {
+  const repo = world.repo('shop');
+  repo.write('notes.txt', 'hello');
+  repo.commit('feat: start');
+  world.env.OWO_GIT_AGENT_CLAUDE = join(AGENTS, 'claude');
+  world.env.OWO_GIT_AGENT_CODEX = join(AGENTS, 'codex');
+  await open(page, world, [repo]);
+  await openView(page, 'Tasks');
+  const who = await panel(page, 'Who does it');
+  const other = who.getByRole('group', { name: 'Models of Codex' }).getByRole('button');
+  await expect.poll(() => other.count()).toBeGreaterThan(2);
+  const names = await other.allTextContents();
+  const asked: string[] = [];
+  page.on('request', (request) => {
+    if (/\/agents\/\w+\/models/.test(request.url())) asked.push(request.url());
+  });
+  await other.nth(1).click();
+  await expect(other.nth(1)).toHaveAttribute('aria-pressed', 'true');
+  expect(await other.allTextContents()).toEqual(names);
+  await expect(other.nth(1)).toBeFocused();
+  expect(asked).toEqual([]);
+  await shut(page, who);
+  await expect(page.getByRole('button', { name: /^Who does it: Codex/ })).toBeFocused();
 });

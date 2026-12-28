@@ -33,9 +33,17 @@ export function Dropped({ icon: Picture, label, value, spoken, hot, side = 'star
     const leave = (event: Event) => {
       if (!box.current?.contains(event.target as Node)) setOpen(false);
     };
+    // What had the focus can be gone, such as a button that is not needed any more. Escape still closes.
+    const escape = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || document.activeElement !== document.body || listIsOpen()) return;
+      event.preventDefault();
+      close();
+    };
     addEventListener('pointerdown', leave);
     addEventListener('focusin', leave);
+    addEventListener('keydown', escape);
     return () => {
+      removeEventListener('keydown', escape);
       removeEventListener('pointerdown', leave);
       removeEventListener('focusin', leave);
     };
@@ -76,7 +84,7 @@ export function Dropped({ icon: Picture, label, value, spoken, hot, side = 'star
         <ChevronDown className="chip__more" size={14} aria-hidden />
       </button>
       {open && (
-        <Lifted at={button} side={side} id={id} role="dialog" aria-label={label} tabIndex={-1} className={`panel ${className}`}>
+        <Lifted at={button} side={side} id={id} role="dialog" aria-label={label} tabIndex={-1} className={`drop-panel ${className}`}>
           {children(close)}
         </Lifted>
       )}
