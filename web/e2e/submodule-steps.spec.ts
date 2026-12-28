@@ -141,7 +141,7 @@ async function task(page: Page, world: World) {
 test('a result waits until the work in a submodule is pushed', async ({ page, world, ui }) => {
   const { repo, folder, inside, branch } = await task(page, world);
   const start = repo.git('rev-parse', branch);
-  await page.getByRole('button', { name: 'Accept', exact: true }).click();
+  await page.getByRole('button', { name: 'Accept result', exact: true }).click();
   const wait = page.getByRole('dialog', { name: 'Push the work in the submodules first' });
   await expect(wait.getByRole('listitem')).toHaveText([`${join(folder, PLACE)}: 1 commit not pushed · 1 file not committed`]);
   await expect(wait.getByRole('button', { name: 'Cancel' })).toBeFocused();
@@ -155,7 +155,7 @@ test('a result waits until the work in a submodule is pushed', async ({ page, wo
   await wait.getByRole('button', { name: 'Pushed, go on' }).click();
   const last = page.getByRole('dialog', { name: 'Accept the result?' });
   await last.getByRole('textbox').fill('feat: make something');
-  await last.getByRole('button', { name: 'Accept', exact: true }).click();
+  await last.getByRole('button', { name: 'Accept result', exact: true }).click();
   await expect(page.getByText(`The result is on ${branch}`)).toBeVisible();
   expect(repo.git('rev-parse', `${branch}:${PLACE}`)).not.toBe(repo.git('rev-parse', `main:${PLACE}`));
 });
@@ -166,7 +166,7 @@ test('ignored files of a submodule are only a question', async ({ page, world, u
   inside.git('clean', '-q', '-f');
   writeFileSync(join(inside.git('rev-parse', '--absolute-git-dir'), 'info/exclude'), '.env\n');
   inside.write('.env', 'KEY=1\n');
-  await page.getByRole('button', { name: 'Accept', exact: true }).click();
+  await page.getByRole('button', { name: 'Accept result', exact: true }).click();
   const question = page.getByRole('dialog', { name: 'Ignored files are deleted, too' });
   await expect(question.getByRole('list', { name: folder }).getByRole('listitem')).toHaveText([`${PLACE}: ignored files: .env`]);
   await expect(question.getByRole('button', { name: 'Cancel' })).toBeFocused();
@@ -174,7 +174,7 @@ test('ignored files of a submodule are only a question', async ({ page, world, u
   await question.getByRole('button', { name: 'Not needed, go on' }).click();
   const last = page.getByRole('dialog', { name: 'Accept the result?' });
   await last.getByRole('textbox').fill('feat: make something');
-  await last.getByRole('button', { name: 'Accept', exact: true }).click();
+  await last.getByRole('button', { name: 'Accept result', exact: true }).click();
   await expect(page.getByText(`The result is on ${branch}`)).toBeVisible();
   expect(existsSync(folder)).toBe(false);
 });

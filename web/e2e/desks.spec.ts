@@ -34,13 +34,15 @@ test('everybody has a desk around the one that leads, and says what goes on', as
   expect(await colourOf(desk(page, 'Icons for the places').locator('.desk__top .tag, .desk__top .badge'))).toBe('orange');
   await expect(needs(page).getByRole('listitem')).toHaveCount(1);
   await expect(needs(page)).toContainText(QUESTION);
+  await expect(needs(page)).toContainText('Team led by Notepad 2.0');
   await expect(desk(page, 'Icons for the places').locator('.desk-number')).toHaveText('1');
 
   // Those that ended have given their places away.
   await page.getByText('3 more conversations', { exact: true }).click();
   const rest = page.getByRole('listitem').filter({ has: page.getByRole('button', { name: 'Guide for the first start' }) });
   await expect(rest).toContainText('Shall the pictures be dark or light?');
-  await expect(rest).toContainText('Stopped');
+  await expect(rest).toContainText('Waits for your answer · Unconfirmed');
+  expect(await colourOf(rest.locator('.tag, .badge'))).toBe('grey');
   await page.getByRole('button', { name: 'Share a note' }).click();
   const card = page.getByRole('dialog', { name: 'Share a note' });
   await expect(card).toContainText('Done');
@@ -68,6 +70,10 @@ test('the small card says all about a desk, and the keyboard gets in and out', a
   // From the question at the top to the desk that asks.
   await needs(page).getByRole('button').click();
   await expect(page.getByRole('dialog', { name: 'Icons for the places' })).toContainText(QUESTION);
+  await page.getByRole('button', { name: 'Go on talking…' }).click();
+  const chooser = page.getByRole('dialog', { name: 'Where do you want to open it?' });
+  await expect(chooser).toContainText('claude --resume icons');
+  await chooser.getByRole('button', { name: 'Cancel' }).click();
   // Another desk takes its place, and a click beside closes it.
   await desk(page, 'Notepad 2.0').getByRole('button').click();
   const lead = page.getByRole('dialog', { name: 'Notepad 2.0' });
@@ -96,7 +102,7 @@ test('looking back shows how it was, and it plays by itself', async ({ page, wor
   await expect(page.locator('.desk-number')).toHaveCount(0);
   const before = await page.locator('.desks__floor').innerText();
   await go(20);
-  await expect(desk(page, 'Icons for the places')).toContainText('Your turn');
+  await expect(desk(page, 'Icons for the places')).toContainText('Waits for your answer');
   await expect(desk(page, 'Print a note')).not.toContainText('Failed');
   // The same moment looks the same, from wherever one comes.
   await go(100);

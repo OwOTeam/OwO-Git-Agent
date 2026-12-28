@@ -72,6 +72,15 @@
 .quota-bar[data-left='little'] { background: var(--p-little-soft); }
 .quota-bar[data-left='little'] > span { background: var(--p-little); }
 .quota-bar > i { position: absolute; inset-block: -3px; width: 2px; background: var(--p-control); }
+/* Subscription limits: the hatched reserve starts at zero, even below it.
+   The dashed warning crosses the bar and can coincide with the reserve. */
+.quota-bar > svg { display: block; overflow: visible; }
+.quota-bar__left { color: var(--p-much); fill: currentColor; }
+.quota-bar[data-left='half'] .quota-bar__left { color: var(--p-half); }
+.quota-bar[data-left='little'] .quota-bar__left { color: var(--p-little); }
+.quota-bar pattern path { stroke: var(--p-ink); stroke-width: 1.5; }
+.quota-bar line { stroke: var(--p-ink); stroke-width: 2; stroke-dasharray: 4 2; }
+@media (forced-colors: active) { .quota-bar__left { fill: Highlight; } .quota-bar :is(path, line) { stroke: CanvasText; } }
 .quota-failed { display: flex; gap: 6px; color: var(--p-danger); font-size: var(--p-small); }
 .quota-failed > svg { flex: none; margin-top: 2px; }
 @media (forced-colors: active) { .quota-bar { border: 1px solid; } .quota-bar > span { background: Highlight; } .quota-bar > i { background: CanvasText; } }

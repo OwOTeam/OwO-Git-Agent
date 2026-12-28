@@ -49,16 +49,16 @@ export function TaskView({ project, id, onChanged }: { project: Project; id: str
         <ModelLine task={data} />
         <div className={names.row}>
           {active && (
-            <Button icon={CircleStop} busy={busy === 'stop'} onClick={() => void control.stop()}>
+            <Button kind="caution" icon={CircleStop} busy={busy === 'stop'} onClick={() => void control.stop()}>
               {t('task.stop')}
             </Button>
           )}
           {!active && !closed && (
             <>
               <Button kind="primary" icon={Check} busy={busy === 'accept'} onClick={() => void control.accept()}>
-                {t('task.accept')}
+                {t('task.accept_result')}
               </Button>
-              <Button icon={Undo2} busy={busy === 'discard'} onClick={() => void control.discard()}>
+              <Button kind="remove" icon={Undo2} busy={busy === 'discard'} onClick={() => void control.discard()}>
                 {t('task.discard')}
               </Button>
             </>
@@ -288,7 +288,6 @@ function Say({ project, task, control }: { project: Project; task: Task; control
         <Button type="submit" icon={Send} busy={control.busy === 'say'} disabled={!control.words.trim() || lacksName(model) || !!control.reserve}>
           {t('task.send')}
         </Button>
-        {lacksName(model) && <span className={names.muted}>{t('model.name_missing')}</span>}
       </div>
     </form>
   );

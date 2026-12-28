@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { agentsOf } from './atWork';
-import { check, colourOf } from './checks';
+import { check, colourOf, settled } from './checks';
 import { call, expect, open, speak, test, type World } from './world';
 import { desk, desks, needs } from './workshop';
 
@@ -115,7 +115,18 @@ test('the list of agents outside names who tells something, and ends it', async 
   const list = page.getByRole('dialog', { name: 'Agents that use this program' });
   const agents = list.getByRole('region', { name: 'Agents with a hook' });
   const followed = list.getByRole('region', { name: 'Followed projects' });
+  await expect(agents.locator('summary')).toContainText('Claude Code');
+  await expect(followed.locator('summary')).toContainText('shop');
+  await expect(agents.getByRole('listitem')).toHaveCount(0);
+  await expect(followed.getByRole('listitem')).toHaveCount(0);
+  await agents.locator('summary').click();
   await expect(agents.getByRole('listitem')).toHaveText(/Claude Code/);
+  await settled(page);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Show the list' }).click();
+  await expect(agents.getByRole('listitem')).toHaveText(/Claude Code/);
+  await expect(followed.getByRole('listitem')).toHaveCount(0);
+  await followed.locator('summary').click();
   await expect(followed.getByRole('listitem')).toHaveText(/shop/);
   await followed.getByRole('button', { name: 'Stop following “shop”' }).click();
   await expect(followed).toHaveCount(0);
@@ -156,7 +167,12 @@ for (const { language, scheme, width } of [
     const { projects } = await call(page, 'GET', '/projects');
     await call(page, 'PUT', `/projects/${projects[0].id}/follow`, { on: true });
     await page.getByRole('button', { name: words.list }).click();
-    await expect(page.getByRole('dialog', { name: words.visits }).getByRole('listitem')).toHaveCount(3);
+    const list = page.getByRole('dialog', { name: words.visits });
+    const summaries = list.locator('.visits__scroll > section summary');
+    await expect(summaries).toHaveCount(2);
+    await summaries.first().click();
+    await summaries.last().click();
+    await expect(list.getByRole('listitem')).toHaveCount(3);
     await check(page, name('list'));
   });
 

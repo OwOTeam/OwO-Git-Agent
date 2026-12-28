@@ -32,7 +32,7 @@ export function TimeBox({ rows, state, words, isNarrow }: { rows: TimeDesk[]; st
       <div className="desk-times__top">
         <h3>{t('desks.times')}</h3>
         <span className="desk-times__clock">{isNow ? t('desks.time_now', { time: words.time(at) }) : words.time(at)}</span>
-        {!isNow && <Button onClick={replay.toNow}>{t('desks.to_now')}</Button>}
+        {!isNow && <Button kind="quiet" onClick={replay.toNow}>{t('desks.to_now')}</Button>}
         <Button icon={replay.isPlaying ? Pause : Play} onClick={replay.toggle}>
           {t(replay.isPlaying ? 'desks.pause' : isNow ? 'desks.play' : 'desks.go_on')}
         </Button>

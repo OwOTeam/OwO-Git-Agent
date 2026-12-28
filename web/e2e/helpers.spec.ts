@@ -322,7 +322,7 @@ test('a card goes to an agent, and the check sends it back until it passes', asy
   await page.getByRole('textbox', { name: /^Command/ }).fill('test -e fixed.txt');
   await page.getByLabel('If it fails').selectOption('1');
   await checkBoth(page, `${ui}-task-with-check`);
-  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await page.getByRole('button', { name: 'Start task', exact: true }).click();
   // Two rounds of the agent and two of the check, each a program of its own.
   await expect(page.getByText('Ready to review').first()).toBeVisible({ timeout: 25_000 });
   // The list on the left does not lag behind.

@@ -43,6 +43,7 @@ test('several subscriptions are folders, and each says what is left before it is
   const inside = list.getByRole('list', { name: 'Antigravity' });
   await expect(inside.getByRole('meter')).toHaveCount(4);
   await expect(inside).toContainText('warns at');
+  await expect(inside.locator('.quota-bar__kept')).toHaveCount(0);
   // The rows say it now, so the line above them does not repeat it.
   await expect(head('Antigravity')).not.toContainText('64%');
   await check(page, `${ui}-accounts-open`);
@@ -52,7 +53,7 @@ test('several subscriptions are folders, and each says what is left before it is
   await openUsage(page);
   await expect(inside.getByRole('meter')).toHaveCount(4);
   await expect(list.getByRole('meter')).toHaveCount(4);
-  await list.getByRole('button', { name: 'Change the credit of Codex' }).click();
+  await list.getByRole('button', { name: 'Set up · Codex' }).click();
   await expect(page.getByRole('dialog').last()).toContainText('Codex');
   await page.keyboard.press('Escape');
   await head('Antigravity').click();
@@ -66,6 +67,13 @@ test('one subscription needs no folder', async ({ page, world }) => {
   await openUsage(page);
   const list = page.getByRole('list', { name: 'Subscriptions' });
   await expect(list.getByRole('meter')).toHaveCount(2);
+  const five = list.getByRole('meter').first();
+  await expect(five).toHaveAttribute('aria-valuenow', '64');
+  await expect(five.locator('.quota-bar__left')).toHaveAttribute('width', '64%');
+  await expect(list.getByRole('listitem').first()).toContainText('36% used');
+  await expect(list.getByRole('listitem').first()).toContainText('10% reserved');
+  await expect(five.locator('.quota-bar__kept')).toHaveAttribute('width', '10%');
+  await expect(list.getByRole('meter').last().locator('.quota-bar__kept')).toHaveAttribute('width', '5%');
   await expect(list.locator('[aria-expanded]')).toHaveCount(0);
 });
 

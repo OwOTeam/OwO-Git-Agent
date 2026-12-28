@@ -1,3 +1,4 @@
+import { List } from 'lucide-react';
 import { useI18n } from '../../i18n';
 import { useTools } from '../../logic/tools';
 import { useVisits } from '../../logic/visits';
@@ -27,7 +28,7 @@ export function VisitsCard() {
       </Choice>
       <PauseSwitch />
       <div className={names.row}>
-        <Button onClick={() => open({ kind: 'visits' })}>{t('visits.open')}</Button>
+        <Button icon={List} onClick={() => open({ kind: 'visits' })}>{t('visits.open')}</Button>
       </div>
     </Card>
   );

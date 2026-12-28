@@ -14,10 +14,10 @@ use std::sync::Arc;
 
 use owo_git_domain::board::{Agent, title};
 use owo_git_domain::time::seconds;
-use owo_git_domain::work::desks::Spell;
 use owo_git_domain::work::desks::events::{Event, passed, turned};
 use owo_git_domain::work::desks::items::Item;
-use owo_git_domain::work::desks::needs::{Need, needs};
+use owo_git_domain::work::desks::needs::{Need, Wish, needs};
+use owo_git_domain::work::desks::{Doing, Spell};
 use owo_git_domain::work::links::How;
 use owo_git_domain::work::quotes::Quote;
 use owo_git_domain::work::scene::Played;
@@ -100,6 +100,36 @@ pub struct DeskPage {
     pub jobs_unsaid: bool,
 }
 
+impl Seated<'_> {
+    /// Keep the history for replay. For today's open questions the conversation
+    /// list decides whether we can still ask the user to answer.
+    fn needs(&self, now: i64) -> Vec<Need> {
+        let id = self.id();
+        let chief = self.chief.is_some();
+        let mut all = needs(id, chief, self.is_open, &self.spells, &self.items, now);
+        let Some(last) = self.spells.last() else {
+            return all;
+        };
+        let wish = match &last.doing {
+            Doing::Asks { text } | Doing::Asked { text } => Wish::Question { text: text.clone() },
+            Doing::ShowsPlan => Wish::Plan,
+            _ => return all,
+        };
+        all.retain(|one| {
+            one.to.is_some() || !matches!(one.wish, Wish::Question { .. } | Wish::Plan)
+        });
+        if self.outcome(now).is_some_and(|outcome| outcome.waits) {
+            all.push(Need {
+                who: id.to_owned(),
+                from: last.from,
+                to: None,
+                wish,
+            });
+        }
+        all
+    }
+}
+
 impl Workspace {
     pub(super) async fn read_desks(&self, id: &str, since: &str) -> Result<DesksView> {
         let since = seconds(since).ok_or_else(|| EngineError::new("bad_request", "since"))?;
@@ -115,9 +145,7 @@ impl Workspace {
             let (id, chief) = (one.id(), one.chief);
             events.extend(passed(id, &one.played.acts));
             events.extend(turned(id, chief, &one.spells));
-            let has_chief = chief.is_some();
-            let of = needs(id, has_chief, one.is_open, &one.spells, &one.items, now);
-            wanted.extend(of);
+            wanted.extend(one.needs(now));
         }
         let git = self.git(&self.project_id(id))?;
         let branches = git.branch_names().await?;

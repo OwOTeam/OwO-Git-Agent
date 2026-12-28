@@ -304,37 +304,39 @@ test.describe('the form for a new task', () => {
     await slowDown(page);
   });
 
-  test('more to fill in pushes the button below down', async ({ page, ui }) => {
-    const begin = page.getByRole('button', { name: 'Start', exact: true });
+  test('the check slides open while Start task stays in place', async ({ page, ui }) => {
+    // In one column the height is independent of the model picker beside it.
+    await page.setViewportSize({ width: 860, height: 720 });
+    const begin = page.getByRole('button', { name: 'Start task', exact: true });
     const more = page.getByRole('checkbox', { name: 'Run a check' });
     const command = page.getByRole('textbox', { name: 'Command' });
     await page.getByRole('group', { name: 'Permissions' }).getByRole('button', { name: 'Ask me' }).click();
-    const watched = { begin: await named(begin, 'begin'), above: await named(page.getByRole('group', { name: 'Permissions' }), 'above') };
-    /** How far below: the form can be scrolled to a button before that is pressed. */
+    const watched = { begin: await named(begin, 'begin'), after: await named(page.locator('.new-task__parts > .unfold'), 'after') };
     const below = async (act: () => Promise<unknown>) => {
       const seen = await film(page, watched, act);
-      return seen.begin.map((shot, at) => ({ ...shot!, top: shot!.top - seen.above[at]!.top }));
+      expect(lastOf(seen.begin, 'top')).toBeCloseTo(firstOf(seen.begin, 'top'), 0);
+      return seen.after;
     };
 
     const opened = await below(() => more.click());
     await expect(command).toBeVisible();
-    expect(lastOf(opened, 'top')).toBeGreaterThan(firstOf(opened, 'top'));
-    expect(between(opened, 'top')).toBeGreaterThan(2);
+    expect(lastOf(opened, 'height')).toBeGreaterThan(firstOf(opened, 'height'));
+    expect(between(opened, 'height')).toBeGreaterThan(2);
     await check(page, `${ui}-smooth-task`);
 
     // With the space bar, too. What was written is still there when it opens again.
     await command.fill('npm test');
     await more.focus();
     const shut = await below(() => page.keyboard.press(' '));
-    expect(between(shut, 'top')).toBeGreaterThan(2);
-    expect(lastOf(shut, 'top')).toBeCloseTo(firstOf(opened, 'top'), 0);
+    expect(between(shut, 'height')).toBeGreaterThan(2);
+    expect(lastOf(shut, 'height')).toBeCloseTo(firstOf(opened, 'height'), 0);
     await expect(command).toHaveCount(0);
     await more.click();
     await expect(command).toHaveValue('npm test');
 
     // All of it goes, together with what is open in it.
     const without = await below(() => page.getByRole('group', { name: 'Permissions' }).getByRole('button', { name: 'Plan', exact: true }).click());
-    expect(between(without, 'top')).toBeGreaterThan(2);
+    expect(between(without, 'height')).toBeGreaterThan(2);
     await expect(more).toHaveCount(0);
   });
 });

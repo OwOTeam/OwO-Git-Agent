@@ -1,3 +1,4 @@
+import type { questionOf } from './questions';
 import { memo, useId, type CSSProperties } from 'react';
 import { CodeText } from '../code';
 import type { Desk } from '../../api/desks';
@@ -11,6 +12,7 @@ import { Face } from './Face';
 import { StateTag, Steps, Tally } from './Marks';
 
 interface Props {
+  question?: ReturnType<typeof questionOf>;
   desk: Desk;
   look: DeskLook;
   words: DeskWords;
@@ -36,7 +38,7 @@ export const isAsleep = ({ state }: DeskLook) => state === 'unclear' || state ==
 
 /** One desk. While times are played, most of them stay as they are. */
 export const DeskBox = memo(
-  function DeskBox({ desk, look, words, name, nick, doing, sender, age, tint, isLead = false, isAlone = false, isOpen, onOpen }: Props) {
+  function DeskBox({ desk, question, look, words, name, nick, doing, sender, age, tint, isLead = false, isAlone = false, isOpen, onOpen }: Props) {
     const { t } = useI18n();
     const id = useId();
     const { items, need, spell, state } = look;
@@ -55,7 +57,7 @@ export const DeskBox = memo(
             </button>
           </h3>
           <span id={`${id}state`}>
-            <StateTag state={state} />
+            <StateTag state={state} question={question} />
           </span>
         </div>
         {kind && <p className="desk__kind">{kind}</p>}

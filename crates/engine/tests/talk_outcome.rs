@@ -7,6 +7,7 @@ mod common;
 use std::path::Path;
 
 use common::talks::{Fixture, ago, answer, begin, find, fixture, ids, result, user};
+use owo_git_domain::work::desks::needs::Wish;
 use owo_git_domain::work::desks::outcome::Outcome;
 use owo_git_domain::work::desks::{Doing, State, Why};
 use owo_git_engine::workspace::{Lately, WorkView};
@@ -64,11 +65,24 @@ impl Fixture {
     async fn both_agree(&self) -> WorkView {
         let work = self.work().await;
         let since = ago(7 * 24 * 60);
-        let desks = self.workspace.desks(&self.id, &since).await.unwrap().desks;
+        let view = self.workspace.desks(&self.id, &since).await.unwrap();
+        let desks = view.desks;
         assert_eq!(desks.len(), work.actors.len());
         for desk in &desks {
             let last = desk.spells.last().unwrap();
             let shown = find(&work, &desk.id).outcome.as_ref();
+            if matches!(
+                last.doing,
+                Doing::Asks { .. } | Doing::Asked { .. } | Doing::ShowsPlan
+            ) {
+                let questions = view.needs.iter().filter(|need| {
+                    need.who == desk.id
+                        && need.to.is_none()
+                        && matches!(need.wish, Wish::Question { .. } | Wish::Plan)
+                });
+                let waits = shown.is_some_and(|outcome| outcome.waits);
+                assert_eq!(questions.count(), usize::from(waits), "{}", desk.id);
+            }
             let wanted = match last.state {
                 State::Working | State::InLine => None,
                 state => Some((state, &last.doing)),

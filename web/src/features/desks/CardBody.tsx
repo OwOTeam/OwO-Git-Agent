@@ -1,3 +1,6 @@
+import { Copy, MessageSquare } from 'lucide-react';
+import { useOpenTalk } from '../../logic/talk';
+import { questionOf } from './questions';
 import { CodeText } from '../code';
 import type { Desk } from '../../api/desks';
 import { useI18n } from '../../i18n';
@@ -20,24 +23,35 @@ interface Props {
 /** Everything about one desk at the moment that is shown. */
 export function CardBody({ desk, state, words }: Props) {
   const { t } = useI18n();
-  const { Loading, Problem, Tag, names } = useKit();
+  const { Button, Loading, Problem, Tag, names } = useKit();
   const { at, project } = state;
   const { data: page, error, reload } = useDeskPage(project, desk, state.since);
   const { state: now, spell, items } = state.look(desk);
+  const talk = useOpenTalk(project);
+  const question = questionOf(desk, spell, state.needs);
   const since = stateSince(desk.spells, at);
   const last = page?.said.findLast((quote) => Date.parse(quote.at) / 1000 <= at);
+  const source = { agent: desk.agent, talk: desk.id, title: desk.title, at: last?.at ?? '', quote: '' };
   const doing = words.now(spell, at);
   const act = spell ? words.doing(spell.doing, at, spell.state) : doing;
   return (
     <div className="desk-card__body">
       <p className="desk-card__line">
-        <StateTag state={now} />
+        <StateTag state={now} question={question} />
         {since !== null && <span className={names.muted}>{t('desks.since', { time: words.time(since), span: words.minutes(at - since) })}</span>}
         {state.replay.at === null && isGoingOn(now) && <span className={names.muted}>{t(desk.live ? 'desks.live' : 'desks.late')}</span>}
       </p>
       <div className="desk-card__doing">
         <p data-copyable><CodeText text={doing} /></p>
         {act !== doing && <p className={names.muted}><CodeText text={act} /></p>}
+        {question && state.replay.at === null && (
+          <div className={names.row}>
+            <Button icon={MessageSquare} busy={talk.busy} onClick={() => void talk.open(source)}>{t('talk.go_on')}</Button>
+            {desk.agent !== 'claude' && (
+              <Button icon={Copy} onClick={() => void talk.copy(source)}>{t('desks.copy_resume')}</Button>
+            )}
+          </div>
+        )}
         <Steps steps={spell?.steps ?? null} />
         {spell?.doing.kind === 'asked_you' && state.replay.at === null && (
           <>

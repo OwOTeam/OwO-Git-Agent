@@ -126,7 +126,8 @@ test('a no says why, and what only looks does not wait', async ({ page, world })
   await services(page);
   await page.getByRole('button', { name: 'Show the list' }).click();
   const list = page.getByRole('dialog', { name: 'Agents that use this program' });
-  await expect(list).toContainText('You said no');
+  await list.locator('.visits__groups summary').first().click();
+  await expect(list.getByText('You said no').first()).toBeVisible();
   await expect(list.getByRole('region', { name: 'Projects where you are asked' })).toContainText('shop');
 });
 
@@ -210,7 +211,7 @@ for (const [language, theme] of [
     const { told } = runs(world, repo, `for file in a.txt; do git rm -q "$file"; done && ${COMMIT} && git push --force origin main && npm publish`);
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole('button', { disabled: true })).toHaveCount(0);
-    await expect.poll(() => colourOf(dialog.locator('button').last())).toBe('orange');
+    await expect.poll(() => colourOf(dialog.locator('button').last())).toBe('red');
     await shots('line');
     await page.keyboard.press('Escape');
     await call(page, 'POST', `/agents/requests/${(await call(page, 'GET', '/agents/requests')).requests[0].id}`, { decision: 'no', round: 1, reason: '' });

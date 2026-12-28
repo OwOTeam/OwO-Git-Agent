@@ -2,14 +2,19 @@ import type { ItemLook, ItemState, SeatState } from '../../lib/desks';
 import type { DeskWords } from '../../logic/deskWords';
 import { useI18n } from '../../i18n';
 import { useKit } from '../../parts/kit';
-import { DESK_ITEMS, DESKS } from '../../parts/results';
+import type { questionOf } from './questions';
+import { DESK_ITEMS, DESKS, outcomeLook } from '../../parts/results';
 
 /** More of them are only counted. */
 const MARKS = 8;
 
-export function StateTag({ state }: { state: SeatState }) {
+export function StateTag({ state, question }: { state: SeatState; question?: ReturnType<typeof questionOf> }) {
   const { t } = useI18n();
   const { Tag } = useKit();
+  if (question) {
+    const waits = question === 'confirmed';
+    return <Tag {...outcomeLook('question', waits)}>{t(waits ? 'talks.how_question' : 'desks.maybe_question')}</Tag>;
+  }
   const { icon, tone } = DESKS[state];
   return (
     <Tag tone={tone} icon={icon}>

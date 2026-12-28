@@ -1,9 +1,10 @@
-import { Armchair } from 'lucide-react';
+import { Armchair, Plug } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { Desk } from '../../api/desks';
 import type { Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { isGoingOn } from '../../lib/desks';
+import { questionOf } from './questions';
 import { isBrief } from '../../lib/seats';
 import type { BoardState } from '../../logic/board';
 import { useDesks } from '../../logic/desks';
@@ -11,9 +12,11 @@ import { useDeskView } from '../../logic/deskView';
 import { useDeskWords } from '../../logic/deskWords';
 import { useKit } from '../../parts/kit';
 import { part } from '../../parts/part';
-import { ProjectFollow } from '../follow/ProjectFollow';
+import { useFollow } from '../../logic/follow';
+import { useShell } from '../../logic/shell';
+import { Tick } from '../../parts/Tick';
 import { ProjectHold } from '../holding/ProjectHold';
-import { Paces } from '../paces/Paces';
+import { DeskPaces } from './DeskPaces';
 import { DeskBox } from './DeskBox';
 import { DeskCard } from './DeskCard';
 import { DeskViews } from './DeskViews';
@@ -75,6 +78,7 @@ export default function Desks({ project, state: board }: { project: Project; sta
     return (
       <DeskBox
         key={desk.id}
+        question={questionOf(desk, look.spell, state.needs)}
         desk={desk}
         look={look}
         words={words}
@@ -99,6 +103,7 @@ export default function Desks({ project, state: board }: { project: Project; sta
   );
   return (
     <div className="desks" ref={page} data-moving={state.replay.at === null || state.replay.isPlaying || undefined}>
+      <Needs state={state} words={words} hasDesks={rows.length > 0} />
       <div className="desks__head">
         {rows.length > 0 && <p className={names.muted}>{t('desks.text')}</p>}
         {rows.length > 0 && <DeskViews ref={views} state={shown} />}
@@ -110,8 +115,8 @@ export default function Desks({ project, state: board }: { project: Project; sta
           </div>
         )}
       </div>
-      <Paces />
-      {/* Also above old desks: they say what goes on now, and that is not known then. */}
+      {/* Even during replay, subscriptions describe the present. */}
+      <DeskPaces narrow={isNarrow} />
       {found.error && <Problem error={found.error} onRetry={found.reload} />}
       {!found.error && !view && <Loading />}
       {view && rows.length === 0 && (
@@ -123,7 +128,6 @@ export default function Desks({ project, state: board }: { project: Project; sta
         </div>
       )}
       {rows.length > 0 && <div className="desks__switches">{switches}</div>}
-      <Needs state={state} words={words} hasDesks={rows.length > 0} />
       {rows.length > 0 && shown.view === 'solid' && <Solid state={state} words={words} isMoving={shown.isMoving} onGiveUp={shown.giveUp} onFocusLost={() => views.current?.focus()} />}
       {rows.length > 0 && shown.view === 'flat' && (
         <>
@@ -145,6 +149,31 @@ export default function Desks({ project, state: board }: { project: Project; sta
         </>
       )}
       {opened && shown.view === 'flat' && <DeskCard desk={opened} state={state} words={words} tint={rows.find(({ desk }) => desk.id === opened.id)?.tint ?? LEAD} isNarrow={isNarrow} />}
+    </div>
+  );
+}
+
+/** Without hooks, the records can still contain questions. */
+function ProjectFollow({ project, isFollowed, onDone }: { project: Project; isFollowed: boolean; onDone: () => Promise<unknown> }) {
+  const { t } = useI18n();
+  const { Button, Choice, names } = useKit();
+  const { openSettings } = useShell();
+  const { data, busy, isConnected, follow } = useFollow();
+  const disconnected = isFollowed && data !== undefined && !isConnected;
+  const hint = !isFollowed ? 'desks.follow_off' : disconnected ? 'follow.project_unconnected' : 'follow.project_on';
+  const set = async (on: boolean) => {
+    if (await follow(project.id, on)) await onDone();
+  };
+  return (
+    <div className="desks__follow">
+      <Choice label={t('follow.project')} hint={t(hint)}>
+        <Tick type="checkbox" role="switch" className="switch" aria-label={t('follow.project')} checked={isFollowed} busy={busy !== null} onChange={(event) => void set(event.target.checked)} />
+      </Choice>
+      {disconnected && (
+        <div className={names.row}>
+          <Button icon={Plug} onClick={() => openSettings('models')}>{t('follow.to_settings')}</Button>
+        </div>
+      )}
     </div>
   );
 }

@@ -187,6 +187,9 @@ impl Workspace {
         let repo = self.project(id)?;
         let id = repo.id.as_str();
         self.may_see(&repo, new.agent)?;
+        if new.permission == Permission::Plan && (new.push || new.tree) {
+            return Err(EngineError::new("bad_request", "plan"));
+        }
         if new.check.as_ref().is_some_and(|check| !check.is_valid()) {
             return Err(EngineError::new("bad_request", "check"));
         }
@@ -333,10 +336,7 @@ impl Workspace {
     /// The agent opens files by itself and sends them to its provider. A yes
     /// for the other AI features, which leave out secrets, is not one for this.
     pub(super) fn may_see(&self, repo: &RepoEntry, agent: Agent) -> Result<()> {
-        let name = match agent {
-            Agent::Claude => "Claude Code",
-            Agent::Codex => "Codex",
-        };
+        let name = Program::from(agent).name();
         match (repo.ai_policy, repo.agent_policy) {
             (AiPolicy::LocalOnly, _) => Err(EngineError::code("ai_local_only")),
             (_, AgentPolicy::Ask) => Err(EngineError::new("agent_consent_needed", name)),

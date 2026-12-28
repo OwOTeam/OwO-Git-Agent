@@ -93,7 +93,8 @@ test('a refusal says why, and "do not ask again" lasts until it is taken back', 
   await notice(page).click();
   const list = page.getByRole('dialog', { name: 'Agents that use this program' });
   await expect(list).toContainText('You stopped it in shop');
-  await expect(list).toContainText('You said no');
+  await list.locator('.visits__groups summary').first().click();
+  await expect(list.getByText('You said no').first()).toBeVisible();
   await list.getByRole('button', { name: 'Let Claude Code ask again in shop' }).click();
   await expect(list).not.toContainText('You stopped it in shop');
   await page.keyboard.press('Escape');
@@ -210,7 +211,7 @@ for (const [language, theme] of [
     void agent.asks(['push', '--force-with-lease', 'origin', 'main']);
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole('button', { disabled: true })).toHaveCount(0);
-    await expect.poll(() => colourOf(buttons.last())).toBe('orange');
+    await expect.poll(() => colourOf(buttons.last())).toBe('red');
     await shots('push');
     // Decided for good, so the list has something to say about it.
     await dialog.locator('.dialog__foot button, footer button, button').filter({ hasText: /again|再问|mehr fragen/ }).click();

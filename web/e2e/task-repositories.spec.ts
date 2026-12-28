@@ -49,7 +49,7 @@ test('a result is not accepted while another repository would be lost with its f
   const start = repo.git('rev-parse', branch);
   other(folder, 'tools/helper', true);
   other(folder, 'a new one', false);
-  const accept = page.getByRole('button', { name: 'Accept', exact: true });
+  const accept = page.getByRole('button', { name: 'Accept result', exact: true });
   await accept.click();
   const dialog = page.getByRole('dialog', { name: 'Move the other repositories away first' });
   await expect(dialog.getByRole('listitem')).toHaveText([join(folder, 'a new one'), join(folder, 'tools/helper')]);
@@ -69,7 +69,7 @@ test('a result is not accepted while another repository would be lost with its f
   await dialog.getByRole('button', { name: 'Moved, go on' }).click();
   const last = page.getByRole('dialog', { name: 'Accept the result?' });
   await last.getByRole('textbox').fill('feat: make something');
-  await last.getByRole('button', { name: 'Accept', exact: true }).click();
+  await last.getByRole('button', { name: 'Accept result', exact: true }).click();
   await expect(page.getByText(`The result is on ${branch}`)).toBeVisible();
   expect(repo.git('ls-tree', '-r', '--name-only', branch)).toBe('greeting.txt\nmade.txt');
 });
@@ -120,7 +120,7 @@ test('work in a submodule is not lost with the folder of a task', async ({ page,
   await question.getByRole('button', { name: 'Cancel' }).click();
 
   // Whoever takes the result over has to push it first.
-  await page.getByRole('button', { name: 'Accept', exact: true }).click();
+  await page.getByRole('button', { name: 'Accept result', exact: true }).click();
   const wait = page.getByRole('dialog', { name: 'Push the work in the submodules first' });
   await expect(wait.getByRole('button', { name: 'Cancel' })).toBeFocused();
   await check(page, `${ui}-task-submodule-accept`);
@@ -132,7 +132,7 @@ test('work in a submodule is not lost with the folder of a task', async ({ page,
   await ignored.getByRole('button', { name: 'Not needed, go on' }).click();
   const last = page.getByRole('dialog', { name: 'Accept the result?' });
   await last.getByRole('textbox').fill('feat: make something');
-  await last.getByRole('button', { name: 'Accept', exact: true }).click();
+  await last.getByRole('button', { name: 'Accept result', exact: true }).click();
   await expect(page.getByText(`The result is on ${branch}`)).toBeVisible();
   expect(existsSync(folder)).toBe(false);
 });
@@ -149,7 +149,7 @@ test('ignored files are named before a result is accepted, and again if there ar
   mkdirSync(join(folder, 'node_modules/x'), { recursive: true });
   writeFileSync(join(folder, 'node_modules/x/index.js'), '1\n');
   writeFileSync(join(folder, '.env'), 'KEY=1\n');
-  await page.getByRole('button', { name: 'Accept', exact: true }).click();
+  await page.getByRole('button', { name: 'Accept result', exact: true }).click();
   const question = page.getByRole('dialog', { name: 'Ignored files are deleted, too' });
   await expect(question.getByRole('list', { name: folder }).getByRole('listitem')).toHaveText(['.env']);
   await expect(question).toContainText('They have no backup');
@@ -159,7 +159,7 @@ test('ignored files are named before a result is accepted, and again if there ar
   await last.getByRole('textbox').fill('feat: make something');
   // While the message is written, more of them appear.
   for (let at = 10; at < 32; at += 1) writeFileSync(join(folder, `${at}.log`), '1\n');
-  await last.getByRole('button', { name: 'Accept', exact: true }).click();
+  await last.getByRole('button', { name: 'Accept result', exact: true }).click();
   await expect(question.getByRole('listitem')).toHaveCount(21);
   await expect(question.getByRole('listitem').last()).toHaveText('3 more');
   expect(existsSync(join(folder, '.env'))).toBe(true);
@@ -167,7 +167,7 @@ test('ignored files are named before a result is accepted, and again if there ar
   await question.getByRole('button', { name: 'Not needed, go on' }).click();
   // What was entered is still there.
   await expect(last.getByRole('textbox')).toHaveValue('feat: make something');
-  await last.getByRole('button', { name: 'Accept', exact: true }).click();
+  await last.getByRole('button', { name: 'Accept result', exact: true }).click();
   await expect(page.getByText(`The result is on ${branch}`)).toBeVisible();
   expect(existsSync(folder)).toBe(false);
   expect(repo.git('ls-tree', '-r', '--name-only', branch)).toBe('.gitignore\ngreeting.txt\nmade.txt');

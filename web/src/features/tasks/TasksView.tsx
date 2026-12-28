@@ -1,5 +1,5 @@
 import { Bot, CircleStop, Eye, MessageCircleQuestion, Plus, Undo2 } from 'lucide-react';
-import { useCallback } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import type { Project, TaskState } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { AGENT_NAMES } from '../../logic/agents';
@@ -29,7 +29,7 @@ export function TaskMark({ state }: { state: TaskState }) {
 /** Work for Claude Code and Codex: on the left all tasks, on the right one. */
 export function TasksView({ project, onChanged }: { project: Project; onChanged: () => Promise<void> }) {
   const { t, ago } = useI18n();
-  const { Button, Empty, Loading, Panes, Problem, Row, Rows, names, useShowRight } = useKit();
+  const { Button, Empty, Loading, Page, Panes, Problem, Row, Rows, names, useShowRight } = useKit();
   const showRight = useShowRight();
   const state = useTasks(project);
   const { list, all, current, writing } = state;
@@ -37,7 +37,19 @@ export function TasksView({ project, onChanged }: { project: Project; onChanged:
   const after = useCallback(async () => {
     await Promise.all([reload(), onChanged()]);
   }, [reload, onChanged]);
+  const reveal = useRef(showRight);
+  reveal.current = showRight;
+  // On narrow screens the first task replaces the full-width form in the right pane.
+  const firstForm = useRef(false);
+  const hasList = all.length > 0;
+  useEffect(() => {
+    if (hasList && (writing || firstForm.current)) reveal.current();
+    firstForm.current = !hasList && writing;
+  }, [hasList, writing]);
   if (list.loading) return <Panes left={<Loading />} right={null} />;
+  if (list.data && !all.length && !list.error) {
+    return <Page label={t('tab.tasks')}><NewTaskForm state={state} /></Page>;
+  }
   return (
     <Panes
       rightKey={writing ? '+' : (current?.id ?? '')}
@@ -56,7 +68,6 @@ export function TasksView({ project, onChanged }: { project: Project; onChanged:
             </Button>
           </div>
           {list.error && <Problem error={list.error} onRetry={list.reload} />}
-          {list.data && !all.length && <p className={names.muted}>{t('task.none')}</p>}
           {all.length > 0 && (
             <Rows label={t('tab.tasks')}>
               {all.map((task) => (

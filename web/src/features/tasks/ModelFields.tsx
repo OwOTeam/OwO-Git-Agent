@@ -90,9 +90,10 @@ export function ModelFields({
         </select>
       </Field>
       {typing && (
-        <Field label={t('model.name')}>
+        <Field label={t('model.name')} hint={lacksName(value) ? t('model.name_missing') : undefined}>
           <input
             className={names.input}
+            aria-invalid={lacksName(value) || undefined}
             value={value?.model ?? ''}
             placeholder={agent === 'claude' ? 'claude-opus-5-6' : 'gpt-5.5'}
             spellCheck={false}

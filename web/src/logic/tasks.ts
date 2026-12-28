@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, toApiError } from '../api/client';
 import type { Loss } from '../api/submodules';
-import type { AgentModel, Board, Card, IgnoredFiles, NewTask, Project, Task, TaskCheck, TaskChanges, TaskState, TaskSummary, FileDiff } from '../api/types';
+import type { AgentModel, Board, Card, IgnoredFiles, NewTask, Plan, Project, Task, TaskCheck, TaskChanges, TaskState, TaskSummary, FileDiff } from '../api/types';
 import { useI18n } from '../i18n';
 import { inherited, lacksName } from '../lib/agentModels';
 import { announce, announceUsage } from '../lib/changed';
@@ -13,6 +13,7 @@ import { takeHandover, useHandover } from './handover';
 import { useSecretCheck } from './secrets';
 import { describeLoss } from '../lib/submodules';
 import { useAction, useShell } from './shell';
+import { usePlans } from './plans';
 import { refreshOnReserve, useTaskReserve } from './reserve';
 
 export const isActive = (state: TaskState) => state === 'working' || state === 'asking';
@@ -25,13 +26,36 @@ type Choice = Omit<NewTask, 'text' | 'check' | 'card' | 'model' | 'seen_model'>;
  * nothing, are decided anew for every task.
  */
 const USUAL = { permission: 'auto', tree: false, push: false } as const;
+export const forTask = (choice: Choice): Choice => choice.permission === 'plan' ? { ...choice, tree: false, push: false } : choice;
 const remembered = (project: Project, agent: Choice['agent']): Choice => {
   const text = localStorage.getItem(`owo-task-${project.id}`);
   // Earlier versions have noted more.
   const { agent: used, permission, tree } = { ...USUAL, agent, ...(text ? (JSON.parse(text) as Partial<Choice>) : {}) };
   const last: Choice = { agent: used, permission, tree, push: false };
-  return last.permission === 'full' ? { ...last, permission: USUAL.permission } : last;
+  return last.permission === 'full' ? { ...last, permission: USUAL.permission } : forTask(last);
 };
+
+export function agentIssue(agent?: Pick<Plan, 'installed' | 'checked_at' | 'signed_in' | 'gateway' | 'error'>) {
+  if (agent && !agent.installed) return 'plan.missing_text';
+  return agent?.checked_at && !agent.signed_in && !agent.gateway && !agent.error ? 'plan.signed_out' : null;
+}
+type Draft = { text: string; card: Card | null; prefilled?: boolean };
+const blank: Draft = { text: '', card: null };
+/** A file line can get another card's id after a scan. Only restore an unambiguous match. */
+export function resumeDraft(old: Draft[], incoming: Draft): Draft[] {
+  const { card } = incoming;
+  const matches = ({ card: other }: Draft) => card && other && (card.line
+    ? other.line?.path === card.line.path && ((other.id === card.id && other.line.file === card.line.file) ||
+      (other.line.alone && card.line.alone && other.line.text === card.line.text))
+    : !other.line && other.id === card.id);
+  const kept = old.find(matches);
+  return [kept && !kept.prefilled ? { card, text: kept.text } : incoming, ...old.filter((one) => one.card && !one.prefilled && !matches(one))];
+}
+
+// A late reply must not erase edits made after the request was sent.
+export function sentDraft(old: Draft[], draft: Draft) {
+  return old[0] === draft && old.length > 1 ? [blank, ...old.slice(1)] : old.filter((one) => one !== draft);
+}
 
 /** The tasks of a project, and the one that is shown. */
 export function useTasks(project: Project) {
@@ -41,16 +65,20 @@ export function useTasks(project: Project) {
   const base = `/projects/${project.id}/tasks`;
   const list = useResource(base, () => api.get<TaskSummary[]>(base), 3000, sameContent);
   const [chosen, choose] = useState<string | null>(null);
-  const [draft, setDraft] = useKept<{ text: string; card: Card | null }>(`task:${project.id}`, { text: '', card: null });
+  const [drafts, setDrafts] = useKept<Draft[]>(`task:${project.id}`, []);
+  const draft = drafts[0] ?? blank;
   const { text } = draft;
-  const [writing, setWriting] = useState(text !== '');
+  const [writing, setWriting] = useState(!!draft.card || !!text);
   const usual = () => remembered(project, settings.default_agent ?? 'codex');
   const [choice, setChoice] = useState(usual);
   const reserve = useTaskReserve(choice.agent);
+  const plans = usePlans();
+  const agent = plans.data?.find((one) => one.agent === choice.agent);
+  const missing = agentIssue(agent);
   /** Only for this task. What should count for longer is saved for the project. */
   const [model, setModel] = useState<AgentModel | null>(null);
   const change = (part: Partial<Choice>) => {
-    const next = { ...choice, ...part };
+    const next = forTask({ ...choice, ...part });
     // Each agent has models of its own.
     if (next.agent !== choice.agent) setModel(null);
     setChoice(next);
@@ -66,9 +94,9 @@ export function useTasks(project: Project) {
       setWriting(false);
       return;
     }
-    setDraft({ text: handover.text ?? '', card: handover.card ?? null });
+    setDrafts((old) => resumeDraft(old, { text: handover.text ?? '', card: handover.card ?? null, prefilled: true }));
     setWriting(true);
-  }, [project.id, setDraft]);
+  }, [project.id, setDrafts]);
   useEffect(take, [take]);
   useHandover(project.id, take);
   /** The check is switched on, and nobody has said which. A plan is not checked. */
@@ -76,16 +104,14 @@ export function useTasks(project: Project) {
   const lacksModel = lacksName(model);
   /** The model without a choice for this task. */
   const nextModel = inherited(choice.agent, project.agent_models, settings.agent_models);
+  const blocked = !text.trim() || lacksCheck || lacksModel || !!reserve || !!missing || plans.loading;
   const begin = () =>
     run('begin', async () => {
-      if (lacksCheck || lacksModel || reserve) return;
+      if (blocked) return;
       const wanted = checks && check.command.trim() ? check : null;
       const wish: NewTask = {
-        ...choice,
-        model,
-        seen_model: model ? null : nextModel.model,
-        text,
-        check: wanted,
+        ...choice, model, text, seen_model: model ? null : nextModel.model,
+        check: choice.permission === 'plan' ? null : wanted,
         card: draft.card?.id ?? null,
       };
       const task = await permit(project, () => api.post<Task>(base, wish, draft.card ? seenBoard(draft.card) : {})).catch(async (error) => {
@@ -94,7 +120,7 @@ export function useTasks(project: Project) {
         // The next try begins from the card as it is now, or says that it has none.
         if (toApiError(error).code === 'file_changed' && draft.card) {
           const { card } = heldCard(await api.get<Board>(`/projects/${project.id}/board`), draft.card);
-          setDraft({ ...draft, card });
+          setDrafts((old) => old.map((one) => one === draft ? { ...one, card } : one));
           if (!card) notify({ tone: 'attention', title: t('task.card_lost') });
         }
         return refreshOnReserve(error);
@@ -103,14 +129,14 @@ export function useTasks(project: Project) {
       // From here on it exists. What follows can fail, but nobody should have a
       // reason to start it a second time.
       const given = draft.card;
-      setDraft({ text: '', card: null });
+      setDrafts((old) => sentDraft(old, draft));
       setChoice(usual());
       setModel(null);
       setWriting(false);
       choose(task.id);
       await list.reload();
       // Remembered for the project, like the way to work.
-      if (!sameContent(wanted, project.check)) await changeProject(project, { check: wanted });
+      if (choice.permission !== 'plan' && !sameContent(wanted, project.check)) await changeProject(project, { check: wanted });
       if (given && given.stage !== 'doing') {
         const { title, note } = given;
         await cardRequests(project.id).put(given, '', { title, note, stage: 'doing' });
@@ -129,10 +155,7 @@ export function useTasks(project: Project) {
     else if (newest && (chosen === null || seenThere.current === chosen)) choose(newest);
   }, [newest, chosen, isThere]);
   return {
-    project,
-    list,
-    all,
-    current,
+    project, list, all, current,
     choose: (id: string) => {
       choose(id);
       setWriting(false);
@@ -141,19 +164,11 @@ export function useTasks(project: Project) {
     writing: writing || (list.data !== undefined && !all.length),
     setWriting,
     text,
-    setText: (text: string) => setDraft((old) => ({ ...old, text })),
-    choice,
-    reserve,
-    change,
-    model,
-    setModel,
-    nextModel,
-    lacksModel,
-    checks,
-    setChecks,
-    check,
-    setCheck,
-    lacksCheck,
+    setText: (text: string) => setDrafts((old) => !text && !draft.card && old.length <= 1 ? [] : [{ card: draft.card, text }, ...old.slice(1)]),
+    missing, blocked,
+    choice, reserve, change,
+    model, setModel, nextModel, lacksModel,
+    checks, setChecks, check, setCheck, lacksCheck,
     begin,
     busy: busy !== null,
   };
@@ -281,7 +296,7 @@ export function useTask(project: Project, id: string, onChanged: () => Promise<v
         title: t('task.accept_title'),
         lines: [t('task.accept_text', { branch: tree.branch })],
         input: { label: t('task.message'), value: draft.message, lines: 3 },
-        confirm: t('task.accept'),
+        confirm: t('task.accept_result'),
         easy: true,
       });
       if (!answer) return true;
@@ -340,15 +355,8 @@ export function useTask(project: Project, id: string, onChanged: () => Promise<v
       while (!done) done = await takeBack();
     });
   return {
-    task,
-    reserve,
-    active,
-    changes,
-    busy,
-    words,
-    setWords,
-    model,
-    setModel,
+    task, reserve, active, changes, busy,
+    words, setWords, model, setModel,
     say: () =>
       act('say', async () => {
         if (lacksName(model) || reserve) return;

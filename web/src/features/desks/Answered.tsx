@@ -1,3 +1,4 @@
+import { MessageSquareReply } from 'lucide-react';
 import { useI18n } from '../../i18n';
 import type { DesksState } from '../../logic/desks';
 import { useKit } from '../../parts/kit';
@@ -10,7 +11,7 @@ export function AnsweredButton({ state, who, since }: { state: DesksState; who: 
   const desk = find(who);
   if (!desk) return null;
   return (
-    <Button busy={answer.busy} onClick={() => void answer.answered(desk, since)}>
+    <Button icon={MessageSquareReply} busy={answer.busy} onClick={() => void answer.answered(desk, since)}>
       {t('desks.answered')}
     </Button>
   );

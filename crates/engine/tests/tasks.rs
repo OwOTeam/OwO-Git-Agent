@@ -3,6 +3,8 @@
 #![allow(clippy::unwrap_used)]
 
 mod common;
+#[path = "tasks/plan.rs"]
+mod plan;
 
 use std::path::Path;
 use std::sync::Arc;

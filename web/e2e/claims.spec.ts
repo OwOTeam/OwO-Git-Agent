@@ -158,12 +158,31 @@ test('a task that begins from a card is on the card', async ({ page, world, ui }
   const { projects } = await call(page, 'GET', '/projects');
   await call(page, 'PUT', `/projects/${projects[0].id}`, { ...projects[0], agent_policy: 'allow' });
   await page.reload();
-  await openView(page, 'Board');
-  await menu(page, card(lane(page, 'Planned'), 'Export as a spreadsheet'), 'Give to an agent');
+  await page.setViewportSize({ width: 860, height: 720 });
+  const give = async (title: string) => {
+    await openView(page, 'Board');
+    await menu(page, card(lane(page, 'Planned'), title), 'Give to an agent');
+  };
+  const draft = page.getByRole('textbox', { name: 'What should be done?' });
+  await give('Paging');
+  await expect(draft).toHaveValue('Paging');
+  await draft.fill('Paging, ten rows at once');
+  await give('Export as a spreadsheet');
+  await expect(draft).toHaveValue('Export as a spreadsheet');
+  await draft.fill('Export as a spreadsheet\nInclude the headers');
+  await give('Paging');
+  await expect(draft).toHaveValue('Paging, ten rows at once');
+  await give('Export as a spreadsheet');
+  await expect(draft).toHaveValue('Export as a spreadsheet\nInclude the headers');
   await page.getByRole('group', { name: 'Agent' }).getByRole('button', { name: 'Claude Code' }).click();
-  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await page.getByRole('button', { name: 'Start task', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Export as a spreadsheet' })).toBeVisible();
 
+  await openView(page, 'Board');
+  await menu(page, card(lane(page, 'Planned'), 'Paging'), 'Give to an agent');
+  await expect(draft).toBeInViewport();
+  await expect(draft).toHaveValue('Paging, ten rows at once');
+  await page.setViewportSize({ width: 1360, height: 900 });
   await openView(page, 'Board');
   const doing = card(lane(page, 'In progress'), 'Export as a spreadsheet');
   await expect(doing).toContainText('Claude Code');

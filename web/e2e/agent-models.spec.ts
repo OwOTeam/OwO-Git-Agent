@@ -30,7 +30,7 @@ const effort = (page: Page) => page.getByLabel(/^How hard it thinks/);
 /** What the closed list shows. */
 const shown = (page: Page) => model(page).locator('option:checked');
 const write = (page: Page, text: string) => page.getByRole('textbox', { name: 'What should be done?' }).fill(text);
-const begin = (page: Page) => page.getByRole('button', { name: 'Start', exact: true }).click();
+const begin = (page: Page) => page.getByRole('button', { name: 'Start task', exact: true }).click();
 
 test('a task gets the chosen model, and the project can keep it', async ({ page, world, ui }) => {
   await start(page, world);
@@ -111,7 +111,7 @@ test('says that the model does not work, and goes on with another one', async ({
   await start(page, world);
   await model(page).selectOption('Type a name …');
   await write(page, 'make it');
-  await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Start task', exact: true })).toBeDisabled();
   await expect(page.getByText('Type the name of the model first')).toBeVisible();
   await page.getByLabel('Name of the model').fill('no-such-model');
   await begin(page);
@@ -222,13 +222,21 @@ test('says why Claude Code shows no limits when only the desktop app is signed i
     const response = await route.fetch();
     const plans = await response.json();
     for (const plan of plans) {
+      if (plan.agent === 'codex') Object.assign(plan, { installed: false });
       if (plan.agent === 'claude') Object.assign(plan, { signed_in: false, subscription: false, kind: null, windows: [], credits: null, checked_at: 1, error: null });
     }
     await route.fulfill({ response, json: plans });
   });
   await page.reload();
-  await page.getByRole('button', { name: 'Settings' }).first().click();
-  await page.getByRole('tab', { name: 'AI services' }).click();
+  await openView(page, 'Tasks');
+  await write(page, 'check sign-in');
+  const begin = page.getByRole('button', { name: 'Start task' });
+  await expect(page.getByText('Not installed on this computer.')).toBeVisible();
+  await expect(begin).toBeDisabled();
+  await page.getByRole('group', { name: 'Agent' }).getByRole('button', { name: 'Claude Code' }).click();
+  await expect(page.getByText('Signed out', { exact: true })).toBeVisible();
+  await expect(begin).toBeDisabled();
+  await page.locator('.new-task').getByRole('button', { name: 'AI services' }).click();
   const row = page.getByRole('list', { name: 'Subscriptions' }).getByRole('listitem').filter({ hasText: 'Claude Code' });
   await expect(row).toContainText('signing in to the desktop app does not count for it');
   await check(page, `${ui}-plan-signed-out`);

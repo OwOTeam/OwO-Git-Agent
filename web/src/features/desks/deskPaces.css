@@ -1,0 +1,28 @@
+/* Each account has the same control to go back to the single summary. */
+.desk-paces .paces__place { position: relative; }
+.desks .desk-paces .paces__place .pace__top { padding-inline-end: 34px; }
+.desk-paces .pace > figure { min-width: 0; margin: 0; }
+.desk-paces figcaption { color: var(--p-muted); font-size: var(--p-tiny); }
+.desk-paces .pace[data-loud] figcaption { color: var(--p-ink); }
+.desk-paces .pace__hero > strong { font-size: 1.5rem; white-space: normal; }
+.desk-paces .desk-remaining { font-weight: 600; }
+.desk-paces .pace-brief > span:empty { display: none; }
+.desk-paces[data-compact] .pace-line__all { flex-direction: row; gap: 4px 16px; padding-block: 6px; }
+.desk-paces[data-compact] .pace-brief { flex-wrap: nowrap; gap: 4px; white-space: nowrap; }
+.desk-paces[data-compact] .pace-brief strong { overflow: hidden; text-overflow: ellipsis; }
+@container paces (min-width: 430px) {
+  .desk-paces[data-compact] .pace-line__all { flex-wrap: nowrap; }
+}
+.desk-paces[data-compact] .pace-brief > svg { color: var(--p-alarm); }
+@container paces (min-width: 560px) {
+  .desk-paces .pace { grid-template-columns: minmax(110px, 30%) minmax(0, 1fr); }
+}
+/* The account beside a warning can lose its chart, never its balance. */
+@container paces (max-width: 1199px) {
+  .desk-paces[data-many][data-worst] .paces__place:not([data-main]) .pace > figure { display: none; }
+  .desk-paces[data-many][data-worst] .paces__place:not([data-main]) .pace > .pace__hero { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+}
+@container paces (max-width: 899px) {
+  .desk-paces[data-worst] .paces__place:not([data-main]) .pace > figure { display: none; }
+  .desk-paces[data-worst] .paces__place:not([data-main]) .pace > .pace__hero { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+}

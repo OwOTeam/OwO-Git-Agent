@@ -1,11 +1,12 @@
-import { Pencil } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { Settings } from 'lucide-react';
+import { useId, useState, type ReactNode } from 'react';
 import type { Plan, PlanWindow } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { useFolds } from '../../lib/folds';
 import { tier } from '../../lib/quota';
 import { planName, useCreditsText, useKindName, usePlanLines, usePlans, useWhatThen, useWindowName } from '../../logic/plans';
 import { useKit } from '../../parts/kit';
+import { sharesOf } from '../desks/quota';
 import { AgentWindow } from '../services/Subscriptions';
 import { AccountGroup } from './AccountGroup';
 import { LevelTag } from './LevelTag';
@@ -13,7 +14,7 @@ import { LevelTag } from './LevelTag';
 /** What is left of the subscriptions: one line for each limit, and with several accounts one folder for each. */
 export function Plans() {
   const { t } = useI18n();
-  const { Card, IconButton, Tag } = useKit();
+  const { Button, Card, Tag } = useKit();
   const plans = usePlans();
   const leftOf = usePlanLines();
   const creditsOf = useCreditsText();
@@ -23,7 +24,9 @@ export function Plans() {
   const shown = (plans.data ?? []).filter((plan) => plan.windows.length > 0);
   if (!shown.length) return null;
   const kindTag = (plan: Plan) => kindOf(plan) && <Tag>{kindOf(plan)}</Tag>;
-  const change = (plan: Plan) => <IconButton icon={Pencil} label={t('quota.change', { name: plan.name })} onClick={() => edit(plan)} />;
+  const change = (plan: Plan) => (
+    <Button icon={Settings} label={`${t('services.set_up')} · ${plan.name}`} onClick={() => edit(plan)}>{t('services.set_up')}</Button>
+  );
   return (
     <Card title={t('plan.title')}>
       <ul className="usage-list" aria-label={t('plan.title')}>
@@ -97,6 +100,8 @@ function Limit({ plan, window, name, tag, end }: LimitsProps & { window: PlanWin
   const nameOf = useWindowName();
   const whatThen = useWhatThen();
   const period = nameOf(window);
+  const { left, used, keep } = sharesOf(plan, window);
+  const pattern = useId();
   return (
     <li>
       <span className="usage-list__text">
@@ -108,27 +113,39 @@ function Limit({ plan, window, name, tag, end }: LimitsProps & { window: PlanWin
         </span>
         <span
           className="quota-bar"
-          data-left={tier(window.left)}
+          data-left={tier(left)}
           role="meter"
           aria-label={t('quota.left_of', { name: `${plan.name} ${period}` })}
           aria-valuemin={0}
           aria-valuemax={100}
-          aria-valuenow={window.left}
+          aria-valuenow={left}
         >
-          <span style={{ width: `${window.left}%` }} />
-          {plan.watched && <i style={{ insetInlineStart: `${plan.threshold}%` }} />}
+          <svg width="100%" height="8" aria-hidden>
+            <rect className="quota-bar__left" width={`${left}%`} height="8" rx="4" />
+            {keep > 0 && (
+              <>
+                <pattern id={pattern} width="6" height="6" patternUnits="userSpaceOnUse">
+                  <path d="M-1 1L1 -1M0 6L6 0M5 7L7 5" />
+                </pattern>
+                <rect className="quota-bar__kept" width={`${keep}%`} height="8" rx="2" fill={`url(#${pattern})`} />
+              </>
+            )}
+            {plan.watched && <line x1={`${plan.threshold}%`} x2={`${plan.threshold}%`} y1="-3" y2="11" />}
+          </svg>
         </span>
         <span className={names.muted}>
           {[
+            t('plan.used_share', { used }),
             window.resets_at && t('plan.resets', { time: dateTime(window.resets_at) }),
             plan.credits && whatThen(plan, window),
             plan.watched ? t('quota.warns_at', { threshold: `${plan.threshold}%` }) : t('quota.off'),
+            keep > 0 && t('plan.kept', { keep }),
           ]
             .filter(Boolean)
             .join(' · ')}
         </span>
       </span>
-      <strong className="usage-list__cost">{t('plan.left', { left: window.left })}</strong>
+      <strong className="usage-list__cost">{t('plan.left', { left })}</strong>
       {end}
     </li>
   );

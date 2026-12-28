@@ -1,48 +1,150 @@
-import { Bot, FolderPlus } from 'lucide-react';
+import { Bot, CircleCheck, EyeOff, Plus, Settings, Unplug } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import type { RequestEnding } from '../../api/requests';
 import type { Visit } from '../../api/visits';
 import { useI18n } from '../../i18n';
+import { useFolds } from '../../lib/folds';
 import { needsPermission } from '../../lib/permissions';
+import { visitGroups, type VisitGroup } from '../../lib/visitGroups';
+import { AGENT_NAMES } from '../../logic/agents';
+import { useClock } from '../../logic/conversations';
+import { useFollow } from '../../logic/follow';
+import { useShell } from '../../logic/shell';
 import { useAddElsewhere, useVisits, useVisitWords } from '../../logic/visits';
+import { Gliding } from '../../parts/Gliding';
 import { useKit } from '../../parts/kit';
 import { RESULTS, STEPS, type Look } from '../../parts/results';
 import { Tick } from '../../parts/Tick';
+import { Details } from '../../parts/Unfold';
 import { PermissionLink } from '../PermissionLink';
-import { FollowedList } from '../follow/FollowedList';
 import { HeldProjects } from '../holding/HeldProjects';
 import './visits.css';
 
 /** Which agents outside of this program used it, and for what. */
 export function VisitsWindow({ onClose }: { onClose: () => void }) {
   const { t } = useI18n();
-  const { Empty, Loading, Problem, Window, names } = useKit();
+  const { Button, Empty, Loading, Problem, Window, names } = useKit();
+  const { openSettings } = useShell();
   const { data, error, reload } = useVisits();
   return (
-    <Window title={t('visits.title')} onClose={onClose}>
+    <Window wide title={t('visits.title')} onClose={onClose}>
       {error && !data && <Problem error={error} onRetry={reload} />}
       {!data && !error && <Loading />}
       {data && (
         <>
-          <PauseSwitch />
-          <StoppedAgents />
-          <FollowedList />
-          <HeldProjects />
-          {data.visits.length === 0 ? (
-            <Empty icon={Bot} title={t('visits.none')}>
-              <p className={names.muted}>{t('visits.none_hint')}</p>
-            </Empty>
-          ) : (
-            <ul className="visits" aria-label={t('visits.title')}>
-              {data.visits.map((visit) => (
-                <Line key={visit.id} visit={visit} onClose={onClose} />
-              ))}
-            </ul>
-          )}
-          <p className={names.muted}>{t('visits.scope')}</p>
+          <h3 className="visits__recent">{t('visits.recent')}</h3>
+          <div className="visits__scroll">
+            {data.visits.length ? (
+              <Recent visits={data.visits} onClose={onClose} />
+            ) : (
+              <Empty icon={Bot} title={t('visits.none')}>
+                <Button icon={Settings} onClick={() => { onClose(); openSettings('models'); }}>
+                  {t('servers.open_services')}
+                </Button>
+              </Empty>
+            )}
+            <Connections />
+            <PauseSwitch />
+            <StoppedAgents />
+            <HeldProjects />
+            <p className={names.muted}>{t('visits.recent_scope')}</p>
+          </div>
         </>
       )}
     </Window>
   );
+}
+
+const PAGE = 10;
+
+function Recent({ visits, onClose }: { visits: Visit[]; onClose: () => void }) {
+  const { t } = useI18n();
+  useClock(true);
+  return (
+    <Gliding className="visits__groups" aria-label={t('visits.recent')}>
+      {visitGroups(visits).map((group) => (
+        <li key={group.key}>
+          <Activity group={group} onClose={onClose} />
+        </li>
+      ))}
+    </Gliding>
+  );
+}
+
+function Activity({ group, onClose }: { group: VisitGroup; onClose: () => void }) {
+  const { t, ago, dateTime } = useI18n();
+  const { Button, Tag, names } = useKit();
+  const { name, did } = useVisitWords();
+  const [limit, setLimit] = useState(PAGE);
+  const { active, last, steps, today, minimum } = group;
+  const action = did(last);
+  return (
+    <Details className="visits__fold" onToggle={(open) => { if (!open) setLimit(PAGE); }}>
+      <summary>
+        <strong className="visits__name" title={name(last)}><bdi>{name(last)}</bdi></strong>
+        <span className="visits__what" title={action}>{action}</span>
+        <span className={`visits__when ${names.muted}`}>
+          <time dateTime={last.last} title={dateTime(last.last)}>{ago(last.last)}</time>
+          <span>{t(minimum ? 'visits.minimum' : 'visits.today', { count: today })}</span>
+        </span>
+        {active && <Tag tone="active" icon={Bot}>{t('visits.now')}</Tag>}
+      </summary>
+      <Gliding className="visits">
+        {steps.slice(0, limit).map((visit) => <Line key={visit.id} visit={visit} onClose={onClose} />)}
+      </Gliding>
+      {steps.length > limit && (
+        <div className={names.row}>
+          <Button kind="quiet" onClick={() => setLimit(limit + PAGE)}>{t('history.more')}</Button>
+        </div>
+      )}
+    </Details>
+  );
+}
+
+/** Remember only the two switches. No visitor name, connection or folder is saved. */
+function Connections() {
+  const { t } = useI18n();
+  const { Button, Problem } = useKit();
+  const { folds, change } = useFolds('owo-visits-folds');
+  const { busy, connect, follow, agents, projects, error, reload } = useFollow();
+  const connected = agents.filter(({ state }) => state !== 'off');
+  if (error) return <Problem error={error} onRetry={reload} />;
+  const lists = [
+    {
+      key: 'agents', label: t('follow.list_agents'), title: t('visits.connected', { count: connected.length }),
+      items: connected.map(({ agent }) => ({
+        id: agent, name: AGENT_NAMES[agent], icon: Unplug,
+        action: t('follow.disconnect'), label: t('follow.disconnect_one', { name: AGENT_NAMES[agent] }),
+        run: () => void connect(agent, false),
+      })),
+    },
+    {
+      key: 'projects', label: t('follow.list_projects'), title: t('visits.following', { count: projects.length }),
+      items: projects.map(({ id, name }) => ({
+        id, name, icon: EyeOff,
+        action: t('follow.stop'), label: t('follow.stop_one', { project: name }),
+        run: () => void follow(id, false),
+      })),
+    },
+  ];
+  return lists.filter(({ items }) => items.length).map(({ key, label, title, items }) => (
+    <section key={key} aria-label={label}>
+      <Details className="visits__fold" open={folds[key] ?? false} onToggle={(open) => change({ [key]: open })}>
+        <summary>
+          <strong>{title}</strong>
+          <span className="visits__what">{items.map(({ name }) => name).join(' · ')}</span>
+        </summary>
+        <Gliding className="visits visits__connections">
+          {items.map(({ id, name, icon, action, label, run }) => (
+            <li key={id}>
+              <strong className="visits__name" title={name} data-copyable>{name}</strong>
+              <Button icon={icon} busy={busy === id} label={label} onClick={run}>{action}</Button>
+            </li>
+          ))}
+        </Gliding>
+      </Details>
+    </section>
+  ));
 }
 
 /** Stops all of them at once. The service refuses, not this window. */
@@ -52,7 +154,7 @@ export function PauseSwitch() {
   const { data, busy, change } = useVisits();
   const paused = data?.paused ?? false;
   return (
-    <Choice label={t('visits.pause')} hint={t(paused ? 'visits.paused_hint' : 'visits.pause_hint')}>
+    <Choice label={t('visits.pause')} hint={t(paused ? 'visits.paused_hint' : 'visits.pause_effect')}>
       <Tick
         type="checkbox"
         role="switch"
@@ -86,6 +188,7 @@ function StoppedAgents() {
                 <span className={names.muted}>{t('visits.stopped_in', { project: stopped.project_name })}</span>
               </span>
               <Button
+                icon={CircleCheck}
                 disabled={busy}
                 label={t('visits.allow_label', { name, project: stopped.project_name })}
                 onClick={() => void allow(stopped)}
@@ -120,7 +223,7 @@ function AddButton({ folder }: { folder: string }) {
   const { busy, add } = useAddElsewhere();
   return (
     <span className="visits__act">
-      <Button icon={FolderPlus} busy={busy} label={t('visits.add_label', { folder })} onClick={() => void add(folder)}>
+      <Button icon={Plus} busy={busy} label={t('visits.add_label', { folder })} onClick={() => void add(folder)}>
         {t('visits.add')}
       </Button>
     </span>
@@ -128,18 +231,21 @@ function AddButton({ folder }: { folder: string }) {
 }
 
 function Line({ visit, onClose }: { visit: Visit; onClose: () => void }) {
-  const { t, ago, dateTime, number } = useI18n();
+  const { t, language, dateTime, number } = useI18n();
   const { Tag, names } = useKit();
-  const { name, did, why } = useVisitWords();
+  const { did, why } = useVisitWords();
   const { count, failed, first, last, elsewhere } = visit;
+  const clock = useMemo(() =>
+    new Intl.DateTimeFormat(language, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }), [language]);
+  const today = new Date().toDateString();
+  const when = (time: string) => new Date(time).toDateString() === today ? clock.format(new Date(time)) : dateTime(time);
   const times = count > 1 && t('visits.times', { count: number(count) });
   const reasons = [why(visit), visit.why];
   const more = elsewhere ? [did(visit), times] : [did(visit), times, ...reasons];
   return (
     <li>
       <span className="visits__text">
-        <strong>{name(visit)}</strong>
-        <span className={names.muted}>{more.filter(Boolean).join(' · ')}</span>
+        <span>{more.filter(Boolean).join(' · ')}</span>
         {elsewhere && (
           <>
             <span className={`${names.mono} visits__folder`}>{elsewhere.folder}</span>
@@ -157,12 +263,10 @@ function Line({ visit, onClose }: { visit: Visit; onClose: () => void }) {
         ) : visit.refused ? (
           <Tag tone="over">{t('visits.refused')}</Tag>
         ) : failed > 0 ? (
-          <Tag tone="warning">{t('visits.failed', { count: failed })}</Tag>
-        ) : (
-          visit.now && <Tag tone="active" icon={Bot}>{t('visits.now')}</Tag>
-        )}
+          <Tag tone="problem">{t('visits.failed', { count: failed })}</Tag>
+        ) : null}
         <time className={names.muted} dateTime={last} title={[...new Set([first, last].map(dateTime))].join(' – ')}>
-          {ago(last)}
+          {count > 1 && first !== last ? t('visits.period', { last: when(last), first: when(first) }) : when(last)}
         </time>
       </span>
     </li>

@@ -1,3 +1,4 @@
+import type { questionOf } from '../questions';
 import { Armchair, Users } from 'lucide-react';
 import { memo, useId, useRef, type CSSProperties, type MouseEvent, type PointerEvent } from 'react';
 import type { Desk } from '../../../api/desks';
@@ -29,6 +30,7 @@ function useTap(run: () => void) {
 }
 
 interface Props {
+  question: ReturnType<typeof questionOf>;
   desk: Desk;
   look: DeskLook;
   words: DeskWords;
@@ -48,11 +50,12 @@ interface Props {
  * of it, or its number if it waits for the user.
  */
 export const Plate = memo(
-  function Plate({ desk, look: { state, need, spell, items }, words, name, nick, doing, tint, isOpen, onOpen }: Props) {
+  function Plate({ desk, question, look: { state, need, spell, items }, words, name, nick, doing, tint, isOpen, onOpen }: Props) {
     const { t } = useI18n();
     const id = useId();
     const [done, all] = spell?.steps ?? [0, 0];
-    const { icon: Icon, tone } = DESKS[state];
+    const mark = question === 'unconfirmed' ? 'halted' : question ? 'your_turn' : state;
+    const { icon: Icon, tone } = DESKS[mark];
     const tap = useTap(() => onOpen(desk.id));
     return (
       <article
@@ -78,7 +81,7 @@ export const Plate = memo(
             </button>
           </h3>
           <span className="plate__state" id={`${id}state`}>
-            <StateTag state={state} />
+            <StateTag state={state} question={question} />
           </span>
         </div>
         {/* It stands on the desk in the picture, which cannot be read aloud. */}

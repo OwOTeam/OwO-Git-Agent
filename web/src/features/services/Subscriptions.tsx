@@ -1,4 +1,4 @@
-import { Copy, RefreshCw } from 'lucide-react';
+import { Copy, RefreshCw, Settings } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { Plan, Program } from '../../api/types';
 import { useI18n } from '../../i18n';
@@ -18,7 +18,7 @@ import { ChatGptAccount } from './ChatGptAccount';
 /** The accounts with a subscription, and what is left of each. */
 export function Subscriptions({ onAccount }: { onAccount: () => Promise<unknown> }) {
   const { t } = useI18n();
-  const { Button, Card, Loading, Problem, Tag, names } = useKit();
+  const { Button, Card, IconButton, Loading, Problem, Tag, names } = useKit();
   const plans = usePlans();
   const { refresh, busy } = useRefreshPlans();
   const [editing, edit] = useState<Plan | null>(null);
@@ -32,7 +32,12 @@ export function Subscriptions({ onAccount }: { onAccount: () => Promise<unknown>
     if (unknown) void refresh();
   }, [unknown, refresh]);
   return (
-    <Card title={t('services.subscriptions')}>
+    <Card
+      title={t('services.subscriptions')}
+      mark={shown?.some((plan) => plan.installed) && (
+        <IconButton icon={RefreshCw} label={t('quota.refresh')} busy={busy} onClick={() => void refresh()} />
+      )}
+    >
       {!plans.data && (plans.error ? <Problem error={plans.error} onRetry={plans.reload} /> : <Loading />)}
       <ul className="usage-list" aria-label={t('services.subscriptions')}>
         {shown?.map((plan) => {
@@ -55,20 +60,12 @@ export function Subscriptions({ onAccount }: { onAccount: () => Promise<unknown>
                 ))}
                 {!missing && plan.credits && <span className={names.muted}>{creditsOf(plan)}</span>}
               </span>
-              {plan.installed && <Button onClick={() => edit(plan)}>{t('services.set_up')}</Button>}
+              {plan.installed && <Button icon={Settings} onClick={() => edit(plan)}>{t('services.set_up')}</Button>}
             </li>
           );
         })}
         <ChatGptAccount onChanged={onAccount} asking={busy} />
       </ul>
-      {shown?.some((plan) => plan.installed) && (
-        <div className={names.row}>
-          {/* After signing in to another account in a terminal. */}
-          <Button icon={RefreshCw} busy={busy} onClick={() => void refresh()}>
-            {t('quota.refresh')}
-          </Button>
-        </div>
-      )}
       {editing && <AgentWindow plan={editing} onClose={() => edit(null)} />}
     </Card>
   );
@@ -78,7 +75,7 @@ const SIGN_IN: Record<Program, string> = { claude: 'claude auth login', codex: '
 
 export function AgentWindow({ plan, onClose }: { plan: Plan; onClose: () => void }) {
   const { t } = useI18n();
-  const { Button, Choice, Field, Window, names } = useKit();
+  const { Button, Choice, Field, IconButton, Window, names } = useKit();
   const { notify } = useShell();
   const form = usePlanForm(plan, onClose);
   const tools = useAgentTools();
@@ -95,13 +92,9 @@ export function AgentWindow({ plan, onClose }: { plan: Plan; onClose: () => void
       title={plan.name}
       onClose={onClose}
       footer={
-        <>
-          {/* What is wrong with a number stands at its field. */}
-          {missingModel && <span className={names.muted}>{t('model.name_missing')}</span>}
-          <Button kind="primary" busy={form.busy} disabled={cannotSave} onClick={() => void form.save()}>
-            {t('common.save')}
-          </Button>
-        </>
+        <Button kind="primary" busy={form.busy} disabled={cannotSave} onClick={() => void form.save()}>
+          {t('plan.save_settings')}
+        </Button>
       }
     >
       {showTools && (
@@ -124,14 +117,13 @@ export function AgentWindow({ plan, onClose }: { plan: Plan; onClose: () => void
           <p>{t('plan.sign_in')}</p>
           <div className={names.row}>
             <code className={names.mono}>{SIGN_IN[plan.agent]}</code>
-            <Button
+            <IconButton
               icon={Copy}
+              label={t('plan.copy')}
               onClick={() => {
                 void toClipboard(SIGN_IN[plan.agent]).then(() => notify({ tone: 'ok', title: t('plan.copied') }));
               }}
-            >
-              {t('plan.copy')}
-            </Button>
+            />
           </div>
         </>
       )}

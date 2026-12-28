@@ -3,6 +3,7 @@ import { useI18n } from '../../i18n';
 import type { DesksState } from '../../logic/desks';
 import type { DeskWords } from '../../logic/deskWords';
 import { useKit } from '../../parts/kit';
+import { questionOf } from './questions';
 import { StateTag } from './Marks';
 
 /** Those without a seat, one line each. */
@@ -21,7 +22,7 @@ export function MoreDesks({ desks, state, words }: { desks: Desk[]; state: Desks
                 {words.name(desk)}
               </button>
               <span>{words.now(look.spell, state.at)}</span>
-              <StateTag state={look.state} />
+              <StateTag state={look.state} question={questionOf(desk, look.spell, state.needs)} />
             </li>
           );
         })}

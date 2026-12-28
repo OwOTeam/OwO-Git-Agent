@@ -38,7 +38,7 @@ async function wish(page: Page, commands: string) {
   await page.getByRole('textbox', { name: 'What should be done?' }).fill(commands);
   await page.getByRole('group', { name: 'Agent' }).getByRole('button', { name: 'Claude Code' }).click();
   await page.getByRole('group', { name: 'Permissions' }).getByRole('button', { name: 'Ask me' }).click();
-  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await page.getByRole('button', { name: 'Start task', exact: true }).click();
 }
 
 const question = (page: Page, what: string) => page.getByRole('alert').filter({ hasText: `Claude Code wants to: ${what}` });

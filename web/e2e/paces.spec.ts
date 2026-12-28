@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { LOOKS } from './atWork';
-import { check, colourOf, movedMeanwhile } from './checks';
+import { check, colourOf, movedMeanwhile, settled } from './checks';
 import { mistakes } from './client';
 import { account, ALARM, AT, CALM, EMPTY, limits, line, NEW, OLD, OTHER, OVER, paces, PRESSING, readAgain, teller, TIGHT, TIME, WEEKLY } from './limits';
 import { widths } from './phones';
@@ -32,9 +32,9 @@ test('as long as all is well, it is one line that opens and closes by hand', asy
   limits(world, { claude: [CALM], codex: [OTHER] });
   await desks(page, world);
   await expect(line(page)).toContainText('Claude Code');
-  await expect(line(page)).toContainText('5 hours: 36% used');
-  await expect(line(page)).toContainText(new RegExp(`about \\d\\d% ${AT}`));
-  await expect(line(page)).toContainText('5 hours: 24% used');
+  await expect(line(page)).toContainText('5 hours: 64% left');
+  await expect(line(page)).toContainText(new RegExp(`about \\d\\d% used at reset ${AT}`));
+  await expect(line(page)).toContainText('5 hours: 76% left');
   await expect(line(page).locator(tag)).toHaveText(['Enough', 'Enough']);
   expect(await colourOf(line(page).locator(tag).first())).toBe('green');
   await expect(account(page, 'Codex')).toBeHidden();
@@ -46,8 +46,9 @@ test('as long as all is well, it is one line that opens and closes by hand', asy
   await page.keyboard.press('Enter');
   await expect(account(page, 'Codex')).toContainText('That is enough.');
   await expect(line(page)).toBeHidden();
-  const close = paces(page).getByRole('button', { name: 'Close' });
-  await expect(close).toBeFocused();
+  const close = paces(page).getByRole('button', { name: 'Collapse all quota charts' });
+  await expect(close).toHaveCount(2);
+  await expect(close.first()).toBeFocused();
   await expect(account(page, 'Claude Code').getByRole('img', { name: /^At this speed/ })).toBeVisible();
   // Nothing asks for anything.
   await expect(account(page, 'Claude Code').getByRole('button')).toHaveCount(0);
@@ -64,7 +65,9 @@ test('just enough is yellow, and opens by itself', async ({ page, world }) => {
   await expect(claude).toContainText('Do not start anything new for now.');
   expect(await colourOf(claude.locator(tag))).toBe('yellow');
   // Not an alarm: no countdown, nothing that beats, nothing to press.
+  await expect(claude.locator('.pace__hero strong')).toHaveText('33% left');
   await expect(claude).toContainText('67% used');
+  await expect(claude.locator('figcaption')).toHaveText('Total used');
   await expect(loud(page)).toHaveCount(0);
   await expect(page.locator('.pace [data-of=without]')).toHaveCount(0);
   await expect(claude.getByRole('button')).toHaveCount(0);
@@ -78,13 +81,15 @@ test('an alarm comes from what the program reads, and is quiet once it was seen'
   const claude = account(page, 'Claude Code');
   await expect(claude).toContainText('Runs out early');
   expect(await colourOf(claude.locator(tag))).toBe('red');
-  await expect(claude.locator('.pace__hero')).toHaveText(/^(5|6)\d:\d\d left, 66% used$/);
+  await expect(claude.locator('.pace__hero strong')).toHaveText('34% left');
+  await expect(claude.locator('.pace__hero')).toContainText('66% used');
+  await expect(claude.locator('.desk-remaining')).toHaveText(/^(5|6)\d:\d\d until empty$/);
   await expect(claude).toContainText(new RegExp(`gone ${AT}, \\d\\d min before the reset`));
   await expect(claude).toContainText(/about \d\d% less/);
   await expect(claude.locator('[data-of=without]')).toBeVisible();
   // It counts, and only there.
-  const before = await claude.locator('.pace__hero strong').innerText();
-  await expect(claude.locator('.pace__hero strong')).not.toHaveText(before);
+  const before = await claude.locator('.desk-remaining').innerText();
+  await expect(claude.locator('.desk-remaining')).not.toHaveText(before);
   for (const plan of await call(page, 'GET', '/plans?refresh=false')) expect(mistakes('Plan', plan)).toEqual([]);
 
   await expect(loud(page)).toHaveCount(1);
@@ -119,7 +124,7 @@ test('a row that was closed opens again when it cannot wait, and no message says
   await desks(page, world);
   await expect(loud(page)).toHaveCount(1);
   await forgetEarly(page);
-  await paces(page).getByRole('button', { name: 'Close' }).click();
+  await paces(page).getByRole('button', { name: 'Collapse all quota charts' }).click();
   await expect(line(page)).toContainText('Runs out early');
   // The same once more is no news, nor does a message say what the closed row had said.
   await readAgain(page);
@@ -146,7 +151,7 @@ test('an alarm takes the card back from the limit that was picked', async ({ pag
   const claude = account(page, 'Claude Code');
   const [five, week] = ['5 hours', 'Week'].map((name) => claude.getByRole('button', { name, exact: true }));
   await week!.click();
-  await expect(claude.locator('.pace__hero')).toContainText('44%');
+  await expect(claude.locator('.pace__hero strong')).toHaveText('56% left');
 
   say(90, CALM.left, 44);
   await readAgain(page);
@@ -155,7 +160,7 @@ test('an alarm takes the card back from the limit that was picked', async ({ pag
   await expect(loud(page)).toHaveCount(1);
   // Whoever goes back to the week now knows about it.
   await week!.click();
-  await expect(claude.locator('.pace__hero')).toContainText('44%');
+  await expect(claude.locator('.pace__hero strong')).toHaveText('56% left');
   await page.waitForTimeout(2_000);
   await expect(week!).toHaveAttribute('aria-pressed', 'true');
 });
@@ -202,7 +207,7 @@ test('a time that has passed is not announced any more', async ({ page, world })
   const claude = account(page, 'Claude Code');
   await expect(claude).toContainText('Probably used up by now.');
   await expect(claude).toContainText(new RegExp(`The reset is ${AT}`));
-  await expect(claude.locator('.pace__hero')).toHaveText('93% used');
+  await expect(claude.locator('.pace__hero strong')).toHaveText('7% left');
   await expect(claude).not.toContainText(/gone/);
 });
 
@@ -214,7 +219,7 @@ test('says which account cannot be read, beside the one that can', async ({ page
   await desks(page, world);
   await readAgain(page);
   await expect(paces(page)).toContainText('The limits of Codex could not be read');
-  await expect(line(page)).toContainText('5 hours: 36% used');
+  await expect(line(page)).toContainText('5 hours: 64% left');
   await expect(paces(page).getByRole('button', { name: 'Try again' })).toBeVisible();
   for (const width of widths([1360, 320])) {
     await page.setViewportSize({ width, height: 860 });
@@ -275,7 +280,8 @@ test('used up without a reset says that nobody knows it', async ({ page, world }
   await desks(page, world);
   const claude = account(page, 'Claude Code');
   await expect(claude).toContainText('Used up. It is not known when it is back.');
-  await expect(claude.locator('.pace__hero')).toHaveText('100% used');
+  await expect(claude.locator('.pace__hero strong')).toHaveText('0% left');
+  await expect(claude.locator('.pace__hero')).toContainText('100% used');
 });
 
 test('the most urgent limit comes first, and the others are one click away', async ({ page, world }) => {
@@ -283,10 +289,10 @@ test('the most urgent limit comes first, and the others are one click away', asy
   await desks(page, world);
   const claude = account(page, 'Claude Code');
   await expect(claude).toContainText('Runs out early');
-  await expect(claude.locator('.pace__hero')).toContainText(/^2\d hr/);
+  await expect(claude.locator('.desk-remaining')).toContainText(/^2\d hr/);
   await claude.getByRole('button', { name: '5 hours', exact: true }).click();
   await expect(claude).toContainText('That is enough.');
-  await expect(claude.locator('.pace__hero')).toContainText('36%');
+  await expect(claude.locator('.pace__hero strong')).toHaveText('64% left');
 });
 
 test('nothing is asked until the user wants it', async ({ page, world }) => {
@@ -295,7 +301,7 @@ test('nothing is asked until the user wants it', async ({ page, world }) => {
   await desks(page, world);
   await expect(paces(page)).toContainText('were not read yet');
   await paces(page).getByRole('button', { name: 'Read now' }).click();
-  await expect(line(page)).toContainText('5 hours: 20% used');
+  await expect(line(page)).toContainText('5 hours: 80% left');
   await expect(line(page)).toContainText('Not clear yet');
 });
 
@@ -305,8 +311,31 @@ test('without motion it says the same, and nothing beats', async ({ page, world 
   await desks(page, world);
   const claude = account(page, 'Claude Code');
   await expect(claude).toContainText('Runs out early');
-  await expect(claude.locator('.pace__hero')).toContainText(/^\d+:\d\d/);
+  await expect(claude.locator('.desk-remaining')).toContainText(/^\d+:\d\d/);
   expect(await claude.evaluate((element) => element.getAnimations({ subtree: true }).filter((one) => one.playState === 'running').length)).toBe(0);
+});
+
+test('narrow desks start on one line even when tight and either arrow restores it', async ({ page, world, ui }) => {
+  limits(world, { claude: [TIGHT], codex: [OTHER] });
+  await desks(page, world);
+  await page.setViewportSize({ width: 860, height: 720 });
+  await settled(page);
+  await expect(line(page)).toBeVisible();
+  await expect(line(page)).toContainText('33% left');
+  await expect(line(page)).toContainText('76% left');
+  const top = await line(page).locator('.pace-brief').evaluateAll((items) => items.map((item) => item.getBoundingClientRect().top));
+  expect(top).toHaveLength(2);
+  expect(top[0]).toBe(top[1]);
+  await check(page, `paces-folded-${ui}-860`);
+  for (const index of [0, 1]) {
+    await line(page).click();
+    await expect(account(page, 'Claude Code').getByRole('img')).toBeVisible();
+    await expect(account(page, 'Codex').getByRole('img')).toBeVisible();
+    await paces(page).getByRole('button', { name: 'Collapse all quota charts' }).nth(index).click();
+    await expect(line(page)).toBeFocused();
+  }
+  await page.setViewportSize({ width: 1360, height: 860 });
+  await expect(account(page, 'Claude Code')).toBeVisible();
 });
 
 const SCENES = {
@@ -333,7 +362,7 @@ for (const { language, scheme, width } of [...LOOKS, { language: 'zh-CN', scheme
         await showDesks(page, language);
       }
       await page.setViewportSize({ width, height: 860 });
-      if (name === 'open' || name === 'unclear') await line(page).click();
+      if (name === 'open' || name === 'unclear' || (width <= 900 && name !== 'calm')) await line(page).click();
       await expect(name === 'calm' ? line(page) : account(page, 'Codex')).toBeVisible();
       await check(page, `paces-${name}-${ui}-${language}-${scheme}-${width}`);
     }

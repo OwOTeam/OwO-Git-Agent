@@ -8,7 +8,7 @@ use std::sync::atomic::Ordering;
 use owo_git_domain::agent_model::AgentModel;
 use owo_git_domain::board::Agent;
 use owo_git_domain::model::RepoEntry;
-use owo_git_domain::task::{State, Step};
+use owo_git_domain::task::{Permission, State, Step};
 use tokio::sync::mpsc;
 
 use super::super::tools::FREE_TOOLS;
@@ -118,7 +118,7 @@ impl Workspace {
         let address = self.tasks.address.get().cloned().unwrap_or_default();
         let token = super::super::terminals::random_id()? + &super::super::terminals::random_id()?;
         let git = Git::new(&repo.path);
-        let pushing = if task.push {
+        let pushing = if task.push && task.permission != Permission::Plan {
             Pushing::Alone(git.submodules_on_push().await?)
         } else {
             let (remotes, push_only) = git.raw_addresses().await?;

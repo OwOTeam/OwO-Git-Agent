@@ -33,7 +33,7 @@ async function begin(page: Page, text: string, agent: string, permission: string
   await page.getByRole('textbox', { name: 'What should be done?' }).fill(text);
   await page.getByRole('group', { name: 'Agent' }).getByRole('button', { name: agent }).click();
   await page.getByRole('group', { name: 'Permissions' }).getByRole('button', { name: permission }).click();
-  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await page.getByRole('button', { name: 'Start task', exact: true }).click();
 }
 
 test('Claude Code asks, is allowed, takes a remark and is accepted', async ({ page, world, ui }) => {
@@ -102,13 +102,13 @@ test('Codex is refused, stopped, and everything is taken back', async ({ page, w
   expect(repo.read('greeting.ts')).toContain('Hi');
   expect(repo.read('notes.txt')).toBe('mine\n');
   await page.getByRole('button', { name: 'Remove from list' }).click();
-  await expect(page.getByText('No tasks yet')).toBeVisible();
+  await expect(page.locator('.new-task')).toBeVisible();
 });
 
 test('a check without a command is not left out in silence', async ({ page, world }) => {
   await start(page, world);
   await page.getByRole('textbox', { name: 'What should be done?' }).fill('Please greet people');
-  const begins = page.getByRole('button', { name: 'Start', exact: true });
+  const begins = page.getByRole('button', { name: 'Start task', exact: true });
   await expect(begins).toBeEnabled();
   await page.getByRole('checkbox', { name: 'Run a check' }).check();
   await expect(begins).toBeDisabled();
@@ -153,7 +153,7 @@ test('agents are asked about separately, in words that are true for them', async
   await asked.getByRole('button', { name: 'Cancel' }).click();
   // A "no" costs nothing of what was written.
   await expect(page.getByRole('textbox', { name: 'What should be done?' })).toHaveValue('make something');
-  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await page.getByRole('button', { name: 'Start task', exact: true }).click();
   await asked.getByRole('button', { name: 'Allow for this project' }).click();
   await expect(page.getByText('Ready to review').first()).toBeVisible();
   // Saving the check for the project does not take the answer back.
@@ -297,7 +297,7 @@ test('a new task is shown at once, and a list that failed is not an empty one', 
   await page.reload();
   await openView(page, 'Tasks');
   await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
-  await expect(page.getByText('No tasks yet')).toHaveCount(0);
+  await expect(page.locator('.new-task')).toHaveCount(0);
 });
 
 test('the task on screen stays there when another one has news', async ({ page, world }) => {
@@ -374,7 +374,7 @@ test('shows subscriptions, warns, and counts what agents used', async ({ page, w
   for (const name of ['Codex', 'Claude Code']) await folders.filter({ hasText: name }).click();
   await expect(limits.getByRole('meter')).toHaveCount(3);
   await expect(limits.getByRole('listitem').filter({ hasText: 'Week' }).last()).toContainText('12% left');
-  const bars = limits.getByRole('meter').locator('> span');
+  const bars = limits.getByRole('meter').locator('.quota-bar__left');
   expect([await colourOf(bars.nth(0)), await colourOf(bars.nth(1)), await colourOf(bars.nth(2))]).toEqual(['red', 'green', 'red']);
   await page.getByRole('group', { name: 'Source' }).getByRole('button', { name: 'Tasks from here' }).click();
   await expect(page.getByText('No AI was used in this period')).toBeVisible();

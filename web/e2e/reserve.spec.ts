@@ -40,7 +40,7 @@ test('one notice and one desk item, then a task still needs explicit permission'
   await page.getByRole('textbox', { name: 'What should be done?' }).fill('Please check the notes');
   await page.getByRole('group', { name: 'Agent' }).getByRole('button', { name: 'Claude Code' }).click();
   const form = page.locator('.new-task');
-  const start = form.getByRole('button', { name: 'Start', exact: true });
+  const start = form.getByRole('button', { name: 'Start task', exact: true });
   await expect(start).toBeDisabled();
   await expect(form).toContainText('Your reserve has been reached. Resets');
   await expect(notice(page)).toHaveCount(0);
@@ -123,7 +123,7 @@ test('a task finishes its current file and waits before another turn', async ({ 
   await page.getByRole('textbox', { name: 'What should be done?' }).fill('write a file');
   await page.getByRole('group', { name: 'Agent' }).getByRole('button', { name: 'Codex' }).click();
   await page.getByRole('group', { name: 'Permissions' }).getByRole('button', { name: 'Ask me' }).click();
-  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await page.getByRole('button', { name: 'Start task', exact: true }).click();
   const allow = page.getByRole('alert').getByRole('button', { name: 'Allow' });
   await expect(allow).toBeVisible();
   await call(page, 'PUT', '/plans/codex', { keep_week: 15 });

@@ -53,6 +53,15 @@ test('reserve settings stay distinct from warnings, validate bounds, and send on
   const saved = plans.find((plan: { agent: string }) => plan.agent === 'claude');
   expect(saved).toMatchObject({ watched: true, threshold: 30, keep_session: 0, keep_week: 20 });
 
+  await page.getByRole('button', { name: 'Settings' }).first().click();
+  await page.getByRole('tab', { name: 'Usage' }).click();
+  const bars = page.getByRole('list', { name: 'Subscriptions' }).getByRole('meter');
+  await expect(bars).toHaveCount(2);
+  await expect(bars.first().locator('.quota-bar__kept')).toHaveCount(0);
+  await expect(bars.last().locator('.quota-bar__kept')).toHaveAttribute('width', '20%');
+  await expect(bars.last().locator('line')).toHaveAttribute('x1', '30%');
+  await check(page, `plan-keep-bars-${ui}-en`);
+
   // German layout, including narrow width when phone checks are enabled.
   const settings = await call(page, 'GET', '/settings');
   await call(page, 'PUT', '/settings', { ...settings, language: 'de' });

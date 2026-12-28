@@ -145,14 +145,16 @@ test('paces row shows Antigravity groups without overflow at 1360 and 860', asyn
 
   const card = paces(page).getByRole('group', { name: 'Antigravity', exact: true });
   await expect(card.getByRole('button', { name: 'Gemini Models', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await expect(card.locator('.pace__hero')).toContainText('6%');
+  await expect(card.locator('.pace__hero strong')).toHaveText('94% left');
   await card.getByRole('button', { name: 'Claude and GPT models', exact: true }).click();
-  await expect(card.locator('.pace__hero')).toContainText('0%');
+  await expect(card.locator('.pace__hero strong')).toHaveText('100% left');
   await settled(page);
   await check(page, `antigravity-paces-${ui}-en-1360`);
 
   await page.setViewportSize({ width: 860, height: 860 });
   await settled(page);
+  await expect(line(page)).toBeVisible();
+  await line(page).click();
   await check(page, `antigravity-paces-${ui}-en-860`);
 
   await showDesks(page, 'de');

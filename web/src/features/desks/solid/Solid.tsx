@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import type { Desk, DeskEvent } from '../../../api/desks';
 import { useI18n } from '../../../i18n';
 import { inLine } from '../../../lib/desks';
+import { questionOf } from '../questions';
 import { isBrief } from '../../../lib/seats';
 import type { GaveUp } from '../../../lib/solid';
 import { AGENT_NAMES } from '../../../logic/agents';
@@ -132,7 +133,12 @@ export default function Solid({ state, words, isMoving, onGiveUp, onFocusLost }:
   // Asked for from elsewhere, such as from the list of what the user has to do.
   const openedId = opened?.id;
   useEffect(() => {
-    if (openedId && layer.current?.querySelector(`[data-desk="${CSS.escape(openedId)}"][data-away]`)) stage.current?.goTo(null);
+    if (!openedId) return;
+    if (state.needs.some((need) => need.who === openedId) && crews.length > 1) {
+      const team = crews.find(({ lead, seats, others }) => lead.id === openedId || [...seats, ...others].some((desk) => desk.id === openedId));
+      if (team) return stage.current?.goTo(team.lead.id);
+    }
+    if (layer.current?.querySelector(`[data-desk="${CSS.escape(openedId)}"][data-away]`)) stage.current?.goTo(null);
   }, [openedId]);
 
   // A room that was opened is gone, and its area goes on with the focus.
@@ -167,6 +173,7 @@ export default function Solid({ state, words, isMoving, onGiveUp, onFocusLost }:
     return (
       <Plate
         key={desk.id}
+        question={questionOf(desk, look.spell, state.needs)}
         {...{ desk, look, words }}
         name={words.name(desk)}
         nick={words.nick(desk)}

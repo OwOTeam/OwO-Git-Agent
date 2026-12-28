@@ -48,6 +48,11 @@ test('teams with the same name are told apart, and one that goes on in a new rec
   await check(page, `${ui}-desks-last-words`);
   await page.keyboard.press('Escape');
 
+  await page.getByRole('region', { name: 'For you' }).getByRole('button', { name: 'Open “Icons for the places”' }).click();
+  await expect(other).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByRole('dialog', { name: 'Icons for the places' })).toBeVisible();
+  await page.keyboard.press('Escape');
+
   // The list has it once, too.
   await parts(page).getByRole('button', { name: 'Conversations' }).click();
   await expect(list(page, 'Claude Code').getByRole('button', { name: /^Notepad 2\.0/ })).toHaveCount(2);

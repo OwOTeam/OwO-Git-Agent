@@ -19,6 +19,7 @@
 .visits__title { margin: 0; padding: 0; font-size: inherit; }
 .visit-notice[data-asks] > svg { color: var(--p-alarm); }
 
+dialog footer button:has(.request__loss) { background-color: var(--p-danger-soft); }
 .request__where { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: baseline; margin: 0; overflow-wrap: anywhere; }
 .request__warnings { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .request__warnings > li { display: flex; gap: 8px; align-items: start; }
@@ -28,3 +29,54 @@
 .request__also > p { margin: 0; }
 /* All of it at once, and never a small window of its own: this is what somebody agrees to. */
 pre.request__command { max-height: none; overflow: visible; }
+
+/* The first heading stays with the title. The rest has just one scrollbar. */
+dialog > :is(.window-b, .dialog__body):has(> .visits__recent) {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: var(--p-gap);
+  padding-bottom: 0;
+  overflow: hidden;
+}
+.visits__recent { flex: none; margin: 0; padding: 0; font-size: inherit; }
+.visits__scroll {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: max-content;
+  gap: var(--p-gap);
+  min-height: 0;
+  margin-inline: -8px;
+  padding: 0 8px 16px;
+  overflow: auto;
+  container: visits / inline-size;
+}
+.visits__scroll > p { margin: 0; font-size: var(--p-small); }
+.visits__groups { margin: 0; padding: 0; list-style: none; }
+.visits__groups > li + li, .visits__scroll > section { border-top: 1px solid var(--p-line); }
+.visits__fold > summary {
+  gap: 12px;
+  min-height: var(--p-control-height);
+  padding-block: 4px;
+  border-radius: var(--p-radius-button);
+  cursor: pointer;
+}
+.visits__fold > summary::before { margin-inline-start: 4px; color: var(--p-muted); }
+.visits__fold > summary:hover { background: var(--p-hover); }
+.visits__fold > summary:focus-visible { outline-offset: -2px; }
+.visits__name, .visits__what { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.visits__fold > summary > .visits__name { flex: 0 1 9rem; min-width: 6rem; }
+.visits__what { flex: 1 1 8rem; min-width: 4rem; }
+.visits__when { display: flex; flex-wrap: wrap; gap: 0 12px; font-size: var(--p-small); }
+.visits__fold > .unfold { padding-inline-start: 24px; }
+.visits__fold .visits__side { max-width: 100%; }
+.visits__connections > li { padding-block: 4px; }
+.visits__connections .visits__name { flex: 1; min-width: 4rem; }
+@media (pointer: fine) {
+  .visits__connections button { min-height: 28px; padding: 2px 8px; font-size: var(--p-small); }
+}
+@container visits (width < 38rem) {
+  .visits__fold > summary { flex-wrap: wrap; gap: 4px 8px; }
+  .visits__fold > summary > .visits__name { flex: 0 1 auto; max-width: 45%; }
+  .visits__when { order: 1; width: 100%; padding-inline-start: 20px; }
+}

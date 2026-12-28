@@ -311,4 +311,14 @@ test('a Codex subagent belongs under its parent and its question is grey', async
   await expect(needs(page)).toContainText('Nothing for you to do right now');
   expect(await call(page, 'GET', '/agents/lamps')).toEqual([]);
   await expect(page.locator('.lamp-mark[data-light="waits"]')).toHaveCount(0);
+
+  // The parent can resume its own question outside the program.
+  thread('parent', 2, title, 'Which column comes first?');
+  const parent = page.locator('[data-desk="parent"]');
+  await expect(parent).toContainText('Waits for your answer', { timeout: 15_000 });
+  await parent.getByRole('button').click();
+  const panel = page.getByRole('dialog', { name: title });
+  await expect(panel.getByRole('button', { name: 'Copy resume command' })).toBeVisible();
+  await panel.getByRole('button', { name: 'Go on talking…' }).click();
+  await expect(page.getByRole('dialog').last()).toContainText('codex resume parent');
 });

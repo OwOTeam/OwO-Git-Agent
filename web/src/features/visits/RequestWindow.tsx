@@ -1,8 +1,9 @@
-import { Check, TriangleAlert } from 'lucide-react';
+import { Check, Shield, TriangleAlert, X } from 'lucide-react';
 import type { GitRequest, RequestPart } from '../../api/requests';
 import { useI18n } from '../../i18n';
 import { AGENT_NAMES } from '../../logic/agents';
 import { useRequest, useRequestWords } from '../../logic/requests';
+import { CloseButton } from '../../parts/CloseButton';
 import { useKit } from '../../parts/kit';
 import { Command } from '../code';
 import { WhatItDoes } from '../rehearsal/RehearsalView';
@@ -32,10 +33,10 @@ export function RequestWindow({ id, onClose }: { id: string; onClose: () => void
         onClose={onClose}
         footer={
           <>
-            <Button first busy={busy === 'no'} disabled={busy !== null} onClick={() => void state.decideRead('no')}>
+            <Button first icon={X} busy={busy === 'no'} disabled={busy !== null} onClick={() => void state.decideRead('no')}>
               {t(talk ? 'sources.refuse' : 'consent.no')}
             </Button>
-            <Button busy={busy === other} disabled={busy !== null || !state.ready} onClick={() => void state.decideRead(other)}>
+            <Button icon={Shield} busy={busy === other} disabled={busy !== null || !state.ready} onClick={() => void state.decideRead(other)}>
               {t(talk ? 'sharing.project' : 'consent.local_only')}
             </Button>
             <Button kind="primary" busy={busy === allow} disabled={busy !== null || !state.ready} onClick={() => void state.decideRead(allow)}>
@@ -73,7 +74,7 @@ export function RequestWindow({ id, onClose }: { id: string; onClose: () => void
       onClose={onClose}
       footer={
         working ? (
-          <Button onClick={onClose}>{t('common.close')}</Button>
+          <CloseButton label={t('common.close')} onClick={onClose} />
         ) : (
           <>
             {!request.held && (
@@ -81,17 +82,17 @@ export function RequestWindow({ id, onClose }: { id: string; onClose: () => void
                 {t('request.never')}
               </Button>
             )}
-            <Button first busy={busy === 'no'} disabled={busy !== null} onClick={() => void state.decide('no')}>
+            <Button first icon={X} busy={busy === 'no'} disabled={busy !== null} onClick={() => void state.decide('no')}>
               {t('request.no')}
             </Button>
             <Button
-              kind={warnings.some(isFinal) ? 'caution' : 'primary'}
+              kind={warnings.some(isFinal) ? 'remove' : 'primary'}
               icon={Check}
               busy={busy === 'agree'}
               disabled={busy !== null || !state.ready}
               onClick={() => void state.decide('agree')}
             >
-              {t(actionOf(request), { operation: t(`operation_kind.${request.operation}`) })}
+              <span className={warnings.some(isFinal) ? 'request__loss' : undefined}>{t(actionOf(request), { operation: t(`operation_kind.${request.operation}`) })}</span>
             </Button>
           </>
         )

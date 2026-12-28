@@ -21,6 +21,7 @@
 .desk-needs h2 { flex: none; align-self: start; padding-block: 8px; color: var(--p-alarm); font-size: inherit; line-height: 1.35; }
 .desk-needs ol { display: grid; flex: 1; gap: var(--p-gap); min-width: 0; }
 .desk-needs li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; min-width: 0; }
+.desk-needs__team { display: block; color: var(--p-muted); font-size: var(--p-small); }
 .desk-needs__hint { display: block; margin-top: 2px; font-size: var(--p-small); }
 /* With “mark as answered” there are two buttons. */
 .desk-needs li:has(> :nth-child(4)) { grid-template-columns: auto minmax(0, 1fr) auto auto; }
@@ -59,10 +60,10 @@
 .desk__doing { display: -webkit-box; margin-top: 2px; overflow: hidden; font-size: var(--p-small); line-height: 1.45; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .desk__facts { display: flex; grid-column: 1 / -1; flex-wrap: wrap; gap: 6px 16px; align-items: center; min-width: 0; margin-top: 10px; color: var(--p-muted); font-size: var(--p-tiny); overflow-wrap: anywhere; }
 .desk-steps, .desk-tally { display: inline-flex; flex-wrap: wrap; gap: 4px var(--p-gap); align-items: center; min-width: 0; }
-.desk-steps progress { flex: none; appearance: none; width: 64px; height: 6px; border: 0; border-radius: 3px; overflow: hidden; background: var(--p-fill); color: var(--p-muted); }
+.desk-steps progress { flex: none; appearance: none; width: 64px; height: 6px; border: 0; border-radius: 3px; overflow: hidden; background: var(--p-fill); color: var(--p-accent); }
 .desk-steps progress::-webkit-progress-bar { background: var(--p-fill); }
-.desk-steps progress::-webkit-progress-value { background: var(--p-muted); }
-.desk-steps progress::-moz-progress-bar { background: var(--p-muted); }
+.desk-steps progress::-webkit-progress-value { background: var(--p-accent); }
+.desk-steps progress::-moz-progress-bar { background: var(--p-accent); }
 .desk-marks { display: inline-flex; gap: 3px; align-items: center; }
 .desk-mark { display: inline-grid; flex: none; place-items: center; width: 20px; height: 20px; border-radius: 6px; background: var(--p-fill); color: var(--p-ink); }
 .desk-mark[data-tone=good] { background: var(--p-good-soft); color: var(--p-good-ink); }
@@ -227,7 +228,8 @@
 
 /* Above the desks: whether what they show is known at once. */
 /* Side by side where there is room for both. */
-.desks__switches { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: var(--p-gap) calc(3 * var(--p-gap)); align-items: start; min-width: 0; }
+.desks__switches { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: var(--p-gap); align-items: stretch; min-width: 0; }
+.desks__switches > .desks__follow { padding: 12px 16px; border-radius: var(--p-radius); background: var(--p-ground); border: 1px solid var(--p-line); }
 .desks__follow { display: grid; gap: var(--p-gap); min-width: 0; }
 /* Nobody is here yet: what to do and both switches are one block in the middle, one below the other */
 .desks__start { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(var(--p-gap) * 2); justify-self: center; width: min(100%, 36rem); padding-block: calc(var(--p-gap) * 3); }
