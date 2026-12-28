@@ -85,7 +85,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with: { path: out, merge-multiple: true }
+        # Only the packages. If the checks ran in this run too, their build to try on Windows is there as well.
+        with: { path: out, pattern: '{x86_64,aarch64}-*', merge-multiple: true }
       - name: Checksums and draft
         env: { GH_TOKEN: "${{ github.token }}", OWO_BUILD: "${{ needs.checked.outputs.build }}" }
         run: |
