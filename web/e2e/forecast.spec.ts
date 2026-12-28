@@ -277,7 +277,7 @@ test('finishing a merge asks about the unstaged resolution and uses the reviewed
   await dialog(page).getByRole('radio', { name: /Finish with staged changes only/ }).check();
   await agree(page, 'Next');
   await expect(dialog(page).getByRole('button', { name: 'Finish with staged changes only' })).toBeVisible();
-  await expect(dialog(page)).toContainText('excludes unstaged edits');
+  await expect(dialog(page)).toContainText('leaves out the unstaged edits');
   await expect(dialog(page)).toContainText('greeting.txt');
   await agree(page, 'Cancel');
   await finish.click();
