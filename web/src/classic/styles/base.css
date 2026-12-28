@@ -382,3 +382,6 @@ kbd { flex: none; padding: 0 6px; border: 1px solid var(--color-border); border-
   animation-duration: 3s !important;
   animation-iteration-count: infinite !important;
 }
+
+/* What lies under the box of a task is the page, not a card */
+.task-say::before { background: var(--color-background); }
