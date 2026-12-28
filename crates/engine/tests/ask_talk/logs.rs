@@ -1,6 +1,6 @@
 //! Capture the same fields a log formatter sees on the test runtime's thread.
 use std::fmt::Debug;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Once};
 use tracing::field::{Field, Visit};
 use tracing::span::{Attributes, Id, Record};
 use tracing::{Event, Metadata, Subscriber};
@@ -12,6 +12,14 @@ impl Logs {
     pub fn text(&self) -> String {
         self.0.lock().unwrap().clone()
     }
+}
+
+/// `tracing` remembers for each line of the log whether anybody listens. If a
+/// test without a listener comes by first, the one that listens hears nothing.
+/// So somebody always listens in this program.
+pub(super) fn listen() {
+    static ONCE: Once = Once::new();
+    ONCE.call_once(|| tracing::subscriber::set_global_default(Logs::default()).unwrap());
 }
 
 impl Visit for Logs {

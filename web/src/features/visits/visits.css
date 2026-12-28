@@ -89,7 +89,7 @@ dialog > :is(.window-b, .dialog__body):has(> .visits__views) {
   margin: 0;
   padding: 8px 12px;
   border: 1px solid var(--p-line);
-  border-radius: var(--p-radius-button);
+  border-radius: min(var(--p-radius), 12px);
   background: var(--p-fill);
   overflow: auto;
   overflow-wrap: anywhere;
@@ -102,10 +102,8 @@ dialog > :is(.window-b, .dialog__body):has(> .visits__views) {
 .talk-asks__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: start; }
 .talk-asks__row > .visits__fold { min-width: 0; }
 .talk-asks__row > button { margin-block: 4px; }
-.talk-asks__row summary > :is(time, span:last-child) { font-size: var(--p-small); }
-.talk-asks__route { flex: 0 1 auto; min-width: min(100%, 5rem); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* Who asked whom comes first, on a line of its own. What it took is below. */
+.talk-asks__row summary { flex-wrap: wrap; row-gap: 2px; }
+.talk-asks__about { flex: 1 0 100%; min-width: 0; padding-inline-start: 24px; font-size: var(--p-small); white-space: normal; }
+.talk-asks__route { flex: 0 1 auto; min-width: min(100%, 5rem); max-width: 60%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .talk-asks__details { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding-block: 4px 12px; }
-@container visits (width < 30rem) {
-  .talk-asks__row summary { white-space: normal; }
-  .talk-asks__row summary .visits__what { flex-basis: 55%; }
-}

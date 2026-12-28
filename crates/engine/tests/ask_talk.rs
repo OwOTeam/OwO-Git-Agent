@@ -45,6 +45,7 @@ fn open(home: &Path) -> Arc<Workspace> {
 }
 
 async fn setup() -> Fixture {
+    logs::listen();
     let mut it = fixture().await;
     it.workspace = open(it.home.path());
     let mut repo = it.workspace.repo(&it.id).unwrap();

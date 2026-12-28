@@ -82,9 +82,12 @@ function AskRow({ ask, busy, stop }: { ask: TalkAsk; busy: string | null; stop: 
         <summary ref={summary}>
           <strong className="talk-asks__route" title={route}><bdi>{from}</bdi> → {to}</strong>
           <span className="visits__what" title={title}><bdi>{title}</bdi></span>
-          <time className={names.muted} dateTime={ask.started_at}>{dateTime(ask.started_at)}</time>
           <Tag {...DESK_ITEMS[ask.state]}>{t(`talk_asks.state_${ask.state}`)}</Tag>
-          <span className={names.muted}>{size} · {used} · {cost}</span>
+          <span className={`${names.muted} talk-asks__about`}>
+            <time dateTime={ask.started_at}>{dateTime(ask.started_at)}</time>
+            {/* While it runs, nobody knows yet what it takes. */}
+            {` · ${ask.state === 'running' ? size : `${size} · ${used} · ${cost}`}`}
+          </span>
         </summary>
         <AskText label={t('talk_asks.question')} text={ask.question} />
         {ask.answer !== null && <AskText label={t('talk_asks.answer')} text={ask.answer} />}

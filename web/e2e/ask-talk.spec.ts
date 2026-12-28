@@ -135,6 +135,8 @@ test('a subscription question opens at the desk and history can stop and clear i
   await expect(question.locator('b')).toHaveCount(0);
   await expect(question).toHaveCSS('user-select', 'text');
   expect(await question.evaluate((box) => box.scrollHeight > box.clientHeight && box.scrollWidth <= box.clientWidth + 1)).toBe(true);
+  // Round ends would cut off the first and the last line.
+  expect(await question.evaluate((box) => parseFloat(getComputedStyle(box).borderRadius))).toBeLessThanOrEqual(12);
   await question.focus();
   await question.press('End');
   await expect.poll(() => question.evaluate((box) => box.scrollTop)).toBeGreaterThan(0);
@@ -173,7 +175,11 @@ test('a subscription question opens at the desk and history can stop and clear i
   await expect(rows.first()).toContainText('In progress');
   await expect(rows.first()).toContainText(`Other conversation, ${length}`);
   expect((await asks(page, id)).asks[0]).toMatchObject({ state: 'running', talk_tokens: estimate });
-  await expect(rows.first()).toContainText('Cost unknown');
+  // While it runs, only the length is known. The names are not cut off.
+  await expect(rows.first()).not.toContainText('unknown');
+  for (const route of await rows.locator('.talk-asks__route').all()) {
+    expect(await route.evaluate((box) => box.scrollWidth <= box.clientWidth + 1)).toBe(true);
+  }
   await expect(rows.last()).toContainText('Codex → Claude Code');
   await expect(rows.last()).toContainText('Notepad 2.0');
   await expect(rows.last()).toContainText('Answered');
