@@ -100,11 +100,11 @@ export function Frame({ view, branch = 'main', tools, children }: { view: Tab; b
         label={t('common.views')}
         value={view}
         options={views.map((id) => {
-          const Icon = ICONS[id];
-          const key = glass && id === 'branches' ? 'branch.title' : `tab.${id}`;
+          // In the glass interface the views have no pictures, as long as they are at the top.
+          const Icon = glass ? undefined : ICONS[id];
           return {
             id,
-            label: <>{Icon && <Icon size={16} aria-hidden />}<span>{t(key)}</span></>,
+            label: <>{Icon && <Icon size={16} aria-hidden />}<span>{t(`tab.${id}`)}</span></>,
           };
         })}
         onChange={() => {}}
@@ -121,11 +121,11 @@ export function Frame({ view, branch = 'main', tools, children }: { view: Tab; b
             <GitBranch size={13} aria-hidden /> {branch}
           </span>
         </div>
+        {glass && nav}
         <div className="film-window__tools">{tools}</div>
       </header>
       {!glass && nav}
       <div className="film-window__body">{children}</div>
-      {glass && nav}
     </div>
   );
 }

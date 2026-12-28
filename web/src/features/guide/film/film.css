@@ -42,8 +42,10 @@ html[data-interface=classic] .film-window__name > span { white-space: normal; ov
 .film-window__name svg { vertical-align: -2px; }
 .film-window__views { display: flex; flex: none; justify-content: center; padding: 4px 12px; }
 .film-window__views button { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-html[data-interface=glass] .film-window__views { border-top: 1px solid var(--p-line); }
-html[data-interface=glass] .film-window__views button { flex-direction: column; gap: 2px; }
+/* As in the program: beside the buttons, on glass, and the chosen one has a round ground. */
+html[data-interface=glass] .film-window__views { padding: 0; border-radius: 99px; background: var(--p-ground); box-shadow: 0 0 0 1px var(--p-line), 0 2px 8px rgb(0 0 0 / .06); }
+html[data-interface=glass] .film-window__views .seg { background: none; }
+html[data-interface=glass] .film-window__views :is([aria-selected=true], [aria-pressed=true])::before { background: var(--p-pick); box-shadow: none; }
 .film-window__tools { display: flex; flex: 1 1 0; justify-content: flex-end; }
 .film .stage-name { max-width: none; }
 .film-window__body { position: relative; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); flex: 1; min-height: 0; padding: 16px; box-sizing: border-box; overflow: hidden; }
