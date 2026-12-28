@@ -85,7 +85,8 @@
 .desks__floor[data-brief] .desk:not([data-lead]) .desk__face { align-self: center; }
 .desks__floor[data-brief] .desk:not([data-lead]) .desk-face { width: 32px; height: 32px; }
 .desks__floor[data-brief] .desk:not([data-lead]) .desk__top { flex-wrap: nowrap; align-items: center; min-height: 32px; }
-.desks__floor[data-brief] .desk:not([data-lead]) h3 { flex-basis: 0; font-size: var(--p-small); }
+/* A long state breaks its line before the title is too short to be recognized */
+.desks__floor[data-brief] .desk:not([data-lead]) h3 { flex-basis: 0; min-width: 50%; font-size: var(--p-small); }
 .desks__floor[data-brief] .desk:not([data-lead]) h3:not([data-shared]) button { display: block; text-overflow: ellipsis; white-space: nowrap; }
 .desks__floor[data-brief] .desk:not([data-lead]) :is(.desk__kind, .desk__doing, .desk__facts) { display: none; }
 .desks__floor[data-brief] .desk:not([data-lead]) .desk__nick { left: 52px; max-width: calc(100% - 66px); }
