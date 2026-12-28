@@ -3,6 +3,7 @@ import type { TaskModels, TaskSource, TaskSummary } from '../src/api/types';
 import { check } from './checks';
 import { panel, shut } from './taskBox';
 import { CLOUD, KEY, MODEL, taskAgents, taskProvider } from './taskModelProvider';
+import { dismissQuota } from './workshop';
 import { agree, call, expect, open, openView, speak, test as base, type World } from './world';
 
 const GATEWAY = 'Cloud test gateway';
@@ -361,8 +362,8 @@ test('only the two agents appear until a provider is added through settings', as
   await expect(form).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(services).toHaveCount(0);
-  // A message stays at the top right until it is closed, also over a button.
-  await page.locator('.on-top').getByRole('button', { name: 'Dismiss' }).first().click();
+  // Messages stay at the top right until they are closed, also over a button.
+  await dismissQuota(page);
   await panel(page, 'Who does it');
   await expect(search).toBeFocused();
   await expect(groups).toHaveCount(3);
