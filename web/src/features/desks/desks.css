@@ -44,6 +44,9 @@
 .desk__face { position: relative; grid-row: 1 / span 3; align-self: start; }
 .desk__face .desk-number { position: absolute; top: -6px; left: -8px; box-shadow: 0 0 0 2px var(--p-ground); }
 .desk__top { display: flex; flex-wrap: wrap; gap: 2px var(--p-gap); align-items: start; justify-content: space-between; min-width: 0; }
+/* A long state breaks its line and stays on the card */
+.desk__top > span { min-width: 0; max-width: 100%; }
+.desk__top > span > * { max-width: 100%; white-space: normal; }
 .desk h3 { flex: 1 1 8rem; min-width: 0; font-size: .9375rem; line-height: 1.4; }
 .desk h3 button { display: -webkit-box; max-width: 100%; min-height: 24px; padding: 0; border: 0; overflow: hidden; background: none; color: inherit; font: inherit; font-weight: 600; text-align: start; overflow-wrap: anywhere; cursor: pointer; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 /* The time at the end is what tells it from the other one of this name */
