@@ -10,13 +10,14 @@ import { useAction, useShell } from './shell';
  * What an agent offers. The service starts it for a moment, and remembers the
  * answer. As long as a project has not allowed agents, it is started outside of
  * it: the models are the same, only a default of the project stays unknown.
+ * Without `asks` nobody is started, because somebody only looks.
  */
-export function useOffers(agent: Agent, project?: Project) {
+export function useOffers(agent: Agent, project?: Project, asks = true) {
   const inside = project?.agent_policy === 'allow';
   const id = inside ? project.id : '';
   const allowed = project?.ai_policy !== 'local_only';
   const offers = useResource(
-    allowed ? `offers ${agent} ${id}` : null,
+    allowed && asks ? `offers ${agent} ${id}` : null,
     () => api.get<AgentOffers>(`/agents/${agent}/models`, { project: id, refresh: false }),
     0,
     sameContent,

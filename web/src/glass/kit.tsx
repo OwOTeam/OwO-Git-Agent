@@ -11,6 +11,7 @@ import {
 import { useLayoutEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import type { ApiError } from '../api/client';
 import { useI18n } from '../i18n';
+import { lens } from '../lib/lens';
 import type { Reached } from '../lib/transfers';
 import { onTabKeys } from '../lib/tabKeys';
 import { Ring } from '../parts/Ring';
@@ -39,7 +40,7 @@ export function Btn({ kind, small, glass, icon, ring, busy, className = '', chil
   const press = usePress({ busy, ...rest });
   const classes = ['btn', kind, kind === 'remove' && 'quiet', small && 'small', glass && 'glass', className].filter(Boolean).join(' ');
   return (
-    <button type="button" className={classes} {...press}>
+    <button type="button" className={classes} ref={glass ? lens : undefined} {...press}>
       {busy ? <Icon of={Loader2} className="spin" /> : ring ? <Ring {...ring} /> : icon && <Icon of={icon} />}
       <span>{children}</span>
     </button>
@@ -59,6 +60,7 @@ export function IconBtn({ icon, label, glass, className = '', ...rest }: IconBtn
   return (
     <button
       type="button"
+      ref={glass ? lens : undefined}
       className={`icon-btn ${glass ? 'glass' : ''} ${className}`}
       aria-label={label}
       title={label}

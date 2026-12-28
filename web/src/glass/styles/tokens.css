@@ -1,15 +1,17 @@
 /* 设计变量，来自 clear-glass-ui。组件只使用变量，不直接写颜色、字号、圆角和间距。
    改动后运行 scripts/check.sh，它会检查深浅两套的对比度。规则见 docs/DESIGN.md 第 7 节 */
 :root {
-  /* 最底下一层是环境光：一处很淡的冷光，不用彩色渐变。--sheer 是区域的不透明度 */
-  --ambient:radial-gradient(70% 60% at 0 0,#e9f0fb,transparent),#f6f7fa;
+  /* 最底下一层是环境光：几处很淡的冷光，都偏蓝，不用彩色渐变。--sheer 是区域的不透明度 */
+  --ambient:radial-gradient(60% 55% at 12% 0,#d7e6ff,transparent),radial-gradient(50% 50% at 96% 8%,#dcebf7,transparent),radial-gradient(60% 50% at 60% 105%,#dff1f4,transparent),#f2f2f7;
   --sheer:80%;
   /* 底色：主内容区白，成组的区域浅灰，组里的卡片白。--fill 是普通按钮、气泡和分段的槽 */
-  --bg:#fff; --group:#f5f5f7; --card:#fff; --field:#fff; --fill:#ebebef;
+  --bg:#fff; --group:#f2f2f7; --card:#fff; --field:#fff; --fill:#ebebef;
   /* 文字、分隔线、控件边框。正文最重，次要文字明显轻一级，两级拉开才有主次 */
   --ink:#1d1d1f; --muted:#5a5a60; --line:#e3e3e8; --strong:#86868b;
   /* 选中：先用中性色。--knob 是分段里浮起的那一块，--pick 是边栏和标签栏里选中的一行 */
   --knob:#fff; --pick:rgb(0 0 0/.07);
+  /* 开关：关着时的槽，和上面的滑块。槽要和卡片分得开，所以比 --fill 重 */
+  --off:#8e8e93; --thumb:#fff;
   /* 蓝：能操作。实底 act 只给主按钮和正在看的那一处；其余用浅底 act-soft 或蓝字 act-ink。--focus 是键盘焦点和连线 */
   --act:#1e6ef4; --act-hover:#1a5fd6; --on-act:#fff; --act-soft:#edf3fd; --act-ink:#0a5bd0; --focus:#1e6ef4;
   /* 橙：要处理的事。实底只给角标和图表里的小格子，其余用浅底 */
@@ -19,40 +21,41 @@
   /* 差异里的新增和删除。只用在代码行和字母，不表示“正常”或“出错” */
   --add:#1c6b41; --add-soft:#e8f6ee; --del:#a3203f; --del-soft:#fdeef0;
   /* 绿：签名的 Verified、通过的检查，所有者指定，和 GitHub 的习惯一致。--good 和 --caution（黄）只给剩余额度条 */
-  --good:#008932; --good-soft:#e9f5ec; --good-ink:#0b6b2e; --caution:#b08800;
+  --good:#008932; --good-soft:#e9f5ec; --good-ink:#0b6b2e; --caution:#ad8600;
   /* 历史图里的线：压低鲜艳程度，只为分得开，不表示状态 */
   --lane-0:#5f6b80; --lane-1:#4f83d1; --lane-2:#a9743a; --lane-3:#3f8d73; --lane-4:#a0668f; --lane-5:#7a78b8;
   /* 来源：计算是很弱的蓝灰；AI 推断是荧光笔一样的浅黄，因为只有它要先核对 */
   --src:#3d4452; --src-soft:#f5f5f7; --calc:#41546e; --calc-soft:#eef2f7; --inf:#6b5500; --inf-soft:#fdf7e0;
   /* 悬停、按下，叠在原来的底色上；--veil 是面板背后的遮罩 */
   --hover:rgb(0 0 0/.05); --press:rgb(0 0 0/.1); --veil:rgb(20 24 36/.2);
-  /* 玻璃：glass 给按钮和输入框，glass-thick 给文字多的边栏、菜单和面板。solid 是没有玻璃时的不透明底色 */
-  --glass:rgb(255 255 255/.72); --glass-thick:rgb(250 250 252/.86); --glass-fx:blur(24px) saturate(1.4);
+  /* 玻璃：glass 给按钮和输入框，glass-thick 给文字多的边栏、菜单和面板，背后散得更开，看不出一块块的印子。solid 是没有玻璃时的不透明底色。
+     --glass 和 --glass-thick 是滑杆推到最透明时的样子，对比度按它算；--tinted 是滑杆的位置（0 到 1），往上再盖一层同色的 --glass-tint，只会更清楚 */
+  --glass:rgb(255 255 255/.7); --glass-thick:rgb(250 250 252/.74); --glass-fx:blur(20px) saturate(1.7); --glass-fx-thick:blur(44px) saturate(1.7);
+  --tinted:.3; --glass-tint:rgb(255 255 255/calc(var(--tinted)*.8));
   --solid:#fff; --solid-thick:#f5f5f7;
-  /* 玻璃的边：上沿高光、下沿反光、外圈细线。--edge 是深色下卡片的上沿 */
-  --rim:inset 0 1px 0 rgb(255 255 255/.95),inset 0 -1px 0 rgb(255 255 255/.5),0 0 0 .5px rgb(0 0 0/.1); --edge:none;
-  --shadow:0 16px 48px rgb(20 24 36/.18); --lift:0 2px 12px rgb(20 24 36/.08); --low:0 1px 3px rgb(20 24 36/.16);
+  /* 玻璃的边：压暗一圈，左上和右下各一道更亮的高光。--edge 是浅色下白底上的卡片的细边 */
+  --rim:inset 0 0 0 .5px rgb(0 0 0/.16),inset 0 0 7px rgb(0 0 0/.07),inset 1.2px 1.6px 1px -.6px #fff,inset -1.2px -1.6px 1px -.6px rgb(255 255 255/.85); --edge:none;
+  --shadow:0 22px 60px rgb(0 0 0/.2),0 2px 8px rgb(0 0 0/.06); --lift:0 10px 34px rgb(0 0 0/.13),0 2px 8px rgb(0 0 0/.06); --low:0 1px 3px rgb(20 24 36/.16);
   /* 间距 */
   --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:20px; --s6:24px; --s8:32px; --s10:40px;
-  /* 圆角：数据格 3，标签 6，输入框 10，卡片 18，浮层 26，按钮为胶囊。外层半径等于内层半径加间距 */
-  --r0:3px; --rt:6px; --r1:10px; --r2:18px; --r3:26px; --pill:999px;
+  /* 圆角：数据格 3，勾选框 6，输入框 14，卡片和菜单 26，面板和弹窗 32，按钮和标签为胶囊。里面的圆角等于外面减去间距 */
+  --r0:3px; --rt:6px; --r1:14px; --r2:26px; --r3:32px; --pill:999px;
   /* 字号：标签 12，说明 13，界面正文 15，阅读正文 17，标题 22、28，大标题 34 */
   --f1:.75rem; --f2:.8125rem; --f3:.9375rem; --f4:1.0625rem; --f5:1.375rem; --f6:1.75rem; --f7:2.125rem;
-  /* 控件高度：鼠标 36，触屏 44；行内小按钮 28 和 44 */
-  --ctl:36px; --ctl-s:28px;
+  /* 控件高度：鼠标 36，触屏 44；行内小按钮 28 和 44。--bar-ctl 是工具栏上浮着的那一排 */
+  --ctl:36px; --ctl-s:28px; --bar-ctl:44px;
   /* 动效。--spring 有轻微回弹，只用于面板和控件，不用于数据 */
   --fast:150ms; --mid:220ms; --slow:300ms; --show:450ms; --ease:cubic-bezier(.4,0,.2,1); --out:cubic-bezier(.2,0,0,1); --in:cubic-bezier(.4,0,1,1);
   --spring:linear(0,.087,.27,.468,.644,.781,.879,.944,.983,1.004,1.013,1.015,1.014,1.011,1.008,1.005,1.003,1.002,1.001,1);
   /* 外壳尺寸。--top、--dock、--foot、--tab 是工具栏、左右两栏底部浮条和标签栏的实际高度，由 Bar 组件更新 */
-  --side:260px; --inset:8px; --top:60px; --measure:760px; --dock:0px; --foot:0px; --tab:0px;
-  --fade:linear-gradient(transparent calc(var(--top) - 16px),#000 calc(var(--top) + 4px));
+  --side:268px; --top:60px; --measure:760px; --dock:0px; --foot:0px; --tab:0px;
   /* 西文字体在前：用中文字体排英文和德文时，引号会变成全角 */
   --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI","Ubuntu Sans","Noto Sans","PingFang SC","Microsoft YaHei UI","Noto Sans SC","Noto Sans CJK SC",system-ui,sans-serif;
   --mono:ui-monospace,"SF Mono","Cascadia Mono",Consolas,"JetBrains Mono","Ubuntu Sans Mono","Noto Sans Mono CJK SC",monospace;
   /* src/parts/parts.css 使用的名字 */
   --p-radius:var(--r1); --p-radius-small:var(--r0); --p-radius-button:var(--pill); --p-gap:var(--s2); --p-small:var(--f2); --p-mono:var(--mono);
   /* 浮层的圆角；字号：标签、代码、小标题、并排的数字、单独的大数字 */
-  --p-radius-float:var(--r3); --p-tiny:var(--f1); --p-code:var(--f2); --p-title:var(--f4); --p-large:var(--f5); --p-big:var(--f6);
+  --p-radius-float:var(--r3); --p-liquid:1; --p-tiny:var(--f1); --p-code:var(--f2); --p-title:var(--f4); --p-large:var(--f5); --p-big:var(--f6);
   --p-fill:var(--fill); --p-hover:var(--hover); --p-pick:var(--pick); --p-field:var(--field); --p-line:var(--line); --p-control:var(--strong); --p-control-height:var(--ctl); --p-muted:var(--muted);
   --p-accent:var(--act); --p-on-accent:var(--on-act); --p-accent-soft:var(--act-soft); --p-accent-ink:var(--act-ink); --p-time:var(--fast); --p-glide:var(--mid); --p-unfold:var(--slow); --p-ease:var(--ease);
   --p-ground:var(--card); --p-inf:var(--inf);
@@ -77,11 +80,11 @@
 }
 :root[data-theme=dark] {
   /* 深色不是纯黑：底色是略偏冷的深灰，越靠上的层越亮。颜色比浅色更收：实底仍用白字，不用刺眼的亮蓝 */
-  --ambient:radial-gradient(70% 60% at 0 0,#344768,transparent),#22252e;
+  --ambient:radial-gradient(60% 55% at 12% 0,#24375c,transparent),radial-gradient(50% 50% at 96% 8%,#22364a,transparent),radial-gradient(60% 50% at 60% 105%,#1c363e,transparent),#262932;
   --sheer:66%;
-  --bg:#23252d; --group:#1e2027; --card:#2f323b; --field:#262831; --fill:#434651;
+  --bg:#262932; --group:#20222a; --card:#31343f; --field:#262831; --fill:#434651;
   --ink:#f5f5f7; --muted:#bcbfc9; --line:#42454f; --strong:#9094a0;
-  --knob:#656975; --pick:rgb(255 255 255/.12);
+  --knob:#656975; --pick:rgb(255 255 255/.12); --off:#8a8e9b;
   --act:#1e6ef4; --act-hover:#1a63dd; --on-act:#fff; --act-soft:#273a53; --act-ink:#8cc4ff; --focus:#6fb1ff;
   --alarm:#f0934a; --on-alarm:#2b1000; --alarm-soft:#453526; --alarm-ink:#ffb77d;
   --danger:#ff6165; --on-danger:#2b0507; --danger-soft:#4a2d31; --danger-ink:#ff9a9c;
@@ -94,10 +97,11 @@
   --src:#c3c8d4; --src-soft:#2f323b; --calc:#b9cae3; --calc-soft:#333d4f; --inf:#efd27c; --inf-soft:#403c33;
   --hover:rgb(255 255 255/.07); --press:rgb(255 255 255/.13); --veil:rgb(8 10 16/.36);
   /* brightness 把背后的亮色压暗，白字才看得清 */
-  --glass:rgb(64 67 79/.7); --glass-thick:rgb(47 50 60/.82); --glass-fx:blur(24px) saturate(1.4) brightness(.64);
+  --glass:rgb(60 64 77/.69); --glass-thick:rgb(50 53 65/.74); --glass-fx:blur(20px) saturate(1.7) brightness(.64); --glass-fx-thick:blur(44px) saturate(1.7) brightness(.64);
+  --glass-tint:rgb(56 60 73/calc(var(--tinted)*.8));
   --solid:#3a3d48; --solid-thick:#2d3039;
-  --rim:inset 0 1px 0 rgb(255 255 255/.2),inset 0 -1px 0 rgb(255 255 255/.06),0 0 0 .5px rgb(255 255 255/.14); --edge:inset 0 1px 0 rgb(255 255 255/.06);
-  --shadow:0 16px 48px rgb(0 0 0/.45); --lift:0 2px 12px rgb(0 0 0/.24); --low:0 1px 3px rgb(0 0 0/.3);
+  --rim:inset 0 0 0 .5px rgb(0 0 0/.55),inset 0 0 8px rgb(0 0 0/.25),inset 1.2px 1.6px 1px -.6px rgb(255 255 255/.5),inset -1.2px -1.6px 1px -.6px rgb(255 255 255/.28);
+  --shadow:0 22px 60px rgb(0 0 0/.42); --lift:0 12px 38px rgb(0 0 0/.36); --low:0 1px 3px rgb(0 0 0/.3);
   --p-owl-wing:#b23418; --p-owl-cap:#5b84c9; --p-star:#ffd257; --p-star-edge:#e09a1a;
   color-scheme:dark;
 }
@@ -106,11 +110,11 @@
 /* 主内容区是白底，白卡片要加一条细边才看得出 */
 :root:not([data-theme=dark]) .on-white { --edge:inset 0 0 0 1px var(--line); }
 /* 没有玻璃：选择器要带 :root，否则优先级低于深色主题，变量换不掉，文字会叠在一起 */
-:root[data-glass=off] { --glass:var(--solid); --glass-thick:var(--solid-thick); --sheer:100%; }
+:root[data-glass=off] { --glass:var(--solid); --glass-thick:var(--solid-thick); --tinted:0; --sheer:100%; }
 /* 用户在系统里打开“提高对比度”时，文字、边框和强调色都再重一级。默认值因此可以保持柔和 */
 @media (prefers-contrast:more) {
   :root { --muted:#3f3f44; --line:#a6a6ad; --strong:#6c6c70; --pick:rgb(0 0 0/.14); --act:#0a58cc; --act-hover:#0a4bad; --act-ink:#00429c; --focus:#0a58cc; --alarm:#a34700; --alarm-ink:#7a3300; --danger:#c4122a; --danger-ink:#8f0d1d; --good-ink:#064f20; --inf:#4a3b00; --m-line:var(--ink); --m-side:color-mix(in srgb,var(--strong) 40%,var(--card)); --m-lid:color-mix(in srgb,var(--strong) 60%,var(--card)); }
   :root[data-theme=dark] { --ink:#fff; --muted:#dfe0e6; --line:#777a86; --strong:#b9bcc7; --pick:rgb(255 255 255/.22); --act:#1e6ef4; --act-hover:#1a63dd; --act-ink:#b9dcff; --focus:#a3d0ff; --alarm:#ffb077; --alarm-ink:#ffd0a8; --danger:#ff8a8d; --danger-ink:#ffc2c3; --good-ink:#b5f0c3; --inf:#f7e3a6; --m-line:var(--ink); --m-body:var(--ink); --m-lid:var(--strong); }
   :root[data-theme=dark] .raised { --muted:#e8e9ee; --line:#858894; --strong:#c6c8d2; --act-ink:#c9e4ff; --danger-ink:#ffcfd0; }
 }
-@media (pointer:coarse) { :root { --ctl:44px; --ctl-s:44px; --bar:0px; --bar-s:0px; } }
+@media (pointer:coarse) { :root { --ctl:44px; --ctl-s:44px; --bar-ctl:44px; --bar:0px; --bar-s:0px; } }

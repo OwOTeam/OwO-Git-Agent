@@ -13,6 +13,7 @@ import { Permissions, type ProjectList } from '../../features/Permissions';
 import { SigningSettings } from '../../features/SigningSettings';
 import { TalkSourceSettings } from '../../features/board/TalkSources';
 import { DesktopSettings } from '../../features/DesktopSettings';
+import { GlassSetting } from './GlassSetting';
 import { LampSetting } from '../../features/lamps/LampSetting';
 import { LeakSettings } from '../../features/leaks/LeakSettings';
 import { McpSettings } from '../../features/mcp/McpSettings';
@@ -135,6 +136,7 @@ function General() {
             onChange={(motion) => saveSettings({ motion })}
           />
         </Row>
+        <GlassSetting />
         <LampSetting />
       </div>
       <div className="card">

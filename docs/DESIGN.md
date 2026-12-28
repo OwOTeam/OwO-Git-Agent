@@ -100,7 +100,7 @@
 | FR-67 | 检查新版本，一键更新或自动更新，装不好就换回来 | `domain/release.rs`、`engine/update`、`workspace/updates.rs`、`app/update.rs`、`app/replace.rs`、`app/renew.rs`、`logic/update.tsx`、`lib/changelog.ts`、`lib/lastVersion.ts`、`features/UpdateSettings` | `updates.rs`、`app/tests/update.rs`、`changelog.test`、`lastVersion.test`、`updates.spec`、`opening.spec` |
 | FR-68 | 登录电脑后自动在后台启动 | `app/install/autostart.rs`、`linux.rs`、`macos.rs`、`windows.rs` | `linux.rs`、`macos.rs`、`app/tests/update.rs`、`updates.spec`、`electron.spec` |
 | FR-69 | 分析一个项目占用多少磁盘空间，是什么占的 | `domain/storage.rs`、`engine/space.rs`、`workspace/storage.rs`、`lib/storage.ts`、`logic/storage.ts`、`features/storage` | `domain/storage.rs`、`tests/storage.rs`、`storage.test`、`storage.spec` |
-| FR-71 | 把任务交给 Claude Code 或 Codex：四种权限模式，可选 worktree，看过程、批准、追问、停止 | `domain/task.rs`、`engine/agents`、`workspace/tasks`、`logic/tasks.ts`、`features/tasks` | `tasks.rs`、`pushing.rs`、`tasks.spec` |
+| FR-71 | 把任务交给 Claude Code 或 Codex：四种权限模式，可选 worktree，看过程、批准、追问、停止 | `domain/task.rs`、`engine/agents`、`workspace/tasks`、`logic/tasks.ts`、`features/tasks`、`parts/Dropped.tsx` | `tasks.rs`、`pushing.rs`、`tasks.spec` |
 | FR-72 | 验收任务：看改动、在行上写意见退回、采用、整个撤回 | `git/snapshot.rs`、`git/inner.rs`、`git/submodule_loss.rs`、`workspace/tasks/result.rs`、`features/tasks/TaskView` | `snapshots.rs`、`tasks.rs`、`inner_repositories.rs`、`task_submodules.rs`、`tasks.spec`、`task-repositories.spec` |
 | FR-73 | 智能体通过 MCP 使用本程序：状态、合并预演、冲突、看板、CI；用户自己开的 Claude Code 和 Codex 也能接上 | `workspace/tools.rs`、`workspace/connect.rs`、`app/api/mcp.rs`、`app/bridge.rs` | `tasks.rs`、`api/mcp.rs`、`tasks.spec` |
 | FR-74 | 订阅账号的额度、提醒和用量；设置里把订阅和 API 密钥分开 | `domain/plan.rs`、`workspace/plans.rs`、`logic/plans.tsx`、`features/services`、`features/usage/Plans` | `plan.rs`、`tasks.rs`、`tasks.spec` |
@@ -2960,19 +2960,27 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 
 ### 7.2 玻璃界面
 
-规则来自 `clear-glass-ui`（2026-12-24 提交的 `ddbf2b0`），主要参照苹果《人机界面指南》。
+规则来自 `clear-glass-ui`，主要参照苹果《人机界面指南》。2026-12-28 起对齐 iOS 27，样子由所有者看小样后定下，见 [方案](plans/2026-12-28-ios-27-look.md)。
 
 - **结构**：左边选，右边看。小于 1024px 只显示一边，左上角返回；小于 650px 视图切换移到底部。设置、添加项目从顶部拉下。
 - **“问 AI”打开时占左边，正在看的内容一律留在右边。** 本来只有一栏的页面（GitHub 主页、打开的文件、贡献者）移到右边，不重新加载，正在编辑的文件不丢光标和撤销记录。页面只能用 `glass/Columns.tsx` 的 `Columns` 或 `Whole` 排版，自己写 `<main>` 就会看不到对话。每个页面都由 `ask-everywhere.spec` 检查，新增页面时加进它的清单。
 - **边栏折叠和展开时滑动**，标题、视图切换和左右两栏跟着移到新位置（`glass/motion.ts` 的 `fold`）。用浏览器的 View Transitions：页面一开始就是最终状态，移动的只是照片，所以很长的差异也只重排一次。移动时照样能点；再点一次马上反过来。关闭动效时直接切换。小于 1024px 时边栏盖在页面上，由样式自己滑出。
-- **玻璃**只给边栏、工具栏、浮条、菜单和面板。内容不透明。
+- **玻璃**只给边栏、工具栏、浮条、任务的输入框、菜单和面板。内容不透明。边缘压暗一圈，左上和右下各一道高光；菜单和面板更厚，背后散得更开。颜色分两层：`--glass`、`--glass-thick` 是滑杆推到最透明时的样子，对比度按它检查；上面再盖一层同色的 `--glass-tint`，只会更清楚。
+- **透明度的滑杆**在“设置 → 通用”：从透明到着色，只管这个窗口（`lib/appearance.ts` 的 `owo-tint`，不进 `Settings`，ADR-0059）。玻璃不透明时滑杆不能用，并写明原因。
+- **边缘折射**（`lib/lens.ts`）只画在视图切换、工具栏按钮和菜单上，只有 Chromium 而且有真的显卡才画；别处是普通的模糊。2026-12-28 在 RTX 3070 上滚动 1800 行的改动，每帧中位数 18.9 毫秒，不画是 17.7 毫秒（当时电脑很忙）。
+- **菜单和面板从按钮的形状展开，收起时缩回去**（`lib/grow.ts`，由 `parts/Lifted.tsx` 和右键菜单使用）。收起时动的是一张照片，点不到，也不读出来。`--p-liquid` 是开关，经典界面没有它，仍然只淡入。关闭动效时直接显示。
+- **工具栏和底部浮条下面**均匀地模糊：内容从下面滚过去，不淡出。每一栏各有一条（`.left::before`、`.right::before`），颜色跟着那一栏；没有玻璃时是不透明的。
+- **按钮和输入框不描边**，用很淡的灰底；同一件东西的几个按钮并成一组（`.chips`、`.part-do`）。蓝色实底只给主按钮。系统要求提高对比度时，输入框恢复边框。
+- **圆角**：输入框 14，卡片和菜单 26，面板和弹窗 32，按钮和标签为胶囊；里面的圆角等于外面减去间距。
+- **边栏**贴着窗口的边，只在和内容相接的地方有一道细线。工具栏上浮着的一排高 44px（`--bar-ctl`），别的控件 36px。
 - **一段话和它的按钮**（两套界面，所有者 2026-12-27 提出）：字占满整行，按钮在它下面靠左，不和字抢宽度。卡片里“来自这些对话”就是这样（`features/board/CardTalks.tsx`，两套界面共用）。只有一行标题的清单，按钮仍在右边。
 - **几个账号的清单**（两套界面，所有者 2026-12-27 提出）：每个账号前面有一个小标记（`AccountMark`：Claude Code、Codex、Antigravity 是我们自己画的形象，其他是两个字母）。“设置 → 用量”里有两个以上账号时，每个账号是一层能展开的文件夹（`AccountGroup`），收起时写着各项还剩多少，快用完的带标签；打开了哪些记在浏览器里。只有一个账号时照旧平铺。API 额度按服务商分，一个服务商有几个密钥或币种时才成为文件夹。
 - **切换密钥**：服务商的设置窗口里，密钥排在最上面，没在用的那个有“改用”按钮，点了马上生效。
-- **表单按问题分块**（两套界面，所有者 2026-12-27 提出）：一张卡片只回答一个问题。新任务是“要做什么、谁来做、可以做什么、做完以后”四块，页面有 820px 宽就排成两列（量页面，不量窗口），“开始”在右下角。标题已经说清的，不再写一遍名称。没有对话的工位把提示和两个开关收进居中的一块，宽 36rem；用不上的说明（“点工位看细节”）不显示。
-- **写字的浮条**（提问、提交说明）圆角 18px，左边留 20px：模型名、提示和勾选与输入的字从同一条线开始，不贴着圆角。发送是正圆，和“停止”一样大，字多了也停在最后一行旁边，不跟着拉高（所有者 2026-12-27 提出）。
+- **表单按问题分块**（两套界面，所有者 2026-12-27 提出）：一张卡片只回答一个问题。标题已经说清的，不再写一遍名称。没有对话的工位把提示和两个开关收进居中的一块，宽 36rem；用不上的说明（“点工位看细节”）不显示。
+- **新任务是一个输入框**（两套界面，所有者 2026-12-28 看小样后定下）：上面是大标题，框里写要做什么，下面一排是权限、检查、模型和开始；框外写在哪里做、每周还剩多少、智能体会自己打开文件。每个按钮打开一个面板（`parts/Dropped.tsx`），Esc、点别处都会关，焦点回到按钮；在面板里按 Enter 只关面板。选模型的面板先只列 Claude Code 和 Codex（`features/tasks/ModelPanel.tsx`）。Enter 开始，Shift+Enter 换行。任务开始以后，同一个输入框贴在对话下面，智能体在做时圆按钮是“停止”。只看任务时不启动智能体去问模型。
+- **写字的浮条**（提问、提交说明）圆角 26px，左边留 20px：模型名、提示和勾选与输入的字从同一条线开始，不贴着圆角。发送是正圆，和“停止”一样大，字多了也停在最后一行旁边，不跟着拉高（所有者 2026-12-27 提出）。
 - 颜色含义见 7.1，选中用中性色，浅黄只给 AI 推断。鲜艳颜色在截图里最多占 3.7%，上限 5%。
-- **标签**是小圆角，不能点；胶囊才能点。边栏里的状态是普通文字，只有数字加粗，冲突用橙色。
+- **标签**是矮的胶囊，不能点；能点的按钮更高、字更大。边栏里的状态是普通文字，只有数字加粗，冲突用橙色。
 - **标题栏**的项目名、分支、“公开/私有”和归属始终写出来。宽度不到 19rem 时后两项移到第三行的小字，不能只剩图标。视图切换居中，和按钮在同一行，选中的是圆角底色，放不下时在栏内左右拖，淡出的那端还有。它和旁边的按钮是同一种玻璃，细边和投影都要看得见，所以外框不能裁切。`glass/room.ts` 量出两端各要多宽：操作区和标题预留的 10rem 里较大的一个。剩给视图切换的不到 20rem 时，它才自己占第二行（`tabs.spec`）。2026-12-28 试过“放不下就整组换到第二行、选中用横线”，所有者看过以后要求改回来，不要再改成两行。
 - **冲突两侧**不用颜色区分：A 是实心圆，B 是空心圆。
 - **差异**的红绿底色压得很淡，同时有 `+`、`-`。

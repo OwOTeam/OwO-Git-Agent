@@ -3,19 +3,19 @@
 /* 代码编辑器在 shadow root 里，只能通过这些变量取到颜色 */
 :is(.right,.left,.window){--code-ink:var(--ink);--code-ground:var(--card);--code-quiet:var(--muted);--code-line:var(--hover);--code-selection:var(--act-soft);--code-match:var(--press);--code-focus:var(--focus);--code-panel:var(--group);--code-border:var(--line);--code-control:var(--strong);--code-keyword:var(--act-ink);--code-string:var(--add);--code-value:var(--alarm-ink);--code-type:var(--calc);--code-font:var(--mono);--code-size:var(--f2)}
 /* 打开的文件占满整宽；wiki 和 GitHub 左边是目录，窄一些 */
-.app .body:has(>.left .whole){grid-template-columns:minmax(0,1fr)} .pane.whole{overflow:hidden;mask-image:none} .app .body:has(>.left .hub){grid-template-columns:clamp(336px,30vw,420px) minmax(0,1fr)}
+.app .body:has(>.left .whole){grid-template-columns:minmax(0,1fr)} .pane.whole{overflow:hidden} .app .body:has(>.left .hub){grid-template-columns:clamp(336px,30vw,420px) minmax(0,1fr)}
 @media (max-width:1023px){.app .body:is(:has(>.left .whole),:has(>.left .hub)){grid-template-columns:minmax(0,1fr)}}
 .hub .rows .top-line{flex-wrap:nowrap} .hub .seg{flex-wrap:nowrap;max-width:100%;border-radius:var(--pill)} .hub .seg button{padding-inline:var(--s2)} .hub .hub-head>.seg{flex-wrap:wrap;border-radius:0}
 /* 仓库的详情：和菜单一样是浮在最上面的玻璃 */
-.hover-card{background:var(--glass-thick);backdrop-filter:var(--glass-fx);border-radius:var(--r2);box-shadow:var(--rim),var(--shadow)} @media (forced-colors:active){.hover-card{border:1px solid ButtonBorder!important}}
+.hover-card{background:linear-gradient(var(--glass-tint) 0 0),var(--glass-thick);backdrop-filter:var(--glass-fx-thick);border-radius:var(--r2);box-shadow:var(--rim),var(--shadow)} @media (forced-colors:active){.hover-card{border:1px solid ButtonBorder!important}}
 /* 边栏下半：当前项目的文件 */
-.side-files{display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr);flex:none;min-height:0;padding-top:var(--s1);border-top:1px solid var(--line)} .side-files[data-open]{flex:1.4 1 0;min-height:min(13rem,45%)} .side .grow{flex:1 1 0} /* 字很大或窗口很矮时，两个列表都留有位置 */
+.side-files{display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr);flex:none;min-height:0;padding-top:var(--s3)} .side-files[data-open]{flex:1.4 1 0;min-height:min(13rem,45%)} .side .grow{flex:1 1 0} /* 字很大或窗口很矮时，两个列表都留有位置 */
 .side-files .inp{min-height:var(--ctl-s);padding-block:0;border-radius:var(--pill);font-size:var(--f2)} .side-files .icon-btn{width:var(--ctl-s);height:var(--ctl-s)} .side-files .tree-row{font-size:var(--f2)} .tree-row .icon-btn{width:var(--ctl-s);height:var(--ctl-s)} .change-part__head>.btn{margin-inline-end:calc(var(--s2) * -1)} @media (pointer:coarse){.side-files,.changed-tree,.change-part__fold{--v-tree-row:44px}}
 /* 卡片会裁掉直角，所以最后一段的编辑框用和卡片一样的圆角 */
 .diff .part:last-child>.editor:last-child{border-radius:0 0 var(--r2) var(--r2)}
 .right .pane{--find-sticky-top:calc(var(--top) + 4px)}
 .body:has(>.over-both) .right .pane,.window-b{--find-sticky-top:0px}
-.part-do{display:flex;flex:none;gap:var(--s1);align-items:center}
+.part-do{display:flex;flex:none;gap:var(--s1);align-items:center} /* 同一件东西的几个按钮并成一组 */ .part-do:has(>.btn+.btn):not(:has(>:not(.btn))){gap:0;border-radius:var(--pill);background:var(--fill)} .part-do:has(>.btn+.btn):not(:has(>:not(.btn)))>.btn{background:none} .part-do:has(>.btn+.btn):not(:has(>:not(.btn)))>.btn:hover:not(:disabled,[aria-disabled=true]){background:var(--hover)}
 /* 大图：内容占满窗口，标题、关闭和缩放是浮在上面的玻璃 */
 .large-view{--large-ground:color-mix(in srgb,var(--group) 97%,transparent)}
-.large-view__name,.large-view__close,.large-view__foot{background:var(--glass-thick);backdrop-filter:var(--glass-fx);border-radius:var(--r3);box-shadow:var(--rim),var(--shadow)}
+.large-view__name,.large-view__close,.large-view__foot{background:linear-gradient(var(--glass-tint) 0 0),var(--glass-thick);backdrop-filter:var(--glass-fx-thick);border-radius:var(--r3);box-shadow:var(--rim),var(--shadow)}

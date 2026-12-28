@@ -3,6 +3,7 @@ import type { Locator, Page } from '@playwright/test';
 import { check, colourOf } from './checks';
 import { codexTalk, talk } from './talks';
 import { call, expect, open, openView, speak, test as base, type World } from './world';
+import { pickModel } from './taskBox';
 
 const AGENTS = join(import.meta.dirname, '../../crates/engine/tests/agents');
 const test = base.extend({
@@ -174,7 +175,7 @@ test('a task that begins from a card is on the card', async ({ page, world, ui }
   await expect(draft).toHaveValue('Paging, ten rows at once');
   await give('Export as a spreadsheet');
   await expect(draft).toHaveValue('Export as a spreadsheet\nInclude the headers');
-  await page.getByRole('group', { name: 'Agent' }).getByRole('button', { name: 'Claude Code' }).click();
+  await pickModel(page, 'Claude Code');
   await page.getByRole('button', { name: 'Start task', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Export as a spreadsheet' })).toBeVisible();
 

@@ -1,23 +1,9 @@
 import { useLayoutEffect, useState, type RefObject } from 'react';
 import { useMotionIsOn } from '../lib/appearance';
-import { isSoftware, ROOM, viewOf, type DeskView, type GaveUp } from '../lib/solid';
+import { hasGraphics } from '../lib/graphics';
+import { ROOM, viewOf, type DeskView, type GaveUp } from '../lib/solid';
 
 const KEY = 'owo-desks-view';
-
-/** Without a graphics card, the processor would draw, and everything else would become slow. */
-function findGraphics(): boolean {
-  const gl = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true });
-  if (!gl) return false;
-  const named = gl.getExtension('WEBGL_debug_renderer_info');
-  const renderer = String(gl.getParameter(named ? named.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
-  // A browser allows only a few of them at a time.
-  gl.getExtension('WEBGL_lose_context')?.loseContext();
-  return !isSoftware(renderer);
-}
-
-let known: boolean | null = null;
-/** It stays the same for as long as the page is open. */
-const hasGraphics = () => (known ??= findGraphics());
 
 const lastChoice = () => (['solid', 'flat'] as const).find((one) => one === localStorage.getItem(KEY)) ?? null;
 

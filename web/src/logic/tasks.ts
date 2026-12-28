@@ -103,14 +103,14 @@ export function useTasks(project: Project) {
   const lacksCheck = checks && choice.permission !== 'plan' && !check.command.trim();
   const lacksModel = lacksName(model);
   /** The model without a choice for this task. */
-  const nextModel = inherited(choice.agent, project.agent_models, settings.agent_models);
+  const nextOf = (agent: Choice['agent']) => inherited(agent, project.agent_models, settings.agent_models);
   const blocked = !text.trim() || lacksCheck || lacksModel || !!reserve || !!missing || plans.loading;
   const begin = () =>
     run('begin', async () => {
       if (blocked) return;
       const wanted = checks && check.command.trim() ? check : null;
       const wish: NewTask = {
-        ...choice, model, text, seen_model: model ? null : nextModel.model,
+        ...choice, model, text, seen_model: model ? null : nextOf(choice.agent).model,
         check: choice.permission === 'plan' ? null : wanted,
         card: draft.card?.id ?? null,
       };
@@ -167,7 +167,7 @@ export function useTasks(project: Project) {
     setText: (text: string) => setDrafts((old) => !text && !draft.card && old.length <= 1 ? [] : [{ card: draft.card, text }, ...old.slice(1)]),
     missing, blocked,
     choice, reserve, change,
-    model, setModel, nextModel, lacksModel,
+    model, setModel, nextOf, lacksModel,
     checks, setChecks, check, setCheck, lacksCheck,
     begin,
     busy: busy !== null,

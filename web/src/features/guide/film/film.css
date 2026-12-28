@@ -149,7 +149,7 @@ html[data-interface=glass] .film-told { background: var(--p-ground); box-shadow:
 .film-draft p { min-height: 2.8em; line-height: 1.4; }
 .film-draft p[data-empty] { color: var(--p-muted); }
 .film-draft__foot { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
-.film-wish { min-height: 4.5em; padding: 12px 14px; border: 1px solid var(--p-control); border-radius: var(--p-radius); background: var(--p-field); line-height: 1.5; }
+.film-said { min-height: 4.5rem; margin: 0; padding: 18px 22px 8px; font-size: var(--p-title); line-height: 1.55; overflow-wrap: anywhere; }
 
 .film-desks { height: 100%; padding: 16px 20px; box-sizing: border-box; align-content: center !important; }
 .film-desks .desk[data-lead] { margin-bottom: 4px; }

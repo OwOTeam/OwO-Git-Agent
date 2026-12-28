@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { check } from './checks';
 import { call, expect, open, openView, speak, test as base, type World } from './world';
+import { panel, pickModel, shut } from './taskBox';
 
 const AGENTS = join(import.meta.dirname, '../../crates/engine/tests/agents');
 
@@ -25,38 +26,49 @@ async function start(page: Page, world: World, agent_policy = 'allow', ai_policy
   await openView(page, 'Tasks');
 }
 
-const model = (page: Page) => page.getByLabel(/^Model/);
-const effort = (page: Page) => page.getByLabel(/^How hard it thinks/);
-/** What the closed list shows. */
-const shown = (page: Page) => model(page).locator('option:checked');
+/** What the button for the model says. */
+const shown = (page: Page) => page.getByRole('button', { name: /^(Who does it|Model): / });
+/** The entry of the open panel that counts. */
+const counts = (page: Page) => page.getByRole('dialog').getByRole('group', { name: /^Models of/ }).locator('[aria-pressed=true]');
+const level = async (page: Page, name: string) => {
+  await page.getByRole('group', { name: 'How hard it thinks' }).getByRole('button', { name, exact: true }).click();
+};
 const write = (page: Page, text: string) => page.getByRole('textbox', { name: 'What should be done?' }).fill(text);
 const begin = (page: Page) => page.getByRole('button', { name: 'Start task', exact: true }).click();
 
 test('a task gets the chosen model, and the project can keep it', async ({ page, world, ui }) => {
   await start(page, world);
-  await expect(shown(page)).toHaveText('Default: GPT-5.5 · medium');
-  await expect(effort(page).locator('option:checked')).toHaveText('Default: medium');
-  await model(page).selectOption('gpt-5.5-mini');
-  await effort(page).selectOption('high');
+  await expect(shown(page)).toHaveAccessibleName('Who does it: Codex · GPT-5.5 · medium');
+  const who = await panel(page, 'Who does it');
+  await expect(counts(page)).toHaveText('Default: GPT-5.5 · medium');
+  await expect(who.getByRole('group', { name: 'How hard it thinks' }).locator('[aria-pressed=true]')).toHaveText('Default: medium');
+  await who.getByRole('button', { name: 'GPT-5.5-MINI', exact: true }).click();
+  await level(page, 'high');
   await expect(page.getByText('Only for this task')).toBeVisible();
   await check(page, `${ui}-models-form`);
+  // Only what was looked for is left, from both agents.
+  await who.getByLabel('Search models').fill('mini');
+  await expect(who.getByRole('group', { name: /^Models of/ })).toHaveCount(1);
+  await shut(page, who);
+  await expect(shown(page)).toHaveAccessibleName('Who does it: Codex · GPT-5.5-MINI · high');
   await write(page, 'make it');
   await begin(page);
   await expect(page.getByText('Model: gpt-5.5-mini · Level: high')).toBeVisible();
 
   // It counted once.
   await page.getByRole('button', { name: 'New task' }).click();
-  await expect(shown(page)).toHaveText('Default: GPT-5.5 · medium');
-  await model(page).selectOption('gpt-5.5-mini');
+  await expect(shown(page)).toHaveAccessibleName('Who does it: Codex · GPT-5.5 · medium');
+  await panel(page, 'Who does it');
+  await page.getByRole('button', { name: 'GPT-5.5-MINI', exact: true }).click();
   await page.getByRole('button', { name: 'Always use this in this project' }).click();
-  await expect(shown(page)).toHaveText('As in this project: GPT-5.5-MINI');
+  await expect(counts(page)).toHaveText('As in this project: GPT-5.5-MINI');
   // The other agent has models of its own, and names behind short names.
-  await page.getByRole('group', { name: 'Agent' }).getByRole('button', { name: 'Claude Code' }).click();
-  await model(page).selectOption('haiku');
+  await page.getByRole('group', { name: 'Models of Claude Code' }).getByRole('button', { name: 'Haiku', exact: true }).click();
   await expect(page.getByText('At the moment this is claude-haiku-5-5')).toBeVisible();
-  await page.getByRole('group', { name: 'Agent' }).getByRole('button', { name: 'Codex' }).click();
+  await page.getByRole('group', { name: 'Models of Codex' }).getByRole('button', { name: /^As in this project/ }).click();
   await page.getByRole('button', { name: 'Follow the settings again' }).click();
-  await expect(shown(page)).toHaveText('Default: GPT-5.5 · medium');
+  await expect(counts(page)).toHaveText('Default: GPT-5.5 · medium');
+  await page.keyboard.press('Escape');
   // German has the longest words, so it gets the narrowest page.
   for (const [language, view, another, width] of [
     ['de', 'Aufgaben', 'Neue Aufgabe', 320],
@@ -68,14 +80,9 @@ test('a task gets the chosen model, and the project can keep it', async ({ page,
     // Codex can say meanwhile that little is left. A message stays as long as the mouse is over it.
     await page.mouse.move(0, 0);
     await page.getByRole('button', { name: another }).first().click();
-    await page.locator('.model-fields').scrollIntoViewIfNeeded();
-    // The switches beside them must not leave a label one letter wide.
-    if (ui === 'glass') {
-      const labels = page.locator('.choice > strong').filter({ hasText: /^(Agent|Rechte|智能体|权限)$/ });
-      await expect(labels).toHaveCount(2);
-      for (const label of await labels.all()) expect((await label.boundingBox())!.height).toBeLessThan(30);
-    }
+    await page.locator('.task-box__end .chip').click();
     await check(page, `${ui}-models-form-${language}`);
+    await page.keyboard.press('Escape');
   }
 });
 
@@ -103,22 +110,25 @@ test('the settings have a model for each agent', async ({ page, world, ui }) => 
   });
   await page.reload();
   await openView(page, 'Tasks');
-  await page.getByRole('group', { name: 'Agent' }).getByRole('button', { name: 'Claude Code' }).click();
-  await expect(shown(page)).toHaveText('As in the settings: Opus · xhigh');
+  await pickModel(page, 'Claude Code');
+  await expect(shown(page)).toHaveAccessibleName('Who does it: Claude Code · Opus · xhigh');
 });
 
 test('says that the model does not work, and goes on with another one', async ({ page, world, ui }) => {
   await start(page, world);
-  await model(page).selectOption('Type a name …');
   await write(page, 'make it');
+  const who = await panel(page, 'Who does it');
+  await who.getByRole('group', { name: 'Models of Codex' }).getByRole('button', { name: 'Type a name …' }).click();
   await expect(page.getByRole('button', { name: 'Start task', exact: true })).toBeDisabled();
   await expect(page.getByText('Type the name of the model first')).toBeVisible();
   await page.getByLabel('Name of the model').fill('no-such-model');
+  await shut(page, who);
   await begin(page);
   await expect(page.getByText('The chosen model does not work')).toBeVisible();
   await check(page, `${ui}-models-refused`);
-  await page.getByText('Go on with another model').click();
-  await model(page).selectOption('gpt-5.5');
+  const again = await panel(page, 'Model');
+  await again.getByRole('button', { name: 'GPT-5.5', exact: true }).click();
+  await shut(page, again);
   await page.getByRole('textbox', { name: 'What should be different?' }).fill('make it');
   await page.getByRole('button', { name: 'Send' }).click();
   await expect(page.getByText('Model: gpt-5.5 · Level: medium', { exact: true })).toBeVisible();
@@ -126,8 +136,10 @@ test('says that the model does not work, and goes on with another one', async ({
 
 test('goes back to what the agent takes by itself, and asks for the list only then', async ({ page, world, ui }) => {
   await start(page, world);
-  await model(page).selectOption('gpt-5.5-mini');
-  await effort(page).selectOption('high');
+  const who = await panel(page, 'Who does it');
+  await who.getByRole('button', { name: 'GPT-5.5-MINI', exact: true }).click();
+  await level(page, 'high');
+  await shut(page, who);
   await write(page, 'make it');
   await begin(page);
   await expect(page.getByText('Model: gpt-5.5-mini · Level: high')).toBeVisible();
@@ -138,15 +150,16 @@ test('goes back to what the agent takes by itself, and asks for the list only th
   });
   await page.reload();
   await openView(page, 'Tasks');
-  const change = page.getByText('Go on with another model');
-  await expect(change).toBeVisible();
+  await expect(shown(page)).toHaveAccessibleName('Model: Codex · gpt-5.5-mini · high');
   await expect(page.getByText('Model: gpt-5.5-mini · Level: high')).toBeVisible();
   expect(asked).toEqual([]);
-  await change.click();
-  await expect(shown(page)).toHaveText('As before: GPT-5.5-MINI · high');
+  const other = await panel(page, 'Model');
+  await expect(counts(page)).toHaveText('As before: GPT-5.5-MINI · high');
   await expect.poll(() => asked.length).toBe(1);
-  await model(page).selectOption('Default: GPT-5.5 · medium');
+  await other.getByRole('button', { name: 'Default: GPT-5.5 · medium' }).click();
   await check(page, `${ui}-models-goes-on`);
+  await shut(page, other);
+  await expect(page.getByText('It has to read the conversation so far again')).toBeVisible();
   await page.getByRole('textbox', { name: 'What should be different?' }).fill('again');
   await page.getByRole('button', { name: 'Send' }).click();
   await expect(page.getByText('Model: gpt-5.5 · Level: medium', { exact: true })).toBeVisible();
@@ -154,14 +167,14 @@ test('goes back to what the agent takes by itself, and asks for the list only th
 
 test('does not begin with another model than the one on screen', async ({ page, world }) => {
   await start(page, world);
-  await expect(shown(page)).toHaveText('Default: GPT-5.5 · medium');
+  await expect(shown(page)).toHaveAccessibleName('Who does it: Codex · GPT-5.5 · medium');
   // Another window sets one for all projects.
   const now = await call(page, 'GET', '/settings');
   await call(page, 'PUT', '/settings', { ...now, agent_models: { claude: null, codex: { model: 'gpt-5.5-mini', effort: 'high' } } });
   await write(page, 'make it');
   await begin(page);
   await expect(page.getByText('The usual model was changed in another window')).toBeVisible();
-  await expect(shown(page)).toHaveText('As in the settings: GPT-5.5-MINI · high');
+  await expect(shown(page)).toHaveAccessibleName('Who does it: Codex · GPT-5.5-MINI · high');
   await expect(page.getByRole('textbox', { name: 'What should be done?' })).toHaveValue('make it');
   await begin(page);
   await expect(page.getByText('Model: gpt-5.5-mini · Level: high')).toBeVisible();
@@ -174,8 +187,9 @@ test('lists the models before a project has allowed agents, without starting one
   });
   await start(page, world, 'ask');
   // The project could have a default of its own, which nobody has read.
-  await expect(shown(page)).toHaveText('Default (usually GPT-5.5 · medium)');
-  await expect(model(page).locator('optgroup[label="Models of Codex"] option')).toHaveText(['GPT-5.5', 'GPT-5.5-MINI']);
+  const who = await panel(page, 'Who does it');
+  await expect(counts(page)).toHaveText('Default (usually GPT-5.5 · medium)');
+  await expect(who.getByRole('group', { name: 'Models of Codex' }).getByRole('button')).toHaveText(['Default (usually GPT-5.5 · medium)', 'GPT-5.5', 'GPT-5.5-MINI', 'Type a name …']);
   expect(new Set(asked)).toEqual(new Set(['']));
   await check(page, `${ui}-models-before-consent`);
 });
@@ -186,8 +200,9 @@ test('asks no agent for its models where only local models are allowed', async (
     if (/\/agents\/\w+\/models/.test(request.url())) asked.push(request.url());
   });
   await start(page, world, 'ask', 'local_only');
+  await panel(page, 'Who does it');
   await expect(page.getByText('This project allows only local models, so Codex is not asked')).toBeVisible();
-  await expect(shown(page)).toHaveText('Default (Codex decides)');
+  await expect(counts(page)).toHaveText('Default (Codex decides)');
   expect(asked).toEqual([]);
 });
 
@@ -244,7 +259,7 @@ test('says why Claude Code shows no limits when only the desktop app is signed i
   await expect(codex).toContainText('Not installed on this computer.');
   await page.keyboard.press('Escape');
   await expect(accounts).toHaveCount(0);
-  await page.getByRole('group', { name: 'Agent' }).getByRole('button', { name: 'Claude Code' }).click();
+  await pickModel(page, 'Claude Code');
   await expect(page.getByText('Signed out', { exact: true })).toBeVisible();
   await expect(begin).toBeDisabled();
   await services.click();

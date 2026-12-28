@@ -6,6 +6,7 @@ import { hosted, signedIn } from './hub';
 import { test as base } from './outside';
 import { onPhone } from './phones';
 import { call, expect, open, openView, useModel, type World } from './world';
+import { permit, runCheck } from './taskBox';
 
 const AGENTS = join(import.meta.dirname, '../../crates/engine/tests/agents');
 
@@ -319,10 +320,8 @@ test('a card goes to an agent, and the check sends it back until it passes', asy
   await page.getByRole('button', { name: /^Greet in the evening/ }).click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Give to an agent' }).click();
   await expect(page.getByLabel('What should be done?')).toHaveValue('Greet in the evening\n\nAfter six');
-  await page.getByRole('group', { name: 'Permissions' }).getByRole('button', { name: 'Automatic' }).click();
-  await page.getByRole('checkbox', { name: 'Run a check' }).check();
-  await page.getByRole('textbox', { name: /^Command/ }).fill('test -e fixed.txt');
-  await page.getByLabel('If it fails').selectOption('1');
+  await permit(page, 'Automatic');
+  await runCheck(page, 'test -e fixed.txt', '1');
   await checkBoth(page, `${ui}-task-with-check`);
   await page.getByRole('button', { name: 'Start task', exact: true }).click();
   // Two rounds of the agent and two of the check, each a program of its own.

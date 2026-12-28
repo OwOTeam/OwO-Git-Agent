@@ -25,8 +25,8 @@
   };
   // The same as in `src/glass/styles/tokens.css`, which may be missing, too.
   var COLOURS = {
-    light: { back: '#f5f5f7', ink: '#1d1d1f', quiet: '#5a5a60' },
-    dark: { back: '#23252d', ink: '#f5f5f7', quiet: '#bcbfc9' },
+    light: { back: '#f2f2f7', ink: '#1d1d1f', quiet: '#5a5a60' },
+    dark: { back: '#262932', ink: '#f5f5f7', quiet: '#bcbfc9' },
   };
   var BUTTON = { back: '#1e6ef4', ink: '#fff' };
   var over = false;

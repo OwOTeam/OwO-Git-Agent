@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { check, colourOf } from './checks';
 import { call, expect, open, openView, test as base, type World } from './world';
+import { mayPush, panel, permit, pickModel, runCheck, workIn } from './taskBox';
 
 const AGENTS = join(import.meta.dirname, '../../crates/engine/tests/agents');
 
@@ -29,10 +30,10 @@ async function start(page: Page, world: World, allowed = true) {
   return repo;
 }
 
-async function begin(page: Page, text: string, agent: string, permission: string) {
+async function begin(page: Page, text: string, agent: 'Claude Code' | 'Codex', permission: string) {
   await page.getByRole('textbox', { name: 'What should be done?' }).fill(text);
-  await page.getByRole('group', { name: 'Agent' }).getByRole('button', { name: agent }).click();
-  await page.getByRole('group', { name: 'Permissions' }).getByRole('button', { name: permission }).click();
+  await pickModel(page, agent);
+  await permit(page, permission);
   await page.getByRole('button', { name: 'Start task', exact: true }).click();
 }
 
@@ -110,16 +111,16 @@ test('a check without a command is not left out in silence', async ({ page, worl
   await page.getByRole('textbox', { name: 'What should be done?' }).fill('Please greet people');
   const begins = page.getByRole('button', { name: 'Start task', exact: true });
   await expect(begins).toBeEnabled();
-  await page.getByRole('checkbox', { name: 'Run a check' }).check();
+  await runCheck(page);
   await expect(begins).toBeDisabled();
-  await expect(page.getByText('The check needs a command')).toBeVisible();
-  await page.getByRole('textbox', { name: /^Command/ }).fill('true');
+  await expect(page.getByRole('button', { name: 'Afterwards: The check needs a command' })).toBeVisible();
+  await runCheck(page, 'true');
   await expect(begins).toBeEnabled();
 });
 
 test('works in a worktree, asks for consent first, and leaves a branch', async ({ page, world }) => {
   const repo = await start(page, world, false);
-  await page.getByRole('checkbox', { name: 'Work in a separate folder' }).check();
+  await workIn(page, 'Work in a separate folder');
   await begin(page, 'make something', 'Codex', 'Automatic');
   // Nobody has decided yet whether an agent may read the files.
   await page.getByRole('dialog').getByRole('button', { name: 'Allow for this project' }).click();
@@ -142,8 +143,7 @@ test('agents are asked about separately, in words that are true for them', async
   await page.reload();
   await openView(page, 'Tasks');
   await expect(page.getByText('Codex opens files by itself, .env and keys included.')).toBeVisible();
-  await page.getByRole('checkbox', { name: 'Run a check' }).check();
-  await page.getByRole('textbox', { name: /^Command/ }).fill('true');
+  await runCheck(page, 'true');
   await begin(page, 'make something', 'Codex', 'Automatic');
   const asked = page.getByRole('dialog');
   await expect(asked.getByRole('heading', { name: 'May agents read the files of shop?' })).toBeVisible();
@@ -168,18 +168,18 @@ test('an agent that asks for nothing is chosen anew for every task', async ({ pa
   await page.evaluate((id) => localStorage.setItem(`owo-task-${id}`, JSON.stringify({ permission: 'full', tree: true })), projects[0].id);
   await page.reload();
   await openView(page, 'Tasks');
-  const permission = (name: string) => page.getByRole('group', { name: 'Permissions' }).getByRole('button', { name });
-  await expect(permission('Automatic')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Permissions: Automatic' })).toBeVisible();
   // The other choices are still there.
-  await expect(page.getByRole('checkbox', { name: 'Work in a separate folder' })).toBeChecked();
-  await page.getByRole('checkbox', { name: 'May push' }).check();
+  await expect(page.getByRole('button', { name: 'Where it works: Work in a separate folder' })).toBeVisible();
+  await mayPush(page);
   await begin(page, 'make something', 'Codex', 'Everything');
   await expect(page.getByText('Ready to review').first()).toBeVisible();
   await page.getByRole('button', { name: 'New task' }).click();
-  await expect(permission('Everything')).toHaveAttribute('aria-pressed', 'false');
-  await expect(permission('Automatic')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('checkbox', { name: 'May push' })).not.toBeChecked();
-  await permission('Everything').click();
+  const may = await panel(page, 'Permissions');
+  await expect(may.getByRole('button', { name: 'Everything', exact: true })).toHaveAttribute('aria-pressed', 'false');
+  await expect(may.getByRole('button', { name: 'Automatic', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(may.getByRole('switch', { name: 'May push' })).not.toBeChecked();
+  await permit(page, 'Everything');
   await expect(page.getByText(/can change anything on this computer/)).toBeVisible();
 });
 
@@ -242,7 +242,7 @@ test('a permission that another window took back stays taken back', async ({ pag
 
 test('a result with a password in it is shown before it becomes a branch', async ({ page, world }) => {
   const repo = await start(page, world);
-  await page.getByRole('checkbox', { name: 'Work in a separate folder' }).check();
+  await workIn(page, 'Work in a separate folder');
   await begin(page, 'make something', 'Codex', 'Automatic');
   await expect(page.getByText('Ready to review').first()).toBeVisible();
   const { projects } = await call(page, 'GET', '/projects');
@@ -282,11 +282,11 @@ test('what was written for an agent is still there after looking elsewhere', asy
 
 test('a new task is shown at once, and a list that failed is not an empty one', async ({ page, world }) => {
   await start(page, world);
-  await page.getByRole('checkbox', { name: 'Work in a separate folder' }).check();
+  await workIn(page, 'Work in a separate folder');
   await begin(page, 'Please greet people', 'Claude Code', 'Ask me');
   await expect(page.getByRole('alert')).toBeVisible();
   await page.getByRole('button', { name: 'New task' }).click();
-  await page.getByRole('checkbox', { name: 'Work in a separate folder' }).check();
+  await workIn(page, 'Work in a separate folder');
   await begin(page, 'Please say goodbye', 'Claude Code', 'Ask me');
   const shown = page.getByRole('heading', { level: 2, name: /^Please/ });
   await expect(shown).toHaveText('Please say goodbye');

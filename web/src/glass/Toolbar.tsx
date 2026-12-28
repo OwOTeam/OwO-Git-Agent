@@ -5,11 +5,12 @@ import {
   PanelLeft,
   RefreshCw,
 } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { useI18n } from '../i18n';
 import { CornerLamp } from '../features/lamps/Lamp';
 import { useLampSign } from '../logic/lamps';
 import type { ProjectState } from '../logic/project';
+import { lens } from '../lib/lens';
 import { Lifted } from '../parts/Lifted';
 import { useVisitNotice } from '../logic/visits';
 import { usePress } from '../parts/usePress';
@@ -48,6 +49,7 @@ export function Views<T extends string>({ value, options, onChange }: Pick<SegPr
   const row = useTabRow(value);
   const views = useRef<HTMLDivElement>(null);
   useRoom(views);
+  useLayoutEffect(() => lens(views.current), []);
   return (
     <div ref={views} className="views glass">
       <div ref={row} className="tab-row">
@@ -136,7 +138,7 @@ export function SyncButton({ state }: { state: ProjectState }) {
   };
   return (
     <div className="anchor" ref={box} data-tour="sync" onKeyDown={onKeys}>
-      <div className="joined glass">
+      <div className="joined glass" ref={lens}>
         <Btn
           icon={PICTURES[working]}
           ring={ring}

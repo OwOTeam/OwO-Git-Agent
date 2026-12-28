@@ -1,0 +1,32 @@
+/* A button that says what was chosen, and its panel. Both interfaces give the colours and the corners. */
+.dropped { display: inline-flex; min-width: 0; }
+.chip { display: inline-flex; gap: 6px; align-items: center; min-width: 0; min-height: var(--p-control-height); padding: 0 12px; border: 0; border-radius: var(--p-radius-button); background: var(--p-fill); color: var(--p-ink); font: inherit; font-weight: 500; white-space: nowrap; cursor: pointer; transition: background-color var(--p-time) var(--p-ease); }
+.chip:hover, .chip[aria-expanded='true'] { background: linear-gradient(var(--p-hover) 0 0), var(--p-fill); }
+.chip > svg { flex: none; }
+.chip__value { display: flex; gap: 6px; align-items: baseline; min-width: 0; }
+.chip__value > * { overflow: hidden; min-width: 0; text-overflow: ellipsis; }
+.chip__value small { flex: none; color: var(--p-muted); font-size: inherit; font-weight: 400; }
+.chip__more { color: var(--p-muted); }
+.chip[data-hot], .chip[data-hot]:hover { background: var(--p-alarm-soft); color: var(--p-alarm); }
+.chip[data-hot] :is(small, .chip__more) { color: inherit; }
+/* What belongs together stands on one ground */
+.chips { display: inline-flex; flex-wrap: wrap; min-width: 0; border-radius: var(--p-radius-button); background: var(--p-fill); }
+.chips .chip:not([data-hot]) { background: none; }
+.chips .chip:not([data-hot]):is(:hover, [aria-expanded='true']) { background: var(--p-hover); }
+
+.panel.panel { display: flex; flex-direction: column; gap: 4px; box-sizing: border-box; width: min(22rem, calc(100vw - 24px)); padding: 10px; border-radius: var(--p-radius-float); overflow: auto; outline: 0; }
+.option-row.option-row.option-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; width: 100%; height: auto; min-height: var(--p-control-height); padding: 9px 36px 9px 12px; border: 0; border-radius: calc(var(--p-radius-float) - 10px); background: none; color: var(--p-ink); font: inherit; text-align: start; cursor: pointer; }
+.option-row.option-row.option-row:has(> svg) { grid-template-columns: auto minmax(0, 1fr) auto; }
+.option-row > svg { color: var(--p-muted); }
+.option-row.option-row.option-row:is(:hover, :focus-visible) { background: var(--p-hover); }
+.option-row:focus-visible { outline-offset: -3px; }
+.option-row__words { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.option-row__words > strong { font-weight: 600; line-height: 1.4; }
+.option-row small { color: var(--p-muted); font-size: var(--p-small); line-height: 1.4; }
+/* The tick stands at the end, the same for all of them */
+.option-row[aria-pressed='true']::after { content: ''; position: absolute; inset: 0 16px 4px auto; width: 6px; height: 11px; margin-block: auto; border: solid var(--p-accent-ink); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.panel__line { display: flex; gap: 12px; align-items: center; justify-content: space-between; min-height: var(--p-control-height); padding: 6px 12px; cursor: pointer; }
+.panel__line > span { display: grid; min-width: 0; font-weight: 600; }
+.panel__line small { color: var(--p-muted); font-size: var(--p-small); font-weight: 400; }
+.panel__part { display: grid; gap: 12px; padding: 4px 12px 8px; }
+@media (forced-colors: active) { .chip { border: 1px solid ButtonBorder; } .chip[data-hot] { border-style: dashed; } .option-row[aria-pressed='true'] { outline: 2px solid Highlight; outline-offset: -3px; } }

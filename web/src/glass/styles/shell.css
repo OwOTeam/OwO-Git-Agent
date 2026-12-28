@@ -3,7 +3,7 @@
    只有一栏内容时给 .app 加 data-split=off，左栏占满
    分栏比例：.app 上写 data-right=doc（原件、详情，约 47:53）、board（看板，左栏窄）、aux（右边是次要信息）；不写时左栏约三分之一 */
 .app{height:100dvh;position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);--page:color-mix(in srgb,var(--bg) var(--sheer),transparent);background:linear-gradient(var(--page),var(--page)),var(--ambient)}
-.side{z-index:30;display:flex;flex-direction:column;gap:2px;width:var(--side);margin:var(--inset) 0 var(--inset) var(--inset);padding:var(--s2);min-height:0;border-radius:var(--r3)} [data-side=off] .side{display:none}
+.side{z-index:30;display:flex;flex-direction:column;gap:2px;width:var(--side);padding:var(--s2);min-height:0} .side.glass::before{box-shadow:.5px 0 0 var(--line)} /* 贴着窗口的边，只在和内容相接的地方有一道细线 */ [data-side=off] .side{display:none}
 .side-b{display:flex;align-items:center;gap:var(--s3);width:100%;min-height:var(--ctl);padding:var(--s1) var(--s3);border:0;border-radius:var(--r2);background:none;text-align:left} .side-b>span{flex:1;min-width:0;overflow-wrap:anywhere}
 .side-b:hover{background:var(--hover)} .side-b:active{background:var(--press)} .side-b:is([aria-current],[aria-expanded=true]){background:var(--pick);font-weight:600}
 .side-h{font-size:var(--f2);color:var(--muted);padding:var(--s4) var(--s3) var(--s1)} .side .grow{flex:1;min-height:0}
@@ -20,10 +20,14 @@
 .body{position:absolute;inset:0;display:grid;grid-template:minmax(0,1fr)/clamp(320px,34vw,520px) minmax(0,1fr);overflow:clip} [data-right=doc] .body{grid-template-columns:minmax(0,.9fr) minmax(420px,1fr)} [data-right=board] .body{grid-template-columns:clamp(320px,26vw,420px) minmax(0,1fr)} [data-right=aux] .body{grid-template-columns:minmax(0,1fr) clamp(340px,30vw,440px)} [data-split=off] .body{grid-template-columns:minmax(0,1fr)}
 .left{grid-area:1/1;position:relative;min-width:0;min-height:0;container:left/inline-size} .right{grid-area:1/-2/2/-1;position:relative;min-width:0;min-height:0;background:color-mix(in srgb,var(--group) var(--sheer),transparent);container:right/inline-size} .app:not([data-split=off]) .right{box-shadow:-1px 0 0 var(--line)}
 /* 两栏上方共用的一行，例如 GitHub 的分页。它让出工具栏的高度，下面两栏就不用再让 */
-.over-both{grid-area:1/1/2/-1;min-width:0;padding:calc(var(--top) + var(--s1)) var(--s5) var(--s3)} .body:has(>.over-both){grid-template-rows:auto minmax(0,1fr)} .body:has(>.over-both)>.left{grid-area:2/1} .body:has(>.over-both)>.right{grid-area:2/-2/3/-1} .body:has(>.over-both)>:is(.left,.right){--top:0px;--fade:linear-gradient(#000,#000)}
-/* 每一栏自己滚动。内容从工具栏、输入框和标签栏后面滚过时淡出，不和按钮上的字重叠，也不从两者的缝里露出来 */
+.over-both{grid-area:1/1/2/-1;min-width:0;padding:calc(var(--top) + var(--s1)) var(--s5) var(--s3)} .body:has(>.over-both){grid-template-rows:auto minmax(0,1fr)} .body:has(>.over-both)>.left{grid-area:2/1} .body:has(>.over-both)>.right{grid-area:2/-2/3/-1} .body:has(>.over-both)>:is(.left,.right){--top:0px;} .body:has(>.over-both)>:is(.left,.right)::before{display:none}
+/* 每一栏自己滚动。内容从工具栏和底部浮条下面滚过去，在那里均匀地模糊，按钮和标题的字始终看得清。没有玻璃时换成不透明的一条 */
+.left{--under-bar:var(--bg)} .right{--under-bar:var(--group)}
+:is(.left,.right)::before,:is(.dock,.foot)::before{content:"";position:absolute;z-index:1;inset:0 0 auto;height:calc(var(--top) + var(--s1));background:color-mix(in srgb,var(--under-bar) 62%,transparent);backdrop-filter:blur(18px);mask-image:linear-gradient(#000 60%,transparent);pointer-events:none}
+:is(.dock,.foot)::before{z-index:-1;inset:calc(var(--s6)*-1) 0 calc(var(--tab)*-1);height:auto;mask-image:linear-gradient(to top,#000 70%,transparent)}
+[data-glass=off] :is(.left,.right)::before,[data-glass=off] :is(.dock,.foot)::before{background:var(--under-bar)}
 /* 有定位，里面只给读屏软件的文字才不会把整页撑高 */
-.pane{position:relative;--under:calc(var(--dock) + var(--tab));height:100%;padding:calc(var(--top) + var(--s1)) calc(var(--s5) - var(--bar)) calc(var(--under) + var(--s6)) var(--s5);scroll-padding-block:var(--top) calc(var(--under) + var(--s3));mask-image:var(--fade),linear-gradient(to top,transparent calc(var(--under) - var(--s8)),#000 var(--under));mask-composite:intersect}
+.pane{position:relative;--under:calc(var(--dock) + var(--tab));height:100%;padding:calc(var(--top) + var(--s1)) calc(var(--s5) - var(--bar)) calc(var(--under) + var(--s6)) var(--s5);scroll-padding-block:var(--top) calc(var(--under) + var(--s3))}
 .left .pane.stack{grid-template-columns:minmax(0,var(--measure));justify-content:center}
 .right .pane{--under:calc(var(--foot) + var(--tab))}
 
@@ -40,7 +44,7 @@
 .veil{position:absolute;inset:0;z-index:46;background:var(--veil);transition:opacity var(--slow) var(--ease),display var(--slow) allow-discrete} .veil[hidden]{opacity:0;pointer-events:none} @starting-style{.veil{opacity:0}}
 .sheet{position:absolute;z-index:47;top:var(--s4);left:0;right:0;margin-inline:auto;display:flex;flex-direction:column;width:min(720px,calc(100% - 64px));max-height:calc(100% - 48px);border-radius:var(--r3);transition:transform var(--show) var(--spring),display var(--slow) allow-discrete}
 .sheet[hidden]{transform:translateY(calc(-100% - 64px));transition:transform var(--slow) var(--in),display var(--slow) allow-discrete;pointer-events:none} @starting-style{.sheet{transform:translateY(calc(-100% - 64px))}}
-.sheet-h{display:flex;align-items:center;gap:var(--s2);min-height:60px;padding:var(--s1) var(--s6);flex:none} .sheet-h h2{flex:1;min-width:0;font-size:var(--f4);outline:0}
+.sheet-h{display:flex;align-items:center;gap:var(--s2);min-height:60px;padding:var(--s1) var(--s6);flex:none} .sheet-h h2{flex:1;min-width:0;font-size:var(--f5);font-weight:700;letter-spacing:-.015em;outline:0}
 .sheet-b:not(:has(+.window-f)){margin-bottom:var(--s4)} .sheet-b{flex:0 1 auto;min-height:0;padding:var(--s3) calc(var(--s6) - var(--bar)) var(--s6) var(--s6)}
 /* 标题下面的一行标签，放不下时横着滚动 */ .sheet>.tabline{flex:none;margin-inline:var(--s6)}
 .tabline{display:flex;gap:var(--s1);overflow:auto hidden;scrollbar-width:none;box-shadow:inset 0 -1px 0 var(--line)} .tabline::-webkit-scrollbar{display:none} .tabline [role=tab]{position:relative;display:inline-flex;align-items:center;gap:var(--s2);flex:none;min-height:calc(var(--ctl) + 4px);padding:0 var(--s3);border:0;border-radius:var(--rt) var(--rt) 0 0;background:none;color:var(--muted);font-weight:500;text-decoration:none;white-space:nowrap} .tabline [role=tab]:hover{color:var(--ink);background:var(--hover)} .tabline [aria-selected=true]{color:var(--ink);font-weight:600} .tabline [aria-selected=true]::after{content:"";position:absolute;inset:auto var(--s3) 0;height:2px;border-radius:var(--pill);background:var(--focus)} .tabline :focus-visible{outline-offset:-3px} @media (forced-colors:active){.tabline [aria-selected=true]{outline:2px solid Highlight;outline-offset:-3px}}
@@ -60,7 +64,7 @@
 
 /* 1024 以下只显示一边，.work 上的 data-see=left|right 决定是哪边；边栏从左侧滑出 */
 @media (max-width:1023px){
-  .app{grid-template-columns:minmax(0,1fr)} .app:is([data-right],:not([data-right])) .body{grid-template-columns:minmax(0,1fr)} .right{grid-area:1/1} .work:not([data-see=right]) .right,.work[data-see=right] :is(.left,.over-both){display:none} .work[data-see=right] .body:has(>.over-both){grid-template-rows:minmax(0,1fr)} .work[data-see=right] .body:has(>.over-both)>.right{grid-area:1/1;--top:inherit;--fade:inherit}
+  .app{grid-template-columns:minmax(0,1fr)} .app:is([data-right],:not([data-right])) .body{grid-template-columns:minmax(0,1fr)} .right{grid-area:1/1} .work:not([data-see=right]) .right,.work[data-see=right] :is(.left,.over-both){display:none} .work[data-see=right] .body:has(>.over-both){grid-template-rows:minmax(0,1fr)} .work[data-see=right] .body:has(>.over-both)>.right{grid-area:1/1;--top:inherit} .work[data-see=right] .body:has(>.over-both)>.right::before{display:block}
   .change-part [data-path-file=open]::after{content:"";flex:none;width:7px;height:7px;border:solid var(--muted);border-width:2px 2px 0 0;transform:rotate(45deg);margin-inline-end:var(--s1)}
   .change-part .tree-row__actions{order:1}
   .side,[data-side=off] .side{display:flex;position:absolute;z-index:45;inset:0 auto 0 0;width:min(300px,84vw);transition:transform var(--slow) var(--out),visibility var(--slow)} [data-side=off] .side{transform:translateX(calc(-100% - 24px));visibility:hidden}

@@ -1,50 +1,74 @@
 import { join } from 'node:path';
 import { check, settled } from './checks';
+import { mayPush, panel, permit, runCheck, shut, workIn } from './taskBox';
 import { expect, open, openView, speak, test } from './world';
 
 const AGENTS = join(import.meta.dirname, '../../crates/engine/tests/agents');
 
-test('a new task has a part for each question, and uses the room', async ({ page, world, ui }) => {
+test('a new task is one box, and its panels stay in the window', async ({ page, world, ui }) => {
   const repo = world.repo('shop');
   repo.write('greeting.ts', "export const greeting = 'Hi';\n");
   repo.commit('feat: start');
   world.env.OWO_GIT_AGENT_CLAUDE = join(AGENTS, 'claude');
   world.env.OWO_GIT_AGENT_CODEX = join(AGENTS, 'codex');
   await open(page, world, [repo]);
-  for (const [language, tab, theme, width, columns] of [
-    ['en', 'Tasks', 'light', 1920, 2],
-    ['zh-CN', '任务', 'light', 1920, 2],
-    ['zh-CN', '任务', 'dark', 1920, 2],
-    ['de', 'Aufgaben', 'light', 1920, 2],
-    ['de', 'Aufgaben', 'dark', 1360, 2],
-    ['zh-CN', '任务', 'light', 860, 1],
+  for (const [language, tab, theme, width] of [
+    ['en', 'Tasks', 'light', 1360],
+    ['zh-CN', '任务', 'light', 1360],
+    ['zh-CN', '任务', 'dark', 1360],
+    ['de', 'Aufgaben', 'light', 860],
+    ['de', 'Aufgaben', 'dark', 1360],
+    ['zh-CN', '任务', 'light', 860],
   ] as const) {
-    await page.setViewportSize({ width, height: width === 860 ? 720 : 1000 });
+    await page.setViewportSize({ width, height: width === 860 ? 720 : 860 });
     await page.emulateMedia({ colorScheme: theme });
     await speak(page, language);
     await openView(page, tab);
     await expect(page.locator('.new-task')).toBeVisible();
-    await expect(page.locator('.new-task__foot button')).toHaveCount(1);
-    const parts = page.locator('.new-task__parts section');
-    await expect(parts).toHaveCount(4);
-    await page.locator('.new-task').getByRole('checkbox').last().check();
-    await settled(page);
-    const box = async (at: number) => (await parts.nth(at).boundingBox())!;
-    const [what, who, may, after] = [await box(0), await box(1), await box(2), await box(3)] as const;
-    if (columns === 2) {
-      // What stands beside each other begins and ends at the same height.
-      for (const [left, right] of [[what, may], [who, after]] as const) {
-        expect(Math.abs(left.y - right.y)).toBeLessThanOrEqual(1);
-        expect(Math.abs(left.height - right.height)).toBeLessThanOrEqual(1);
-      }
-    } else expect(may.y).toBeGreaterThan(who.y + who.height);
-    const foot = page.locator('.new-task__foot button');
-    const before = (await foot.boundingBox())!;
-    expect(before.y + before.height).toBeLessThanOrEqual(page.viewportSize()!.height - 16);
-    await page.locator('.new-task__parts').evaluate((box) => { box.scrollTop = 0; });
-    expect((await foot.boundingBox())!.y).toBeCloseTo(before.y);
-    await check(page, `${ui}-task-parts-${language}-${width}-${theme}`);
+    await check(page, `${ui}-task-box-${language}-${width}-${theme}`);
+    const chips = page.locator('.new-task .chip');
+    await expect(chips).toHaveCount(4);
+    for (let at = 0; at < 4; at++) {
+      await chips.nth(at).click();
+      const opened = page.locator('.panel:not([data-leaving])');
+      await expect(opened).toHaveCount(1);
+      await settled(page);
+      const box = (await opened.boundingBox())!;
+      const size = page.viewportSize()!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(size.width);
+      expect(box.y + box.height).toBeLessThanOrEqual(size.height);
+      await check(page, `${ui}-task-panel-${at + 1}-${language}-${width}-${theme}`);
+      // Escape closes only the panel, and the focus is where it was.
+      await page.keyboard.press('Escape');
+      await expect(opened).toHaveCount(0);
+      await expect(chips.nth(at)).toBeFocused();
+    }
   }
+});
+
+test('a panel closes when something else is pressed, and Enter in it sends nothing', async ({ page, world }) => {
+  const repo = world.repo('shop');
+  repo.write('notes.txt', 'hello');
+  repo.commit('feat: start');
+  world.env.OWO_GIT_AGENT_CODEX = join(AGENTS, 'codex');
+  await open(page, world, [repo]);
+  await openView(page, 'Tasks');
+  const words = page.getByRole('textbox', { name: 'What should be done?' });
+  await words.fill('plan');
+  const after = await panel(page, 'Afterwards');
+  await after.getByRole('switch', { name: 'Run a check' }).check();
+  await after.getByRole('textbox', { name: /^Command/ }).fill('true');
+  await page.keyboard.press('Enter');
+  await expect(after).toHaveCount(0);
+  await expect(words).toHaveValue('plan');
+  const may = await panel(page, 'Permissions');
+  await words.click();
+  await expect(may).toHaveCount(0);
+  // Shift and Enter begin a new line, Enter alone starts the task.
+  await words.press('Shift+Enter');
+  await expect(words).toHaveValue('plan\n');
 });
 
 test('a plan releases writing and pushing, including after switching back', async ({ page, world }) => {
@@ -54,23 +78,24 @@ test('a plan releases writing and pushing, including after switching back', asyn
   world.env.OWO_GIT_AGENT_CODEX = join(AGENTS, 'codex');
   await open(page, world, [repo]);
   await openView(page, 'Tasks');
-  const tree = page.getByRole('checkbox', { name: 'Work in a separate folder' });
-  const push = page.getByRole('checkbox', { name: 'May push' });
-  const check = page.getByRole('checkbox', { name: 'Run a check' });
   const start = page.getByRole('button', { name: 'Start task' });
   await expect(start).toBeDisabled();
   await page.getByRole('textbox', { name: 'What should be done?' }).fill('plan');
-  await tree.check();
-  await push.check();
-  await check.check();
-  await expect(page.getByRole('textbox', { name: 'Command' })).toHaveAttribute('aria-invalid', 'true');
+  await workIn(page, 'Work in a separate folder');
+  await mayPush(page);
+  await runCheck(page);
   await expect(start).toBeDisabled();
-  const permissions = page.getByRole('group', { name: 'Permissions' });
-  await permissions.getByRole('button', { name: 'Plan', exact: true }).click();
-  for (const control of [tree, push, check]) await expect(control).toHaveCount(0);
+  await permit(page, 'Plan');
+  for (const name of [/^Where it works: /, /^Afterwards: /]) await expect(page.getByRole('button', { name })).toHaveCount(0);
+  const plan = await panel(page, 'Permissions');
+  await expect(plan.getByRole('switch', { name: 'May push' })).toHaveCount(0);
+  await shut(page, plan);
   await expect(start).toBeEnabled();
-  await permissions.getByRole('button', { name: 'Automatic' }).click();
-  for (const control of [tree, push]) await expect(control).not.toBeChecked();
-  await expect(check).toBeChecked();
+  await permit(page, 'Automatic');
+  await expect(page.getByRole('button', { name: 'Where it works: Work in my folder' })).toBeVisible();
+  const may = await panel(page, 'Permissions');
+  await expect(may.getByRole('switch', { name: 'May push' })).not.toBeChecked();
+  await shut(page, may);
+  await expect(page.getByRole('button', { name: 'Afterwards: The check needs a command' })).toBeVisible();
   await expect(start).toBeDisabled();
 });

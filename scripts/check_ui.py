@@ -32,7 +32,7 @@ PAIRS = (
     + [("done", "card", SHAPE), ("doing", "card", SHAPE)]
 )
 SPACE_OK = {0, 1, 2, 3, 4, 8, 12, 16, 20, 24, 32, 40, 44, 48, 80, 96}
-GLASS_OK = {".glass::before", ".menu", ".pop[popover]", ".dialog", ".toast"}
+GLASS_OK = {".glass::before", ":is(.left,.right)::before", ":is(.dock,.foot)::before", ".menu", ".pop[popover]", ".dialog", ".toast"}
 # 可以用彩色实底的地方：主按钮、正在看的一处、角标和小圆点、开关和进度条、图表。其他地方用浅底或中性色
 SOLID_OK = re.compile(r"primary|send|skip|badge|\.no\b|\.cell|\.dot|\.cite\[aria-current\]|thumb|progress|type=checkbox|type=radio|\.switch|\.has-dot|\.time>|\.share>|\.lane-s|\.key\.|\.chart")
 # 用不到时可以整组删掉的角色：AI 来源、图表状态、出错和删除、焦点、分段。整组都没有时不提示
@@ -228,6 +228,11 @@ def check_contrast(sets: dict[str, dict[str, str]], name: dict[str, str], rep: R
         rep.check(False, "没有深色主题：需要 :root[data-theme=dark] 或 prefers-color-scheme: dark")
 
 
+def selectors(sel: str) -> list[str]:
+    """按最外层的逗号拆开。:is(…) 里的逗号不算。"""
+    return re.findall(r"(?:[^,(]|\([^)]*\))+", sel)
+
+
 def check_glass(title: str, t: dict[str, str], get, rep: Report) -> None:
     """玻璃和透光区域：背后可能是任何颜色，按最不利的几种计算。"""
     glow = [c for c in (color(x, t) for x in re.findall(r"#[0-9a-fA-F]{3,8}", t.get("ambient", ""))) if c]
@@ -281,7 +286,7 @@ def check_rules(rules: list[tuple[str, str, dict[str, str]]], glass_ok: set[str]
             if k.startswith("transition"):
                 rep.check(not re.search(r"(?<![\w-])[\d.]+m?s\b", bare), f"过渡时长没有用变量：{where}")
             if k in ("backdrop-filter", "-webkit-backdrop-filter") and not v.startswith("none"):
-                rep.check(all(s.strip() in glass_ok for s in split(sel, ",")), f"玻璃只给控件和导航，不给卡片和内容：{sel[:80]}。确实是浮层时加 --glass-ok")
+                rep.check(all(s.strip() in glass_ok for s in selectors(sel)), f"玻璃只给控件和导航，不给卡片和内容：{sel[:80]}。确实是浮层时加 --glass-ok")
             if k in ("scrollbar-color", "scrollbar-width") and "@supports not" not in at and "coarse" not in at and v != "none":
                 standard_bar = True
         webkit_bar |= "::-webkit-scrollbar" in sel

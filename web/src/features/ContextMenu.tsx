@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import type { MenuItem } from '../lib/menu';
+import { grow, shrink } from '../lib/grow';
 import { pageTop, showOnTop, useTopWindow } from '../lib/windows';
 import { useMenu, type OpenMenu } from '../logic/menu';
 import { useKit } from '../parts/kit';
@@ -34,7 +35,14 @@ function Opened({ menu, onClose }: { menu: OpenMenu; onClose: () => void }) {
     // It opens to the other side where there is no room, as menus do.
     const left = menu.x + width + MARGIN > innerWidth ? menu.x - width : menu.x;
     const top = menu.y + height + MARGIN > innerHeight ? innerHeight - height - MARGIN : menu.y;
-    setPlace({ left: Math.max(MARGIN, left), top: Math.max(pageTop() + MARGIN, top) });
+    const place = { left: Math.max(MARGIN, left), top: Math.max(pageTop() + MARGIN, top) };
+    setPlace(place);
+    // It comes out of the point that was clicked, and is there before it is drawn for the first time.
+    box.style.left = `${place.left}px`;
+    box.style.top = `${place.top}px`;
+    const from = { left: menu.x, top: menu.y, width: 0, height: 0 };
+    grow(box, from);
+    return () => shrink(box, from);
   }, [menu]);
   useEffect(() => {
     const before = document.activeElement;

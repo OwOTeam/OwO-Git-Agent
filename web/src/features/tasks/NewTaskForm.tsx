@@ -1,152 +1,177 @@
-import { RotateCcw, Save, Settings } from 'lucide-react';
-import { useShell } from '../../logic/shell';
-import { WritingField } from '../WritingField';
-import type { Agent, TaskPermission } from '../../api/types';
+import { FlaskConical, Folder, FolderGit2, Hand, Map, Settings, ShieldCheck, X, Zap, type LucideIcon } from 'lucide-react';
+import type { TaskPermission } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { AGENT_NAMES } from '../../logic/agents';
+import { useShell } from '../../logic/shell';
 import type { TasksState } from '../../logic/tasks';
+import { Dropped, Option } from '../../parts/Dropped';
 import { useKit } from '../../parts/kit';
 import { Unfold } from '../../parts/Unfold';
-import { useProjectModel } from '../../logic/agentModels';
-import { ModelFields } from './ModelFields';
 import { TaskReserve } from '../Reserve';
+import { ModelPanel, useWeekLeft } from './ModelPanel';
+import { TaskBox } from './TaskBox';
 
-const PERMISSIONS: TaskPermission[] = ['plan', 'manual', 'auto', 'full'];
+const PERMISSIONS: [TaskPermission, LucideIcon][] = [['plan', Map], ['manual', Hand], ['auto', ShieldCheck], ['full', Zap]];
 
-/** What, who, how far it may go, and what comes afterwards: a part for each, in two columns where there is room. */
+/** One box: what should be done, and around it how far it may go, how it is checked, who does it and where. */
 export function NewTaskForm({ state }: { state: TasksState }) {
   const { t } = useI18n();
-  const { Button, Card, Field, Note, Views, names } = useKit();
-  const { choice, change, check, text, setText, all, model, setModel } = state;
+  const { Button, Note, names } = useKit();
+  const { project, choice, change, text, setText, all, model, setModel } = state;
   const { openSettings } = useShell();
-  const kept = useProjectModel(state.project, choice.agent);
+  const left = useWeekLeft()(choice.agent);
+  const agent = AGENT_NAMES[choice.agent];
+  const writes = choice.permission !== 'plan';
   return (
-    <form
-      className="new-task"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void state.begin();
-      }}
-    >
-      <h2>{t('task.new')}</h2>
-      <div className="new-task__parts" tabIndex={0} role="region" aria-label={t('task.new')}>
-        <Card title={t('task.what')}>
-          <WritingField
-            className={names.input}
-            data-kept
-            rows={7}
-            value={text}
-            aria-label={t('task.what')}
-            placeholder={t('task.example')}
-            onChange={(event) => setText(event.target.value)}
+    <div className="new-task">
+      <h2>{t('task.where', { project: project.name })}</h2>
+      <TaskBox
+        label={t('task.what')}
+        example={t('task.example')}
+        text={text}
+        onText={setText}
+        tools={
+          <>
+            <Permission state={state} />
+            {writes && <Check state={state} />}
+          </>
+        }
+        model={
+          <ModelPanel
+            project={project}
+            agent={choice.agent}
+            value={model}
+            nextOf={state.nextOf}
+            onAgent={(agent) => change({ agent })}
+            onChange={setModel}
           />
-          {!text.trim() && <p className={names.muted}>{t('task.needs_text')}</p>}
-        </Card>
-        <Card title={t('task.who')}>
-          <Views
-            label={t('task.agent')}
-            value={choice.agent}
-            options={(['codex', 'claude'] as Agent[]).map((id) => ({ id, label: AGENT_NAMES[id] }))}
-            onChange={(id) => change({ agent: id as Agent })}
-          />
-          {state.missing && (
-            <div className={names.row} data-task-agent={choice.agent}>
-              <span role="status">{t(state.missing)}</span>
-              <Button icon={Settings} onClick={() => openSettings('models')}>{t('settings.models')}</Button>
-            </div>
-          )}
-          <Unfold>{state.reserve && <TaskReserve plan={state.reserve} />}</Unfold>
-          <p className={names.muted}>{t(choice.tree ? 'task.reads_tree' : 'task.reads', { agent: AGENT_NAMES[choice.agent] })}</p>
-          <ModelFields key={choice.agent} agent={choice.agent} project={state.project} value={model} next={state.nextModel} onChange={setModel} />
-          <Unfold>
-            {(model || kept.own) && (
-              <div className={names.row}>
-                {model && (
-                  <Button icon={Save} busy={kept.busy} disabled={state.lacksModel} onClick={() => void kept.save(model).then(() => setModel(null))}>
-                    {t('model.keep')}
-                  </Button>
-                )}
-                {!model && kept.own && (
-                  <Button icon={RotateCcw} busy={kept.busy} onClick={() => void kept.save(null)}>
-                    {t('model.forget')}
-                  </Button>
-                )}
-              </div>
-            )}
-          </Unfold>
-        </Card>
-        <Card title={t('task.may')}>
-          <Views
-            label={t('task.permission')}
-            value={choice.permission}
-            options={PERMISSIONS.map((id) => ({ id, label: t(`task.permission_${id}`) }))}
-            onChange={(id) => change({ permission: id as TaskPermission })}
-          />
-          {choice.permission === 'full' ? <Note>{t('task.full_warning')}</Note> : <p className={names.muted}>{t(`task.permission_${choice.permission}_hint`)}</p>}
-          <Unfold>
-            {choice.permission !== 'plan' && (
-              <div className={names.stack}>
-                <div className="check-hint">
-                  <label className={names.check}>
-                    <input type="checkbox" checked={choice.tree} onChange={(event) => change({ tree: event.target.checked })} />
-                    {t('task.tree')}
-                  </label>
-                  <p className={names.muted}>{t(choice.tree ? 'task.tree_on' : 'task.tree_off')}</p>
-                </div>
-                <label className={names.check}>
-                  <input type="checkbox" checked={choice.push} onChange={(event) => change({ push: event.target.checked })} />
-                  {t('task.push')}
-                </label>
-              </div>
-            )}
-          </Unfold>
-        </Card>
-        <Unfold>
+        }
+        send={{ label: t('task.start_task'), busy: state.busy, disabled: state.blocked }}
+        onSend={() => void state.begin()}
+        under={
+          <>
+            {writes && <Place state={state} />}
+            <p className={names.muted}>{[left, t(choice.tree ? 'task.reads_tree' : 'task.reads', { agent })].filter(Boolean).join(' · ')}</p>
+          </>
+        }
+      />
+      <Unfold>{choice.permission === 'full' && <Note>{t('task.full_warning')}</Note>}</Unfold>
+      {state.missing && (
+        <div className={names.row} data-task-agent={choice.agent}>
+          <span role="status">{t(state.missing)}</span>
+          <Button icon={Settings} onClick={() => openSettings('models')}>{t('settings.models')}</Button>
+        </div>
+      )}
+      <Unfold>{state.reserve && <TaskReserve plan={state.reserve} />}</Unfold>
+      {all.length > 0 && (
+        <div className={names.row}>
+          <Button kind="quiet" icon={X} onClick={() => state.setWriting(false)}>{t('common.cancel')}</Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Permission({ state: { choice, change } }: { state: TasksState }) {
+  const { t } = useI18n();
+  const icon = PERMISSIONS.find(([id]) => id === choice.permission)![1];
+  return (
+    <Dropped icon={icon} label={t('task.permission')} value={<span>{t(`task.permission_${choice.permission}`)}</span>} spoken={t(`task.permission_${choice.permission}`)} hot={choice.permission === 'full'}>
+      {(close) => (
+        <>
+          <div role="group" aria-label={t('task.permission')}>
+            {PERMISSIONS.map(([id, icon]) => (
+              <Option
+                key={id}
+                icon={icon}
+                title={t(`task.permission_${id}`)}
+                note={t(id === 'full' ? 'task.full_warning' : `task.permission_${id}_hint`)}
+                chosen={choice.permission === id}
+                onChoose={() => {
+                  change({ permission: id });
+                  close();
+                }}
+              />
+            ))}
+          </div>
           {choice.permission !== 'plan' && (
-            <Card title={t('task.after')}>
-              <label className={names.check}>
-                <input type="checkbox" checked={state.checks} onChange={(event) => state.setChecks(event.target.checked)} />
-                {t('check.switch')}
-              </label>
-              <Unfold>
-                {state.checks && (
-                  <div className="task-check">
-                    <Field label={t('check.command')} hint={t(state.lacksCheck ? 'check.missing' : 'check.command_hint')}>
-                      <input
-                        className={names.input}
-                        aria-invalid={state.lacksCheck || undefined}
-                        value={check.command}
-                        spellCheck={false}
-                        placeholder="npm test"
-                        onChange={(event) => state.setCheck({ ...check, command: event.target.value })}
-                      />
-                    </Field>
-                    <Field label={t('check.rounds')}>
-                      <select
-                        className={names.input}
-                        value={check.rounds}
-                        onChange={(event) => state.setCheck({ ...check, rounds: Number(event.target.value) })}
-                      >
-                        {[0, 1, 2, 3, 5].map((count) => (
-                          <option key={count} value={count}>
-                            {count ? t('check.times', { count }) : t('check.never')}
-                          </option>
-                        ))}
-                      </select>
-                    </Field>
-                  </div>
-                )}
-              </Unfold>
-            </Card>
+            <label className="panel__line">
+              <span aria-hidden>{t('task.push')}<small>{t('task.push_hint')}</small></span>
+              <input type="checkbox" role="switch" className="switch" aria-label={t('task.push')} checked={choice.push} onChange={(event) => change({ push: event.target.checked })} />
+            </label>
           )}
-        </Unfold>
-      </div>
-      <div className="new-task__foot">
-        {all.length > 0 && <Button onClick={() => state.setWriting(false)}>{t('common.cancel')}</Button>}
-        <Button type="submit" kind="primary" busy={state.busy} disabled={state.blocked}>
-          {t('task.start_task')}
-        </Button>
-      </div>
-    </form>
+        </>
+      )}
+    </Dropped>
+  );
+}
+
+function Check({ state }: { state: TasksState }) {
+  const { t } = useI18n();
+  const { Field, names } = useKit();
+  const { check, checks } = state;
+  const now = !checks ? t('check.off') : check.command.trim() || t('check.missing');
+  return (
+    <Dropped icon={FlaskConical} label={t('task.after')} value={<span>{now}</span>} spoken={now} hot={state.lacksCheck}>
+      {() => (
+        <>
+          <label className="panel__line">
+            <span aria-hidden>{t('check.switch')}<small>{t('check.command_hint')}</small></span>
+            <input type="checkbox" role="switch" className="switch" aria-label={t('check.switch')} checked={checks} onChange={(event) => state.setChecks(event.target.checked)} />
+          </label>
+          <Unfold>
+            {checks && (
+              <div className="panel__part">
+                <Field label={t('check.command')} hint={state.lacksCheck ? t('check.missing') : undefined}>
+                  <input
+                    className={names.input}
+                    aria-invalid={state.lacksCheck || undefined}
+                    value={check.command}
+                    spellCheck={false}
+                    placeholder="npm test"
+                    onChange={(event) => state.setCheck({ ...check, command: event.target.value })}
+                  />
+                </Field>
+                <Field label={t('check.rounds')}>
+                  <select className={names.input} value={check.rounds} onChange={(event) => state.setCheck({ ...check, rounds: Number(event.target.value) })}>
+                    {[0, 1, 2, 3, 5].map((count) => (
+                      <option key={count} value={count}>{count ? t('check.times', { count }) : t('check.never')}</option>
+                    ))}
+                  </select>
+                </Field>
+              </div>
+            )}
+          </Unfold>
+        </>
+      )}
+    </Dropped>
+  );
+}
+
+function Place({ state: { choice, change } }: { state: TasksState }) {
+  const { t } = useI18n();
+  const places = [
+    { tree: true, icon: FolderGit2, title: t('task.tree'), note: t('task.tree_on') },
+    { tree: false, icon: Folder, title: t('task.here'), note: t('task.tree_off') },
+  ];
+  const now = places.find(({ tree }) => tree === choice.tree)!;
+  return (
+    <Dropped icon={now.icon} label={t('task.place')} value={<span>{now.title}</span>} spoken={now.title}>
+      {(close) => (
+        <div role="group" aria-label={t('task.place')}>
+          {places.map(({ tree, ...place }) => (
+            <Option
+              key={String(tree)}
+              {...place}
+              chosen={choice.tree === tree}
+              onChoose={() => {
+                change({ tree });
+                close();
+              }}
+            />
+          ))}
+        </div>
+      )}
+    </Dropped>
   );
 }

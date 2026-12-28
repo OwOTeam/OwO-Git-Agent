@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { check, settled } from './checks';
 import { between, faded, fading, film, firstOf, goOn, halfway, lastOf, named, slowDown, withoutMotion } from './frames';
 import { call, expect, open, openView, test, type World } from './world';
+import { panel, permit, shut } from './taskBox';
 
 const AGENTS = join(import.meta.dirname, '../../crates/engine/tests/agents');
 
@@ -305,13 +306,12 @@ test.describe('the form for a new task', () => {
   });
 
   test('the check slides open while Start task stays in place', async ({ page, ui }) => {
-    // In one column the height is independent of the model picker beside it.
-    await page.setViewportSize({ width: 860, height: 720 });
     const begin = page.getByRole('button', { name: 'Start task', exact: true });
-    const more = page.getByRole('checkbox', { name: 'Run a check' });
+    const more = page.getByRole('switch', { name: 'Run a check' });
     const command = page.getByRole('textbox', { name: 'Command' });
-    await page.getByRole('group', { name: 'Permissions' }).getByRole('button', { name: 'Ask me' }).click();
-    const watched = { begin: await named(begin, 'begin'), after: await named(page.locator('.new-task__parts > .unfold'), 'after') };
+    await permit(page, 'Ask me');
+    const open = await panel(page, 'Afterwards');
+    const watched = { begin: await named(begin, 'begin'), after: await named(open, 'after') };
     const below = async (act: () => Promise<unknown>) => {
       const seen = await film(page, watched, act);
       expect(lastOf(seen.begin, 'top')).toBeCloseTo(firstOf(seen.begin, 'top'), 0);
@@ -327,16 +327,16 @@ test.describe('the form for a new task', () => {
     // With the space bar, too. What was written is still there when it opens again.
     await command.fill('npm test');
     await more.focus();
-    const shut = await below(() => page.keyboard.press(' '));
-    expect(between(shut, 'height')).toBeGreaterThan(2);
-    expect(lastOf(shut, 'height')).toBeCloseTo(firstOf(opened, 'height'), 0);
+    const closed = await below(() => page.keyboard.press(' '));
+    expect(between(closed, 'height')).toBeGreaterThan(2);
+    expect(lastOf(closed, 'height')).toBeCloseTo(firstOf(opened, 'height'), 0);
     await expect(command).toHaveCount(0);
     await more.click();
     await expect(command).toHaveValue('npm test');
 
-    // All of it goes, together with what is open in it.
-    const without = await below(() => page.getByRole('group', { name: 'Permissions' }).getByRole('button', { name: 'Plan', exact: true }).click());
-    expect(between(without, 'height')).toBeGreaterThan(2);
-    await expect(more).toHaveCount(0);
+    // A plan is not checked, so the button goes, too.
+    await shut(page, open);
+    await permit(page, 'Plan');
+    await expect(page.getByRole('button', { name: /^Afterwards: / })).toHaveCount(0);
   });
 });

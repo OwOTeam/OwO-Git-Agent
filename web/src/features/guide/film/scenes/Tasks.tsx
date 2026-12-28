@@ -1,8 +1,8 @@
-import { Check, Undo2 } from 'lucide-react';
+import { ArrowUp, Check, FolderGit2, ShieldCheck, Terminal, Undo2 } from 'lucide-react';
 import { useI18n } from '../../../../i18n';
 import { AGENT_NAMES } from '../../../../logic/agents';
 import { useKit } from '../../../../parts/kit';
-import { Tick } from '../../../../parts/Tick';
+import '../../../../parts/dropped.css';
 import { Command } from '../../../code';
 import { TaskMark } from '../../../tasks/TasksView';
 import '../../../tasks/tasks.css';
@@ -26,18 +26,22 @@ export function TasksScene({ step, beat: moment, still }: SceneProps) {
       <Frame view="tasks">
         <div className="film-ask">
           <h3>{t('task.what')}</h3>
-          <p className="film-wish">{t('film.task_words')}</p>
-          <p className={names.muted}>{AGENT_NAMES.claude}</p>
-          <label className={names.check}>
-            <Tick type="checkbox" checked readOnly />
-            <span>{t('task.tree')}</span>
-          </label>
-          <div className={names.row}>
-            <span data-at="begin">
-              <Button kind="primary">
-                {t('task.start_task')}
-              </Button>
-            </span>
+          <div className="task-box">
+            <div className="task-box__ground">
+              <p className="film-said">{t('film.task_words')}</p>
+              <div className="task-box__tools">
+                <div className="chips">
+                  <span className="chip"><ShieldCheck size={16} aria-hidden />{t('task.permission_auto')}</span>
+                </div>
+                <div className="task-box__end">
+                  <span className="chip"><Terminal size={16} aria-hidden />{AGENT_NAMES.claude}</span>
+                  <span className="task-box__send" data-at="begin" title={t('task.start_task')}><ArrowUp size={18} strokeWidth={2.25} aria-hidden /></span>
+                </div>
+              </div>
+            </div>
+            <div className="task-box__under">
+              <span className="chip"><FolderGit2 size={16} aria-hidden />{t('task.tree')}</span>
+            </div>
           </div>
         </div>
       </Frame>

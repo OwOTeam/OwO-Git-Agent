@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { check } from './checks';
 import { call, expect, open, openView, test as base, type World } from './world';
+import { permit, pickModel } from './taskBox';
 
 const AGENTS = join(import.meta.dirname, '../../crates/engine/tests/agents');
 
@@ -38,8 +39,8 @@ async function start(page: Page, world: World) {
 
 async function wish(page: Page, commands: string) {
   await page.getByRole('textbox', { name: 'What should be done?' }).fill(commands);
-  await page.getByRole('group', { name: 'Agent' }).getByRole('button', { name: 'Claude Code' }).click();
-  await page.getByRole('group', { name: 'Permissions' }).getByRole('button', { name: 'Ask me' }).click();
+  await pickModel(page, 'Claude Code');
+  await permit(page, 'Ask me');
   await page.getByRole('button', { name: 'Start task', exact: true }).click();
 }
 

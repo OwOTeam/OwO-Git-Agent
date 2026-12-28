@@ -4,6 +4,7 @@ import { runs, settingsOf, shop, stopAll, withHooks } from './holds';
 import { CALM, limits, readAgain, teller } from './limits';
 import { call, expect, open, openView, test } from './world';
 import { desks, needs } from './workshop';
+import { permit, pickModel } from './taskBox';
 
 const messages = (page: Page) => page.locator('.toast, .notice').filter({ hasText: /reached your \d+% reserve/ });
 const notice = (page: Page) => messages(page).filter({ has: page.getByRole('button', { name: 'Keep using' }) });
@@ -38,7 +39,7 @@ test('one notice and one desk item, then a task still needs explicit permission'
   await page.reload();
   await openView(page, 'Tasks');
   await page.getByRole('textbox', { name: 'What should be done?' }).fill('Please check the notes');
-  await page.getByRole('group', { name: 'Agent' }).getByRole('button', { name: 'Claude Code' }).click();
+  await pickModel(page, 'Claude Code');
   const form = page.locator('.new-task');
   const start = form.getByRole('button', { name: 'Start task', exact: true });
   await expect(start).toBeDisabled();
@@ -121,8 +122,8 @@ test('a task finishes its current file and waits before another turn', async ({ 
   await page.reload();
   await openView(page, 'Tasks');
   await page.getByRole('textbox', { name: 'What should be done?' }).fill('write a file');
-  await page.getByRole('group', { name: 'Agent' }).getByRole('button', { name: 'Codex' }).click();
-  await page.getByRole('group', { name: 'Permissions' }).getByRole('button', { name: 'Ask me' }).click();
+  await pickModel(page, 'Codex');
+  await permit(page, 'Ask me');
   await page.getByRole('button', { name: 'Start task', exact: true }).click();
   const allow = page.getByRole('alert').getByRole('button', { name: 'Allow' });
   await expect(allow).toBeVisible();

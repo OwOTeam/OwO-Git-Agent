@@ -1,5 +1,4 @@
-import { Check, CircleStop, EqualApproximately, Send, Trash2, Undo2, X } from 'lucide-react';
-import { WritingField } from '../WritingField';
+import { Check, EqualApproximately, Trash2, Undo2, X } from 'lucide-react';
 import type { Project, Task, TaskStep } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { AGENT_NAMES } from '../../logic/agents';
@@ -14,7 +13,8 @@ import { ChangedFiles } from '../files/ChangedFiles';
 import { CheckWaits } from '../queue/CheckWaits';
 import { RehearsalView } from '../rehearsal/RehearsalView';
 import { Difference } from '../submodules/StepView';
-import { ModelFields } from './ModelFields';
+import { ModelPanel } from './ModelPanel';
+import { TaskBox } from './TaskBox';
 import { TaskMark } from './TasksView';
 import { stoppedAtReserve } from '../../lib/reserve';
 import { TaskReserve } from '../Reserve';
@@ -48,11 +48,6 @@ export function TaskView({ project, id, onChanged }: { project: Project; id: str
         </p>
         <ModelLine task={data} />
         <div className={names.row}>
-          {active && (
-            <Button kind="caution" icon={CircleStop} busy={busy === 'stop'} onClick={() => void control.stop()}>
-              {t('task.stop')}
-            </Button>
-          )}
           {!active && !closed && (
             <>
               <Button kind="primary" icon={Check} busy={busy === 'accept'} onClick={() => void control.accept()}>
@@ -79,7 +74,7 @@ export function TaskView({ project, id, onChanged }: { project: Project; id: str
       </ol>
       {active && data.state === 'working' && <Loading label={t('task.working')} />}
       {!closed && <Result project={project} task={data} control={control} />}
-      {!closed && !active && <Say project={project} task={data} control={control} />}
+      {!closed && <Say project={project} task={data} control={control} />}
     </div>
   );
 }
@@ -259,36 +254,27 @@ function Result({ project, task, control }: { project: Project; task: Task; cont
   );
 }
 
+/** The same box as for a new task. While the agent works, its button stops it. */
 function Say({ project, task, control }: { project: Project; task: Task; control: TaskControl }) {
   const { t } = useI18n();
-  const { Button, Disclose, Field, names } = useKit();
-  const { model, setModel } = control;
-  // The list comes from the agent, which is not started for somebody who only looks.
-  const [chooses, setChooses] = useState(false);
-  const before = { model: task.model ?? task.works?.model ?? null, effort: task.effort ?? task.works?.effort ?? null };
+  const { names } = useKit();
+  const { model, setModel, active, reserve } = control;
+  const before = { model: { model: task.model ?? task.works?.model ?? null, effort: task.effort ?? task.works?.effort ?? null }, level: 'before' as const };
   return (
-    <form
-      className={names.stack}
-      onSubmit={(event) => {
-        event.preventDefault();
-        void control.say();
-      }}
-    >
-      <Field label={t('task.say')}>
-        <WritingField className={names.input} rows={3} value={control.words} onChange={(event) => control.setWords(event.target.value)} />
-      </Field>
-      <Disclose summary={t('model.change')} onOpen={() => setChooses(true)}>
-        {chooses && (
-          <ModelFields agent={task.agent} project={project} value={model} next={{ model: before, level: 'before' }} onChange={setModel} />
-        )}
-        <p className={names.muted}>{t('model.change_costs')}</p>
-      </Disclose>
-      <Unfold>{control.reserve && <TaskReserve plan={control.reserve} />}</Unfold>
-      <div className={names.row}>
-        <Button type="submit" icon={Send} busy={control.busy === 'say'} disabled={!control.words.trim() || lacksName(model) || !!control.reserve}>
-          {t('task.send')}
-        </Button>
-      </div>
-    </form>
+    <div className="task-say">
+      <Unfold>{reserve && <TaskReserve plan={reserve} />}</Unfold>
+      <TaskBox
+        label={t('task.say')}
+        example={t(active ? 'task.say_later' : 'task.say_next')}
+        text={control.words}
+        onText={control.setWords}
+        model={!active && <ModelPanel project={project} agent={task.agent} value={model} nextOf={() => before} onChange={setModel} />}
+        send={active
+          ? { label: t('task.stop'), busy: control.busy === 'stop', stop: () => void control.stop() }
+          : { label: t('task.send'), busy: control.busy === 'say', disabled: !control.words.trim() || lacksName(model) || !!reserve }}
+        onSend={() => void control.say()}
+        under={model && !active && <p className={names.muted}>{t('model.change_costs')}</p>}
+      />
+    </div>
   );
 }
