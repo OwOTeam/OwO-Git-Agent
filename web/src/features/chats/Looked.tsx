@@ -11,7 +11,7 @@ import { Command } from '../code';
 
 const OWN = [
   'read_file', 'find_files', 'search_code', 'commits', 'show_commit', 'line_history', 'disk_usage',
-  'project_status', 'preview_integration', 'conflicts', 'board', 'ci_runs', 'ci_log', 'quotas', 'talks', 'talk', 'propose_git',
+  'project_status', 'preview_integration', 'conflicts', 'board', 'ci_runs', 'ci_log', 'quotas', 'talks', 'talk', 'ask_talk', 'propose_git',
 ];
 
 function Lookup({ item, saved }: { item: Live['used'][number]; saved?: ToolReason | null }) {

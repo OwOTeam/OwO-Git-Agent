@@ -46,6 +46,9 @@ pub struct Words {
 /// One file, read to its end.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Log {
+    /// Input of the last request in this file, including cache reads and writes.
+    /// Unknown after compaction until the next request reports usage.
+    pub context_tokens: Option<u64>,
     /// The one that answered last. Empty if nothing says so, like the others.
     pub model: String,
     pub branch: String,

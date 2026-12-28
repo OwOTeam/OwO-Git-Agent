@@ -64,6 +64,16 @@ type Same = (String, Held);
 #[derive(Default)]
 struct Found(BTreeMap<Same, BTreeMap<u64, Answer>>);
 
+/// Both readers use claude::spent and Thread::answers. The latter already
+/// subtracts cached tokens from Codex input. Never count the reply itself.
+pub(super) fn context_tokens(spent: &Spent) -> Option<u64> {
+    spent
+        .input
+        .checked_add(spent.cache_read)?
+        .checked_add(spent.cache_short)?
+        .checked_add(spent.cache_long)
+}
+
 impl Library {
     /// All records of an agent, the latest first. It is an error if there are
     /// some that cannot be listed.

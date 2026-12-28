@@ -76,6 +76,19 @@ impl Errors {
     }
 }
 
+pub(super) fn unsupported(text: &str) -> bool {
+    let text = text.to_ascii_lowercase();
+    [
+        "unknown configuration field",
+        "unknown field",
+        "unknown option",
+        "unrecognized option",
+        "unexpected argument",
+    ]
+    .iter()
+    .any(|phrase| text.contains(phrase))
+}
+
 impl Talking {
     pub fn start(mut command: Command) -> Result<Self> {
         command
@@ -115,15 +128,32 @@ impl Talking {
         }
     }
 
+    /// Never skip a malformed event on a channel watched for tool use.
+    pub(super) async fn checked(&mut self) -> Option<serde_json::Value> {
+        let line = self.output.next_line().await.ok()??;
+        serde_json::from_str(&line).ok()
+    }
+
+    /// Keep diagnostic text inside the process wrapper. A startup error
+    /// may contain credentials, command arguments or a prompt.
+    pub(super) async fn unknown_option(&mut self) -> bool {
+        let diagnostic = tokio::time::timeout(Duration::from_millis(150), self.errors.last()).await;
+        diagnostic.is_ok_and(|text| unsupported(&text))
+    }
+
     /// Asks it and everything it has started to end, and does not wait. Only for
     /// a process that is alone in a group of its own.
     pub fn end_all(self) {
+        self.end_with(Signal::End);
+    }
+
+    pub(super) fn end_with(self, signal: Signal) {
         let Talking { child, input, .. } = self;
         if let Some(id) = child.id() {
             // Windows finds the others only below the first one, for example
             // `node` below `npx.cmd`. So that one has to be there still, and may
             // not yet hear that its input has ended.
-            let ending = Ending::ask(id, None, Signal::End);
+            let ending = Ending::ask(id, None, signal);
             drop(input);
             ending.finish_alone(child);
         }

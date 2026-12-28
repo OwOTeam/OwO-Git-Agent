@@ -251,7 +251,7 @@ Git 和服务：
 | 提供商、模型默认值 | `crates/engine/src/ai/catalog.rs`、`README.md` 的状态表。目录中的私人条目不写入使用说明 |
 | 查询余额的服务商 | 先核对官方接口；`ai/catalog.rs` 的 `balance`、`ai/balance.rs`、`README.md` 的额度表 |
 | 模型价格 | 先核对官方页面；`domain/prices.rs` 的表和 `PRICES_CHECKED`、`README.md` 的日期；发布前检查一次 |
-| 智能体的接入 | 核对接入对象的现行文档、`crates/engine/tests/agents` 的替身、`docs/DESIGN.md` 对应功能和 `README.md` 的支持表 |
+| 智能体的接入 | 核对接入对象的现行文档、`crates/engine/tests/agents` 的替身、`docs/DESIGN.md` 对应功能和 `README.md` 的支持表。升级 Claude Code 或 Codex 后，用本机假模型运行 `cargo test -p owo-git-engine --test real_copies -- --ignored` |
 | 工具调用、MCP、ChatGPT 登录 | 先核对现行文档；`docs/DESIGN.md` 5.44 到 5.46、ADR-0026、ADR-0027；替身在 `crates/engine/tests/agents`（`mcp`、`openai`） |
 | 外部智能体的许可、额度保留、互看对话 | `docs/DESIGN.md` 5.140 到 5.142、`README.md`、随附英文技能包。引擎测试 `read_consent`、`reserves`、`shared_talks` 和 `talk_consent` |
 | 看板的标记和限制、给智能体的工具、预演的提示、任务的规则 | 给使用者的技能包 `skills/work-with-owo-git-agent`：说法要和程序一致，写英文，不写所有者的个人习惯；`docs/DESIGN.md` 5.49 |

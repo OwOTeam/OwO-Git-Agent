@@ -3,6 +3,7 @@
 
 mod adding;
 mod agent_models;
+mod asks;
 mod assistant;
 mod at_work;
 mod board;
@@ -84,6 +85,7 @@ use owo_git_domain::programs;
 
 pub use adding::{AddResult, Candidate};
 pub use agent_models::AgentOffersView;
+pub use asks::AsksView;
 pub use board::{BoardView, ClaimWish, NamingCost, OrderView, RemovedTalks, SeenTalk};
 pub use bonds::{TimeRow, Timeline};
 pub use branch_rules::{BranchRules, OlderView, ProtectedBranches, RulePages, Sight};
@@ -115,7 +117,7 @@ pub use providers::{ProviderChange, ProviderView};
 pub use quota::{QuotaChange, QuotaView};
 pub use requests::{
     Decided, REQUEST, ReadAnswer, ReadDecision, ReadView, RequestAnswer, RequestView, RequestsView,
-    SharingView,
+    SharingLevel, SharingView,
 };
 pub use rewrite::{Rewriting, Rewritten};
 pub use rule_changes::{RulesDone, RulesForm, RulesPlan, RulesPreview, Standing};
@@ -215,11 +217,22 @@ pub struct Workspace {
     following: following::Following,
     holding: holding::Holding,
     requests: requests::Requests,
+    asking: Mutex<Vec<asks::Active>>,
+    _service: Option<std::fs::File>,
     pictures: crate::pictures::OnlinePictures,
     keepsake: keepsake::Keepsake,
 }
 
 impl Workspace {
+    /// Only the service can recover interrupted questions. Hooks use open.
+    pub fn open_service(home: Home) -> Result<Self> {
+        let guard = Self::lock_service(&home)?;
+        let mut ws = Self::open(home)?;
+        asks::recover(&ws.home, &lock(&ws.registry))?;
+        ws._service = Some(guard);
+        Ok(ws)
+    }
+
     pub fn open(home: Home) -> Result<Self> {
         let registry = Registry::load(home.data.join("projects.json"))?;
         let requests = requests::Requests::new(&home, &registry)?;
@@ -264,6 +277,8 @@ impl Workspace {
             following: following::Following::open(&home)?,
             holding: holding::Holding::open(&home)?,
             requests,
+            asking: Mutex::default(),
+            _service: None,
             pictures: crate::pictures::OnlinePictures::new(None),
             keepsake: keepsake::Keepsake::new(&home),
             home,

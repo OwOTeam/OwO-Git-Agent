@@ -6,7 +6,7 @@
 //! So a step is only ever shown. Nothing is done, allowed or given out because
 //! of one.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -153,9 +153,7 @@ impl Workspace {
         };
         let folder = real(Path::new(&step.folder));
         let folders = self.folders_of_projects().await;
-        let around = folders.iter().filter(|(root, _)| folder.starts_with(root));
-        // A project inside of another one has a consent of its own.
-        let innermost = around.max_by_key(|(root, _)| root.components().count());
+        let innermost = super::trees::innermost(&folders, &folder);
         let Some((root, project)) = innermost.filter(|(_, id)| self.is_followed(id)) else {
             return Heard::Dropped;
         };
@@ -249,14 +247,7 @@ impl Workspace {
         if let Some(roots) = known.as_ref().filter(is_fresh) {
             return roots.folders.clone();
         }
-        // A work tree that is a project itself belongs to nobody else.
-        let own = repos.iter();
-        let own = own.map(|repo| (real(Path::new(&repo.path)), repo.id.clone()));
-        let mut found: BTreeMap<PathBuf, String> = own.collect();
-        for (tree, project) in self.further_trees() {
-            found.entry(real(&tree)).or_insert(project);
-        }
-        let folders: Vec<(PathBuf, String)> = found.into_iter().collect();
+        let folders = self.project_roots();
         *known = Some(Roots {
             read: Instant::now(),
             projects,

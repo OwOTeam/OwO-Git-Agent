@@ -48,7 +48,7 @@ impl World {
         let input = json!({
             "folder": self.repo.path, "path": "private-file", "job": "1",
             "source": "not-there", "commit": "not-there", "args": ["add", "private-file"],
-            "agent": "claude", "id": "test-talk",
+            "agent": "claude", "id": "test-talk", "question":"check",
             "decision": "allow", "ai_policy": "allow"
         });
         let workspace = self.workspace.clone();
@@ -116,6 +116,7 @@ async fn only_quotas_are_independent_and_no_tool_can_consent() {
         "request_git",
         "talks",
         "talk",
+        "ask_talk",
     ];
     let tools: Vec<_> = TOOLS
         .iter()

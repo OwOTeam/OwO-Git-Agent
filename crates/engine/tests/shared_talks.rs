@@ -2,6 +2,7 @@
 #![allow(clippy::unwrap_used)]
 
 mod common;
+use owo_git_engine::workspace::SharingLevel::Ask;
 
 use std::path::Path;
 use std::time::Duration;
@@ -18,7 +19,7 @@ async fn open() -> Fixture {
     let mut repo = it.workspace.repo(&it.id).unwrap();
     repo.ai_policy = AiPolicy::Allow;
     it.workspace.update(repo).unwrap();
-    it.workspace.set_sharing(None, true).unwrap();
+    it.workspace.set_sharing(None, Some(Ask)).unwrap();
     it
 }
 
@@ -77,7 +78,8 @@ async fn the_list_has_fifty_recent_titles_not_even_a_quote_or_an_untitled_openin
     let shown = list["talks"].as_array().unwrap();
     assert_eq!(shown.len(), 50);
     for (number, talk) in shown.iter().enumerate() {
-        assert_eq!(talk.as_object().unwrap().len(), 5);
+        assert_eq!(talk.as_object().unwrap().len(), 6);
+        assert_eq!(talk["context_tokens"], 10);
         assert_eq!(talk["agent"], "claude");
         assert_eq!(talk["id"], format!("t{}", number + 1));
         assert_eq!(talk["title"], if number == 0 { "" } else { "Sample" });

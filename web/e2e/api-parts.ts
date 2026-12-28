@@ -2,7 +2,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { useFollowing } from './api-follow';
 import { usePlans } from './api-plans';
-import type { Client, Method } from './client';
+import { contract, type Client, type Method } from './client';
 import { rule, type HubRules } from './hub-rules';
 import { expect, type Model, type Repo, type World } from './world';
 
@@ -91,23 +91,25 @@ export async function useTasks(api: Client, on: On, id: string) {
   await api.call('get', '/usage/day', { day: usage.data.to, offset: '0', agents: 'true' });
   const look = { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'board', arguments: { folder: '/nowhere' } } };
   expect((await api.call('post', '/mcp', {}, look)).data.result.isError).toBe(true);
-  const visits = (await api.call('get', '/agents/visits')).data.visits;
-  expect(visits).toMatchObject([{ name: null, project: null, tool: 'board', refused: 'unknown_project', now: true }]);
+  expect((await api.call('get', '/agents/visits')).data.visits).toMatchObject([{ name: null, project: null, tool: 'board', refused: 'unknown_project', now: true }]);
   expect((await api.call('put', '/agents/visits', {}, { paused: true })).data).toMatchObject({ paused: true, shown: true });
   await api.call('put', '/agents/visits', {}, { paused: false });
   expect((await api.call('post', '/agents/visits/allow', {}, { project: 'gone', name: null })).data).toMatchObject({ stopped: [] });
   await useFollowing(api, on);
   const sharing = '/agents/sharing';
-  expect((await api.call('get', sharing)).data).toEqual({ all: false, projects: [], active: [] });
-  expect((await api.call('post', sharing, {}, { project: id, allow: true })).data).toMatchObject({ all: false, projects: [id] });
-  await api.call('post', sharing, {}, { project: id, allow: false });
+  expect((await api.call('get', sharing)).data).toEqual({ all: 'first', projects: {}, active: [] });
+  expect((await api.call('post', sharing, {}, { project: id, level: 'ask' })).data).toEqual({ all: 'first', projects: { [id]: 'ask' }, active: [] });
+  expect((await api.call('post', sharing, {}, { project: id, level: null })).data).toEqual({ all: 'first', projects: {}, active: [] });
+  expect((await api.call('get', '/agents/asks', { project: id })).data).toEqual({ asks: [], left_this_hour: 10 });
+  expect(contract.components.schemas.TalkAsk.required).toContain('talk_tokens');
+  expect((await api.call('post', '/agents/asks/{id}/stop', { id: 'gone' })).data).toMatchObject({ code: '20880_request_over' });
   expect((await api.call('get', '/agents/requests', {})).data).toMatchObject({ requests: [], reads: [] });
-  const read = await api.call('post', '/agents/reads/{id}', { id: 'gone' }, { decision: 'allow' });
-  expect(read.data).toMatchObject({ code: '20880_request_over' });
-  const answer = { decision: 'agree', round: 1, reason: '' };
-  expect((await api.call('post', '/agents/requests/{id}', { id: 'gone' }, answer)).data).toMatchObject({ code: '20880_request_over' });
-  const tools = await api.call('post', '/mcp', {}, { jsonrpc: '2.0', id: 1, method: 'tools/list' });
-  expect(tools.data.result.tools.length).toBeGreaterThan(3);
+  expect((await api.call('post', '/agents/reads/{id}', { id: 'gone' }, { decision: 'allow' })).data).toMatchObject({ code: '20880_request_over' });
+  expect((await api.call('post', '/agents/requests/{id}', { id: 'gone' }, { decision: 'agree', round: 1, reason: '' })).data).toMatchObject({ code: '20880_request_over' });
+  const outsideTools: { name: string; annotations: { readOnlyHint: boolean } }[] =
+    (await api.call('post', '/mcp', {}, { jsonrpc: '2.0', id: 1, method: 'tools/list' })).data.result.tools;
+  expect({ total: outsideTools.length, readOnly: outsideTools.filter((tool) => tool.annotations.readOnlyHint).length }).toEqual({ total: 15, readOnly: 13 });
+  expect(outsideTools.filter((tool) => tool.annotations.readOnlyHint === false).map((tool) => tool.name).sort()).toEqual(['ask_talk', 'request_git']);
   // Only the agent of a running task may ask, and this is the token of the page.
   const wish = { args: ['commit'], folder: '/', input: '', editor: false };
   expect((await api.call('post', '/git-wishes', {}, wish)).data).toMatchObject({ code: '10001_signed_out' });

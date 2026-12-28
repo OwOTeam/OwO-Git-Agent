@@ -29,14 +29,17 @@ test('MCP settings manage this program own server and connect Antigravity', asyn
   await expect(page.getByRole('button', { name: 'Open “AI services”' })).toBeVisible();
   await expect(page.getByText('owo-git-agent mcp')).toBeVisible();
 
-  await page.getByText('14 tools provided').click();
-  const toolList = page.getByRole('list', { name: '14 tools provided' });
-  await expect(toolList.getByRole('listitem')).toHaveCount(14);
+  await page.getByText('15 tools provided').click();
+  const toolList = page.getByRole('list', { name: '15 tools provided' });
+  await expect(toolList.getByRole('listitem')).toHaveCount(15);
   await expect(toolList.getByText('Read-only')).toHaveCount(13);
-  await expect(toolList.getByText('Needs your consent')).toHaveCount(1);
+  await expect(toolList.getByText('Needs your consent')).toHaveCount(2);
   await expect(toolList.getByText('talks', { exact: true })).toBeVisible();
   await expect(toolList.getByText('talk', { exact: true })).toBeVisible();
-  await expect(toolList).toContainText('request_git');
+  for (const id of ['ask_talk', 'request_git']) {
+    const tool = toolList.getByRole('listitem').filter({ has: page.getByText(id, { exact: true }) });
+    await expect(tool).toContainText('Needs your consent');
+  }
 
   // Connect and disconnect Antigravity without altering anything else in mcp_config.json.
   const agents = page.getByRole('region', { name: 'Agents that may use this program' });

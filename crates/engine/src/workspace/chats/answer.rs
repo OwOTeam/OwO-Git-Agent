@@ -140,7 +140,7 @@ async fn tell(progress: &ProgressSender, event: Progress) -> Result<()> {
 fn specs(offers: &[Offer]) -> Vec<ToolSpec> {
     let own = TOOLS
         .iter()
-        .filter(|tool| !matches!(tool.name, "talk" | "talks"))
+        .filter(|tool| !matches!(tool.name, "talk" | "talks" | "ask_talk"))
         .chain(LOOKS)
         .map(|tool| ToolSpec {
             name: tool.name.to_owned(),

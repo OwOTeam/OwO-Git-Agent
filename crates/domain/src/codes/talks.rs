@@ -34,4 +34,69 @@ pub(super) const CODES: &[Code] = &[
         "talk_consent_needed",
         "The user did not consent to sharing this conversation. Do not ask again.",
     ),
+    code(
+        30_876,
+        "ask_itself",
+        "A task cannot ask its own conversation. Use the context you already have.",
+    ),
+    code(
+        30_877,
+        "ask_quota_kept",
+        "The following agent reached the reserved quota. Wait for the reset.",
+    ),
+    code(
+        30_878,
+        "ask_too_many",
+        "Ten questions have started in this project in the last hour. Wait until",
+    ),
+    code(
+        30_879,
+        "ask_too_slow",
+        "Time ran out for this question. Tell the user and do not retry.",
+    ),
+    code(
+        30_880,
+        "ask_used_tool",
+        "The copy tried to use a tool. No answer was shared. Use talk instead.",
+    ),
+    code(
+        30_881,
+        "ask_failed",
+        "The copy could not answer safely. Check the agent version and sign-in.",
+    ),
+    code(
+        30_882,
+        "ask_folder",
+        "The conversation folder is missing. Restore it before asking.",
+    ),
+    code(
+        30_883,
+        "ask_nested",
+        "A copy cannot call tools. Answer only from the conversation.",
+    ),
+    code(
+        30_884,
+        "ask_busy",
+        "This conversation is busy or two questions are running. Wait for an answer.",
+    ),
+    code(
+        30_885,
+        "ask_denied",
+        "Permission to ask is missing or the payer changed. Stop and tell the user.",
+    ),
+    code(
+        30_886,
+        "ask_stopped",
+        "The question was stopped. Do not ask again.",
+    ),
+    code(
+        30_887,
+        "which_project",
+        "Choose a project by name or id with the project argument. Available projects",
+    ),
+    code(
+        30_888,
+        "ask_version",
+        "This agent version does not recognize the required isolation settings. Check the installed version before asking again.",
+    ),
 ];

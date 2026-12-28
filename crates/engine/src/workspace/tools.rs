@@ -1,5 +1,5 @@
 //! What agents may use of this program (ADR-0024). Everything only reads,
-//! except for `approve` and `request_git`, which ask the user.
+//! except for permission requests, Git proposals and questions on copies.
 
 mod conversations;
 mod shape;
@@ -86,6 +86,7 @@ pub const TOOLS: &[Tool] = &[
     QUOTAS,
     conversations::TALKS,
     conversations::TALK,
+    conversations::ASK,
 ];
 
 /// Only the user's quotas are independent of any project. Unknown tools
@@ -150,7 +151,7 @@ impl Workspace {
         name: &str,
         input: &Value,
     ) -> Result<String> {
-        if matches!(name, "talks" | "talk") {
+        if matches!(name, "talks" | "talk" | "ask_talk") {
             return self.conversations(caller, name, input).await;
         }
         match caller {

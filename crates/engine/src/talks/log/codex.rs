@@ -65,6 +65,9 @@ fn is_useful(line: &str) -> bool {
         "\"task_complete\"",
         "\"type\":\"turn_aborted\"",
         "\"type\":\"error\"",
+        "\"compacted\"",
+        "\"context_compacted\"",
+        "\"ContextCompaction\"",
     ];
     signs.iter().any(|sign| line.contains(sign))
 }
@@ -104,6 +107,14 @@ impl Reader {
     fn take(&mut self, event: &Value) {
         let at = event["timestamp"].as_str().unwrap_or_default();
         let payload = &event["payload"];
+        if event["type"] == "compacted"
+            || payload["type"] == "context_compacted"
+            || payload["type"] == "compacted"
+            || payload["item"]["type"] == "ContextCompaction"
+        {
+            self.log.context_tokens = None;
+            return;
+        }
         if at.is_empty() {
             return;
         }
@@ -219,7 +230,12 @@ impl Reader {
         let id = format!("tokens:{}:{}", sum("input_tokens"), sum("output_tokens"));
         self.acts.note(id, at, What::Answered { model });
         if let Some(act) = self.acts.last() {
-            act.spent = Some(self.thread.answers(last));
+            let spent = self.thread.answers(last);
+            // Codex includes the cache in input. An inconsistent report
+            // cannot tell us how much would be read again.
+            self.log.context_tokens = super::super::used::context_tokens(&spent)
+                .filter(|&n| last["input_tokens"].as_u64() == Some(n));
+            act.spent = Some(spent);
         }
     }
 

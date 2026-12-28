@@ -27,13 +27,16 @@ export interface Elsewhere {
   place: 'not_listed' | 'listed' | 'no_repository';
 }
 
-/** The same thing done once or several times in a row. */
-export interface Visit {
-  id: number;
+export interface Visitor {
   /** One conversation of an agent. */
   connection: string;
   /** What the agent calls itself. Nobody has checked it. */
   name: string | null;
+}
+
+/** The same thing done once or several times in a row. */
+export interface Visit extends Visitor {
+  id: number;
   project: string | null;
   /** The folder it was in, if that belonged to no project. */
   elsewhere: Elsewhere | null;

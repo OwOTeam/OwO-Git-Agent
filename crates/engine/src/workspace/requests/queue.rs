@@ -76,6 +76,19 @@ impl ToolTime {
         }
     }
 
+    /// A copy must not even start the caller's CLI to look up its timeout
+    /// before consent. Keep 180 seconds for the reply, within the 590 s cap.
+    pub fn asking() -> (Self, Deadline) {
+        let clock = Self::new();
+        let limit = |seconds: u64| Deadline {
+            running: clock.start.running + Duration::from_secs(seconds),
+            wall: clock.start.wall + seconds as i64,
+        };
+        let end = limit(590);
+        let _ = clock.end.set(limit(410));
+        (clock, end)
+    }
+
     pub async fn deadline(&self, workspace: &Workspace, visitor: &Visitor) -> Deadline {
         *self
             .end
@@ -91,6 +104,12 @@ impl ToolTime {
 }
 
 impl Deadline {
+    pub async fn elapsed(self) {
+        while !self.is_over() {
+            tokio::time::sleep_until(self.next()).await;
+        }
+    }
+
     pub fn earlier(self, other: Self) -> Self {
         Self {
             running: self.running.min(other.running),

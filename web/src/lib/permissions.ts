@@ -7,12 +7,13 @@ export const needsPermission = (code: string | null) =>
 /** Local-only projects stay closed even when all other projects share conversations. */
 export function sharingChoice(project: Project, sharing: Sharing) {
   const local = project.ai_policy === 'local_only';
-  const allowed = sharing.all || sharing.projects.includes(project.id);
+  const own = sharing.projects[project.id];
+  const level = own ?? sharing.all;
   return {
-    value: local ? '' : allowed ? 'allow' : 'ask',
-    disabled: local || sharing.all,
-    canStop: !local && !allowed && sharing.active.includes(project.id),
-  };
+    value: local ? 'closed' : own ?? 'default',
+    disabled: local,
+    canStop: !local && (level === 'first' || level === 'each') && sharing.active.includes(project.id),
+  } as const;
 }
 
 /** Code first, then tasks. A project that stays local cannot hand out tasks. */

@@ -1,6 +1,7 @@
 //! Claude Code through `claude -p`: one JSON message for each line. It asks
 //! for permission through a tool of this program, not here (ADR-0024).
 
+mod copy;
 mod count;
 mod models;
 mod turn;
@@ -19,6 +20,7 @@ use tempfile::NamedTempFile;
 use tokio::process::Command;
 use tokio::sync::mpsc;
 
+pub(super) use self::copy::{answer, configure};
 pub use self::models::offers;
 pub use self::turn::subject;
 
@@ -135,10 +137,15 @@ pub async fn plan(program: &Path, folder: &Path) -> Result<Account> {
     Ok(Account {
         signed_in,
         subscription: by_login || (signed_in && !windows.is_empty()),
+        login: match method {
+            "api_key" | "apiKey" => Some(Paid::Key),
+            "claude.ai" => Some(Paid::Plan),
+            _ => None,
+        },
         gateway: has_gateway(folder),
         // Such as "max". It does not say which of the two sizes of Max it is.
         kind: status["subscriptionType"].as_str().map(str::to_owned),
-        email: None,
+        email: status["email"].as_str().map(str::to_owned),
         credits: limits.iter().find_map(credits),
         windows,
     })

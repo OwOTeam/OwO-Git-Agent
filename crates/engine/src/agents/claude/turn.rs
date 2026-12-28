@@ -245,7 +245,7 @@ impl Run {
 }
 
 /// Of the user.
-fn words(text: &str) -> Value {
+pub(super) fn words(text: &str) -> Value {
     json!({ "type": "user", "message": { "role": "user", "content": text } })
 }
 

@@ -32,6 +32,7 @@ pub async fn plan(program: &Path, folder: &Path) -> Result<Account> {
     Ok(Account {
         signed_in: true,
         subscription: true,
+        login: None,
         gateway: false,
         kind: None,
         email: None,

@@ -1,3 +1,4 @@
+import type { Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { useTools } from '../../logic/tools';
 import { useFamily } from '../../logic/trees';
@@ -33,7 +34,7 @@ import { Tidy } from './Tidy';
 import './tools.css';
 
 /** The window of a tool that is open, on top of the project. */
-export function Tools() {
+export function Tools({ projects }: { projects: Project[] }) {
   const { t } = useI18n();
   const { tool, close } = useTools();
   const { Window } = useKit();
@@ -41,7 +42,7 @@ export function Tools() {
   if (!tool) return null;
   if (tool.kind === 'consent') return <TalkConsent onClose={close} />;
   if (tool.kind === 'queue') return <QueueWindow onClose={close} />;
-  if (tool.kind === 'visits') return <VisitsWindow onClose={close} />;
+  if (tool.kind === 'visits') return <VisitsWindow key={tool.asks ? 'asks' : 'visits'} showAsks={tool.asks} projects={projects} onClose={close} />;
   if (tool.kind === 'missed') return <MissedWindow all={tool.all} onClose={close} />;
   if (tool.kind === 'star') return <StarWindow key={String(tool.problem)} problem={tool.problem} byItself={tool.byItself} />;
   if (tool.kind === 'request') return <RequestWindow key={tool.id} id={tool.id} onClose={close} />;

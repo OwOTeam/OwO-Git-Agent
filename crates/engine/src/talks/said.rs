@@ -19,6 +19,24 @@ impl Library {
         Ok(blocking(move || transcript::whole(&files, agent)).await??)
     }
 
+    /// Bind the fork to the file the project actually owns. A thread id
+    /// alone is ambiguous when the user has copied a conversation.
+    pub(crate) fn source_of(
+        &self,
+        talk: &Talk,
+        allowed: impl Fn(&Path) -> bool,
+    ) -> Result<(PathBuf, PathBuf)> {
+        let known = self.latest_where(talk.agent, &talk.id, allowed)?;
+        let path = known.entry.path;
+        if !known.folder.is_absolute()
+            || !path.symlink_metadata()?.is_file()
+            || talk.agent == Agent::Claude && !super::claude::can_resume(&path, &known.folder)
+        {
+            return Err(EngineError::code("unknown_talk"));
+        }
+        Ok((known.folder, path))
+    }
+
     /// Two projects can have copies under the same id. Check the folder of
     /// each actual file, including the older parts, before giving any words out.
     pub(crate) async fn shared_transcript(
@@ -87,5 +105,44 @@ impl Library {
     fn paths(&self, talk: &Talk) -> Result<Vec<PathBuf>> {
         let path = |id: &String| Ok(self.latest(talk.agent, id)?.entry.path);
         talk.files().map(path).collect()
+    }
+}
+
+impl Library {
+    /// Older app-servers do not emit a usage notification for an idle fork.
+    /// The last cumulative total in the copied rollout is its starting point.
+    pub(crate) async fn codex_baseline(file: PathBuf) -> Option<owo_git_domain::usage::Tokens> {
+        use owo_git_domain::usage::Tokens;
+        blocking(move || {
+            let mut baseline = None;
+            super::each_line_of(&file, |line| {
+                if line.contains("total_token_usage")
+                    && let Ok(row) = serde_json::from_str::<serde_json::Value>(line)
+                    && row["type"] == "event_msg"
+                    && row["payload"]["type"] == "token_count"
+                {
+                    let total = &row["payload"]["info"]["total_token_usage"];
+                    let cached = total["cached_input_tokens"].as_u64().unwrap_or(0);
+                    let cache_write = total["cache_write_input_tokens"].as_u64().unwrap_or(0);
+                    if let (Some(input), Some(output)) = (
+                        total["input_tokens"].as_u64(),
+                        total["output_tokens"].as_u64(),
+                    ) {
+                        baseline = Some(Tokens {
+                            input: input.saturating_sub(cached).saturating_sub(cache_write),
+                            cached,
+                            cache_write,
+                            output,
+                        });
+                    }
+                }
+                true
+            })
+            .ok()?;
+            baseline
+        })
+        .await
+        .ok()
+        .flatten()
     }
 }

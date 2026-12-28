@@ -1,66 +1,95 @@
 import { Check, Shield, TriangleAlert, X } from 'lucide-react';
 import type { GitRequest, RequestPart } from '../../api/requests';
 import { useI18n } from '../../i18n';
+import { mayDecideRead } from '../../lib/agentRequests';
+import { estimatedTalkTokens } from '../../lib/talkAskWords';
 import { AGENT_NAMES } from '../../logic/agents';
 import { useRequest, useRequestWords } from '../../logic/requests';
 import { CloseButton } from '../../parts/CloseButton';
 import { useKit } from '../../parts/kit';
 import { Command } from '../code';
 import { WhatItDoes } from '../rehearsal/RehearsalView';
+import { AskText } from './AskText';
 import './visits.css';
 
 /**
- * An agent outside of this program wants a Git command, and this program would
- * carry it out, or the agent itself if a hook holds the command. Closing the
- * window decides nothing: the agent goes on waiting.
+ * The agent is waiting for permission to read, ask a question or run a command.
+ * Closing the window decides nothing: the agent goes on waiting.
  */
 export function RequestWindow({ id, onClose }: { id: string; onClose: () => void }) {
-  const { t } = useI18n();
+  const wordsOf = useI18n();
+  const { t } = wordsOf;
   const { Button, Field, Loading, Note, Window, names } = useKit();
   const { title } = useRequestWords();
   const state = useRequest(id, onClose);
   const { request, busy, working } = state;
   if (!request) return null;
   if ('agents' in request) {
-    const { talk } = request;
-    const other = talk ? 'project' : 'local_only';
-    const allow = talk ? 'once' : 'allow';
+    const { ask, talk, above } = request;
+    const length = ask ? estimatedTalkTokens(ask.talk_tokens, wordsOf) : null;
+    const conversation = !!(talk || ask);
+    const other = conversation ? 'project' : 'local_only';
+    const allow = conversation ? 'once' : 'allow';
+    const lasting = mayDecideRead(request, other);
+    const choices: (typeof allow | typeof other)[] = !lasting ? [allow] : conversation ? [allow, other] : [other, allow];
+    const primary = conversation && lasting ? other : allow;
+    const words = {
+      project: 'sharing.project',
+      local_only: 'consent.local_only',
+      once: lasting ? 'sharing.only_once' : 'looked.once',
+      allow: 'consent.allow',
+    } as const;
     return (
       <Window
-        title={t(talk ? 'sharing.title' : 'consent.title', { project: request.project_name })}
-        describedBy="read-consent"
+        title={t(ask ? 'talk_asks.title' : talk ? 'sharing.title' : 'consent.title', { project: request.project_name })}
+        describedBy="read-consent-where"
         stays
         onClose={onClose}
         footer={
           <>
             <Button first icon={X} busy={busy === 'no'} disabled={busy !== null} onClick={() => void state.decideRead('no')}>
-              {t(talk ? 'sources.refuse' : 'consent.no')}
+              {t(conversation ? 'sources.refuse' : 'consent.no')}
             </Button>
-            <Button icon={Shield} busy={busy === other} disabled={busy !== null || !state.ready} onClick={() => void state.decideRead(other)}>
-              {t(talk ? 'sharing.project' : 'consent.local_only')}
-            </Button>
-            <Button kind="primary" busy={busy === allow} disabled={busy !== null || !state.ready} onClick={() => void state.decideRead(allow)}>
-              {t(talk ? 'looked.once' : 'consent.allow')}
-            </Button>
+            {choices.map((choice) => (
+              <Button
+                key={choice}
+                kind={choice === primary ? 'primary' : undefined}
+                icon={choice === other ? Shield : undefined}
+                busy={busy === choice}
+                disabled={busy !== null || !state.ready || !mayDecideRead(request, choice)}
+                onClick={() => void state.decideRead(choice)}
+              >
+                {t(words[choice])}
+              </Button>
+            ))}
           </>
         }
       >
-        <div id="read-consent" className={names.stack}>
-          <p className="request__where">
+        <div className={names.stack}>
+          <p id="read-consent-where" className="request__where">
             {request.agents.map((agent) => <strong key={agent ?? ''}><bdi>{agent ?? t('visits.nameless')}</bdi></strong>)}
           </p>
           <p className={names.muted}>{t('consent.unverified')}</p>
           {talk ? (
             <>
               <p className="request__where">
-                <span>{t('sharing.target', { agent: AGENT_NAMES[talk.agent] })}</span>
+                <span>{t(ask ? 'talk_asks.target' : 'sharing.target', { agent: AGENT_NAMES[talk.agent] })}</span>
                 {talk.title && <strong><bdi data-copyable>{talk.title}</bdi></strong>}
                 <bdi className={names.mono}>{talk.id}</bdi>
               </p>
-              <p>{t('sharing.sent')}</p>
-              <p className={names.muted}>{t('sharing.once')}</p>
+              {ask ? (
+                <>
+                  <AskText label={t('talk_asks.question')} text={ask.question} />
+                  <p>{t(`talk_asks.payer_${ask.payer}${length === null ? '_no_length' : ''}`, {
+                    agent: AGENT_NAMES[talk.agent],
+                    tokens: length ?? '',
+                  })}</p>
+                </>
+              ) : <p>{t('sharing.sent')}</p>}
+              {lasting && <p className={names.muted}>{t('sharing.will_allow')}</p>}
+              {lasting && above && <p className={names.muted}>{t('sharing.above')}</p>}
             </>
-          ) : <p>{t('consent.cloud')}</p>}
+          ) : !conversation && <p>{t('consent.cloud')}</p>}
           <p className={names.muted} role="timer"><Left seconds={state.left} /></p>
         </div>
       </Window>

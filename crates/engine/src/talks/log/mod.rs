@@ -118,6 +118,25 @@ pub struct Found {
 }
 
 impl Library {
+    /// Read only the file selected for this copy. The list already needs
+    /// these logs for status, so an unchanged record is served from memory.
+    pub(crate) async fn context_tokens(
+        &self,
+        agent: Agent,
+        id: &str,
+        path: PathBuf,
+    ) -> Option<u64> {
+        let logs = self.logs.clone();
+        let id = id.to_owned();
+        blocking(move || {
+            let file = entry(path, agent)?;
+            logs.read(&file, &id, false).ok()?.context_tokens
+        })
+        .await
+        .ok()
+        .flatten()
+    }
+
     /// What was done in these conversations, which were found before, and by
     /// their helpers.
     pub async fn logs(&self, talks: &[(Agent, String)]) -> Result<Vec<Found>> {

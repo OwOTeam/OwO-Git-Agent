@@ -288,6 +288,7 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   await useTerminal(api, on);
 
   await useTasks(api, on, id);
+  expect((await api.call('delete', '/agents/asks', { project: id })).status).toBe(204);
   await useQueue(api, world, repo);
   await useHelpers(api, on, id, model);
   await useMcpMarket(api, world, outside);

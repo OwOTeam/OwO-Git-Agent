@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { Sharing } from '../src/api/requests';
 import type { AgentPolicy, AiPolicy, Project } from '../src/api/types';
 import { byPermission, needsPermission, sharingChoice } from '../src/lib/permissions';
 
@@ -30,16 +31,22 @@ describe('project permissions', () => {
   });
 
   it('can revoke temporary access without enabling sharing first', () => {
-    const sharing = { all: false, projects: [tasks.id], active: [open.id] };
-    expect(sharingChoice(open, sharing)).toEqual({ value: 'ask', disabled: false, canStop: true });
-    expect(sharingChoice(first, sharing)).toEqual({ value: 'ask', disabled: false, canStop: false });
-    expect(sharingChoice(tasks, sharing)).toEqual({ value: 'allow', disabled: false, canStop: false });
+    const sharing: Sharing = { all: 'first', projects: { [tasks.id]: 'each' }, active: [open.id] };
+    expect(sharingChoice(open, sharing)).toEqual({ value: 'default', disabled: false, canStop: true });
+    expect(sharingChoice(first, sharing)).toEqual({ value: 'default', disabled: false, canStop: false });
+    expect(sharingChoice(tasks, sharing)).toEqual({ value: 'each', disabled: false, canStop: false });
   });
 
-  it('keeps local projects closed and individual settings intact under the global switch', () => {
-    const sharing = { all: true, projects: [tasks.id], active: [] };
-    expect(sharingChoice(local, sharing)).toEqual({ value: '', disabled: true, canStop: false });
-    expect(sharingChoice(open, sharing)).toEqual({ value: 'allow', disabled: true, canStop: false });
-    expect(sharing.projects).toEqual([tasks.id]);
+  it('keeps local projects closed and respects project exceptions to the global default', () => {
+    const sharing: Sharing = {
+      all: 'ask',
+      projects: { [tasks.id]: 'each', [first.id]: 'first', [next.id]: 'read' },
+      active: [local.id, open.id, tasks.id, first.id],
+    };
+    expect(sharingChoice(local, sharing)).toEqual({ value: 'closed', disabled: true, canStop: false });
+    expect(sharingChoice(open, sharing)).toEqual({ value: 'default', disabled: false, canStop: false });
+    expect(sharingChoice(tasks, sharing)).toEqual({ value: 'each', disabled: false, canStop: true });
+    expect(sharingChoice(first, sharing)).toEqual({ value: 'first', disabled: false, canStop: true });
+    expect(sharingChoice(next, sharing)).toEqual({ value: 'read', disabled: false, canStop: false });
   });
 });

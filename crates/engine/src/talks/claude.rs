@@ -60,6 +60,20 @@ fn list(root: &Path, is_wanted: impl Fn(&str) -> bool) -> Vec<Entry> {
     found
 }
 
+/// Claude resumes by cwd and id. Never resolve a different record with
+/// the same id when the original has moved between project folders.
+pub(super) fn can_resume(record: &Path, folder: &Path) -> bool {
+    let Some(parent) = record.parent() else {
+        return false;
+    };
+    let Some(actual) = parent.file_name().and_then(|name| name.to_str()) else {
+        return false;
+    };
+    let start = folder_name(folder);
+    parent.symlink_metadata().is_ok_and(|meta| meta.is_dir())
+        && (actual == start || start.len() == NAME_CHARS && actual.starts_with(&start))
+}
+
 fn folder_name(folder: &Path) -> String {
     let path = folder.to_string_lossy();
     let name = path

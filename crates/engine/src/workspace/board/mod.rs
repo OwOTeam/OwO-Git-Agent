@@ -32,6 +32,7 @@ use crate::git::LogQuery;
 use crate::store::Home;
 use crate::talks::Library;
 
+mod above;
 mod archive;
 mod away;
 mod claims;
@@ -65,6 +66,7 @@ pub(super) struct Boards {
     /// One scan of a project after the other. One that began earlier would
     /// otherwise write an older state over a newer one.
     scans: Named,
+    withdrawals: Mutex<HashMap<String, u64>>,
     /// Held from reading the files of a project until the board knows what
     /// they say, and from writing one until the board knows that. In between,
     /// a card would belong to a line that is not there.
@@ -80,6 +82,7 @@ impl Boards {
             library: Library::new(home),
             saving: Mutex::default(),
             scans: Named::default(),
+            withdrawals: Mutex::default(),
             papers: Named::default(),
             removed: Mutex::default(),
         }
@@ -189,6 +192,7 @@ impl Workspace {
         files: Option<BTreeMap<String, bool>>,
     ) -> Result<BoardView> {
         let id = &self.project_id(id);
+        let revision = self.begin_scan(id, above)?;
         let _turn = self.boards.scans.wait(id).await;
         let mut board = self.load_board(id)?;
         board.above.wanted = above.or(board.above.wanted);
@@ -249,9 +253,9 @@ impl Workspace {
             "board"
         );
         findings.open.extend(papers);
-        self.change_board(id, |board| {
+        let changed = (last.above.wanted == Some(true)) != (folder.wanted == Some(true));
+        self.finish_scan(id, revision, changed, choices, |board| {
             board.above = folder;
-            board.files.extend(choices);
             board.follow_files(&names);
             board.shelf = shelf;
             board.throw_away(trash);
@@ -264,7 +268,6 @@ impl Workspace {
             board.leave(&findings.open, &branches);
             board.merge(findings, decided.then_some(talks.len()), &rfc3339(seconds));
             board.come_back(&branches, &rfc3339(seconds));
-            Ok(())
         })
     }
 

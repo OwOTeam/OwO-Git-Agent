@@ -1,9 +1,13 @@
 //! Permission to send code to a cloud model. The project is the unit of
 //! consent. Each call still has its own lifetime, even on the same connection.
 
+mod levels;
+mod listed;
 mod sharing;
-pub use sharing::SharingView;
-use sharing::{Access, DENIED, Sharing, TalkView};
+use super::super::asks::{AskView, PayerView};
+pub use levels::{SharingLevel, SharingView};
+pub(in crate::workspace) use sharing::{Access, TalkView};
+use sharing::{DENIED, Sharing};
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -31,6 +35,14 @@ pub struct ReadView {
     pub ends: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub talk: Option<TalkView>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ask: Option<AskView>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub level: Option<SharingLevel>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub above: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lasting: Option<bool>,
 }
 
 #[derive(Debug, Clone, Copy, Deserialize)]
@@ -63,12 +75,22 @@ struct Reading {
     project: String,
     name: String,
     talk: Option<TalkView>,
+    ask: Option<AskView>,
+    above: bool,
     readers: Vec<Reader>,
 }
 
 impl Reading {
     // All readers answer the same question. A shorter wait counts only
     // while that caller is still connected.
+    fn lasting(&self, level: SharingLevel) -> bool {
+        matches!(level, SharingLevel::First | SharingLevel::Read)
+            && self
+                .ask
+                .as_ref()
+                .is_none_or(|ask| ask.payer == PayerView::Subscription)
+    }
+
     fn ends(&self) -> Deadline {
         self.readers
             .iter()
@@ -97,7 +119,15 @@ impl Reads {
                         agents.push(reader.name.clone());
                     }
                 }
+                let level = one
+                    .talk
+                    .as_ref()
+                    .map(|_| self.sharing.saved.level(&one.project));
                 ReadView {
+                    ask: one.ask.clone(),
+                    level,
+                    above: level.map(|_| one.above),
+                    lasting: level.map(|level| one.lasting(level)),
                     id: one.id.clone(),
                     project: one.project.clone(),
                     project_name: one.name.clone(),
@@ -107,11 +137,6 @@ impl Reads {
                 }
             })
             .collect()
-    }
-
-    pub fn who(&self, id: &str) -> Option<(Option<String>, String)> {
-        let one = self.open.iter().find(|one| one.id == id)?;
-        Some((one.readers.first()?.name.clone(), one.name.clone()))
     }
 
     fn finish(&mut self, at: usize, refused: Option<&'static str>) {
@@ -136,7 +161,7 @@ impl Reads {
 }
 
 impl Requests {
-    fn changed_reads(&self) {
+    pub(in crate::workspace) fn changed_reads(&self) {
         self.news.send_modify(|version| *version += 1);
     }
 
@@ -201,8 +226,12 @@ impl Workspace {
         visitor: &Visitor,
         time: &ToolTime,
         access: Option<&Arc<Access>>,
-        talk: Option<TalkView>,
+        request: Option<(TalkView, Option<AskView>)>,
     ) -> Option<&'static str> {
+        let (talk, ask) = match request {
+            Some((talk, ask)) => (Some(talk), ask),
+            None => (None, None),
+        };
         let deadline = time.deadline(self, visitor).await;
         let (sender, answer) = oneshot::channel();
         let waiting = {
@@ -230,7 +259,7 @@ impl Workspace {
                 if repo.ai_policy != AiPolicy::Allow {
                     return Some(REFUSED);
                 }
-                if access.is_some_and(|a| reads.sharing.allows(a)) {
+                if access.is_some_and(|a| reads.sharing.allows(a, ask.as_ref())) {
                     return None;
                 }
                 (&mut reads.sharing.quiet, DENIED)
@@ -250,6 +279,9 @@ impl Workspace {
             let number = reads.next;
             let same = |one: &Reading| {
                 one.project == project
+                    && (talk.is_none() || reads.sharing.saved.level(project) != SharingLevel::Each)
+                    && ask.is_none()
+                    && one.ask.is_none()
                     && match (&one.talk, &talk) {
                         (None, None) => true,
                         (Some(_), Some(_)) => one
@@ -267,12 +299,15 @@ impl Workspace {
                     let Ok(id) = random_id() else {
                         return Some(REFUSED);
                     };
+                    let above = talk.is_some() && self.shared_parent(&repo).is_some();
                     self.tell_outside(&id, None);
                     reads.open.push(Reading {
                         id,
                         project: repo.id,
                         name: repo.name,
                         talk,
+                        ask,
+                        above,
                         readers: Vec::new(),
                     });
                     reads.open.len() - 1
@@ -346,51 +381,6 @@ impl Workspace {
         reads.finish(at, refused);
         self.requests.changed_reads();
         Ok(())
-    }
-
-    pub(in crate::workspace) fn update_listed(&self, entry: RepoEntry) -> Result<RepoEntry> {
-        let mut reads = lock(&self.requests.reads);
-        let was_allowed = lock(&self.registry).get(&entry.id)?.ai_policy == AiPolicy::Allow;
-        let saved = lock(&self.registry).update(entry)?;
-        if saved.ai_policy == AiPolicy::LocalOnly || was_allowed && saved.ai_policy == AiPolicy::Ask
-        {
-            let why = if saved.ai_policy == AiPolicy::LocalOnly {
-                "ai_local_only"
-            } else {
-                REFUSED
-            };
-            reads.stop_sharing(|key| key.project == saved.id, why);
-        }
-        for at in (0..reads.open.len()).rev() {
-            let one = &mut reads.open[at];
-            if one.project != saved.id {
-                continue;
-            }
-            if one.ends().is_over() {
-                reads.finish(at, Some(EXPIRED));
-            } else if one.talk.is_some() || saved.ai_policy == AiPolicy::Ask {
-                one.name.clone_from(&saved.name);
-            } else {
-                reads.finish(
-                    at,
-                    (saved.ai_policy == AiPolicy::LocalOnly).then_some("ai_local_only"),
-                );
-            }
-        }
-        self.requests.changed_reads();
-        Ok(saved)
-    }
-
-    pub(in crate::workspace) fn remove_listed(&self, id: &str) -> Result<RepoEntry> {
-        let mut reads = lock(&self.requests.reads);
-        reads.sharing.save(self, Some(id), false)?;
-        let removed = lock(&self.registry).remove(id)?;
-        reads.stop_sharing(|key| key.project == id, "unknown_project");
-        if let Some(at) = reads.open.iter().position(|one| one.project == id) {
-            reads.finish(at, Some("unknown_project"));
-        }
-        self.requests.changed_reads();
-        Ok(removed)
     }
 }
 

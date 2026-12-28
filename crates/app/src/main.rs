@@ -2,6 +2,7 @@
 
 mod access;
 mod api;
+mod ask_copy;
 mod assets;
 mod bridge;
 mod check;
@@ -41,6 +42,9 @@ use server::Server;
 /// comes before anything else is prepared, and is not among the commands.
 fn main() -> ExitCode {
     let options: Vec<OsString> = std::env::args_os().skip(1).collect();
+    if let Some(status) = ask_copy::refuse(&options) {
+        return status;
+    }
     if !guard::is_called_git() && (answer_hook(&options) || answer_hold(&options)) {
         return ExitCode::SUCCESS;
     }
@@ -106,7 +110,7 @@ async fn serve(port: u16) -> Result<()> {
         return Err(EngineError::new("already_running", port.to_string()));
     }
     let git = owo_git_engine::git::git_version().await?;
-    let workspace = Arc::new(Workspace::open(home.clone())?);
+    let workspace = Arc::new(Workspace::open_service(home.clone())?);
     let access = Arc::new(Access::load(&home)?);
     match guard::install(&home.data) {
         Ok(folder) => workspace.guards_git_with(folder),

@@ -8,6 +8,12 @@ import json, os, pathlib, subprocess, sys, urllib.request
 KEY = sys.argv[0].endswith("-key") or os.path.exists(sys.argv[0] + ".signed-in-with-a-key")
 
 args = sys.argv[1:]
+if os.environ.get("OWO_GIT_AGENT_ASK_COPY") == "1":
+    import runpy
+    copy = pathlib.Path(__file__).resolve().with_name("ask_copy.py")
+    runpy.run_path(str(copy))["answer"]("claude", args, KEY)
+    sys.exit()
+
 value = lambda name: args[args.index(name) + 1] if name in args else None
 
 def send(**message):

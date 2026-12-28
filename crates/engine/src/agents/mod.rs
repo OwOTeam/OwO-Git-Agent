@@ -8,6 +8,7 @@
 pub(crate) mod antigravity;
 mod claude;
 mod codex;
+mod copy;
 mod process;
 
 use std::path::{Path, PathBuf};
@@ -22,6 +23,8 @@ use tokio::sync::mpsc;
 
 pub use antigravity::plan as antigravity_account;
 pub use claude::subject;
+pub use copy::ASK_COPY;
+pub(crate) use copy::{CopyTurn, TurnState, ask_copy, may_charge};
 pub use process::{Pushing, Talking, command, is_installed, locate, locate_in};
 
 use crate::error::Result;
@@ -64,6 +67,9 @@ pub struct Account {
     pub signed_in: bool,
     /// Signed in with a subscription, and not with a key for an API.
     pub subscription: bool,
+    /// The explicit login method. A quota window alone does not prove a
+    /// question will be covered by the subscription.
+    pub login: Option<Paid>,
     /// The user sends the requests to another address than the provider's.
     pub gateway: bool,
     /// Which subscription, in the words of the provider, such as "plus".

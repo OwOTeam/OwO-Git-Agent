@@ -28,6 +28,12 @@ def say(text):
     tell("item/completed", item={"id": "m", "type": "agentMessage", "text": text})
 
 args = sys.argv[1:]
+if os.environ.get("OWO_GIT_AGENT_ASK_COPY") == "1":
+    import runpy
+    copy = pathlib.Path(__file__).resolve().with_name("ask_copy.py")
+    runpy.run_path(str(copy))["answer"]("codex", args, KEY)
+    sys.exit()
+
 if args == ["--version"]:
     # A test can be older than the stand-in.
     told = pathlib.Path("version-codex")

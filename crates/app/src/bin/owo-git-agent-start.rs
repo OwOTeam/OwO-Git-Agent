@@ -12,6 +12,9 @@
 //! it alone: at each step, a second program would cost time for nothing.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
+#[path = "../ask_copy.rs"]
+mod ask_copy;
+
 use std::ffi::OsString;
 use std::fs::File;
 use std::process::{Command, ExitCode};
@@ -38,6 +41,9 @@ $text = switch -Wildcard ($PSUICulture) {
 /// Waits for the other one, so that the pointer shows that something happens.
 fn main() -> ExitCode {
     let options: Vec<OsString> = std::env::args_os().skip(1).collect();
+    if let Some(status) = ask_copy::refuse(&options) {
+        return status;
+    }
     if answer_hook(&options) || answer_hold(&options) {
         return ExitCode::SUCCESS;
     }

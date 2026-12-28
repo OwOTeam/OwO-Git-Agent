@@ -9,6 +9,7 @@ interface Props {
   all: string;
   value: string;
   onChange: (project: string) => void;
+  labelOf?: (project: Project) => string;
 }
 
 /**
@@ -16,13 +17,13 @@ interface Props {
  * keys and screen readers work as everywhere. The style sheet lets the page draw
  * its list; a browser that cannot do this shows the names alone.
  */
-export function ProjectSelect({ projects, all, value, onChange }: Props) {
+export function ProjectSelect({ projects, all, value, onChange, labelOf = (project) => project.name }: Props) {
   const { names } = useKit();
   const chosen = projects.find((project) => project.id === value);
   const entry = (project: Project | undefined) => (
     <>
       {project ? <ProjectLogo project={project} size={20} /> : <Layers size={20} aria-hidden />}
-      <span>{project ? project.name : all}</span>
+      <span>{project ? labelOf(project) : all}</span>
     </>
   );
   return (

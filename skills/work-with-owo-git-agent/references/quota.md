@@ -35,8 +35,10 @@ enforcement. Use the pace estimate to plan the next piece of work.
 - Use a smaller model for small work.
 - Never launch another provider's agent yourself, even to resume or fork a session. Never read another agent's
   conversation files such as `~/.claude/projects` or `~/.codex/sessions` to get its answer.
-- Read another agent's conversation with `talks` and `talk`, which use none of its quota. You cannot put a question to
-  it yet: say so and ask the user to pass it on.
+- Check `context_tokens` in `talks` and read recent turns with `talk`. Neither spends the other agent's quota.
+  Only if the answer is missing, put everything in one `ask_talk` question. Each question uses the other provider's
+  quota to reread the entire conversation and reply. Check its reserve before asking. If it has reached the reserve,
+  wait for the reset. Never repeat a refused question.
 - Going past the subscription may use paid credits. Ask the user before doing either.
 
 ## When near or at the reserve

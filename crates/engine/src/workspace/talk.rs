@@ -16,6 +16,7 @@ use super::trees::Look;
 use crate::error::{EngineError, Result};
 use crate::hidden::hide;
 use crate::talks::{self, Place};
+use crate::true_path::real;
 
 /// The app may have to start first.
 const OPEN_TIMEOUT: Duration = Duration::from_secs(30);
@@ -42,6 +43,12 @@ pub struct Mention {
 
 /// A folder with more repositories is a collection and not one product.
 const PRODUCT_REPOSITORIES: usize = 4;
+
+/// Only a parent without its own project can belong to a child's board.
+pub(super) fn board_parent(project: &Path, others: &[PathBuf]) -> Option<PathBuf> {
+    let parent = real(project).parent()?.to_owned();
+    (!others.iter().any(|root| parent.starts_with(root))).then_some(parent)
+}
 
 impl Workspace {
     /// Agents whose conversations the user lets this program read.
@@ -72,12 +79,14 @@ impl Workspace {
         let repo = self.project(id)?;
         // Agents often work in further checkouts of the same repository.
         let folders = self.folders_of(id, look).await?;
-        let places = folders.into_iter().map(|folder| Place {
-            folder,
-            below: true,
-        });
-        let others = self.repos().into_iter().filter(|other| other.id != repo.id);
-        let others = others.map(|other| PathBuf::from(other.path)).collect();
+        let others = self.other_roots(&repo.id);
+        let places = folders
+            .into_iter()
+            .filter(|folder| !others.contains(&real(folder)))
+            .map(|folder| Place {
+                folder,
+                below: true,
+            });
         Ok((places.collect(), others))
     }
 
@@ -89,9 +98,9 @@ impl Workspace {
     ) -> Result<(Vec<Place>, Vec<PathBuf>)> {
         let (mut places, others) = self.places_of(id, Look::Whole).await?;
         let project = PathBuf::from(self.project(id)?.path);
-        if let Some(folder) = project.parent().filter(|_| above.used) {
+        if let Some(folder) = board_parent(&project, &others).filter(|_| above.used) {
             places.push(Place {
-                folder: folder.to_path_buf(),
+                folder,
                 below: false,
             });
         }
@@ -104,9 +113,7 @@ impl Workspace {
         let library = &self.boards.library;
         let allowed = self.allowed_agents();
         let mut talks = library.talks(&places, &others, &allowed).await?;
-        let parent = project.parent().map(Path::to_path_buf);
-        // A folder that is a project itself has its own board.
-        let Some(folder) = parent.filter(|parent| !others.contains(parent)) else {
+        let Some(folder) = board_parent(&project, &others) else {
             *above = Above::default();
             return Ok(talks);
         };

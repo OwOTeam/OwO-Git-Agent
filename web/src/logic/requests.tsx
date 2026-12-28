@@ -3,11 +3,12 @@ import { api } from '../api/client';
 import type { GitRequest, ReadDecision, RequestDecision, RequestEnding, Requests } from '../api/requests';
 import type { Visits } from '../api/visits';
 import { useI18n } from '../i18n';
-import { keyOf, pending, readingIn, type Pending } from '../lib/agentRequests';
+import { keyOf, mayDecideRead, pending, readingIn, type Pending } from '../lib/agentRequests';
 import { isCovered } from '../lib/windows';
 import { announce } from '../lib/changed';
 import { desktop, tellOutside } from '../lib/desktop';
 import { sameContent } from '../lib/useResource';
+import { AGENT_NAMES } from './agents';
 import { useAction, useShell } from './shell';
 import { useTools } from './tools';
 import { useFamily } from './trees';
@@ -110,7 +111,9 @@ export function useRequestWords() {
       /** Who wants what. It can be read on a locked screen, so it does not say more. */
       title: (request: Pending) =>
         'agents' in request
-          ? t(request.talk ? 'sharing.wants' : 'consent.read', { agent: request.agents[0] ?? t('visits.nameless') })
+          ? t(request.ask ? 'talk_asks.wants' : request.talk ? 'sharing.wants' : 'consent.read', {
+              agent: request.agents[0] ?? t('visits.nameless'),
+            })
           : t('rehearse.wants', { agent: request.name ?? t('visits.nameless'), operation: t(`operation_kind.${request.operation}`) }),
     }),
     [t],
@@ -134,7 +137,7 @@ export function RequestOffer() {
       const key = keyOf(request);
       if (request.working || told.current.has(key)) continue;
       told.current.add(key);
-      const head = 'agents' in request ? request.agents[0] ?? t('visits.nameless') : title(request);
+      const head = 'agents' in request && !request.ask ? request.agents[0] ?? t('visits.nameless') : title(request);
       tellOutside(head, request.project_name, () => {
         if (!isCovered()) open({ kind: 'request', id: request.id });
       });
@@ -202,7 +205,9 @@ export function useReadAtDesk(project: string) {
   return reads.map((request) => ({
     id: request.id,
     title: title(request),
-    subject: request.talk && (request.talk.title || request.talk.id),
+    subject: request.talk && (request.ask
+      ? `${AGENT_NAMES[request.talk.agent]} · ${request.talk.title || request.talk.id}`
+      : request.talk.title || request.talk.id),
     open: () => open({ kind: 'request', id: request.id }),
   }));
 }
@@ -250,12 +255,14 @@ export function useRequest(id: string, close: () => void) {
     busy,
     /** From the click until the service has said how it went. */
     working: !!request && (request.working || sent === request.round),
-    decideRead: (decision: ReadDecision) =>
-      run(decision, async () => {
+    decideRead: (decision: ReadDecision) => {
+      if (!request || !('agents' in request) || !mayDecideRead(request, decision)) return;
+      return run(decision, async () => {
         await api.post(`/agents/reads/${id}`, { decision });
         // The watch closes this question, including in other windows.
         await look();
-      }),
+      });
+    },
     decide: (decision: RequestDecision) =>
       run(decision, async () => {
         await api.post(`/agents/requests/${id}`, { decision, round, reason });

@@ -15797,9 +15797,9 @@
     }
    },
    "post": {
-    "summary": "Allow or revoke conversation sharing",
+    "summary": "Set the conversation sharing level or restore the global choice for one project",
     "operationId": "postAgentsSharing",
-    "description": "Omit project to change the global switch. Revocation cancels pending requests and temporary grants in scope. Only the page token is accepted.",
+    "description": "Only the page token is accepted. Omit project to change the default. Set level to null with a project to remove its override. The legacy read level cannot be set. A downgrade stops affected requests, including running copies.",
     "parameters": [
      {
       "$ref": "#/components/parameters/IdempotencyKey"
@@ -15810,19 +15810,50 @@
      "content": {
       "application/json": {
        "schema": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-         "allow"
-        ],
-        "properties": {
-         "project": {
-          "type": "string"
+        "oneOf": [
+         {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+           "level"
+          ],
+          "properties": {
+           "level": {
+            "type": "string",
+            "enum": [
+             "first",
+             "each",
+             "ask"
+            ]
+           }
+          }
          },
-         "allow": {
-          "type": "boolean"
+         {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+           "project",
+           "level"
+          ],
+          "properties": {
+           "project": {
+            "type": "string"
+           },
+           "level": {
+            "type": [
+             "string",
+             "null"
+            ],
+            "enum": [
+             "first",
+             "each",
+             "ask",
+             null
+            ]
+           }
+          }
          }
-        }
+        ]
        }
       }
      }
@@ -15837,6 +15868,86 @@
         }
        }
       }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/agents/asks": {
+   "get": {
+    "summary": "List questions asked on copies in one project",
+    "operationId": "getAgentsAsks",
+    "parameters": [
+     {
+      "name": "project",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Newest first, up to 100 questions from the last 30 days.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TalkAsks"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "delete": {
+    "summary": "Clear finished questions in one project, preserving running copies and the hourly limit",
+    "operationId": "deleteAgentsAsks",
+    "parameters": [
+     {
+      "name": "project",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/agents/asks/{id}/stop": {
+   "post": {
+    "summary": "Stop a running question and discard its answer",
+    "operationId": "postAgentsAsksIdStop",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Done"
      },
      "default": {
       "$ref": "#/components/responses/Error"
@@ -16376,7 +16487,7 @@
            "project",
            "no"
           ],
-          "description": "For code use allow or local_only. For a conversation use once (this connection and conversation only) or project. Either accepts no, suppressing repeat requests for one hour."
+          "description": "For code use allow or local_only. For a conversation, once grants a read on this connection or a single question. Only lasting requests allow project. For a question, the grant takes effect after the copy confirms subscription billing and sufficient quota. Metered or uncertain billing never accepts project for a question. Any request accepts no."
          }
         }
        }
@@ -16545,7 +16656,7 @@
    "post": {
     "summary": "Tools for agents, over the Model Context Protocol",
     "operationId": "postMcp",
-    "description": "One JSON-RPC message, with an answer only for a message with an id. Read-only tools: project_status, preview_integration, conflicts, board, ci_runs, ci_log, commits, show_commit, line_history, disk_usage, quotas, talks, talk. Outside agents also have request_git. The program uses approve for permissions during a task. Both conversation tools require an enabled source and permission to read code. talks returns at most 50 items plus more. talk takes agent (claude or codex), id and an optional integer before cursor. It checks sharing permission and returns up to ten turns (16000 bytes) with a nullable before cursor. Both start with a quotation notice. Except for quotas, outside calls on an undecided project wait up to ten minutes for permission. Git commands still require separate approval.",
+    "description": "One JSON-RPC message, with an answer only for a message with an id. Read-only tools: project_status, preview_integration, conflicts, board, ci_runs, ci_log, commits, show_commit, line_history, disk_usage, quotas, talks, talk. Outside agents also have request_git. The program uses approve for permissions during a task. Conversation tools require enabled sources and project read permission. talks returns up to 50 entries (agent, id, title, status, updated_at, context_tokens) plus more. context_tokens is the latest input token count including cache reads and writes, or null if unavailable after the last compaction or otherwise unknown. talk takes agent (claude or codex), id and an optional integer before cursor and returns up to ten turns (16000 bytes). ask_talk takes agent, id and question (1 to 4000 characters). Read recent turns with talk first. If the record lacks the answer, include everything in one question. The copy rereads the full conversation using the answering provider’s quota. The copy must confirm isolation, billing and quota before receiving the question. Unsupported isolation settings return ask_version. A tool call or approval request aborts the copy with ask_used_tool. Antigravity can ask but cannot answer. A question and its permission prompts share up to 590 seconds, including 180 reserved for the answer. All three tools mark results as quotations and accept optional project (name or ID) to select among projects whose users explicitly included conversations started in the parent folder where the caller is running. Cross-project access is unavailable. Except for quotas, outside calls on an undecided project wait up to ten minutes for permission. Git commands still require separate approval.",
     "security": [
      {
       "token": []
@@ -29745,15 +29856,14 @@
     ],
     "properties": {
      "all": {
-      "type": "boolean"
+      "$ref": "#/components/schemas/SharingLevel"
      },
      "projects": {
-      "type": "array",
-      "items": {
-       "type": "string"
+      "type": "object",
+      "additionalProperties": {
+       "$ref": "#/components/schemas/SharingLevel"
       },
-      "uniqueItems": true,
-      "description": "Individually allowed projects. Preserved when the global switch changes."
+      "description": "Project ID to explicit level. A project without an entry follows all."
      },
      "active": {
       "type": "array",
@@ -29761,14 +29871,192 @@
        "type": "string"
       },
       "uniqueItems": true,
-      "description": "Projects with a temporary grant or a pending conversation request."
+      "description": "Projects with a temporary grant or a conversation request that can be stopped."
+     }
+    }
+   },
+   "SharingLevel": {
+    "type": "string",
+    "enum": [
+     "first",
+     "each",
+     "read",
+     "ask"
+    ],
+    "description": "first (default) asks on first access, each asks every time, read is a legacy grant for reading only, ask allows both reading and asking. Metered or uncertain billing always requires consent for each question."
+   },
+   "AskPayer": {
+    "type": "string",
+    "enum": [
+     "subscription",
+     "metered",
+     "unknown"
+    ]
+   },
+   "TalkAsk": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "asker",
+     "agent",
+     "talk",
+     "title",
+     "question",
+     "talk_tokens",
+     "answer",
+     "state",
+     "error",
+     "tokens",
+     "payer",
+     "cost",
+     "started_at",
+     "ended_at"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "asker": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "connection",
+       "name",
+       "agent"
+      ],
+      "properties": {
+       "connection": {
+        "type": "string"
+       },
+       "name": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "agent": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "enum": [
+         "claude",
+         "codex",
+         "antigravity",
+         null
+        ],
+        "description": "Based on the self-reported name. This does not establish identity."
+       }
+      }
+     },
+     "agent": {
+      "type": "string",
+      "enum": [
+       "claude",
+       "codex"
+      ]
+     },
+     "talk": {
+      "type": "string"
+     },
+     "title": {
+      "type": "string"
+     },
+     "question": {
+      "type": "string"
+     },
+     "talk_tokens": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "minimum": 0,
+      "description": "Input tokens of the last request at question time, including cache reads and writes. Unknown or absent in older records is null."
+     },
+     "answer": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "running",
+       "done",
+       "stopped",
+       "failed"
+      ]
+     },
+     "error": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Error name, if any."
+     },
+     "tokens": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Tokens"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "payer": {
+      "$ref": "#/components/schemas/AskPayer"
+     },
+     "cost": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "minimum": 0,
+      "description": "Billionths of a US dollar, null if unknown."
+     },
+     "started_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "ended_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     }
+    }
+   },
+   "TalkAsks": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "asks",
+     "left_this_hour"
+    ],
+    "properties": {
+     "asks": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+       "$ref": "#/components/schemas/TalkAsk"
+      }
+     },
+     "left_this_hour": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10,
+      "description": "Remaining starts in the rolling hour. A rejected start returns its slot. An unconfirmed send keeps it. Clearing history does not replenish it."
      }
     }
    },
    "ReadRequest": {
     "type": "object",
     "additionalProperties": false,
-    "description": "One code question per project. A question with talk applies only to one conversation and requesting connection. Names are self-reported and unverified.",
+    "description": "Code requests are shared per project. A conversation request includes talk and concerns one requesting connection. Each request with ask is a separate question. Names are self-reported.",
     "required": [
      "id",
      "project",
@@ -29821,10 +30109,57 @@
        }
       }
      },
+     "level": {
+      "$ref": "#/components/schemas/SharingLevel"
+     },
+     "above": {
+      "type": "boolean",
+      "description": "Sharing includes conversations started directly in the parent folder."
+     },
+     "lasting": {
+      "type": "boolean",
+      "description": "Whether the page may send project for this request."
+     },
+     "ask": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "question",
+       "payer",
+       "talk_tokens"
+      ],
+      "properties": {
+       "question": {
+        "type": "string",
+        "description": "Question with recognized secrets masked."
+       },
+       "payer": {
+        "$ref": "#/components/schemas/AskPayer"
+       },
+       "talk_tokens": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "minimum": 0,
+        "description": "Input tokens of the last request, including cache reads and writes. Null if unavailable or not yet reported after compaction."
+       }
+      }
+     },
      "ends": {
       "type": "string",
       "format": "date-time"
      }
+    },
+    "dependentRequired": {
+     "talk": [
+      "level",
+      "above",
+      "lasting"
+     ],
+     "ask": [
+      "talk"
+     ]
     }
    },
    "GitRequest": {

@@ -201,7 +201,7 @@
 | FR-199 | 外部智能体读取项目内容前先检查读许可，新增项目时可选，在设置里管理读许可和派活许可 | 5.140、`workspace/requests/reads.rs`、`workspace/tools.rs`、`logic/requests.tsx`、`logic/addedConsent.ts`、`features/Permissions.tsx` | `read_consent.rs`、`read-consent.spec`、`added-consent.spec`、`permissions.test` |
 | FR-201 | 托盘右键查看等回答的工位、正在做的事和订阅额度，点击直达工位或用量 | 5.29、`domain/work/desks/lamp.rs`、`logic/tray.ts`、`logic/desktop.tsx`、`desktop/src/tray.ts` | `web/tests/tray.test.ts`、`desktop/tests/rules.test.ts`、`desktop/tests/bridge.test.ts`、`shell.spec`、`electron.spec` |
 | FR-202 | 到了用户保留的订阅额度，暂停派活和已接入的外部终端命令，可只提醒或临时放行（5.141） | `domain/plan.rs`、`workspace/reserve.rs`、`workspace/plans/refresh.rs`、`workspace/tasks/turn.rs`、`hold/reserve.rs`、`logic/reserve.ts`、`features/Reserve.tsx` | `reserves.rs`、`hook_switch.rs`、`hold/program/reserve_tests.rs`、`reserve.test`、`reserve.spec` |
-| FR-203 | 同项目的智能体互看对话，先问用户，可只放行本次、一个项目或所有项目 | 5.142、`workspace/tools/conversations.rs`、`workspace/requests/reads/sharing.rs`、`workspace/shared_talks.rs`、`features/TalkSharing.tsx` | `talk_consent.rs`、`shared_talks.rs`、`older_files.rs`、`permissions.test`、`agentRequests.test`、`talk-consent.spec` |
+| FR-203 | 同项目的智能体互看对话、向副本问一句，默认首次询问，按量或计费不明的提问逐次确认 | 5.142、`workspace/tools/conversations.rs`、`workspace/requests/reads/sharing.rs`、`workspace/shared_talks.rs`、`workspace/asks/`、`features/TalkSharing.tsx` | `talk_consent.rs`、`shared_talks.rs`、`older_files.rs`、`ask_talk.rs`、`permissions.test`、`agentRequests.test`、`talk-consent.spec`、`ask-talk.spec` |
 
 编号 FR-39 和章节 5.18、5.19 没有使用过，不补。
 
@@ -821,9 +821,9 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 
 取舍见 [ADR-0024](adr/0024-tools-over-mcp.md) 和 [ADR-0042](adr/0042-agents-ask-for-git.md)。
 
-- 工具只读，只有给外部智能体的 `request_git` 例外：它提出申请，由用户决定（5.77）。只读的有：状态、预演、冲突、看板、CI，历史和占用空间（5.75），以及各家订阅额度（5.130）。任务的令牌只在它运行时有效，只能看自己的项目；界面的令牌从不交给智能体，因为它能打开终端。
-- 用户自己开的智能体启动 `owo-git-agent mcp`，由它转发到服务，并告诉服务自己是谁、在哪个文件夹（5.74）。它们的设置里没有密钥和端口。Claude Code 和 Codex 由它们自己的命令修改；Antigravity 由本程序直接编辑 `~/.gemini/config/mcp_config.json` 中 `mcpServers.owo-git-agent` 一条（不启动 `agy`，时限 `timeoutSeconds: 1800`）。“设置 → MCP”最上面集中显示本程序自己的服务（`features/mcp/OwnServer.tsx`，FR-180）：已装智能体的连接开关（复用 `ToolsList` 和 `useAgentTools`）、折叠的 14 个工具清单（13 个只读、1 个 `request_git` 需用户同意）以及可复制的 `owo-git-agent mcp` 命令；下面的外部 MCP 服务加单独标题。能接上工具的程序用独立的 `Program`（`workspace/programs.rs`，原 `ToolAgent`：`claude`、`codex`、`antigravity`），不给会落盘的 `domain::board::Agent` 加第三种。
-- 不允许云端的项目，工具一律拒绝：看板里有对话原文。
+- 外部智能体的 MCP 清单有 15 个工具。13 个只读，覆盖状态、预演、冲突、看板、CI、提交、逐行历史、占用空间、各家订阅额度和对话（`talks`、`talk`）。两个按各自的规则取得许可：`request_git` 每次申请 Git 操作都由用户决定（5.77），`ask_talk` 按互看互问档位和计费方式向对话副本问一句（5.142）。任务的令牌只在它运行时有效，范围限于自己的项目。界面的令牌从不交给智能体，因为它能打开终端。
+- 用户自己开的智能体启动 `owo-git-agent mcp`，由它转发到服务，并告诉服务自己是谁、在哪个文件夹（5.74）。它们的设置里没有密钥和端口。Claude Code 和 Codex 由它们自己的命令修改；Antigravity 由本程序直接编辑 `~/.gemini/config/mcp_config.json` 中 `mcpServers.owo-git-agent` 一条（不启动 `agy`，时限 `timeoutSeconds: 1800`）。“设置 → MCP”最上面集中显示本程序自己的服务（`features/mcp/OwnServer.tsx`，FR-180）：已装智能体的连接开关（复用 `ToolsList` 和 `useAgentTools`）、可展开的工具清单以及可复制的 `owo-git-agent mcp` 命令；下面的外部 MCP 服务加单独标题。能接上工具的程序用独立的 `Program`（`domain/programs.rs`：`claude`、`codex`、`antigravity`），不给会落盘的 `domain::board::Agent` 加第三种。
+- 项目只允许本地模型时，涉及该项目的工具会被拒绝。`quotas` 和项目无关。
 - 外部的智能体在项目的某个工作目录里工作时，看到的是那个目录的分支和文件，不是主文件夹的（`place_around`，认得 5.65 的全部工作目录）。看板、许可和“别再问”按项目算。
 
 ### 5.42 订阅的额度（FR-74）
@@ -2805,7 +2805,7 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 
 ### 5.140 项目读代码许可（FR-199）
 
-- 外部智能体的 `project_status`、`preview_integration`、`conflicts`、`board`、`ci_runs`、`ci_log`、`commits`、`show_commit`、`line_history`、`disk_usage`、`request_git` 都先检查项目的 `ai_policy`。`talks` 和 `talk` 也要读许可，另见 5.142。`quotas` 与项目无关。暂停外部智能体时全部拒绝。项目只允许本地模型时直接拒绝读代码。已经禁止的 Git 申请不能借此再弹窗。
+- 外部智能体的 `project_status`、`preview_integration`、`conflicts`、`board`、`ci_runs`、`ci_log`、`commits`、`show_commit`、`line_history`、`disk_usage`、`request_git` 都先检查项目的 `ai_policy`。`talks`、`talk` 和 `ask_talk` 也要读许可，另见 5.142。`quotas` 与项目无关。暂停外部智能体时全部拒绝。项目只允许本地模型时直接拒绝读代码。已经禁止的 Git 申请不能借此再弹窗。
 - `ai_policy` 默认为 `ask`。按智能体启动时所在的文件夹确定项目，工作树跟随所属项目，单独列出的子模块用自己的许可。获准前不运行工具或预演，不向智能体返回仓库信息或 Git 报错。获准后重新核对文件夹归属、暂停和许可，再处理原调用。`request_git` 此时才开始原有的预演和命令确认。
 - 读许可和 Git 申请共用 `Requests` 的变更通知、`Deadline` 的双时钟等待和系统通知。每个项目一问，共用窗口取仍在等待的调用中最早的截止时间。一次调用里的读许可和后续询问共用一个截止时间，按 `patience_with` 比工具时限早 10 秒，最短 1 秒、最长 600 秒；时限未知时等 50 秒。到期撤下询问，向智能体和访问清单说明申请已过期（`request_over`）。每个调用单独撤回，最后一个断开就关掉。暂停、移走项目、服务退出都唤醒等待者。系统通知只点名智能体和项目，页面显示经 `Visitor` 整理的所有自报名称，注明未经核实。工位“要你处理”和项目列表能重新打开询问。
 - 页面从 `GET /agents/requests` 的 `reads` 读取申请，通过带登录令牌的 `POST /agents/reads/{id}` 提交 `decision: "allow" | "local_only" | "no"`。按仍有效的申请编号回答，允许或只用本地只改该项目的 `ai_policy`，在项目设置等处保存这两项也立即唤醒全部等待者。默认聚焦“这次不允许”，选择它或超时都保留 `ask`，按项目编号和自报名（未命名也算一种）在内存中静默一小时，重启清空。给智能体的回答提醒不要重复要求，可请用户到设置修改。
@@ -2822,15 +2822,21 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 - **启动别家**。程序名和参数只从 `git_command/inline` 现有的读法取得，`Program` 从 `workspace/programs.rs` 移到 `domain/programs.rs` 供两层共用。识别 `claude -p`、`--print`、`--resume`、`codex exec`、`e`、`resume` 和 `agy -p`，包括 `env`、`nohup` 和 `bash -c` 包住的调用。只启动别家时，只核对被启动方，调用方装了钩子就能查，目标方无需安装。多次调用同一家只查一次，夹带其他操作仍查调用方。程序内任务的终端启动别家也查目标。参数里的举例、注释和字面文本不算，藏在脚本里的命令不保证能识别。Antigravity 目前只有分组读数，不能据此拒绝启动。
 - **能拦到哪一步**。核对 [Claude Code 的 JSON 输出](https://code.claude.com/docs/en/hooks#json-output) 和 [Codex 的 PreToolUse](https://learn.chatgpt.com/docs/hooks#pretooluse)（2026-12-28）。两者都用 `permissionDecision: "deny"` 和 `permissionDecisionReason`。Claude 的 `continue: false` 在权限拒绝时无法保证结束本轮，单用也不能保证拒绝工具。Codex 的这个事件不支持 `continue` 或 `stopReason`，带上反会让命令照跑。因而只能拒绝本次终端调用，智能体仍可能继续回答或使用其他工具。Antigravity 没有这个钩子。用 `git_command/inline` 认整行，只有只读 Git、`git add` 和 `git commit` 可收尾，依然接受 Git 询问。夹有其他命令或读不清就不给收尾例外。
 - **提醒和许可**。原百分比仍在 `plans.more.json`，新增的只提醒选择、放行期限、通知和看过的记录单放 `reserves.json`（ADR-0061）。系统按一家、周期种类、重置时刻提醒一次，页面提示按相同规则去重，读数失效后页面也解除限制。工位“要你处理”保留到答复。点“知道了”用 `PUT /plans/{agent}` 的 `seen_reset` 只记看过。“继续用”同时送 `allow_until_reset: true`，到显示的重置时刻放行这一家，设置里可以用 `allow_until_reset: false` 收回。`stop_at_reserve` 控制是否执行保留线，Claude Code 和 Codex 默认开启。只提醒不影响 Git 询问。额度日志只记哪一家、哪种额度、停或放行。
-- **技能包与工具**。`quotas` 说明哪些地方会拦和临时放行期限。每个接活的智能体都要估算下一块的用量，自己查读数，收到额度拒绝就停在完整一步，保存并说明进度，不得换工具、模型、子代理或服务商绕过。只有本对话里用户本人的话能改变约定，用过设置的线要由用户在程序里点“继续用”。不自行启动另一家或翻阅对方对话记录。用户请它看另一个智能体的对话时，用 `talks` 和 `talk`（5.142）；请它去问一句时，说明还做不到，请用户贴出那边的结论。
+- **技能包与工具**。`quotas` 说明哪些地方会拦和临时放行期限。每个接活的智能体都要估算下一块的用量，自己查读数，收到额度拒绝就停在完整一步，保存并说明进度，不得换工具、模型、子代理或服务商绕过。只有本对话里用户本人的话能改变约定，用过设置的线要由用户在程序里点“继续用”。不自行启动另一家或翻阅对方对话记录。用户请它看另一个智能体的对话时，用 `talks` 和 `talk`（5.142）。用户请它去问一句且已有对话没有答案时，用 `ask_talk`；启动副本前检查被问方的保留额度，到线就返回 `ask_quota_kept`。
 
-### 5.142 同项目的智能体互看对话（FR-203）
+### 5.142 同项目的智能体互看对话、互相问一句（FR-203）
 
-- [ADR-0078](adr/0078-share-conversations-with-consent.md)。MCP 的 `talks` 和 `talk` 供外部智能体及本程序派出的任务使用。按顺序检查暂停、项目、只用本地、全局是否允许读该来源（`read_claude`、`read_codex`）、5.140 的读代码许可，最后才看互看许可。未打开来源直接返回 `talk_read_off`。工具列表固定，不带项目数据。只有本程序能确认任务的智能体和对话编号都一致时才免最后一问，自报名不作凭证。
-- `talks` 无参数，返回 `{ talks, more }`。按最后活动时间倒序列出至多 50 个对话，每项只有 `id`、`agent`、`title`、`status`、`updated_at`。无标题时留空，标题最多 120 个字符。通过读许可后即可看列表。只含本项目及现有工作目录，不沿用看板可选的上级目录。子模块和内层仓库单列，归档可看，垃圾桶和查不到的一样。
-- `talk` 必须传 `agent`（`claude` 或 `codex`）和 `id`，可传整数 `before`。默认问用户，只有页面能看到目标标题，查不到也照问。按项目、请求方、连接、来源和编号合并，沿用 5.140 的截止时间、断开撤回、工位和通知。比如 Codex 的工具时限为 600 秒时，两次询问合计最多 590 秒，读项目花了 400 秒，互看对话就只剩至多 190 秒。拒绝或超时后，同名请求方在本项目一小时内不再弹互看窗口，和读代码分开。日志只记申请方类别和结果。
-- “这次允许”按合并的范围生效，连接结束即失效，任务以运行这一轮为界。页面通过 `POST /agents/reads/{id}` 回答 `once`、`project` 或 `no`。两套界面的“设置 → 许可”用 `GET /agents/sharing` 和 `POST /agents/sharing` 读取和保存分享设置，提交 `{ allow, project }` 管理项目，省略 `project` 管理全局。全局开关保留各项目的单独选择。只有长期选择写入独立的 `settings.sharing.json`，缺失时每次问。收回同时取消范围内的等待和临时许可。返回数据前再查权限和工作目录归属。
-- 两个工具都在首行标明引用。只有 `talk` 返回正文，格式为 `{ messages, before }`，每条含 `role`（`user` 或 `agent`）和 `text`。先遮密钥、标出不可见字符，再按最多 10 轮、每页至多 16,000 字节返回。过长的单条可分段，游标按处理后的 UTF-8 字节从头计数。传回游标向前翻，到头返回 `null`。详见 [接口说明](API.md)。
+本节更新 5.41 的工具清单和 5.141 的技能包用法。见 [ADR-0078](adr/0078-share-conversations-with-consent.md) 和 [ADR-0080](adr/0080-ask-on-a-copy-without-tools.md)。
+
+- **范围**。外部智能体和本程序派出的任务都能用 `talks`、`talk`、`ask_talk`。工具清单不带项目数据。先查暂停、项目归属、是否只用本地、能否读这个来源，再查 5.140 的读代码许可。来源没开就返回 `talk_read_off`。只看本项目及工作目录，含归档，不含子模块、内层仓库和垃圾桶。
+- **上一级**。只有用户明确勾选加入上一级的对话，才包括直接在上一级打开的对话。按真实路径检查。上一级属于其他项目或其工作目录时不能借用。兄弟目录不算。从上一级调用时，那里本身是已列项目就用它。否则只看勾选了它的项目，没有就拒绝，只有一个就用它。多个时用 `project` 指定名称或编号。选不出就报 `which_project`，只列勾选过的项目名。不能借此跨项目。
+- **先看**。`talks` 按最后活动时间倒序列出最多 50 项，另给剩余数。每项给出编号、来源、标题、状态、更新时间和预计重读量 `context_tokens`。只用计算状态时已读到的数字。标题最多 120 个字符，没有就留空。列表不另问互看。`talk` 用来源和编号读正文。只给用户和智能体说的话。每页最多 10 轮、16,000 字节。传回 `before` 向前翻，长消息可分段。详见[接口说明](API.md)。
+- **看和问共用一项许可**。默认 `first`，第一次弹窗。右侧的主按钮“允许这个项目”让项目以后都可以互看互问（`ask`），左边的“只这一次”保留原设置。用户也可以拒绝。`each` 每次都弹窗，只能放行这次或拒绝。旧许可 `read` 只省去互看询问，首次提问仍弹窗。项目单独设置优先，取消单独设置就跟随全局。只有登录后的页面能改变决定。两套界面都在“设置 → 许可”里管理。
+- **临时放行**。互看按项目、请求方、连接、来源和对话编号合并。只在该连接内有效，任务以运行这一轮为界。`each` 只管本次。提问永远只放行这一句。只有能确认归属的任务读自己的对话时才免互看询问。自报名不能证明身份。任务不能问自己的对话。
+- **再问**。工具说明和技能包提醒智能体先用 `talk` 看最近几轮。记录里没有答案才问，一次说全。程序不强制。每问一句，副本都要重读整段对话，花被问方的额度。`ask_talk` 传 1 到 4,000 个字符的问题。用原来的模型在临时副本上答一句。只用已知内容，不改原记录。关掉工具、钩子和 MCP。尝试调用工具或请求许可就终止。Claude Code 在原目录里启动，目录不在就报错。Claude Code 先核对版本、权限和 MCP 清单。Codex 用临时线程。先检查遥测策略，再逐页确认所有 MCP 服务器已禁用且没有工具。它仍可能向用户提问。遇到这种请求也终止。Antigravity 可以问，不能被问。三个工具的回答都标明引用，遮密钥，标出不可见字符。提问时也先遮密钥。回答超过 16,000 字节就截断并写明。
+- **谁付钱**。按 5.141 检查被问方的保留额度，等用户同意后再查一次。发出问题前，由副本自己核对账号和最新额度。到线就停。订阅账号或计费条件有变就停下，重新取得许可。此时还没保存用户刚选的项目许可，也不会放行其他申请。使用 API 密钥、网关或订阅以外的 credits 时每次都问。不确定也每次问。窗口写明问题、付款方式和预计重读量 `talk_tokens`。它和清单里的 `context_tokens` 都取最近一次请求的输入，含缓存读写。只算一次，不含输出。压缩后只取新的读数。读不出来用 `null`。即使设为 `ask`，也只有确认用订阅才免问。
+- **等待和停止**。沿用读许可清单、通知和断开撤回。通知只用已知的智能体名称。放行并核实归属前不透露对话是否存在或忙碌。互看或提问遭拒、超时后，同名请求方在本项目一小时内不再弹这类窗口。读正文沿用 5.140 的截止时间。提问总共最多 590 秒，最后 180 秒留给回答。断开、超时、用户按停止或收回许可，进程一起结束。取消加入上一级时也停止。交回内容前再查权限和目录归属。每个对话同时最多问一句，全程序最多两句。每项目最近一小时最多启动 10 次。明确没启动的不算。已经发出但来不及确认的保留次数。重启和清空记录都不会重置次数。
+- **记录**。先写入提问记录，写不进就不启动。只在这里保留遮过密钥的问题和回答。保存提问时的 `talk_tokens`。旧记录缺这一项时显示未知。日志不写标题、问题、回答、提示词和命令参数。用量按任务记一次。Codex 只记建好副本后新增的用量。中断时记已知用量。副本不写对话记录，外面的对话用量不会再数一遍。费用查不到用 `null`。只有服务启动并锁住数据目录后，才把未结束的标为停止，清除已移走项目的记录。每次保存清除过期记录。文件损坏或超过 4 MiB 就改名保留。这个项目暂停提问一小时，其他项目照常。
 
 ## 6. 数据
 
@@ -2840,6 +2846,8 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 | --- | --- |
 | `projects.json` | 项目：id（路径的指纹）、路径、名称、分组、置顶、AI 许可、智能体的许可、logo 的选择、wiki 的文件夹、“问 AI”用的模型、任务后的检查、要不要通用技能包 |
 | `settings.json`、`projects.json`、`plans.json`、`tasks/` 旁边的 `*.more.json` 和 `tasks.more/` | 0.1.0 之后多出来的内容，见 [ADR-0059](adr/0059-keep-new-content-in-second-files.md)：智能体的模型（全局的和每个项目的）、订阅以外的 credits、5 小时和每周额度留给用户的百分比、任务的思考档位和实际用的模型。少了它们，第一个文件照样能读。权限和保留同第一个 |
+| `settings.asking.json` | 互看互问的全局档位和项目单独选择。旧文件 `settings.sharing.json` 只同步能安全表示的互看许可，不加字段。缺新文件时旧放行只算 `read`，其余用 `first`。写到一半按较严的处理 |
+| `asks/<项目 id>.json` | 只有本人可读。谁问哪个对话、遮过密钥的问答、起止时间、状态、错误、token、付款方式和费用。最多 100 条、30 天。另记最近一小时的启动时间 |
 | `settings.json` | 界面、主题、动效、语言、提交说明语言、获取间隔、默认提供商、默认智能体、哪些 Git 操作要预演、改动是否先确认、引导是否看过、允许读取谁的对话、关闭窗口的方式、四种系统通知、是否在后台查历史里的密钥、有新版本时怎么做、要不要按项目询问技能包 |
 | `providers.json` | 每个提供商的地址和模型、自定义网关的名字、各个密钥的别名、正在使用哪一个 |
 | `mcp.json` | 用户添加的 MCP 服务器：名称、命令或地址、是否使用、不再询问的工具 |

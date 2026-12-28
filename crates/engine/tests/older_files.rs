@@ -7,6 +7,7 @@
 #[path = "older_files/chats.rs"]
 mod chats;
 mod common;
+use owo_git_engine::workspace::SharingLevel::{Ask, First};
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -222,9 +223,11 @@ async fn somebody_can_go_back_to_the_old_version_and_forth_again() {
         ids.push(workspace.update(entry).unwrap().id);
     }
     let mut settings = workspace.settings();
-    assert!(!workspace.sharing().all && workspace.sharing().projects.is_empty());
-    workspace.set_sharing(Some(&ids[0]), true).unwrap();
-    workspace.set_sharing(None, true).unwrap();
+    assert!(workspace.sharing().all == First && workspace.sharing().projects.is_empty());
+    workspace.set_sharing(Some(&ids[0]), Some(Ask)).unwrap();
+    workspace.set_sharing(None, Some(Ask)).unwrap();
+    let sharing: SharingV1 = read(&home.join("settings.sharing.json"));
+    assert!(sharing.all && sharing.projects.contains(&ids[0]));
     let shell = workspace.terminal_shells().unwrap().available[0].id;
     workspace.save_terminal_shell(Some(shell)).unwrap();
     settings.agent_models = AgentModels {
@@ -314,8 +317,8 @@ async fn somebody_can_go_back_to_the_old_version_and_forth_again() {
     // Afterwards, both what it did and what it did not know are there.
     let workspace = open(home);
     let settings = workspace.settings();
-    assert!(workspace.sharing().all);
-    assert!(workspace.sharing().projects.contains(&ids[0]));
+    assert_eq!(workspace.sharing().all, Ask);
+    assert!(workspace.sharing().projects.contains_key(&ids[0]));
     assert_eq!(settings.theme, Theme::Dark);
     assert_eq!(settings.agent_models.claude, Some(chosen("opus")));
     assert_eq!(workspace.terminal_shells().unwrap().preferred, Some(shell));
@@ -385,4 +388,11 @@ async fn a_task_that_is_removed_leaves_nothing_behind() {
     taken_back.await.unwrap();
     workspace.remove_task(&id, &task).unwrap();
     assert!(!second.exists());
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SharingV1 {
+    all: bool,
+    projects: Vec<String>,
 }

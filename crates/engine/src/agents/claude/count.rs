@@ -49,6 +49,17 @@ pub struct Counter {
 }
 
 impl Counter {
+    // The workspace checked the account before consent. Do not start a
+    // second process that could outlive the one answering the question.
+    pub(super) fn for_copy(paid: Option<Paid>) -> Self {
+        Counter {
+            paid,
+            is_unsure: true,
+            payer: Payer::new(paid.map(|who| who == Paid::Credits)),
+            ..Counter::default()
+        }
+    }
+
     pub fn new(program: PathBuf, folder: PathBuf, gateway: bool, beyond: Option<bool>) -> Self {
         Counter {
             program,

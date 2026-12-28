@@ -84,7 +84,7 @@ pub async fn carry(port: u16) -> Result<()> {
         introduction.sign(&mut message, &folder);
         let (go_on, mut stopped) = oneshot::channel();
         let tool = message["params"]["name"].as_str().unwrap_or_default();
-        if tool == "talk" {
+        if matches!(tool, "talk" | "ask_talk") {
             while sharing.try_join_next().is_some() {}
             if sharing.is_empty() {
                 let mut begin = json!({"jsonrpc":"2.0","method":"notifications/owo/connected"});
@@ -93,8 +93,8 @@ pub async fn carry(port: u16) -> Result<()> {
                 sharing.spawn(async move { service.ask(&begin, None).await });
             }
         }
-        let asks =
-            matches!(tool, "talks" | "talk") || service.task.is_none() && reads_project(tool);
+        let asks = matches!(tool, "talks" | "talk" | "ask_talk")
+            || service.task.is_none() && reads_project(tool);
         open.retain(|_, request| !request.go_on.is_closed());
         open.insert(message["id"].to_string(), Open { go_on, asks });
         let (service, output) = (Arc::clone(&service), Arc::clone(&output));
@@ -179,6 +179,9 @@ impl Service {
         let text = if git {
             "The connection to OwO! Git Agent broke off, or it is not running. \
              Look at the project before you ask again: it may have been done."
+        } else if message["params"]["name"] == "ask_talk" {
+            "The connection to OwO! Git Agent failed. A question may already have used quota. \
+             Check the project's questions with the user before asking again."
         } else {
             "OwO! Git Agent is not running. Ask the user to open it."
         };

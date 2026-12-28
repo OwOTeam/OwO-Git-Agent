@@ -11,6 +11,7 @@ use owo_git_domain::requests::{Ending, Notice, notice, warnings};
 use owo_git_domain::time::rfc3339;
 use owo_git_domain::visits::Visitor;
 
+use super::super::plans::PROGRAMS;
 use super::super::proposals::{Carried, Hand, Proposal, Seen};
 use super::super::terminals::random_id;
 use super::super::{Workspace, lock};
@@ -207,9 +208,14 @@ impl Workspace {
                 })
             };
             if let Some((name, project)) = found {
+                // A self-reported title must never reach the lock screen or argv.
+                let known = PROGRAMS
+                    .into_iter()
+                    .map(|program| program.name())
+                    .find(|label| Some(*label) == name.as_deref());
                 let words = Words::new(workspace.language(), |language| {
                     let Notice { title, text } = notice(
-                        name.as_deref(),
+                        known,
                         &project,
                         kind.as_deref().unwrap_or_default(),
                         language,

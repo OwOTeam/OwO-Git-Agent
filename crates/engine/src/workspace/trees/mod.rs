@@ -5,6 +5,7 @@
 mod change;
 mod view;
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use owo_git_domain::model::RepoEntry;
@@ -98,16 +99,29 @@ impl Workspace {
         })
     }
 
-    /// All other folders of every project, each with the id of the project it
-    /// belongs to first. Of a project that is a further folder itself, the main
-    /// one is among them.
-    pub(super) fn further_trees(&self) -> Vec<(PathBuf, String)> {
-        let parents = self.parents().into_iter();
-        let trees = parents.flat_map(|repo| {
-            let folders = folders_beside(&repo).into_iter().chain(main_folder(&repo));
-            folders.map(move |folder| (folder, repo.id.clone()))
-        });
-        trees.collect()
+    /// Recheck ownership without the cache used for displaying hook activity.
+    /// A listed project owns its own folder, even if it is also a work tree.
+    pub(super) fn project_roots(&self) -> Vec<(PathBuf, String)> {
+        let repos = self.parents();
+        let own = repos
+            .iter()
+            .map(|repo| (real(Path::new(&repo.path)), repo.id.clone()));
+        let mut found: BTreeMap<PathBuf, String> = own.collect();
+        for repo in repos {
+            // A listed checkout also owns the unlisted main folder.
+            let trees = folders_beside(&repo).into_iter().chain(main_folder(&repo));
+            for tree in trees {
+                found.entry(real(&tree)).or_insert_with(|| repo.id.clone());
+            }
+        }
+        found.into_iter().collect()
+    }
+
+    pub(super) fn other_roots(&self, id: &str) -> Vec<PathBuf> {
+        self.project_roots()
+            .into_iter()
+            .filter_map(|(root, owner)| (owner != id).then_some(root))
+            .collect()
     }
 
     /// All folders of a project, its own among them.
@@ -180,4 +194,15 @@ fn entry_for(folder: &Path, parent: &RepoEntry) -> RepoEntry {
         pinned: false,
         ..parent.clone()
     }
+}
+
+/// A nested project has its own consent, even inside another work tree.
+pub(super) fn innermost<'a>(
+    roots: &'a [(PathBuf, String)],
+    folder: &Path,
+) -> Option<&'a (PathBuf, String)> {
+    roots
+        .iter()
+        .filter(|(root, _)| folder.starts_with(root))
+        .max_by_key(|(root, _)| root.components().count())
 }

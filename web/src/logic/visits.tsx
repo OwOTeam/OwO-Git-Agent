@@ -97,7 +97,7 @@ export function useVisitWords() {
         if (refused === 'request_over') return t('consent.expired');
         if (refused === 'ai_local_only') return t('permissions.local');
         if (refused === 'ai_consent_needed') return t('error.ai_consent_needed');
-        if (refused && (tool === 'talk' || tool === 'talks')) {
+        if (refused && (tool === 'talk' || tool === 'talks' || tool === 'ask_talk')) {
           return t(refused === 'cancelled' ? 'visits.ended_withdrawn' : `error.${refused}`);
         }
         return refused && t(`visits.refused_${refused}`);

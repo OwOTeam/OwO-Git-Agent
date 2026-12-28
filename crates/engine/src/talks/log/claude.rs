@@ -40,6 +40,7 @@ fn is_useful(line: &str) -> bool {
     let signs = [
         "\"type\":\"user\"",
         "\"type\":\"assistant\"",
+        "\"compact_boundary\"",
         "<task-notification>",
     ];
     signs.iter().any(|sign| line.contains(sign))
@@ -66,7 +67,13 @@ impl Reader {
         let at = event["timestamp"].as_str().unwrap_or_default();
         let content = &event["message"]["content"];
         let is = |name: &str| event[name].as_bool() == Some(true);
-        if at.is_empty() || (is("isSidechain") && !self.helps) {
+        if is("isSidechain") && !self.helps {
+            return;
+        }
+        if event["subtype"] == "compact_boundary" || is("isCompactSummary") {
+            self.log.context_tokens = None;
+        }
+        if at.is_empty() {
             return;
         }
         // News can wait in a line of its own before the agent gets it.
@@ -152,6 +159,10 @@ impl Reader {
             if let Some(act) = self.acts.last() {
                 act.end = if failed { End::Failed } else { End::Done };
                 act.spent = spent(&message["usage"]).filter(|_| is_real);
+                self.log.context_tokens = act
+                    .spent
+                    .as_ref()
+                    .and_then(super::super::used::context_tokens);
             }
         }
         for block in message["content"].as_array().into_iter().flatten() {

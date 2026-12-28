@@ -207,7 +207,7 @@ export function Main({ workspace }: { workspace: Workspace }) {
       )}
       {/* What it opens, such as the check for secrets, lies above it and so comes after it. */}
       <Takeover workspace={workspace} />
-      <Tools />
+      <Tools projects={projects} />
       {workspace.loaded && (
         <Opening
           projects={projects}

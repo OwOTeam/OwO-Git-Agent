@@ -219,11 +219,11 @@ test('three visitors and projects fit without scrolling and only the steps scrol
   await expect(lines).toHaveCount(22);
   await expect(more).toHaveCount(0);
   await settled(page);
-  const heading = list(page).getByRole('heading', { name: 'Recent activity' });
-  const before = await heading.boundingBox();
+  const recent = list(page).getByRole('button', { name: 'Recent activity', exact: true });
+  const before = await recent.boundingBox();
   await scroll.evaluate((box) => { box.scrollTop = box.scrollHeight; });
   expect(await scroll.evaluate((box) => box.scrollTop)).toBeGreaterThan(0);
-  expect(await heading.boundingBox()).toEqual(before);
+  expect(await recent.boundingBox()).toEqual(before);
   await expect(list(page).getByRole('button', { name: 'Close', exact: true })).toBeInViewport();
   await check(page, `${ui}-visits-scrolled`);
 });

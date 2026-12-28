@@ -1,5 +1,6 @@
 //! What is left of the subscriptions the agents are signed in with.
 
+mod copy;
 mod refresh;
 mod saved;
 

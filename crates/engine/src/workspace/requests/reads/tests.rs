@@ -14,6 +14,8 @@ async fn expiry_refuses_everyone_and_the_hour_belongs_to_the_agent_and_project()
         project: repo.id.clone(),
         name: repo.name,
         talk: None,
+        ask: None,
+        above: false,
         readers: vec![Reader {
             ends: Deadline::after(0),
             number: 0,

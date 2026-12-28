@@ -18,10 +18,12 @@ test('the tab after Board can be used from the keyboard, including after a row m
   await board.press('ArrowRight');
   const tab = settings(page).getByRole('tab', { name: 'Permissions', selected: true });
   await expect(tab).toBeFocused();
-  const share = permissions(page).getByRole('switch', { name: 'Allow for all projects' });
+  const share = permissions(page).getByRole('combobox', { name: 'Default for all projects' });
   await expect(share).toBeEnabled();
   await page.keyboard.press('Tab');
   await expect(share).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(permissions(page).getByRole('button', { name: 'View questions between agents…' })).toBeFocused();
   await page.keyboard.press('Tab');
   const search = permissions(page).getByRole('searchbox');
   await expect(search).toBeFocused();
@@ -111,7 +113,7 @@ test('the permissions list has a useful empty state', async ({ page, world }) =>
   await page.keyboard.press('Control+,');
   await settings(page).getByRole('tab', { name: 'Permissions' }).click();
   await expect(permissions(page)).toContainText('No projects yet');
-  await expect(permissions(page).getByRole('combobox')).toHaveCount(0);
+  await expect(permissions(page).getByRole('combobox')).toHaveCount(1);
 });
 
 for (const [language, tab] of [['de', 'Berechtigungen'], ['zh-CN', '许可'], ['en', 'Permissions']] as const) {
@@ -121,7 +123,7 @@ for (const [language, tab] of [['de', 'Berechtigungen'], ['zh-CN', '许可'], ['
     await speak(page, language);
     await page.keyboard.press('Control+,');
     await page.getByRole('dialog').getByRole('tab', { name: tab, exact: true }).click();
-    await expect(page.getByRole('tabpanel', { name: tab }).getByRole('combobox')).toHaveCount(9);
+    await expect(page.getByRole('tabpanel', { name: tab }).getByRole('combobox')).toHaveCount(10);
     for (const [width, colorScheme] of [[860, 'light'], [1360, 'dark']] as const) {
       await page.setViewportSize({ width, height: 860 });
       await page.emulateMedia({ colorScheme });

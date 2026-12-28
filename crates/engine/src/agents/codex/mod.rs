@@ -1,5 +1,6 @@
 //! Codex through `codex app-server`: JSON-RPC, one message for each line.
 
+mod copy;
 mod count;
 mod limits;
 mod models;
@@ -11,10 +12,12 @@ use std::time::Duration;
 
 use owo_git_domain::agent_model::{AgentModel, is_named};
 use owo_git_domain::task::Permission;
+use owo_git_domain::usage::Paid;
 use serde_json::{Value, json};
 use tokio::process::Command;
 use tokio::sync::mpsc;
 
+pub(super) use self::copy::{answer, configure};
 use self::count::Counter;
 use self::limits::{all_windows, credits};
 pub use self::models::offers;
@@ -119,6 +122,11 @@ pub async fn plan(program: &Path, folder: &Path) -> Result<Account> {
     };
     Ok(Account {
         signed_in: way.is_some(),
+        login: match way {
+            Some("apiKey") => Some(Paid::Key),
+            Some("chatgpt") => Some(Paid::Plan),
+            _ => None,
+        },
         subscription,
         gateway: false,
         kind: told("planType"),

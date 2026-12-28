@@ -118,6 +118,16 @@ impl Tool {
                 Kind::List => "array",
             };
             let mut field = json!({ "type": kind, "description": argument.about });
+            if self.name == "ask_talk" {
+                match argument.name {
+                    "agent" => field["enum"] = json!(["claude", "codex"]),
+                    "question" => {
+                        field["minLength"] = json!(1);
+                        field["maxLength"] = json!(4000);
+                    }
+                    _ => {}
+                }
+            }
             if argument.kind == Kind::List {
                 field["items"] = json!({ "type": "string" });
             }

@@ -1,6 +1,7 @@
 import { Bot, CircleCheck, EyeOff, Plus, Settings, Unplug } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { RequestEnding } from '../../api/requests';
+import type { Project } from '../../api/types';
 import type { Visit } from '../../api/visits';
 import { useI18n } from '../../i18n';
 import { useFolds } from '../../lib/folds';
@@ -18,40 +19,57 @@ import { Tick } from '../../parts/Tick';
 import { Details } from '../../parts/Unfold';
 import { PermissionLink } from '../PermissionLink';
 import { HeldProjects } from '../holding/HeldProjects';
+import { AsksHistory } from './AsksHistory';
 import './visits.css';
 
 /** Which agents outside of this program used it, and for what. */
-export function VisitsWindow({ onClose }: { onClose: () => void }) {
+export function VisitsWindow({ onClose, projects, showAsks }: { onClose: () => void; projects: Project[]; showAsks?: boolean }) {
   const { t } = useI18n();
-  const { Button, Empty, Loading, Problem, Window, names } = useKit();
+  const { Window, Views } = useKit();
+  const [view, setView] = useState(showAsks ? 'asks' : 'recent');
+  return (
+    <Window wide title={t('visits.title')} onClose={onClose}>
+      <div className="visits__views">
+        <Views label={t('visits.title')} value={view} onChange={setView} options={[
+          { id: 'recent', label: t('visits.recent') },
+          { id: 'asks', label: t('talk_asks.history') },
+        ]} />
+      </div>
+      <div className="visits__scroll" key={view}>
+        {view === 'asks' ? <AsksHistory projects={projects} /> : <VisitActivity onClose={onClose} />}
+      </div>
+    </Window>
+  );
+}
+
+function VisitActivity({ onClose }: { onClose: () => void }) {
+  const { t } = useI18n();
+  const { Button, Empty, Loading, Problem, names } = useKit();
   const { openSettings } = useShell();
   const { data, error, reload } = useVisits();
   return (
-    <Window wide title={t('visits.title')} onClose={onClose}>
+    <>
       {error && !data && <Problem error={error} onRetry={reload} />}
       {!data && !error && <Loading />}
       {data && (
         <>
-          <h3 className="visits__recent">{t('visits.recent')}</h3>
-          <div className="visits__scroll">
-            {data.visits.length ? (
-              <Recent visits={data.visits} onClose={onClose} />
-            ) : (
-              <Empty icon={Bot} title={t('visits.none')}>
-                <Button icon={Settings} onClick={() => { onClose(); openSettings('models'); }}>
-                  {t('servers.open_services')}
-                </Button>
-              </Empty>
-            )}
-            <Connections />
-            <PauseSwitch />
-            <StoppedAgents />
-            <HeldProjects />
-            <p className={names.muted}>{t('visits.recent_scope')}</p>
-          </div>
+          {data.visits.length ? (
+            <Recent visits={data.visits} onClose={onClose} />
+          ) : (
+            <Empty icon={Bot} title={t('visits.none')}>
+              <Button icon={Settings} onClick={() => { onClose(); openSettings('models'); }}>
+                {t('servers.open_services')}
+              </Button>
+            </Empty>
+          )}
+          <Connections />
+          <PauseSwitch />
+          <StoppedAgents />
+          <HeldProjects />
+          <p className={names.muted}>{t('visits.recent_scope')}</p>
         </>
       )}
-    </Window>
+    </>
   );
 }
 

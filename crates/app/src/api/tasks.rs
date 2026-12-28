@@ -9,9 +9,9 @@ use owo_git_domain::diff::FileDiff;
 use owo_git_domain::submodule::Loss;
 use owo_git_engine::EngineError;
 use owo_git_engine::workspace::{
-    AgentOffersView, Agreed, IgnoredFiles, NewTask, PlanChange, PlanView, Program, ReadAnswer,
-    RequestAnswer, RequestsView, SharingView, Stopped, Task, TaskChanges, TaskSummary, ToolsView,
-    VisitsChange, VisitsView,
+    AgentOffersView, Agreed, AsksView, IgnoredFiles, NewTask, PlanChange, PlanView, Program,
+    ReadAnswer, RequestAnswer, RequestsView, SharingLevel, SharingView, Stopped, Task, TaskChanges,
+    TaskSummary, ToolsView, VisitsChange, VisitsView,
 };
 use serde::Deserialize;
 
@@ -44,6 +44,8 @@ pub fn routes() -> Router<App> {
         .route("/agents/visits", get(visits).put(change_visits))
         .route("/agents/visits/allow", post(let_ask))
         .route("/agents/sharing", get(sharing).post(set_sharing))
+        .route("/agents/asks", get(asks).delete(clear_asks))
+        .route("/agents/asks/{id}/stop", post(stop_ask))
         .route("/agents/requests", get(requests))
         .route("/agents/reads/{id}", post(answer_read))
         .route("/agents/requests/{id}", post(answer_request))
@@ -281,8 +283,15 @@ async fn requests(State(app): State<App>, Query(news): Query<News>) -> Reply<Req
 #[derive(Deserialize)]
 #[serde(untagged, deny_unknown_fields)]
 enum Share {
-    Project { project: String, allow: bool },
-    All { allow: bool },
+    Project {
+        project: String,
+        // Explicit null restores the global choice. Omitting level is an error.
+        #[serde(deserialize_with = "Deserialize::deserialize")]
+        level: Option<SharingLevel>,
+    },
+    All {
+        level: SharingLevel,
+    },
 }
 
 async fn sharing(State(app): State<App>) -> Reply<SharingView> {
@@ -290,11 +299,38 @@ async fn sharing(State(app): State<App>) -> Reply<SharingView> {
 }
 
 async fn set_sharing(State(app): State<App>, Json(change): Json<Share>) -> Reply<SharingView> {
-    let (project, allow) = match &change {
-        Share::Project { project, allow } => (Some(project.as_str()), *allow),
-        Share::All { allow } => (None, *allow),
+    let (project, level) = match &change {
+        Share::Project { project, level } => (Some(project.as_str()), *level),
+        Share::All { level } => (None, Some(*level)),
     };
-    reply(app.workspace.set_sharing(project, allow)?)
+    reply(app.workspace.set_sharing(project, level)?)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AskProject {
+    project: String,
+}
+
+type AskQuery = Result<Query<AskProject>, axum::extract::rejection::QueryRejection>;
+
+fn ask_project(query: AskQuery) -> Result<String, EngineError> {
+    let Query(query) = query.map_err(|_| EngineError::code("bad_request"))?;
+    Ok(query.project)
+}
+
+async fn asks(State(app): State<App>, query: AskQuery) -> Reply<AsksView> {
+    reply(app.workspace.asks(&ask_project(query)?)?)
+}
+
+async fn clear_asks(State(app): State<App>, query: AskQuery) -> Done {
+    app.workspace.clear_asks(&ask_project(query)?)?;
+    DONE
+}
+
+async fn stop_ask(State(app): State<App>, Path(id): Path<String>) -> Done {
+    app.workspace.stop_ask(&id)?;
+    DONE
 }
 
 async fn answer_read(

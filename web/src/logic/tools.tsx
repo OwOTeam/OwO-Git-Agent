@@ -50,7 +50,7 @@ export type Tool =
   /** The line of heavy work, of all projects and of programs in a terminal. */
   | { kind: 'queue' }
   /** Which agents outside of the program use it. For all projects. */
-  | { kind: 'visits' }
+  | { kind: 'visits'; asks?: boolean }
   /** What they have changed with Git without a question, although the user wants one. */
   | { kind: 'missed'; all: Missed[] }
   /** Asks for a star for this program. `byItself` if nobody has clicked for it. */

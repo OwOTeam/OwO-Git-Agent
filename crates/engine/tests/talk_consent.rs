@@ -3,6 +3,7 @@
 #![allow(clippy::unwrap_used)]
 
 mod common;
+use owo_git_engine::workspace::SharingLevel::{Ask, First};
 
 use std::time::Duration;
 
@@ -116,7 +117,7 @@ async fn denied(call: Call, why: &'static str) -> String {
 async fn earlier_gates_win_and_cannot_be_skipped_even_by_global_sharing() {
     let it = example().await;
     it.sources(false, false);
-    it.workspace.set_sharing(None, true).unwrap();
+    it.workspace.set_sharing(None, Some(Ask)).unwrap();
     it.policy(AiPolicy::LocalOnly);
     it.pause(true);
     let unknown = || it.request("a", READER, "talks", json!({"folder":it.home.path()}));
@@ -205,7 +206,7 @@ async fn once_has_four_boundaries_and_same_name_is_not_proof_of_ownership() {
     ];
     it.pending(4).await;
     assert!(calls.iter().all(|call| !call.is_finished()));
-    it.workspace.set_sharing(Some(&it.id), false).unwrap();
+    it.workspace.set_sharing(Some(&it.id), Some(First)).unwrap();
     for call in calls {
         denied(call, DENIED).await;
     }
@@ -275,7 +276,7 @@ async fn saving_and_revoking_while_other_windows_wait() {
     })
     .await
     .unwrap();
-    workspace.set_sharing(None, false).unwrap();
+    workspace.set_sharing(None, Some(First)).unwrap();
     denied(read, DENIED).await;
     it.policy(AiPolicy::Allow);
     finish(code).await.unwrap();
@@ -287,18 +288,18 @@ async fn saving_and_revoking_while_other_windows_wait() {
         .unwrap();
     finish(a).await.unwrap();
     finish(b).await.unwrap();
-    assert!(workspace.sharing().projects.contains(&it.id));
+    assert!(workspace.sharing().projects.contains_key(&it.id));
     let saved = Workspace::open(Home::isolated_in(it.home.path())).unwrap();
-    assert!(saved.sharing().projects.contains(&it.id));
-    workspace.set_sharing(None, true).unwrap();
-    workspace.set_sharing(None, false).unwrap();
+    assert!(saved.sharing().projects.contains_key(&it.id));
+    workspace.set_sharing(None, Some(Ask)).unwrap();
+    workspace.set_sharing(None, Some(First)).unwrap();
     finish(it.read("c", READER, "two")).await.unwrap();
-    workspace.set_sharing(Some(&it.id), false).unwrap();
+    workspace.set_sharing(Some(&it.id), None).unwrap();
     let pending = it.read("d", READER, "two");
     it.question(true).await;
-    workspace.set_sharing(None, true).unwrap();
+    workspace.set_sharing(None, Some(Ask)).unwrap();
     finish(pending).await.unwrap();
-    workspace.set_sharing(None, false).unwrap();
+    workspace.set_sharing(None, Some(First)).unwrap();
     let pending = it.read("d", READER, "two");
     it.question(true).await;
     it.sources(false, true);
@@ -319,7 +320,7 @@ async fn saving_and_revoking_while_other_windows_wait() {
 async fn a_submodule_never_borrows_its_parents_permissions() {
     let it = example().await;
     it.policy(AiPolicy::Allow);
-    it.workspace.set_sharing(Some(&it.id), true).unwrap();
+    it.workspace.set_sharing(Some(&it.id), Some(Ask)).unwrap();
     it.repo.git(&["init", "-q", "inside"]);
     let folder = it.repo.path.join("inside");
     let list = || it.request("a", READER, "talks", json!({"folder":folder}));

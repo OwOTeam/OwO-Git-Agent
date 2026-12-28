@@ -1,4 +1,5 @@
 import type { Agent, GitOperation, Rehearsal } from './types';
+import type { AskPayer } from './talkAsks';
 
 /** What the picture of the history does not say. */
 export type RequestWarning = 'published' | 'overwrites' | 'deletes_there' | 'discards' | 'final';
@@ -18,28 +19,42 @@ export interface Requests {
 
 export type ReadDecision = 'allow' | 'local_only' | 'no' | 'once' | 'project';
 
-/** Global access leaves individual choices intact. Temporary grants are never saved. */
+export type SharingLevel = 'first' | 'each' | 'read' | 'ask';
+export type SharingSetting = Exclude<SharingLevel, 'read'>;
+
+/** The global default applies to projects without an individual choice. */
 export interface Sharing {
-  all: boolean;
-  projects: string[];
-  /** Projects with temporary access or a pending conversation request. */
+  all: SharingLevel;
+  projects: Partial<Record<string, SharingLevel>>;
+  /** Projects with temporary access or a pending or running conversation request. */
   active: string[];
 }
 
-export interface SharingChange {
-  project?: string;
-  allow: boolean;
-}
+export type SharingChange = { level: SharingSetting } | { project: string; level: SharingSetting | null };
 
-/** Names are self-reported, null if not given. A code request has no talk. */
-export interface ReadRequest {
+/** Names are self-reported, null if not given. */
+interface ReadRequestBase {
   id: string;
   project: string;
   project_name: string;
   agents: (string | null)[];
-  talk?: { agent: Agent; id: string; title: string };
   ends: string;
 }
+
+/** Sharing fields are present only when the request names a conversation. */
+export type ReadRequest = ReadRequestBase & ({
+  talk?: never;
+  ask?: never;
+  level?: never;
+  above?: never;
+  lasting?: never;
+} | {
+  talk: { agent: Agent; id: string; title: string };
+  ask?: { question: string; payer: AskPayer; talk_tokens: number | null };
+  level: SharingLevel;
+  above: boolean;
+  lasting: boolean;
+});
 
 /** An agent outside of this program asks for a Git command, or its hook holds one. */
 export interface GitRequest {

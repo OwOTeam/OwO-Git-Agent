@@ -30,8 +30,8 @@ dialog footer button:has(.request__loss) { background-color: var(--p-danger-soft
 /* All of it at once, and never a small window of its own: this is what somebody agrees to. */
 pre.request__command { max-height: none; overflow: visible; }
 
-/* The first heading stays with the title. The rest has just one scrollbar. */
-dialog > :is(.window-b, .dialog__body):has(> .visits__recent) {
+/* The view picker stays with the title. */
+dialog > :is(.window-b, .dialog__body):has(> .visits__views) {
   display: flex;
   flex: 0 1 auto;
   flex-direction: column;
@@ -39,7 +39,8 @@ dialog > :is(.window-b, .dialog__body):has(> .visits__recent) {
   padding-bottom: 0;
   overflow: hidden;
 }
-.visits__recent { flex: none; margin: 0; padding: 0; font-size: inherit; }
+.visits__views { display: grid; flex: none; }
+.visits__views > .seg { justify-self: stretch; }
 .visits__scroll {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -79,4 +80,32 @@ dialog > :is(.window-b, .dialog__body):has(> .visits__recent) {
   .visits__fold > summary { flex-wrap: wrap; gap: 4px 8px; }
   .visits__fold > summary > .visits__name { flex: 0 1 auto; max-width: 45%; }
   .visits__when { order: 1; width: 100%; padding-inline-start: 20px; }
+}
+
+.visits__words { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; min-width: 0; }
+.visits__words-text {
+  max-block-size: min(14rem, calc(var(--page-height) / 3));
+  min-width: 0;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--p-line);
+  border-radius: var(--p-radius-button);
+  background: var(--p-fill);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  font: inherit;
+}
+.visits__words-text:focus-visible { outline-offset: -2px; }
+.talk-asks__actions { justify-content: space-between; }
+.talk-asks__actions p { margin: 0; }
+.talk-asks__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: start; }
+.talk-asks__row > .visits__fold { min-width: 0; }
+.talk-asks__row > button { margin-block: 4px; }
+.talk-asks__row summary > :is(time, span:last-child) { font-size: var(--p-small); }
+.talk-asks__route { flex: 0 1 auto; min-width: min(100%, 5rem); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.talk-asks__details { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding-block: 4px 12px; }
+@container visits (width < 30rem) {
+  .talk-asks__row summary { white-space: normal; }
+  .talk-asks__row summary .visits__what { flex-basis: 55%; }
 }

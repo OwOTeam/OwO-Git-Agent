@@ -159,9 +159,13 @@ pub fn general(message: &Value, audience: Audience) -> Option<Value> {
 }
 
 fn tools(audience: Audience) -> Vec<Value> {
+    // A copy can spend quota, even when nobody changes a project file.
+    let ask = json!({ "readOnlyHint": false, "destructiveHint": false,
+        "idempotentHint": false, "openWorldHint": true });
+    let read = json!({ "readOnlyHint": true });
     let mut tools: Vec<Value> = TOOLS
         .iter()
-        .map(|tool| described(tool, &json!({ "readOnlyHint": true })))
+        .map(|tool| described(tool, if tool.name == "ask_talk" { &ask } else { &read }))
         .collect();
     if audience == Audience::Outside {
         // Tasks have their own way: this program looks at every command there.
@@ -218,14 +222,14 @@ mod tests {
                 let tools = tools.iter().filter(|tool| reads(tool) == reading);
                 tools.map(name).collect::<Vec<_>>()
             };
-            assert_eq!(of(true).len(), TOOLS.len());
+            assert_eq!(of(true).len(), TOOLS.len() - 1);
             of(false)
         };
-        // Only an agent with a task has somebody to ask, and only one without
-        // needs the program to carry something out.
-        assert_eq!(tools(Audience::Task), ["approve"]);
-        assert_eq!(tools(Audience::Outside), ["request_git"]);
-        assert!(tools(Audience::InTask).is_empty());
+        // All three can ask a copy. Tasks and outside agents ask for
+        // approval of their own commands in different ways.
+        assert_eq!(tools(Audience::Task), ["ask_talk", "approve"]);
+        assert_eq!(tools(Audience::Outside), ["ask_talk", "request_git"]);
+        assert_eq!(tools(Audience::InTask), ["ask_talk"]);
         let unknown = general("x", Audience::Outside).unwrap();
         assert_eq!(unknown["error"]["code"], -32601);
         assert_eq!(general("tools/call", Audience::Outside), None);
@@ -234,16 +238,32 @@ mod tests {
     #[test]
     fn listing_conversation_tools_never_echoes_a_request() {
         let message = json!({"method":"tools/list","id":9,"params":{
-            "arguments":{"id":"private-id","folder":"private-project","title":"private-title"}
+            "arguments":{"id":"private-id","folder":"private-project","title":"private-title","question":"private-question"}
         }});
         for audience in [Audience::Outside, Audience::Task, Audience::InTask] {
             let answer = general(&message, audience).unwrap();
             assert!(!answer.to_string().contains("private-"));
             let tools = answer["result"]["tools"].as_array().unwrap();
-            for name in ["talks", "talk"] {
+            for name in ["talks", "talk", "ask_talk"] {
                 let tool = tools.iter().find(|t| t["name"] == name).unwrap();
-                assert_eq!(tool["annotations"]["readOnlyHint"], true);
+                assert_eq!(tool["annotations"]["readOnlyHint"], name != "ask_talk");
                 assert!(tool["inputSchema"]["properties"].get("folder").is_none());
+                assert_eq!(
+                    tool["inputSchema"]["properties"]["project"]["type"],
+                    "string"
+                );
+                if name == "ask_talk" {
+                    assert_eq!(tool["annotations"]["idempotentHint"], false);
+                    assert_eq!(tool["annotations"]["openWorldHint"], true);
+                    assert_eq!(
+                        tool["inputSchema"]["required"],
+                        json!(["agent", "id", "question"])
+                    );
+                    let fields = &tool["inputSchema"]["properties"];
+                    assert_eq!(fields["agent"]["enum"], json!(["claude", "codex"]));
+                    assert_eq!(fields["question"]["minLength"], 1);
+                    assert_eq!(fields["question"]["maxLength"], 4000);
+                }
             }
         }
     }

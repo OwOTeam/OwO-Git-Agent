@@ -1,47 +1,26 @@
 import type { Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Sharing } from '../src/api/requests';
-import { connect, stopAgents } from './agents';
+import { stopAgents } from './agents';
 import { check } from './checks';
-import { call, expect, open, speak, test, type Repo, type World } from './world';
+import { permitCode, permissions, project, reader, sharing } from './sharing';
+import { call, expect, open, speak, test } from './world';
 import { desks, needs, workshop } from './workshop';
 
 test.afterEach(stopAgents);
 
-async function reader(page: Page, world: World, repo: Repo) {
-  const agent = connect(page, world, repo.path);
-  await agent.introduce({ name: 'codex-mcp-client', version: '1' });
-  return agent;
-}
-
 const talk = (id: string) => ({ arguments: { agent: 'claude', id } });
 const dialog = (page: Page) => page.getByRole('dialog', { name: /^Allow access to this conversation in / });
-const project = async (page: Page) => (await call(page, 'GET', '/projects')).projects[0];
-const sharing = (page: Page): Promise<Sharing> => call(page, 'GET', '/agents/sharing');
 const button = (page: Page, name: string) => dialog(page).getByRole('button', { name, exact: true });
-
-async function permitCode(page: Page) {
-  const before = await project(page);
-  await call(page, 'PUT', `/projects/${before.id}`, { ...before, ai_policy: 'allow' });
-  return before.id;
-}
-
-async function permissions(page: Page) {
-  await page.keyboard.press('Control+,');
-  const settings = page.getByRole('dialog', { name: 'Settings', exact: true });
-  await settings.getByRole('tab', { name: 'Permissions' }).click();
-  return settings.getByRole('tabpanel', { name: 'Permissions' });
-}
 
 test('only the signed-in page can allow sharing, and disabled sources never prompt', async ({ page, world }) => {
   const repo = workshop(world);
   await open(page, world, [repo]);
   const url = new URL('/api/v1/agents/sharing', page.url()).href;
   expect((await page.request.get(url)).status()).toBe(401);
-  expect((await page.request.post(url, { data: { allow: true } })).status()).toBe(401);
-  await expect(call(page, 'POST', '/agents/sharing', { project: null, allow: true })).rejects.toThrow();
-  expect((await sharing(page)).all).toBe(false);
+  expect((await page.request.post(url, { data: { level: 'ask' } })).status()).toBe(401);
+  await expect(call(page, 'POST', '/agents/sharing', { level: null })).rejects.toThrow();
+  expect((await sharing(page)).all).toBe('first');
   const settings = await call(page, 'GET', '/settings');
   await call(page, 'PUT', '/settings', { ...settings, read_claude: false, read_codex: false });
   const agent = await reader(page, world, repo);
@@ -99,7 +78,7 @@ test('the desk reopens the second question and temporary access ends when revoke
   await expect(row).toContainText('Notepad 2.0');
   await check(page, `${ui}-share-desk`);
   await row.getByRole('button').press('Enter');
-  await button(page, 'Allow once').click();
+  await button(page, 'Only this once').click();
   expect((await answer).text).toContain('Bring the notepad');
   await expect(dialog(page)).toHaveCount(0);
   await expect(row).toHaveCount(0);
@@ -109,10 +88,11 @@ test('the desk reopens the second question and temporary access ends when revoke
   await expect(dialog(page)).toContainText('Icons for the places');
   await page.keyboard.press('Escape');
   const panel = await permissions(page);
-  await expect(panel.getByRole('combobox', { name: 'Conversation sharing · notepad' })).toHaveValue('ask');
-  await panel.getByRole('button', { name: /^Revoke temporary access/ }).click();
+  await expect(panel.getByRole('combobox', { name: 'Conversation sharing · notepad' })).toHaveValue('default');
+  await panel.getByRole('button', { name: /^Revoke access and ask every time/ }).click();
   expect((await other).failed).toBe(true);
-  await expect.poll(() => sharing(page)).toEqual({ all: false, projects: [], active: [] });
+  const { id } = await project(page);
+  await expect.poll(() => sharing(page)).toEqual({ all: 'first', projects: { [id]: 'each' }, active: [] });
   await page.keyboard.press('Escape');
   const again = agent.use('talk', talk('lead'));
   await expect(button(page, 'Do not allow')).toBeFocused();
@@ -131,17 +111,17 @@ test('listing is separate from sharing, and a project grant applies to a new con
   expect(list.text).toContain('Notepad 2.0');
   expect(list.text).not.toContain('Bring the notepad');
   const read = first.use('talk', talk('lead'));
-  await button(page, 'Always allow for this project').click();
+  await button(page, 'Allow for this project').click();
   expect((await read).failed).toBe(false);
   await expect(dialog(page)).toHaveCount(0);
-  expect((await sharing(page)).projects).toEqual([id]);
+  expect((await sharing(page)).projects).toEqual({ [id]: 'ask' });
   const next = await reader(page, world, repo);
   expect((await next.use('talk', talk('icons'))).failed).toBe(false);
   const panel = await permissions(page);
   const choice = panel.getByRole('combobox', { name: 'Conversation sharing · notepad' });
-  await expect(choice).toHaveValue('allow');
-  await choice.selectOption('ask');
-  await expect.poll(async () => (await sharing(page)).projects).toEqual([]);
+  await expect(choice).toHaveValue('ask');
+  await choice.selectOption('each');
+  await expect.poll(async () => (await sharing(page)).projects).toEqual({ [id]: 'each' });
   await page.keyboard.press('Escape');
   const unknown = next.use('talk', talk('missing'));
   await expect(dialog(page)).toContainText('missing');
@@ -155,7 +135,7 @@ test('killing a bridge ends its grant and reconnecting asks again', async ({ pag
   const id = await permitCode(page);
   const first = await reader(page, world, repo);
   const read = first.use('talk', talk('lead'));
-  await button(page, 'Allow once').click();
+  await button(page, 'Only this once').click();
   expect((await read).failed).toBe(false);
   expect((await sharing(page)).active).toEqual([id]);
   first.quit();
@@ -166,32 +146,32 @@ test('killing a bridge ends its grant and reconnecting asks again', async ({ pag
   expect((await again).failed).toBe(true);
 });
 
-test('global sharing keeps individual choices and still excludes local-only projects', async ({ page, world, ui }) => {
+test('the global default keeps project exceptions and excludes local-only projects', async ({ page, world, ui }) => {
   await open(page, world, [world.repo('shop'), world.repo('garden'), world.repo('local')]);
   const panel = await permissions(page);
   const choice = (name: string) => panel.getByRole('combobox', { name: `Conversation sharing · ${name}` });
-  const all = panel.getByRole('switch', { name: 'Allow for all projects' });
-  await expect(all).not.toBeChecked();
-  await expect(choice('shop')).toHaveValue('ask');
-  await choice('shop').selectOption('allow');
-  await expect(choice('shop')).toHaveValue('allow');
+  const all = panel.getByRole('combobox', { name: 'Default for all projects' });
+  await expect(all).toHaveValue('first');
+  await expect(choice('shop')).toHaveValue('default');
+  await choice('shop').selectOption('each');
+  await expect(choice('shop')).toHaveValue('each');
   await panel.getByRole('combobox', { name: 'Cloud models can read code · local' }).selectOption('local_only');
   await expect(choice('local')).toBeDisabled();
-  await all.click();
-  await expect(all).toBeChecked();
-  await expect(choice('shop')).toBeDisabled();
-  await expect(choice('garden')).toHaveValue('allow');
-  await expect(choice('garden')).toBeDisabled();
-  await expect(choice('local')).toHaveValue('');
-  await check(page, `${ui}-share-settings`);
-  await all.click();
-  await expect(choice('garden')).toHaveValue('ask');
-  await expect(choice('shop')).toHaveValue('allow');
+  await all.selectOption('ask');
+  await expect(all).toHaveValue('ask');
+  await expect(choice('shop')).toHaveValue('each');
   await expect(choice('shop')).toBeEnabled();
+  await expect(choice('garden')).toHaveValue('default');
+  await expect(choice('garden').locator('option:checked')).toContainText('Allow reading and questions');
+  await expect(choice('local')).toHaveValue('closed');
+  await check(page, `${ui}-share-settings`);
+  await all.selectOption('first');
+  await expect(choice('garden').locator('option:checked')).toContainText('Ask me the first time');
+  await expect(choice('shop')).toHaveValue('each');
   await expect(choice('local')).toBeDisabled();
 });
 
-for (const [language, deny, once] of [['de', 'Nicht erlauben', 'Einmal erlauben'], ['zh-CN', '不允许', '这次允许']] as const) {
+for (const [language, deny, once] of [['de', 'Nicht erlauben', 'Nur dieses Mal'], ['zh-CN', '不允许', '只这一次']] as const) {
   test(`a disconnect withdraws the conversation prompt in ${language}`, async ({ page, world, ui }) => {
     const repo = workshop(world);
     await open(page, world, [repo]);

@@ -134,7 +134,7 @@ export function Main({ workspace }: { workspace: Workspace }) {
       {section && <SettingsDialog list={workspace} section={section} onSection={openSettings} onClose={() => openSettings(null)} />}
       {/* What it opens, such as the check for secrets, lies above it and so comes after it. */}
       <Takeover workspace={workspace} />
-      <Tools />
+      <Tools projects={projects} />
       {workspace.loaded && (
         <Opening
           projects={projects}
