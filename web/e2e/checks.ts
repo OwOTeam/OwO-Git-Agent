@@ -174,6 +174,18 @@ async function badlyPlaced(page: Page) {
         }
       }
     }
+    // A button that is only a picture has it in its middle. Room kept for words that are hidden pushes it aside.
+    for (const button of document.querySelectorAll('button, a')) {
+      if (!button.checkVisibility({ visibilityProperty: true })) continue;
+      const seen = [...button.querySelectorAll('*')].filter((part) => part.checkVisibility() && part.getBoundingClientRect().width > 1);
+      const pictures = seen.filter((part) => part.matches('svg'));
+      const wordy = [button, ...seen].some((part) => !part.closest('svg') && [...part.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim()));
+      const box = button.getBoundingClientRect();
+      if (wordy || pictures.length !== 1 || box.width > box.height * 1.3) continue;
+      const picture = pictures[0]!.getBoundingClientRect();
+      const aside = picture.left + picture.width / 2 - box.left - box.width / 2;
+      if (Math.abs(aside) > 1) crowded.push(`Picture ${aside.toFixed(1)}px beside the middle: ${button.outerHTML.slice(0, 140)}`);
+    }
     return [
       ...[...outside, ...tooHigh, ...cut, ...words, ...squeezed, ...pushed, ...sideways, ...longer, ...wrapped, ...spilling, ...wrongActions, ...navigation].map(
         ({ clientWidth, scrollWidth, clientHeight, scrollHeight, outerHTML }) =>

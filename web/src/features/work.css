@@ -111,7 +111,7 @@
 @container wiki-bar (max-width: 400px) {
   .wiki-bar__do:has(> :nth-child(2)) .wiki-bar__new { display: none; }
   /* Only its picture is left, so it is as wide as the ones beside it. */
-  .wiki-bar__do:has(> :nth-child(2)) button:has(.wiki-bar__new) { width: var(--v-control-height); padding-inline: 0; justify-content: center; }
+  .wiki-bar__do:has(> :nth-child(2)) button:has(.wiki-bar__new) { gap: 0; width: var(--v-control-height); padding-inline: 0; justify-content: center; }
 }
 /* The way through a wiki. Names of groups are quiet, pages below them line up with the name */
 .toc { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
