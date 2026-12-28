@@ -4,6 +4,8 @@
 #![cfg(unix)]
 #![allow(clippy::unwrap_used)]
 
+#[path = "older_files/chats.rs"]
+mod chats;
 mod common;
 
 use std::collections::BTreeMap;

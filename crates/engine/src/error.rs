@@ -10,6 +10,8 @@ pub type Result<T> = std::result::Result<T, EngineError>;
 pub struct EngineError {
     pub code: &'static str,
     pub detail: String,
+    /// Safe path suggestions kept separate even for names with commas or newlines.
+    pub(crate) choices: Vec<String>,
 }
 
 impl EngineError {
@@ -17,6 +19,7 @@ impl EngineError {
         EngineError {
             code,
             detail: detail.into(),
+            choices: Vec::new(),
         }
     }
 

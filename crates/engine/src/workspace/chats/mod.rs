@@ -5,6 +5,8 @@
 mod answer;
 mod looks;
 mod questions;
+mod reasons;
+mod tool_result;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -18,10 +20,10 @@ use super::Workspace;
 use super::assistant::snapshot;
 use super::board::{fingerprint_now, now};
 use super::usage::Source;
-use crate::ai::{Effort, Message, ProgressSender, Request, Speaker};
+use crate::ai::{Effort, Message, ProgressSender, Request, Speaker, ToolReason};
 use crate::error::{EngineError, Result};
 use crate::git::Git;
-use crate::store::{read_json, write_json};
+use crate::store::{read_json, second_of_chat, write_json};
 pub(super) use questions::Questions;
 
 const TITLE_CHARS: usize = 60;
@@ -50,6 +52,9 @@ pub struct Said {
     /// What was looked up and done for it.
     #[serde(default)]
     pub used: Vec<Used>,
+    /// Joined for the interface only. The original file never gets this field.
+    #[serde(skip_deserializing, skip_serializing_if = "Vec::is_empty")]
+    pub reasons: Vec<Option<ToolReason>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -68,6 +73,7 @@ pub struct Answered {
     pub text: String,
     pub source: Source,
     pub used: Vec<Used>,
+    pub reasons: Vec<Option<ToolReason>>,
 }
 
 impl Chat {
@@ -104,6 +110,12 @@ impl Workspace {
     }
 
     pub fn chat(&self, id: &str, chat: &str) -> Result<Chat> {
+        let mut found = self.original_chat(id, chat)?;
+        reasons::attach(&self.chat_file(id, chat)?, &mut found.messages);
+        Ok(found)
+    }
+
+    fn original_chat(&self, id: &str, chat: &str) -> Result<Chat> {
         let file = self.chat_file(id, chat)?;
         read_json(&file)?.ok_or_else(|| EngineError::new("unknown_chat", chat))
     }
@@ -119,7 +131,7 @@ impl Workspace {
         if title.is_empty() || title.chars().count() > 200 {
             return Err(EngineError::new("bad_request", "title"));
         }
-        let mut found = self.chat(id, chat)?;
+        let mut found = self.original_chat(id, chat)?;
         found.title = title.to_owned();
         found.archived = archived;
         write_json(&self.chat_file(id, chat)?, &found)?;
@@ -127,8 +139,14 @@ impl Workspace {
     }
 
     pub fn remove_chat(&self, id: &str, chat: &str) -> Result<()> {
-        self.chat(id, chat)?;
-        Ok(std::fs::remove_file(self.chat_file(id, chat)?)?)
+        self.original_chat(id, chat)?;
+        let file = self.chat_file(id, chat)?;
+        match std::fs::remove_file(second_of_chat(&file)) {
+            Ok(()) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error.into()),
+        }
+        Ok(std::fs::remove_file(file)?)
     }
 
     /// Answers a question from a fresh snapshot of the project. Without `chat`,
@@ -151,7 +169,7 @@ impl Workspace {
         };
         let earlier = match chat {
             Some(chat) => self
-                .chat(id, chat)?
+                .original_chat(id, chat)?
                 .messages
                 .into_iter()
                 .map(sent)
@@ -170,10 +188,15 @@ impl Workspace {
             rounds: Vec::new(),
         };
         let answer = self.answer(&repo, &model, request, progress).await?;
-        let answer::Answered { text, source, used } = answer;
+        let answer::Answered {
+            text,
+            source,
+            used,
+            reasons,
+        } = answer;
         // Read again: another window may have gone on with it meanwhile.
         let mut chat = match chat {
-            Some(chat) => self.chat(id, chat)?,
+            Some(chat) => self.original_chat(id, chat)?,
             None => Chat {
                 id: fingerprint_now(&question.text),
                 title: title(&question.text),
@@ -186,22 +209,27 @@ impl Workspace {
             text: question.text,
             source: None,
             used: Vec::new(),
+            reasons: Vec::new(),
         });
         chat.messages.push(Said {
             speaker: Speaker::Assistant,
             text: text.clone(),
             source: Some(source.clone()),
             used: used.clone(),
+            reasons: Vec::new(),
         });
         chat.updated_at = now();
         // Whoever goes on with it wants to see it again.
         chat.archived = false;
-        write_json(&self.chat_file(id, &chat.id)?, &chat)?;
+        let file = self.chat_file(id, &chat.id)?;
+        reasons::append(&file, chat.messages.len() - 1, &used, &reasons);
+        write_json(&file, &chat)?;
         Ok(Answered {
             chat: chat.summary(),
             text,
             source,
             used,
+            reasons,
         })
     }
 

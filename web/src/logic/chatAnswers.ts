@@ -1,10 +1,34 @@
-import type { AiPolicy, Answered, AssistEvent, ChatMessage, ChatQuestion, ChatSummary, Consent, Project, Used } from '../api/types';
+import type { AiPolicy, Answered, AssistEvent, ChatMessage, ChatQuestion, ChatSummary, Consent, Project, ToolReason, Used } from '../api/types';
+import type { Translate } from '../i18n';
 import { keepsText } from '../lib/unsaved';
 
 /** What the model has looked up so far, and what it wants to know. */
 export interface Live {
-  used: Used[];
+  used: (Used & Partial<ToolReason>)[];
   asked: { id: string; question: ChatQuestion; answer?: Consent } | null;
+}
+
+/** Older refusals did not distinguish a program rule from a user's decision. */
+export function toolResult(t: Translate, item: Live['used'][number], saved?: ToolReason | null) {
+  const { outcome } = item;
+  const { error, choices, detail } = saved ?? item;
+  if (outcome === 'done') return { label: '' };
+  let label = t(`task.outcome_${outcome}`);
+  if (!error) return { label };
+  if (outcome === 'refused') {
+    if (error === 'ai_user_declined') label = t('error.ai_user_declined');
+    if (error === 'ai_sensitive_file') label = t('looked.no_read');
+  }
+  const key = error === 'file_missing' || error === 'ai_sensitive_file' ? `looked.${error}` : `error.${error}`;
+  const reason = t(key);
+  // An unknown code or a message missing a required value cannot explain the result.
+  if (reason === key || reason.includes('{{')) return { label };
+  return {
+    label,
+    reason,
+    choices: choices?.slice(0, 5),
+    detail: item.server !== null && detail ? [...detail].slice(0, 300).join('') : undefined,
+  };
 }
 
 interface Conversation {
@@ -149,11 +173,11 @@ export class ChatAnswers {
       if (!reply) return this.giveBack(job);
       this.job = null;
       this.clearNotice();
-      const { source, used, text } = reply;
+      const { source, used, reasons, text } = reply;
       if (!current) request.created(reply.chat.id, untouched);
       this.put({
         current: reply.chat,
-        messages: [...next, { speaker: 'assistant', text, source, used }],
+        messages: [...next, { speaker: 'assistant', text, source, used, reasons }],
         answer: null,
         live: NOTHING,
         saved: this.view.saved + 1,
@@ -178,7 +202,10 @@ export class ChatAnswers {
         break;
       case 'tool_ended': {
         this.clearNotice();
-        const ended = used.map((item, at) => (at === used.length - 1 ? { ...item, outcome: event.outcome } : item));
+        const { about, outcome, error, choices, detail } = event;
+        const ended = used.map((item, at) =>
+          at === used.length - 1 ? { ...item, about: about ?? item.about, outcome, error, choices, detail } : item,
+        );
         this.put({ live: { used: ended, asked: null } });
         break;
       }

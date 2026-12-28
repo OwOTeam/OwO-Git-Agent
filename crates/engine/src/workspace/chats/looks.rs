@@ -2,6 +2,7 @@
 //! reads, leaves files with secrets out, and masks what looks like a token.
 
 use owo_git_domain::model::RepoEntry;
+use owo_git_domain::redact::is_sensitive_path;
 use serde_json::Value;
 
 use super::super::Workspace;
@@ -77,19 +78,30 @@ impl Workspace {
         git: &Git,
         name: &str,
         input: &Value,
-    ) -> Result<String> {
+    ) -> Result<(String, Option<String>)> {
+        let mut actual = None;
         let given = Input(input);
         let answer = match name {
             "read_file" => {
                 let (first, last) = range(given);
                 let part = git.excerpt(given.need("path")?, first, last).await?;
                 let end = last.min(part.total);
-                format!("Lines {first} to {end} of {}:\n{}", part.total, part.text)
+                let mut shown = part.path.clone();
+                if let (Some(first), Some(last)) = (given.whole("first"), given.whole("last")) {
+                    shown.push_str(&format!(" · {first}–{last}"));
+                }
+                actual = Some(shown);
+                format!(
+                    "{}\nLines {first} to {end} of {}:\n{}",
+                    part.path, part.total, part.text
+                )
             }
             "find_files" => {
                 let words = given.text("words").unwrap_or_default().to_lowercase();
                 let (names, _) = git.files("", MOST_FILES).await?;
-                let fits = |name: &String| name.to_lowercase().contains(&words);
+                let fits = |name: &String| {
+                    name.to_lowercase().contains(&words) && !is_sensitive_path(name)
+                };
                 let found: Vec<String> = names.into_iter().filter(fits).collect();
                 let shown = found.iter().take(MOST_NAMES).cloned().collect::<Vec<_>>();
                 format!("{} files:\n{}", found.len(), shown.join("\n"))
@@ -103,12 +115,12 @@ impl Workspace {
             _ => {
                 // These are short enough already, and say how much is missing.
                 if let Some(found) = self.look_into_records(&repo.id, git, name, given).await {
-                    return found;
+                    return found.map(|text| (text, None));
                 }
                 self.look(repo, git, name, input).await?
             }
         };
-        Ok(safe(&answer))
+        Ok((safe(&answer), actual))
     }
 }
 

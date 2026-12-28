@@ -4407,6 +4407,24 @@
               "tool_ended"
              ]
             },
+            "error": {
+             "type": "string"
+            },
+            "about": {
+             "type": "string",
+             "description": "The actual file path and optional line range"
+            },
+            "choices": {
+             "type": "array",
+             "maxItems": 5,
+             "items": {
+              "type": "string"
+             }
+            },
+            "detail": {
+             "type": "string",
+             "maxLength": 300
+            },
             "outcome": {
              "type": "string",
              "enum": [
@@ -4488,6 +4506,9 @@
               },
               "source": {
                "$ref": "#/components/schemas/AnswerSource"
+              },
+              "reasons": {
+               "$ref": "#/components/schemas/ToolReasons"
               },
               "used": {
                "type": "array",
@@ -23005,6 +23026,9 @@
           }
          ]
         },
+        "reasons": {
+         "$ref": "#/components/schemas/ToolReasons"
+        },
         "used": {
          "type": "array",
          "items": {
@@ -26882,6 +26906,40 @@
       },
       "description": "Submodules with commits that the push needs and that no server has, as far as this computer knows. Others could not download them"
      }
+    }
+   },
+   "ToolReasons": {
+    "type": "array",
+    "description": "Parallel to used, with null for a tool without a reason. Absent for older answers.",
+    "items": {
+     "anyOf": [
+      {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "error"
+       ],
+       "properties": {
+        "error": {
+         "type": "string"
+        },
+        "choices": {
+         "type": "array",
+         "maxItems": 5,
+         "items": {
+          "type": "string"
+         }
+        },
+        "detail": {
+         "type": "string",
+         "maxLength": 300
+        }
+       }
+      },
+      {
+       "type": "null"
+      }
+     ]
     }
    },
    "Used": {

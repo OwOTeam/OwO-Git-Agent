@@ -16,12 +16,21 @@ export interface Used {
   outcome: UseOutcome;
 }
 
+/** Kept separately from the tools so older conversations remain readable. */
+export interface ToolReason {
+  error: string;
+  choices?: string[];
+  detail?: string;
+}
+
 export interface ChatMessage {
   speaker: 'user' | 'assistant';
   text: string;
   /** Null for the user, and for answers of older versions. */
   source?: AnswerSource | null;
   used?: Used[];
+  /** One slot per tool, or absent in older conversations. */
+  reasons?: (ToolReason | null)[];
 }
 
 export type ChatQuestion =
@@ -34,7 +43,7 @@ export type Consent = 'no' | 'once' | 'always';
 export type AssistEvent =
   | { type: 'model'; local: boolean }
   | { type: 'tool'; used: Used }
-  | { type: 'tool_ended'; outcome: UseOutcome }
+  | ({ type: 'tool_ended'; outcome: UseOutcome; about?: string } & Partial<ToolReason>)
   | { type: 'asks'; id: string; question: ChatQuestion }
   | { type: 'changed' }
   | { type: 'thinking' };

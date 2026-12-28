@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import type { AiPolicy, Answered, AssistEvent, ChatMessage, ChatSummary } from '../src/api/types';
 import { translate } from '../src/i18n';
 import { hasUnsavedText } from '../src/lib/unsaved';
-import { answersFor, checkAnswers, stopAnswers } from '../src/logic/chatAnswers';
+import { answersFor, checkAnswers, stopAnswers, toolResult } from '../src/logic/chatAnswers';
 import { chatNotices } from '../src/logic/openAssistant';
 import type { Notice } from '../src/logic/shell';
 
@@ -86,6 +86,47 @@ test('one answer per home, independent of other projects and of who watches it',
     tone: 'ok', title: 'The answer for other is ready', action: expect.objectContaining({ label: 'View conversation' }),
   }));
   expect(second.answers.read().current?.id).toBe('two');
+});
+
+test('a tool error and the actual file name stay with their own rows during and after an answer', async () => {
+  const { hear, answers, stream, done } = begin();
+  const used = { tool: 'read_file', about: 'missing', server: null, outcome: 'running' } as const;
+  const reason = { error: 'file_missing', choices: ['missing.ts'] };
+  const found = { ...used, about: 'crates/domain/src/model.rs', outcome: 'done' } as const;
+  hear({ type: 'tool', used });
+  hear({ type: 'tool_ended', outcome: 'failed', ...reason });
+  hear({ type: 'tool', used: { ...used, about: 'src/model.rs' } });
+  hear({ type: 'tool_ended', outcome: 'done', about: found.about });
+  expect(answers.read().live.used.map((item) => item.error)).toEqual(['file_missing', undefined]);
+  expect(answers.read().live.used).toMatchObject([reason, found]);
+  stream.finish({ ...reply('one'), used: [{ ...used, outcome: 'failed' }, found], reasons: [reason, null] });
+  await done;
+  expect(answers.read().live.used).toEqual([]);
+  expect(answers.read().messages.at(-1)?.used?.[0]).not.toHaveProperty('error');
+  expect(answers.read().messages.at(-1)?.reasons).toEqual([reason, null]);
+});
+
+test('only an explicit decision can be attributed to the user', () => {
+  const t = (key: string) => translate('zh-CN', key);
+  const git = { tool: 'propose_git', about: 'git add a', server: null, outcome: 'refused' } as const;
+  expect(toolResult(t, git)).toEqual({ label: '被拒绝' });
+  expect(toolResult(t, git, { error: 'ai_user_declined' })).toMatchObject({ label: '你没同意', reason: '你没同意' });
+  expect(toolResult(t, { ...git, outcome: 'failed', error: 'ai_command_denied' }))
+    .toMatchObject({ label: '失败', reason: '程序不允许这条命令' });
+  const read = { ...git, tool: 'read_file', about: '.env' };
+  expect(toolResult(t, read, { error: 'ai_sensitive_file' })).toMatchObject({ label: '不给读', reason: '这个文件不给读' });
+  expect(toolResult(t, read, { error: 'unknown_future_code' })).not.toHaveProperty('reason');
+  expect(toolResult(t, { ...read, outcome: 'done' }, { error: 'file_missing' })).not.toHaveProperty('reason');
+});
+
+test('file suggestions and text from a server stay short', () => {
+  const t = (key: string) => translate('en', key);
+  const read = { tool: 'read_file', about: 'src/model.rs', server: null, outcome: 'failed' } as const;
+  const choices = ['1', '2', '3', '4', '5', '6'];
+  expect(toolResult(t, read, { error: 'ai_ambiguous_path', choices }).choices).toEqual(choices.slice(0, 5));
+  const error = { error: 'ai_tool_failed', detail: '😿'.repeat(301) };
+  expect(toolResult(t, { ...read, server: 'Example' }, error).detail).toBe('😿'.repeat(300));
+  expect(toolResult(t, read, error).detail).toBeUndefined();
 });
 
 test('a tool waits without answering, says so once and keeps the decision across visits', async () => {

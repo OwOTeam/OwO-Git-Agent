@@ -12,7 +12,7 @@ use super::Workspace;
 use super::assistant::lines;
 use super::tools::{Input, Tool, flag, number, text};
 use crate::error::{EngineError, Result};
-use crate::git::{Git, LogQuery};
+use crate::git::{Git, LogQuery, Target};
 
 /// Characters of one answer. Whoever asks can go on where it ends.
 pub(super) const MOST_CHARS: usize = 40_000;
@@ -93,14 +93,23 @@ impl Workspace {
             "commits" => commits(git, input).await,
             "show_commit" => show_commit(git, input).await,
             "line_history" => line_history(git, input).await,
-            "disk_usage" => self.disk_usage(id, input.text("path")).await,
+            "disk_usage" => self.disk_usage(id, git, input.text("path")).await,
             _ => return None,
         };
         Some(answer.map(|answer| safe(&answer)))
     }
 
-    async fn disk_usage(&self, id: &str, path: Option<&str>) -> Result<String> {
-        let path = path.unwrap_or_default().trim_matches('/');
+    async fn disk_usage(&self, id: &str, git: &Git, path: Option<&str>) -> Result<String> {
+        let folder = match path {
+            Some(path) => match git.model_path(path, Target::Storage).await {
+                Err(error) if error.code == "bad_path" => {
+                    return Err(EngineError::code("file_missing"));
+                }
+                result => result?,
+            },
+            None => String::new(),
+        };
+        let path = folder.as_str();
         let (view, level, again) = self.storage_facts(id, path).await?;
         let mut text = String::new();
         let place = if path.is_empty() { "The project" } else { path };
@@ -177,13 +186,16 @@ fn line(entry: &Entry) -> String {
 async fn commits(git: &Git, input: Input<'_>) -> Result<String> {
     let owned = |name: &str| input.text(name).map(str::to_owned);
     let skip = input.whole("skip").unwrap_or(0);
+    let all = input.flag("all_branches");
     let query = LogQuery {
-        all: input.flag("all_branches"),
+        all,
         search: owned("words"),
         author: owned("author"),
         since: owned("since"),
         until: owned("until"),
-        path: owned("path"),
+        path: git
+            .model_scope(input.text("path"), Target::History { all })
+            .await?,
         limit: MOST_COMMITS,
         skip: u32::try_from(skip).map_err(|_| EngineError::new("bad_request", "skip"))?,
     };
@@ -199,9 +211,13 @@ async fn commits(git: &Git, input: Input<'_>) -> Result<String> {
 async fn show_commit(git: &Git, input: Input<'_>) -> Result<String> {
     let (id, path) = (input.need("commit")?, input.text("path"));
     let detail = git.commit_detail(id).await?;
+    let selected = match path {
+        Some(path) => Some(git.model_path(path, Target::Changed(&detail.files)).await?),
+        None => None,
+    };
     let files = detail.files.iter();
     let (hidden, shown): (Vec<_>, Vec<_>) = files
-        .filter(|file| path.is_none_or(|path| file.path == path))
+        .filter(|file| selected.as_deref().is_none_or(|path| file.path == path))
         .map(|file| file.path.clone())
         .partition(|path| is_sensitive_path(path));
     let facts = json!({
@@ -214,15 +230,12 @@ async fn show_commit(git: &Git, input: Input<'_>) -> Result<String> {
 }
 
 async fn line_history(git: &Git, input: Input<'_>) -> Result<String> {
-    let path = input.need("path")?;
-    if is_sensitive_path(path) {
-        return Err(EngineError::code("ai_sensitive_file"));
-    }
+    let path = git.model_path(input.need("path")?, Target::File).await?;
     let (first, last) = range(input);
-    let blame = git.blame(path, None).await?;
+    let blame = git.blame(&path, None).await?;
     let end = blame.blocks.last();
     let total = end.map_or(0, |block| block.first + block.lines.len() - 1);
-    if first > total {
+    if first > total || last < first {
         return Ok(format!("The file has only {total} lines."));
     }
     let more = if blame.cut { "more than " } else { "" };

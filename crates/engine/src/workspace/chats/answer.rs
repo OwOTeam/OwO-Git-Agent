@@ -2,6 +2,7 @@
 //! goes on until it knows enough.
 
 use std::sync::Arc;
+use std::time::Instant;
 
 use owo_git_domain::chat::{Consent, Question, Used};
 use owo_git_domain::git_command::written;
@@ -16,10 +17,13 @@ use super::super::Workspace;
 use super::super::lookups::MOST_CHARS;
 use super::super::proposals::{Carried, Hand, Proposal};
 use super::super::servers::Offer;
-use super::super::tools::{TOOLS, explain};
+use super::super::tools::TOOLS;
 use super::super::usage::Source;
 use super::looks::{LOOKS, about};
-use crate::ai::{Call, Connected, Outcome, Progress, ProgressSender, Request, Round, ToolSpec};
+use super::tool_result::{Finished, PROPOSE, finish, logged_tool};
+use crate::ai::{
+    Call, Connected, Outcome, Progress, ProgressSender, Request, Round, ToolReason, ToolSpec,
+};
 use crate::error::{EngineError, Result};
 use crate::git::Git;
 
@@ -27,12 +31,12 @@ use crate::git::Git;
 const MOST_ROUNDS: usize = 16;
 /// All results together. Each round sends them again.
 const MOST_TOGETHER: usize = 300_000;
-const PROPOSE: &str = "propose_git";
 
 pub struct Answered {
     pub text: String,
     pub source: Source,
     pub used: Vec<Used>,
+    pub reasons: Vec<Option<ToolReason>>,
 }
 
 /// One question while it is being answered.
@@ -43,6 +47,9 @@ struct Turn<'a> {
     offers: Vec<Offer>,
     progress: &'a ProgressSender,
     used: Vec<Used>,
+    reasons: Vec<Option<ToolReason>>,
+    /// No need to search the same tree again until something could have changed.
+    failed_reads: Vec<(Value, EngineError)>,
     /// Characters of the results so far.
     spent: usize,
 }
@@ -64,9 +71,12 @@ impl Workspace {
             git: Git::new(&repo.path),
             offers,
             progress,
+            reasons: vec![None; missing.len()],
+            failed_reads: Vec::new(),
             used: missing,
             spent: 0,
         };
+        let mut previous_failure: Option<Call> = None;
         let mut texts: Vec<String> = Vec::new();
         let mut source: Option<Source> = None;
         loop {
@@ -90,7 +100,19 @@ impl Workspace {
             let enough = request.rounds.len() == MOST_ROUNDS;
             let mut outcomes = Vec::new();
             for call in calls {
-                outcomes.push(turn.carry_out(call, enough).await?);
+                let mut result = turn.carry_out(&call, enough).await?;
+                if result.failed
+                    && previous_failure
+                        .as_ref()
+                        .is_some_and(|last| last.name == call.name && last.input == call.input)
+                {
+                    result
+                        .text
+                        .push_str(" Do not retry with the same arguments.");
+                }
+                previous_failure = (result.failed && call.input.is_some()).then_some(call);
+                turn.spent += result.text.chars().count();
+                outcomes.push(result);
             }
             request.rounds.push(Round {
                 said: answer.reply.said,
@@ -105,6 +127,7 @@ impl Workspace {
             text: texts.join("\n\n"),
             source,
             used: turn.used,
+            reasons: turn.reasons,
         })
     }
 }
@@ -144,7 +167,7 @@ fn specs(offers: &[Offer]) -> Vec<ToolSpec> {
 }
 
 impl Turn<'_> {
-    async fn carry_out(&mut self, call: Call, enough: bool) -> Result<Outcome> {
+    async fn carry_out(&mut self, call: &Call, enough: bool) -> Result<Outcome> {
         let refuse = |text: &str| Outcome {
             id: call.id.clone(),
             text: text.to_owned(),
@@ -175,37 +198,66 @@ impl Turn<'_> {
         if let Some(used) = self.used.last().cloned() {
             tell(self.progress, Progress::Tool { used }).await?;
         }
-        let result = match offer {
-            Some(offer) => self.use_server(&offer, input).await,
-            None if call.name == PROPOSE => self.propose(args(input)).await,
-            None => {
-                let looked = self
-                    .workspace
-                    .look_closer(self.repo, &self.git, &call.name, input);
-                looked.await.map(|text| (Ending::Done, text))
+        let start = Instant::now();
+        let tool = logged_tool(&call.name, offer.is_some());
+        if offer.is_some() || call.name == PROPOSE {
+            self.failed_reads.clear();
+        }
+        let result = match &offer {
+            Some(offer) => self.use_server(offer, input).await.map(|text| (text, None)),
+            None if call.name == PROPOSE => {
+                self.propose(args(input)).await.map(|text| (text, None))
             }
+            None => self.lookup(&call.name, input).await,
         };
-        let (outcome, text) = match result {
-            // The user has gone away.
-            Err(error) if error.code == "cancelled" => return Err(error),
-            // A rule and not a problem.
-            Err(error) if error.code == "ai_sensitive_file" => (Ending::Refused, explain(&error)),
-            Err(error) => (Ending::Failed, explain(&error)),
-            Ok(result) => result,
-        };
+        let Finished {
+            text,
+            about,
+            outcome,
+            reason,
+        } = finish(tool, start, result)?;
         if let Some(used) = self.used.last_mut() {
             used.outcome = outcome;
+            if let Some(actual) = &about {
+                used.about.clone_from(actual);
+            }
         }
-        tell(self.progress, Progress::ToolEnded { outcome }).await?;
-        self.spent += text.chars().count();
+        self.reasons.push(reason.clone());
+        tell(
+            self.progress,
+            Progress::ToolEnded {
+                outcome,
+                about,
+                reason,
+            },
+        )
+        .await?;
         Ok(Outcome {
-            id: call.id,
+            id: call.id.clone(),
             text,
             failed: outcome != Ending::Done,
         })
     }
 
-    async fn use_server(&self, offer: &Offer, input: &Value) -> Result<(Ending, String)> {
+    async fn lookup(&mut self, name: &str, input: &Value) -> Result<(String, Option<String>)> {
+        if name == "read_file"
+            && let Some((_, error)) = self.failed_reads.iter().find(|(args, _)| args == input)
+        {
+            return Err(error.clone());
+        }
+        let result = self
+            .workspace
+            .look_closer(self.repo, &self.git, name, input)
+            .await;
+        if name == "read_file"
+            && let Err(error) = &result
+        {
+            self.failed_reads.push((input.clone(), error.clone()));
+        }
+        result
+    }
+
+    async fn use_server(&self, offer: &Offer, input: &Value) -> Result<String> {
         if !self.workspace.is_allowed(offer) {
             let question = Question::Tool {
                 server: offer.server.clone(),
@@ -213,28 +265,42 @@ impl Turn<'_> {
                 about: shown(input),
             };
             match self.workspace.ask_user(self.progress, question).await? {
-                Consent::No => return Ok((Ending::Refused, "The user said no.".to_owned())),
+                Consent::No => {
+                    return Err(EngineError::new("ai_user_declined", "The user said no."));
+                }
                 Consent::Once => {}
                 Consent::Always => self.workspace.allow_always(offer)?,
             }
         }
         let (text, failed) = self.workspace.use_offer(offer, input).await?;
         let (text, _) = limit(&Masked::default().mask(&text), MOST_CHARS);
-        Ok((if failed { Ending::Failed } else { Ending::Done }, text))
+        if failed {
+            return Err(EngineError::new("ai_tool_failed", text));
+        }
+        Ok(text)
     }
 
     /// Shows what a command will do, asks, and carries it out.
-    async fn propose(&self, args: Vec<String>) -> Result<(Ending, String)> {
+    async fn propose(&self, args: Vec<String>) -> Result<String> {
         let proposal =
             match Proposal::read(self.git.clone(), self.git.path().to_owned(), args).await? {
                 Ok(proposal) => proposal,
-                Err(why) => return Ok((Ending::Refused, why)),
+                Err(why) => return Err(EngineError::new("ai_command_denied", why)),
             };
         let project = self.repo.id.clone();
         let seen = self
             .workspace
             .show_proposal(&project, &proposal, Hand::This)
             .await?;
+        if let Some(why) = seen
+            .rehearsal
+            .as_ref()
+            .and_then(|shown| shown.fails.as_deref())
+            && ((why.contains("pathspec") && why.contains("did not match"))
+                || why.starts_with("fatal: bad source, source="))
+        {
+            return Err(EngineError::new("file_missing", why));
+        }
         let question = Question::Git {
             operation: proposal.operation,
             command: proposal.written(),
@@ -242,7 +308,7 @@ impl Turn<'_> {
         };
         if self.workspace.ask_user(self.progress, question).await? == Consent::No {
             let text = "The user looked at it and said no. Do not try another way.";
-            return Ok((Ending::Refused, text.to_owned()));
+            return Err(EngineError::new("ai_user_declined", text));
         }
         let workspace = Arc::clone(self.workspace);
         // On its own: neither closing the window nor the end of the service may
@@ -254,16 +320,15 @@ impl Turn<'_> {
         });
         let result = work.await;
         tell(self.progress, Progress::Changed).await?;
-        let carried =
-            result.map_err(|error| EngineError::new("git_failed", error.to_string()))??;
-        Ok(match carried {
+        let carried = result.map_err(|error| EngineError::broken("git_failed", &error))??;
+        match carried {
             Carried::Changed | Carried::Ready => {
                 let text = "The project changed while the user was deciding. Look again.";
-                (Ending::Failed, text.to_owned())
+                Err(EngineError::new("git_outdated_view", text))
             }
-            Carried::Ended { fine: true, said } => (Ending::Done, said),
-            Carried::Ended { fine: false, said } => (Ending::Failed, said),
-        })
+            Carried::Ended { fine: true, said } => Ok(said),
+            Carried::Ended { fine: false, said } => Err(EngineError::new("git_failed", said)),
+        }
     }
 }
 

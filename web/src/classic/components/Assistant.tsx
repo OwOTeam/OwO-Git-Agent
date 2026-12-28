@@ -60,7 +60,7 @@ export function Assistant({ project, onClose }: { project: Project; onClose: () 
             </p>
           ) : (
             <Claim key={index}>
-              <Looked used={message.used} />
+              <Looked used={message.used} reasons={message.reasons} />
               <Answer text={message.text} />
               <SourceLine source={message.source} />
             </Claim>

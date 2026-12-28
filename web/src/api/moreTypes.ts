@@ -1,5 +1,5 @@
 /** Types for looking back, for remotes, conversations, terminals and people. */
-import type { Agent, ChatMessage, Commit, FileChange, Project, Used } from './types';
+import type { Agent, ChatMessage, Commit, FileChange, Project, ToolReason, Used } from './types';
 import type { AnswerSource } from './usageTypes';
 
 /** A branch or tag that points at a commit. */
@@ -171,6 +171,7 @@ export interface Answered {
   text: string;
   source: AnswerSource;
   used: Used[];
+  reasons?: (ToolReason | null)[];
 }
 
 /** Conversations of an agent on this computer. Counted, not read. */

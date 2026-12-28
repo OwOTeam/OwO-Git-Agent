@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
-import { check } from './checks';
+import { check, colourOf, settled } from './checks';
 import { call, expect, open, openView, test, useModel, type Model, type World } from './world';
 
 const toggle = (page: Page) => page.getByRole('button', { name: 'Ask AI', exact: true });
@@ -70,6 +70,133 @@ test('returning from a page, a closed panel and another project shows the same a
   await expect(page.getByText(ready)).toHaveCount(0);
   expect(model.requests).toHaveLength(2);
   expect(model.left).toBe(0);
+});
+
+test('only the failed lookup explains itself, also after reopening the conversation', async ({ page, world, model, ui }) => {
+  const shop = await start(page, world, model);
+  const path = 'crates/domain/src/model.rs';
+  shop.write(path, 'pub struct Item;\n');
+  shop.commit('feat: a model');
+  const release = model.hold();
+  model.rounds = [[
+    { name: 'read_file', input: { path: 'absent.txt' } },
+    { name: 'read_file', input: { path: './MENU.txt' } },
+    { name: 'read_file', input: { path: 'src/model.rs' } },
+  ]];
+  await ask(page);
+  await expect(answer(page)).toHaveText(first);
+  const title = 'Looked at 3 things';
+  const rows = page.getByRole('list', { name: title }).getByRole('listitem');
+  const failed = rows.first().getByRole('button', { name: 'failed' });
+  const tip = page.getByRole('tooltip');
+  const reason = 'This file is missing from the project.';
+  const expanded = rows.first().locator('.looked-reason');
+  await expect(rows.nth(1).locator('code')).toHaveText('menu.txt');
+  await expect(rows.last().locator('code')).toHaveText(path);
+  await expect(rows.getByRole('button')).toHaveCount(1);
+  await expect(failed).toHaveAttribute('aria-expanded', 'false');
+  await failed.hover();
+  await expect(tip).toHaveText(reason);
+  await expect(expanded).toHaveCount(0);
+  await failed.click();
+  await expect(tip).toHaveCount(0);
+  await expect(failed).toHaveAttribute('aria-expanded', 'true');
+  await expect(expanded).toHaveText(reason);
+  await check(page, `${ui}-ask-file-missing`);
+  await failed.click();
+  await expect(expanded).toHaveCount(0);
+  release();
+  await expect(answer(page)).toHaveText(whole);
+  await expect(stop(page)).toHaveCount(0);
+  await page.getByText(title).click();
+  await settled(page);
+  await page.keyboard.press('Tab');
+  await expect(failed).toBeFocused();
+  await expect(tip).toHaveText(reason);
+  await failed.press('Enter');
+  await expect(expanded).toHaveText(reason);
+  await failed.press('Enter');
+  await expect(failed).toHaveAttribute('aria-expanded', 'false');
+  await expect(expanded).toHaveCount(0);
+  await page.reload();
+  await choose(page, 'shop');
+  await toggle(page).click();
+  await page.getByRole('button', { name: 'Earlier conversations' }).click();
+  await page.getByRole('button', { name: /^What is new\?/ }).click();
+  await page.getByText(title).click();
+  await failed.click();
+  await expect(expanded).toHaveText(reason);
+  await expect(rows.last().locator('code')).toHaveText(path);
+  await page.setViewportSize({ width: 860, height: 720 });
+  await check(page, `${ui}-ask-file-missing-again`);
+});
+
+test('only a real decision gets a personal label, and old results do not guess', async ({ page, world, model }) => {
+  const shop = await start(page, world, model);
+  model.rounds = [[
+    { name: 'propose_git', input: { args: ['cat', 'hello.txt'] } },
+    { name: 'propose_git', input: { args: ['add', 'hello.txt'] } },
+    { name: 'propose_git', input: { args: ['switch', '-c', 'topic'] } },
+  ]];
+  await ask(page);
+  const prompt = page.getByRole('alert').filter({ hasText: 'The AI wants to:' });
+  await expect(prompt).toContainText('git switch -c topic');
+  await prompt.getByRole('button', { name: 'Don’t' }).click();
+  await expect(answer(page)).toHaveText(whole);
+  expect(shop.git('branch', '--show-current')).toBe('main');
+  const title = 'Looked at 3 things';
+  const rows = page.getByRole('list', { name: title }).getByRole('listitem');
+  await page.getByText(title).click();
+  await rows.first().getByRole('button', { name: 'failed' }).click();
+  await expect(rows.first()).toContainText('This program does not allow this command.');
+  await rows.nth(1).getByRole('button', { name: 'failed' }).click();
+  await expect(rows.nth(1)).toContainText('This file is missing from the project.');
+  await rows.last().getByRole('button', { name: 'You declined' }).click();
+  await expect(rows.last().locator('.looked-reason')).toHaveText('You declined');
+  expect(await colourOf(rows.first().locator('.tag, .badge'))).toBe('orange');
+  expect(await colourOf(rows.last().locator('.tag, .badge'))).toBe('grey');
+
+  await page.route('**/api/v1/projects/*/chats/*', async (route) => {
+    const response = await route.fetch();
+    const chat = await response.json();
+    delete chat.messages[1].reasons;
+    await route.fulfill({ response, json: chat });
+  });
+  await page.getByRole('button', { name: 'Earlier conversations' }).click();
+  await page.getByRole('button', { name: /^What is new\?/ }).click();
+  await page.getByText(title).click();
+  await expect(rows.last()).toContainText('refused');
+  await expect(rows.getByRole('button')).toHaveCount(0);
+  await expect(rows.locator('.looked-arrow')).toHaveCount(0);
+});
+
+test.describe('a touch screen', () => {
+  test.use({ hasTouch: true });
+
+  test('a tap opens and closes the matching paths', async ({ page, world, model, ui }) => {
+    const shop = await start(page, world, model);
+    for (const folder of ['a', 'b', 'c', 'd', 'e', 'f']) {
+      shop.write(`${folder}/a-long-folder-name-that-cannot-fit-in-the-panel/src/model.rs`, 'struct Part;\n');
+    }
+    shop.commit('feat: several models');
+    model.rounds = [[{ name: 'read_file', input: { path: 'src/model.rs' } }]];
+    const release = model.hold();
+    await ask(page);
+    await expect(answer(page)).toHaveText(first);
+    await page.setViewportSize({ width: 860, height: 720 });
+    const row = page.getByRole('list', { name: 'Looked at 1 thing' }).getByRole('listitem');
+    const failed = row.getByRole('button', { name: 'failed' });
+    const matches = row.locator('.looked-reason code');
+    await failed.tap();
+    await expect(matches).toHaveCount(5);
+    await expect(matches.first()).toContainText('/src/model.rs');
+    await expect(page.getByRole('tooltip')).toHaveCount(0);
+    await check(page, `${ui}-ask-file-choices`);
+    await failed.tap();
+    await expect(matches).toHaveCount(0);
+    release();
+    await expect(answer(page)).toHaveText(whole);
+  });
 });
 
 test('the completion notice opens the right project and conversation, ready to continue', async ({ page, world, model, ui }) => {

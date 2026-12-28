@@ -61,7 +61,7 @@ export function Ask() {
             </p>
           ) : (
             <Statement key={index} from="inf">
-              <Looked used={message.used} />
+              <Looked used={message.used} reasons={message.reasons} />
               <Answer text={message.text} />
               <SourceLine source={message.source} />
             </Statement>

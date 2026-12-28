@@ -77,7 +77,9 @@ test('the model looks things up and proposes a command, which is shown first', a
   // Everybody can see what the answer is based on, also later.
   await page.getByText('Looked at 3 things').click();
   const looked = page.getByRole('list', { name: 'Looked at 3 things' });
-  await expect(looked.getByRole('listitem').nth(1)).toContainText('refused');
+  const blocked = looked.getByRole('listitem').nth(1);
+  await blocked.getByRole('button', { name: 'Read blocked' }).click();
+  await expect(blocked).toContainText('This file is off limits to AI.');
   await expect(looked.getByRole('listitem').nth(2)).toContainText('git switch -c feat/hello');
   await checkBoth(page, `${ui}-chat-looked`);
   expect(model.requests.join('')).not.toContain('hunter2');

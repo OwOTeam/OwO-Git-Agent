@@ -9,6 +9,10 @@ use std::fs::File;
 use std::time::{Duration, SystemTime};
 
 use common::TestRepo;
+use common::asking::{ask, chat_server, fixture};
+use owo_git_domain::chat::{Consent, Question};
+use owo_git_domain::rehearsal::Rehearsal;
+use owo_git_domain::task::Outcome;
 use owo_git_engine::store::Home;
 use owo_git_engine::workspace::{Forecast, Plan, Workspace};
 use serde_json::{Value, json};
@@ -57,6 +61,77 @@ fn commit_old(repo: &TestRepo, file: &str, text: &str) {
     let options = File::options().write(true).open(repo.path.join(file));
     options.unwrap().set_modified(old).unwrap();
     repo.commit("feat: a file");
+}
+
+fn one_new_file() -> TestRepo {
+    let repo = TestRepo::empty();
+    for path in ["one.txt", "two.txt", "three.txt", "four.txt"] {
+        commit_old(&repo, path, "first\nsecond\n");
+    }
+    repo.git(&["config", "core.autocrlf", "true"]);
+    repo.write("TODO.md", "- [ ] New task\r\n");
+    repo.git(&["add", "TODO.md"]);
+    repo
+}
+
+fn previews_only_the_new_file(shown: &Rehearsal) {
+    assert!(shown.before.unstaged.is_empty(), "{:?}", shown.before);
+    assert!(shown.after.unstaged.is_empty(), "{:?}", shown.after);
+    assert_eq!(shown.before.staged.len(), 1);
+    assert_eq!(shown.before.staged[0].path, "TODO.md");
+    assert!(shown.after.staged.is_empty());
+}
+
+fn committed_only_the_new_file(repo: &TestRepo) {
+    assert_eq!(
+        repo.git(&["diff", "--name-only", "HEAD^", "HEAD"]),
+        "TODO.md"
+    );
+    assert_eq!(repo.git(&["status", "--porcelain"]), "");
+}
+
+#[tokio::test]
+async fn a_commit_proposed_in_chat_leaves_the_old_files_alone() {
+    let args = json!({ "args": ["commit", "-m", "Add a task"] });
+    let server = chat_server(&[("propose_git", args)]).await;
+    let it = fixture(one_new_file(), "ollama", &server.url).await;
+    let (answer, questions, _) = ask(&it, Consent::Once).await;
+    assert_eq!(answer.unwrap().used[0].outcome, Outcome::Done);
+    let [Question::Git { rehearsal, .. }] = &questions[..] else {
+        panic!("{questions:?}");
+    };
+    previews_only_the_new_file(rehearsal.as_ref().unwrap());
+    committed_only_the_new_file(&it.repo);
+}
+
+#[tokio::test]
+async fn a_single_file_commit_preview_leaves_the_old_files_alone() {
+    let world = World::of(one_new_file()).await;
+    let plan = json!({ "does": "commit_file", "path": "TODO.md", "message": "Add a task" });
+    let found = world.look(plan).await.unwrap();
+    previews_only_the_new_file(found.rehearsal.as_ref().unwrap());
+    world
+        .workspace
+        .commit_list(&world.id, "TODO.md", "Add a task", &[], Some(&found.seen))
+        .await
+        .unwrap();
+    committed_only_the_new_file(&world.repo);
+}
+
+#[tokio::test]
+async fn an_ordinary_commit_leaves_the_old_files_alone() {
+    let world = World::of(one_new_file()).await;
+    // The Changes view confirms the staged list from status, without a forecast.
+    let before = world.repo.engine().status().await.unwrap();
+    assert!(before.unstaged.is_empty());
+    assert_eq!(before.staged.len(), 1);
+    assert_eq!(before.staged[0].path, "TODO.md");
+    world
+        .workspace
+        .commit(&world.id, "Add a task", false, &[])
+        .await
+        .unwrap();
+    committed_only_the_new_file(&world.repo);
 }
 
 #[tokio::test]

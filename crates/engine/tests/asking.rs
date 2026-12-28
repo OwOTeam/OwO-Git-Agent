@@ -3,6 +3,10 @@
 #![allow(clippy::unwrap_used)]
 
 mod common;
+#[path = "asking/paths.rs"]
+mod paths;
+#[path = "asking/reasons.rs"]
+mod reasons;
 
 use common::TestRepo;
 use common::asking::{ask, ask_while, chat_calls, chat_server, fixture, results};
@@ -245,7 +249,7 @@ async fn a_command_is_shown_first_and_carried_out_after_a_yes() {
         found[0]
     );
     assert!(found[1].contains("`-x`"), "{}", found[1]);
-    assert_eq!(answer.used[1].outcome, Outcome::Refused);
+    assert_eq!(answer.used[1].outcome, Outcome::Failed);
 }
 
 #[tokio::test]

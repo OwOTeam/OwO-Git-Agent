@@ -154,3 +154,45 @@ async fn a_private_project_is_not_described_to_a_server_elsewhere() {
     // Not even an attempt to reach it.
     assert!(ask(&fixture, Consent::No).await.0.unwrap().used.is_empty());
 }
+
+#[tokio::test]
+async fn only_a_short_masked_visible_error_is_kept_for_a_tool() {
+    let secret = format!("ghp_{}", "a".repeat(36));
+    let text = format!("<b>failed</b>\u{202e}\n{secret}\n{}", "雨".repeat(400));
+    let json = "application/json";
+    let reply = |id: u32, result| {
+        (
+            200,
+            json,
+            json!({"jsonrpc":"2.0", "id":id, "result": result}).to_string(),
+        )
+    };
+    let far = FakeServer::in_turn(vec![
+        reply(1, json!({"supportedVersions":["2026-07-28"]})),
+        reply(
+            2,
+            json!({"tools":[{"name":"sql","inputSchema":{"type":"object"}}]}),
+        ),
+        reply(
+            3,
+            json!({"isError":true,"content":[{"type":"text","text":text}]}),
+        ),
+    ])
+    .await;
+    let server = chat_server(&[("mcp_My_weather_sql", json!({}))]).await;
+    let it = fixture(TestRepo::new(), "ollama", &server.url).await;
+    let mut change = new_server(Reach::Address {
+        url: far.url.clone(),
+    });
+    change.secret = None;
+    it.workspace.add_tool_server(change).await.unwrap();
+    let answer = ask(&it, Consent::Once).await.0.unwrap();
+    assert_eq!(answer.used[0].outcome, Outcome::Failed);
+    let chat = it.workspace.chat(&it.id, &answer.chat.id).unwrap();
+    let reason = chat.messages[1].reasons[0].as_ref().unwrap();
+    assert_eq!(reason.error, "ai_tool_failed");
+    let detail = reason.detail.as_ref().unwrap();
+    assert_eq!(detail.chars().count(), 300);
+    assert!(detail.starts_with("<b>failed</b>⟨U+202E⟩"));
+    assert!(!detail.contains(&secret) && !results(&server)[0].contains(&secret));
+}

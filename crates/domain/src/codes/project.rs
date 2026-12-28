@@ -207,6 +207,16 @@ pub(super) const CODES: &[Code] = &[
         "The file may contain secrets and is not sent",
     ),
     code(
+        30_308,
+        "ai_command_denied",
+        "This program does not allow this command",
+    ),
+    code(30_309, "ai_user_declined", "The user said no"),
+    code(30_310, "ai_ambiguous_path", "Ambiguous path"),
+    code(30_311, "ai_is_folder", "This is a folder"),
+    code(30_312, "ai_ignored_path", "Git ignores this path"),
+    code(30_313, "ai_tool_failed", "The tool reported an error"),
+    code(
         30_401,
         "skill_unreadable",
         "The folder has no readable SKILL.md",

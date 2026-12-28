@@ -60,3 +60,59 @@ async fn tools_see_only_the_project_they_are_used_in() {
     // Only an agent with a task may ask for a permission.
     assert!(workspace.use_tool(&user, "approve", &here).await.is_err());
 }
+
+#[tokio::test]
+async fn outside_agents_resolve_paths_after_consent() {
+    let repo = TestRepo::new();
+    repo.write("src/main.rs", "first version\n");
+    repo.write("src/other.rs", "other change\n");
+    repo.commit("add source");
+    repo.write("docs/help.md", "manual\n");
+    repo.commit("help");
+    let home = tempfile::tempdir().unwrap();
+    let workspace = Arc::new(Workspace::open(Home::isolated_in(home.path())).unwrap());
+    let mut entry = workspace.add(&repo.path).await.unwrap();
+    let user = Caller::Outside(Visitor::default());
+    let ask = async |tool: &str, mut input: serde_json::Value| {
+        input["folder"] = json!(repo.path);
+        workspace.use_tool(&user, tool, &input).await
+    };
+    entry.ai_policy = AiPolicy::LocalOnly;
+    workspace.update(entry.clone()).unwrap();
+    let blocked = ask("line_history", json!({"file":"../x"}))
+        .await
+        .unwrap_err();
+    assert_eq!(blocked.code, "ai_local_only");
+    entry.ai_policy = AiPolicy::Allow;
+    workspace.update(entry).unwrap();
+    let lines = ask("line_history", json!({"file_path": " `MAIN.rs` "}))
+        .await
+        .unwrap();
+    assert!(lines.contains("1\tfirst version"));
+    let commits = ask("commits", json!({"filepath":r".\SRC\main.rs"}))
+        .await
+        .unwrap();
+    assert!(commits.starts_with("1 commits:") && commits.contains("add source"));
+    let shown = ask(
+        "show_commit",
+        json!({"commit":"HEAD~1", "filename":"/src/MAIN.rs"}),
+    )
+    .await
+    .unwrap();
+    assert!(shown.contains("+first version") && !shown.contains("+other change"));
+    let sizes = ask("disk_usage", json!({"file": "`./SRC/`"}))
+        .await
+        .unwrap();
+    assert!(sizes.starts_with("src: "), "{sizes}");
+    for (name, path) in [
+        ("commits", "../file.txt"),
+        ("show_commit", ".git/config"),
+        ("line_history", ".ENV"),
+    ] {
+        assert!(
+            ask(name, json!({"commit":"HEAD", "file":path}))
+                .await
+                .is_err()
+        );
+    }
+}

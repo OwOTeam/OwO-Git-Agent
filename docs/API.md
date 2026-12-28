@@ -540,7 +540,7 @@
 | `/commit-message` | `{ language }` | 字符串 |
 | `/integration` | `{ source, language }` | 字符串 |
 | `/conflict` | `{ path, language }` | `{ summary, checks, blocks }`，不写文件 |
-| `/chat` | `{ chat?, text, language }` | `{ chat, text, source, used }`。`used` 是查过和做过什么。不写 `chat` 时开始新对话；有回答后才保存。`source` 是回答的模型、用量和费用。用哪个模型由项目的 `chat_model` 决定，为 `null` 时用默认模型 |
+| `/chat` | `{ chat?, text, language }` | `{ chat, text, source, used, reasons? }`。`used` 是查过和做过什么。不写 `chat` 时开始新对话；有回答后才保存。`source` 是回答的模型、用量和费用。用哪个模型由项目的 `chat_model` 决定，为 `null` 时用默认模型 |
 | `/rewrite` | `{ path, before, text, after, wish }` | `{ text, diff }`，不写文件。三段文字合起来是编辑器里的内容，只有 `text` 会变 |
 | `/board` | `{ language }` | 整个看板。先重新读取对话；没有对话时返回 `no_conversations` |
 | `/names` | `{ cards, language }`，来自对话的卡片，最多 40 张 | 建议的标题和说明：`[{ card, title, note }]`。不改看板，同意后用 `PUT /board/names` 换掉 |
@@ -562,6 +562,10 @@
 {"type":"asks","id":"…","question":{"kind":"git","operation":"commit","command":"git commit …","rehearsal":{…}}}
 {"type":"changed"}
 ```
+
+读到文件时，`tool_ended.about` 给出实际路径和指定的行号，替换 `tool.used.about`。失败或拒绝时，事件可带 `error`、最多 5 个候选路径 `choices` 和脱敏后的 MCP 错误文字 `detail`（最多 300 个字符）。程序拦截 Git 命令为 `failed`，用户不同意为 `refused`。
+
+回答和重新打开的消息中，`reasons` 与 `used` 按下标对应，每项为 `{ error, choices?, detail? }` 或 `null`。没有这组记录时可省略。
 
 `asks` 之后一直等到 `POST /chat-questions/{question}` 收到 `{ consent }`。`{question}` 取事件的 `id`，`consent` 为 `no`、`once` 或 `always`（仅工具可始终放行）。断开连接，问题就作废，再回答会得到 `git_outdated_view`。`changed` 表示项目变了，该重新读取。
 

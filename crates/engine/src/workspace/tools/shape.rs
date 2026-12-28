@@ -74,9 +74,20 @@ pub(in crate::workspace) const fn flag(name: &'static str, about: &'static str) 
 pub(in crate::workspace) struct Input<'a>(pub &'a Value);
 
 impl<'a> Input<'a> {
+    fn value(self, name: &str) -> &'a Value {
+        if name == "path" && self.0.get(name).is_none() {
+            for alias in ["file", "file_path", "filepath", "filename"] {
+                if let Some(value) = self.0.get(alias) {
+                    return value;
+                }
+            }
+        }
+        &self.0[name]
+    }
+
     /// `None` if it is missing or empty.
     pub fn text(self, name: &str) -> Option<&'a str> {
-        self.0[name].as_str().filter(|text| !text.is_empty())
+        self.value(name).as_str().filter(|text| !text.is_empty())
     }
 
     pub fn need(self, name: &str) -> Result<&'a str> {
@@ -130,7 +141,7 @@ pub(super) fn check_call(name: &str, input: &Value) -> Result<()> {
         ));
     };
     for argument in tool.arguments.iter().filter(|argument| argument.needed) {
-        let given = &input[argument.name];
+        let given = Input(input).value(argument.name);
         if given.is_null() || given == "" {
             return wrong(format!(
                 "\"{}\" is missing: {}",

@@ -204,7 +204,8 @@ pub struct MoreOfTask {
 }
 
 /// `tasks/<project>/<id>.json` goes with `tasks.more/<project>/<id>.json`.
-pub fn second_of_task(first: &Path) -> PathBuf {
+/// The same layout for chats keeps explanations out of the conversation list.
+pub fn second_of_record(first: &Path) -> PathBuf {
     let name = first.file_name().unwrap_or_default();
     let folder = first.parent().unwrap_or(first);
     let project = folder.file_name().unwrap_or_default();
@@ -220,7 +221,7 @@ mod tests {
     fn a_task_has_its_second_file_elsewhere() {
         let first = Path::new("/data/tasks/project/abc.json");
         let wanted = Path::new("/data/tasks.more/project/abc.json");
-        assert_eq!(second_of_task(first), wanted);
+        assert_eq!(second_of_record(first), wanted);
         let settings = second(Path::new("/config/settings.json"));
         assert_eq!(settings, Path::new("/config/settings.more.json"));
     }

@@ -285,7 +285,7 @@ fn text_of<'a>(
         Ok(bytes) => bytes,
         Err(code) => {
             let detail = paper.path.clone();
-            return Err(trouble(&paper.path, EngineError { code, detail }));
+            return Err(trouble(&paper.path, EngineError::new(code, detail)));
         }
     };
     budget.spend(bytes.len());

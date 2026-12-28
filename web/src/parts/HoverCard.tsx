@@ -8,9 +8,11 @@ const CLOSE = 250;
 /**
  * More about a link. It appears when the mouse rests on it or the keyboard
  * comes to it. A finger cannot rest, so its first tap opens the card and the
- * link is followed from there.
+ * link is followed from there. Without extra content this is just a tip:
+ * a tap still activates the button, which shows the same words inline.
  */
-export function HoverCard({ link, label, children }: { link: ReactNode; label: string; children: ReactNode }) {
+export function HoverCard({ link, label, children }: { link: ReactNode; label: string; children?: ReactNode }) {
+  const tip = children === undefined;
   const [open, setOpen] = useState(false);
   const area = useRef<HTMLSpanElement>(null);
   const card = useRef<HTMLDivElement>(null);
@@ -33,7 +35,7 @@ export function HoverCard({ link, label, children }: { link: ReactNode; label: s
     event.preventDefault();
     event.stopPropagation();
     leaving.current = true;
-    area.current?.querySelector('a')?.focus();
+    area.current?.querySelector<HTMLElement>('a, button')?.focus();
     leaving.current = false;
     change(false);
   };
@@ -47,9 +49,10 @@ export function HoverCard({ link, label, children }: { link: ReactNode; label: s
         const typing = area.current?.querySelector(':focus-visible');
         if (event.pointerType === 'mouse' && !typing) change(false, CLOSE);
       }}
-      onFocus={(event) => !leaving.current && event.target.matches(':focus-visible') && change(true)}
+      onFocus={(event) => !leaving.current && event.target.matches(':focus-visible') && change(true, tip ? OPEN : 0)}
       onBlur={(event) => !event.currentTarget.contains(event.relatedTarget) && change(false)}
       onClickCapture={(event) => {
+        if (tip) return change(false);
         const { pointerType } = event.nativeEvent as globalThis.PointerEvent;
         if (pointerType !== 'touch' || open) return;
         event.preventDefault();
@@ -58,8 +61,8 @@ export function HoverCard({ link, label, children }: { link: ReactNode; label: s
     >
       {link}
       {open && (
-        <div ref={card} popover="manual" role="group" aria-label={label} className="hover-card">
-          {children}
+        <div ref={card} popover="manual" role={tip ? 'tooltip' : 'group'} aria-label={tip ? undefined : label} className="hover-card">
+          {tip ? label : children}
         </div>
       )}
     </span>

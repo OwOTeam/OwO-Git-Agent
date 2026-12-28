@@ -28,9 +28,17 @@
 
 /* What the model looked up. Many of them follow each other, so they stay quiet */
 .looked { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; margin: 0; padding: 0; list-style: none; font-size: var(--p-small); }
-.looked > li { display: flex; gap: 8px; align-items: center; min-width: 0; }
-.looked > li > :first-child { flex: none; max-width: 60%; overflow-wrap: anywhere; }
-.looked > li > :nth-child(2) { overflow: hidden; min-width: 0; text-overflow: ellipsis; white-space: nowrap; }
+.looked > li { min-width: 0; }
+.looked-row { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: center; overflow-wrap: anywhere; }
+.looked-row > :first-child { flex: none; max-width: 60%; }
+.looked-row > code { flex: 1 1 4rem; overflow: hidden; min-width: 0; text-overflow: ellipsis; white-space: pre; }
+.looked-row > .hover-card__area { max-width: 100%; margin-inline-start: auto; }
+.looked-row button { display: flex; align-items: center; min-height: 24px; padding: 0; border: 0; border-radius: var(--p-radius-small); background: none; cursor: pointer; }
+.looked-row button > span { white-space: normal; }
+.looked-row [role="tooltip"] { min-width: 0; padding: 8px 12px; font-size: var(--p-small); }
+.looked-arrow { flex: none; transition: transform var(--p-unfold) var(--p-ease); }
+.looked-row [aria-expanded="true"] .looked-arrow { transform: rotate(90deg); }
+.looked-reason { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; padding-block: 4px; overflow-wrap: anywhere; white-space: pre-wrap; }
 .looked code { font-family: var(--p-mono); }
 /* The answer itself begins below */
 .looked-before { margin-bottom: 8px; }
