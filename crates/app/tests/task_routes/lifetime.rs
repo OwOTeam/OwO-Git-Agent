@@ -53,6 +53,45 @@ async fn git_still_asks_and_quit_ends_the_process_tree() {
 }
 
 #[tokio::test]
+async fn deleted_settings_keep_the_last_and_the_open_tasks_model_visible() {
+    let f = Fixture::new("codex").await;
+    let path = f.begin(f.task("look")).await;
+    let task = f.wait(&path, "ready").await;
+    let id = task["id"].as_str().unwrap();
+    f.send(Method::DELETE, "/providers/custom/keys/main", json!({}), "")
+        .await;
+    f.send(
+        Method::PUT,
+        "/providers/custom",
+        json!({"base_url":"","model":""}),
+        "",
+    )
+    .await;
+    let models = format!("{}/task-models", f.base);
+    let last = f.get(&models).await;
+    assert_eq!(last["last"], f.route);
+    let source = &last["sources"][0];
+    assert_eq!(source["id"], "custom");
+    assert_eq!(source["reason"], "ai_not_configured");
+    assert_eq!(source["models"][0]["model"], f.route["model"]);
+    assert_eq!(source["models"][0]["available"], false);
+
+    // Simulate a later task that no longer uses this provider.
+    let project = f.base.rsplit('/').next().unwrap();
+    fs::remove_file(
+        f.home
+            .path()
+            .join("task-models")
+            .join(format!("{project}.json")),
+    )
+    .unwrap();
+    assert_eq!(f.get(&models).await["sources"], json!([]));
+    let retained = f.get(&format!("{models}?task={id}&provider=custom")).await;
+    assert_eq!(retained["sources"], last["sources"]);
+    f.service.quit().await;
+}
+
+#[tokio::test]
 async fn changing_provider_starts_without_the_previous_thread() {
     for agent in ["claude", "codex"] {
         let f = Fixture::new(agent).await;

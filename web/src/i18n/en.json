@@ -1173,7 +1173,6 @@
   "task.payer_metered_short": "Metered",
   "task.trial_verified": "Tool use confirmed",
   "task.payer_metered": "Usage-based billing",
-  "task.no_providers": "Set up a provider in AI services to use API or local models.",
   "task.no_source_models": "Choose a model for this provider in AI services.",
   "task.try_model": "Test tool use",
   "task.try_stop": "Stop model test",

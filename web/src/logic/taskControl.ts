@@ -40,7 +40,7 @@ export function useTask(project: Project, id: string, onChanged: () => Promise<v
 
   // The files are looked at when the agent rests, and shown to be final then.
   const open = state !== undefined && !isClosed(state);
-  const catalog = useTaskModels(project, open && !active && !!task.data?.route);
+  const catalog = useTaskModels(project, open && !active && !!task.data?.route, task.data);
   const [route, setRoute] = useState<TaskRoute | null>(null);
   const selected = route ?? task.data?.route ?? null;
   const { review, trial: lastTrial, stopTrial } = useTaskRoute(project, catalog);

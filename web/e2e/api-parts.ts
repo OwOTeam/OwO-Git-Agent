@@ -77,6 +77,8 @@ export async function useTasks(api: Client, on: On, id: string) {
   };
   const task = await begin('write a file');
   const asking = await until(task, 'asking');
+  const current = await on('get', '/task-models', { task });
+  expect(current.data.sources.map((source: { id: string }) => source.id)).toContain(route.provider);
   const request = asking.steps.at(-1).id;
   await on('post', '/tasks/{task}/answer', { task }, { request, allow: true });
   await until(task, 'ready');

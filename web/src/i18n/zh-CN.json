@@ -1173,7 +1173,6 @@
   "task.payer_metered_short": "按量",
   "task.trial_verified": "已确认会用工具",
   "task.payer_metered": "按量计费",
-  "task.no_providers": "在“AI 服务”里设置提供商，就能选 API 或本地模型。",
   "task.no_source_models": "在“AI 服务”里给这个提供商选一个模型。",
   "task.try_model": "试用工具",
   "task.try_stop": "停止试用",

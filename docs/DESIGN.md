@@ -202,7 +202,7 @@
 | FR-201 | 托盘右键查看等回答的工位、正在做的事和订阅额度，点击直达工位或用量 | 5.29、`domain/work/desks/lamp.rs`、`logic/tray.ts`、`logic/desktop.tsx`、`desktop/src/tray.ts` | `web/tests/tray.test.ts`、`desktop/tests/rules.test.ts`、`desktop/tests/bridge.test.ts`、`shell.spec`、`electron.spec` |
 | FR-202 | 到了用户保留的订阅额度，暂停派活和已接入的外部终端命令，可只提醒或临时放行（5.141） | `domain/plan.rs`、`workspace/reserve.rs`、`workspace/plans/refresh.rs`、`workspace/tasks/turn.rs`、`hold/reserve.rs`、`logic/reserve.ts`、`features/Reserve.tsx` | `reserves.rs`、`hook_switch.rs`、`hold/program/reserve_tests.rs`、`reserve.test`、`reserve.spec` |
 | FR-203 | 同项目的智能体互看对话、向副本问一句，默认首次询问，按量或计费不明的提问逐次确认 | 5.142、`workspace/tools/conversations.rs`、`workspace/requests/reads/sharing.rs`、`workspace/shared_talks.rs`、`workspace/asks/`、`features/TalkSharing.tsx` | `talk_consent.rs`、`shared_talks.rs`、`older_files.rs`、`ask_talk.rs`、`permissions.test`、`agentRequests.test`、`talk-consent.spec`、`ask-talk.spec` |
-| FR-205 | 用 API 或本地模型派任务 | 5.144、`ai/relay`、`workspace/relay`、`app/src/relay.rs`、`features/tasks` | `engine/tests/relay.rs`、`app/tests/task_routes.rs`、`app/tests/real_routes.rs`、`web/e2e/task-models.spec.ts` |
+| FR-205 | 用 API 或本地模型派任务 | 5.144、`ai/relay`、`workspace/relay`、`app/src/relay.rs`、`features/tasks` | `engine/tests/relay.rs`、`app/tests/task_routes.rs`、`app/tests/real_routes.rs`、`web/e2e/task-models.spec.ts`、`web/e2e/agent-models.spec.ts` |
 
 编号 FR-39 和章节 5.18、5.19 没有使用过，不补。
 
@@ -2843,7 +2843,10 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 
 ### 5.144 任务使用其他模型的本机转发（FR-205）
 
-[ADR-0079](adr/0079-tasks-for-other-models-through-a-relay.md)。两套界面共用来源面板。来源和模型各自可搜索，展开过的清单留在面板里。来源清单独立滚动，运行位置和计费方式占一行，放不下时悬停看全文。停用的选项带原因。主项目恢复上次派发或重选后保存的提供商与模型。
+[ADR-0079](adr/0079-tasks-for-other-models-through-a-relay.md)。两套界面共用来源面板。来源和模型各自可搜索，展开过的清单留在面板里。来源清单独立滚动，运行位置和计费方式占一行，放不下时悬停看全文。停用的选项带原因。面板底部常驻“添加提供商”，键盘可从搜索框移到这里。点开后进入“设置 → AI 服务”，回来重读清单。
+
+- 新任务始终提供 Claude Code 和 Codex 两组订阅选项。其他来源沿用“问 AI”的 `set_up` 判断。保存过密钥、地址或型号，选为默认提供商，或本次服务运行期间成功读取过 Ollama、LM Studio 的模型清单，都算设好。内置地址、内置型号和删密钥后留下的空记录不算。任务不能用环境变量里的密钥。打开面板不探测端口，也不向在线提供商查询。
+- 保留主项目上次派发或重选的来源和型号。查看任务时传 `task`，同时保留这个任务的选择。即使配置被删除，也显示原选择，停用并说明原因。
 
 #### 选择和派发
 

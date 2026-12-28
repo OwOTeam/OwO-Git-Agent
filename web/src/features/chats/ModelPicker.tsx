@@ -129,12 +129,12 @@ export function ModelWindow({ project, onClose }: { project: Project; onClose: (
         </div>
       )}
       {!providers.loading && !providers.error && (
-        <Field label={t('model.model')} hint={said || undefined}>
+        <Field label={t('model.model')} hint={picker.issue || said || undefined}>
           <PickField
             label={t('model.model')}
             className={names.input}
             value={picker.chosen ? picker.model : picker.follow}
-            disabled={!provider || providers.refuses(provider)}
+            disabled={!provider || !!picker.issue || providers.refuses(provider)}
             onFocus={(event) => { if (!picker.chosen) event.target.select(); }}
             options={provider && !providers.refuses(provider) ? picker.models : []}
             spellCheck={false}

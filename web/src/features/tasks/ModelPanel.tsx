@@ -1,4 +1,4 @@
-import { Layers, RotateCcw, Save, Search, Terminal, type LucideIcon } from 'lucide-react';
+import { Layers, Plus, RotateCcw, Save, Search, Terminal, type LucideIcon } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import type { AgentModel } from '../../api/agentModels';
 import type { Agent, Project, TaskRoute, TaskSource } from '../../api/types';
@@ -75,13 +75,7 @@ export function ModelPanel(props: Props) {
     codex: useModelChoice('codex', project, agent === 'codex' ? value : null, nextOf('codex'), asks('codex')),
   };
   const both = !!(onAgent || routed);
-  const [source, setSource] = useState(routed?.only ? routed.selected?.provider ?? 'all' : 'all');
   const providers = routed?.catalog.sources ?? [];
-  const providerId = providers.find((one) => one.id === source && one.available)?.id;
-  const expand = routed?.catalog.expand;
-  useEffect(() => {
-    if (opened && providerId) expand?.(providerId);
-  }, [opened, providerId, expand]);
   const selected = routed?.selected;
   const provider = providers.find((one) => one.id === selected?.provider);
   const { title, level } = selected
@@ -96,26 +90,24 @@ export function ModelPanel(props: Props) {
       hot={!selected && lacksName(value)}
       onOpen={() => {
         setOpened(true);
-        routed?.catalog.reopen(providerId);
+        routed?.catalog.reopen();
       }}
       value={<><span>{title}</span>{level && <small>{level}</small>}</>}
       spoken={selected ? title : [AGENT_NAMES[agent], title !== AGENT_NAMES[agent] && title, level].filter(Boolean).join(' · ')}
       className={both ? 'model-panel model-panel--both' : 'model-panel'}
     >
-      {(close) => <Choices {...props} choices={choices} source={source} setSource={setSource} providers={providers} close={close} />}
+      {(close) => <Choices {...props} choices={choices} providers={providers} close={close} />}
     </Dropped>
   );
 }
 
 interface ListPanel extends Props {
   choices: Record<Agent, ModelChoice>;
-  source: string;
-  setSource: (id: string) => void;
   providers: ListedSource[];
   close: () => void;
 }
 
-function Choices({ project, agent, value, onAgent, onChange, choices, source, setSource, providers, routed, close }: ListPanel) {
+function Choices({ project, agent, value, onAgent, onChange, choices, providers, routed, close }: ListPanel) {
   const { t } = useI18n();
   const { Button, Field, Loading, Problem, Views, names } = useKit();
   const { openSettings } = useShell();
@@ -128,6 +120,14 @@ function Choices({ project, agent, value, onAgent, onChange, choices, source, se
   const plans = usePlans().data;
   const both = !!(onAgent || routed);
   const subscriptions = routed?.only ? [] : SOURCES;
+  // Reopening the panel must not contact a previously expanded provider.
+  const [source, setSource] = useState('all');
+  const provider = providers.find((one) => one.id === source);
+  const providerId = provider?.available ? provider.id : undefined;
+  const expand = routed?.catalog.expand;
+  useEffect(() => {
+    if (providerId) expand?.(providerId);
+  }, [providerId, expand]);
   const shown = subscriptions.filter((one) => (both ? source === 'all' || source === one.id : one.agent === agent));
   const matches = (one: TaskSource) => !find || one.id === source ||
     one.name.toLowerCase().includes(find) || one.models.some(({ model }) => model.toLowerCase().includes(find));
@@ -137,8 +137,6 @@ function Choices({ project, agent, value, onAgent, onChange, choices, source, se
     close();
     openSettings('models');
   };
-  const configured = providers.some((one) => one.models.length > 0 && one.reason !== 'ai_key_missing') ||
-    providers.some((one) => one.id === 'custom' && one.available);
   const showSubscription = !routed?.selected && (!both || source === 'all' || source === agent);
   const { now, efforts, usual, means } = choice;
   const hints = [onAgent && value && t('model.from_task'), means && t('model.means', { model: means })].filter(Boolean);
@@ -183,12 +181,6 @@ function Choices({ project, agent, value, onAgent, onChange, choices, source, se
           </div>
         )}
         <div className="model-panel__list">
-          {routed?.catalog.data && !configured && !find && (
-            <div className="panel__part">
-              <p className={names.muted}>{t('task.no_providers')}</p>
-              <Button onClick={settings}>{t('settings.models')}</Button>
-            </div>
-          )}
           {shown.map((one) => (
             <Models
               key={one.id}
@@ -250,6 +242,9 @@ function Choices({ project, agent, value, onAgent, onChange, choices, source, se
           <Button icon={RotateCcw} busy={kept.busy} onClick={() => void kept.save(null)}>{t('model.forget')}</Button>
         )}
       </div>}
+      <div className="model-panel__foot">
+        <Button type="button" icon={Plus} onClick={settings}>{t('services.add')}</Button>
+      </div>
     </>
   );
 }

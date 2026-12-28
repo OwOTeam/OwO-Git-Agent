@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Cloud, HardDrive } from 'lucide-react';
 import { api, ApiError, toApiError } from '../api/client';
-import type { NewTask, Project, RoutedTask, TaskModels, TaskPermission, TaskPreview, TaskRoute, TaskSource, ToolTrial } from '../api/types';
+import type { NewTask, Project, RoutedTask, TaskModels, TaskPermission, TaskPreview, TaskRoute, TaskSource, TaskSummary, ToolTrial } from '../api/types';
 import { useI18n, type Translate } from '../i18n';
 import { canChat, isPassedOn } from '../lib/usage';
 import { useResource } from '../lib/useResource';
 import { announceUsage, useModelsChanged } from '../lib/changed';
+import { allSaved } from '../lib/inTurn';
 import { useShell } from './shell';
 
 import { taskLabel } from './taskList';
@@ -15,12 +16,15 @@ export function canAdopt(task: RoutedTask) {
   return task.result !== 'nothing_done';
 }
 
-export function taskSources(models: TaskModels | undefined, query = '') {
+export function taskSources(models: TaskModels | undefined, query = '', current?: TaskRoute | null) {
   const match = query.trim().toLowerCase();
+  // A name that looks like a non-chat model can still belong to a saved route.
+  const kept = (provider: string, model: string) =>
+    sameRoute(models?.last, { provider, model }) || sameRoute(current, { provider, model });
   return (models?.sources ?? []).filter((item) => item.id !== 'chatgpt').map((source) => ({
     ...source,
     icon: source.local && !isPassedOn(source.models[0]?.model ?? '') ? HardDrive : Cloud,
-    models: source.models.filter(({ model }) => canChat(model) &&
+    models: source.models.filter(({ model }) => (canChat(model) || kept(source.id, model)) &&
       `${source.name} ${model}`.toLowerCase().includes(match)),
   })).filter((source) => !match || source.models.length || source.name.toLowerCase().includes(match));
 }
@@ -69,10 +73,15 @@ export function routeWarnings(preview: TaskPreview, t: Translate, showContext = 
 type Entry = { loading: true } | { loading: false; source?: TaskSource; error?: ApiError };
 
 /** Keep each expanded list while the panel is open and its source is unchanged. */
-export function useTaskModels(project: Project, open: boolean) {
+export function useTaskModels(project: Project, open: boolean, current?: Pick<TaskSummary, 'id' | 'route'>) {
+  const task = current?.id;
+  const { settings: { default_provider } } = useShell();
   const base = `/projects/${project.id}/task-models`;
-  const settings = `${base}:${project.ai_policy}:${project.agent_policy}`;
-  const result = useResource(open ? settings : null, () => api.get<TaskModels>(base));
+  const settings = `${base}:${task ?? ''}:${project.ai_policy}:${project.agent_policy}:${default_provider}`;
+  const result = useResource(open ? settings : null, async () => {
+    await allSaved();
+    return api.get<TaskModels>(base, { task });
+  });
   useModelsChanged(result.reload);
   const scope = `${settings}:${result.data?.revision}`;
   const asked = useMemo(() => new Set<string>(), [scope]);
@@ -85,7 +94,7 @@ export function useTaskModels(project: Project, open: boolean) {
     if (asked.has(key)) return;
     asked.add(key);
     setLists((old) => ({ ...old, [key]: { loading: true } }));
-    void api.get<TaskModels>(base, { provider }).then(
+    void api.get<TaskModels>(base, { provider, task }).then(
       (data) => {
         if (data.revision !== result.data?.revision) {
           void result.reload();
@@ -95,12 +104,12 @@ export function useTaskModels(project: Project, open: boolean) {
       },
       (error) => setLists((old) => ({ ...old, [key]: { loading: false, error: toApiError(error) } })),
     );
-  }, [asked, base, scope, result.data?.revision, result.reload]);
-  const sources = taskSources(result.data).map((source) => {
+  }, [asked, base, task, scope, result.data?.revision, result.reload]);
+  const sources = taskSources(result.data, '', current?.route).map((source) => {
     const entry = lists[`${scope}:${source.id}`];
     const extra = source.available && entry && !entry.loading ? entry.source : undefined;
-    const models = extra ? [...extra.models.filter(({ model }) => canChat(model)),
-      ...source.models.filter((row) => !extra.models.some(({ model }) => model === row.model))] : source.models;
+    const listed = extra?.models.filter(({ model }) => canChat(model)) ?? [];
+    const models = [...listed, ...source.models.filter((row) => !listed.some(({ model }) => model === row.model))];
     return {
       ...source,
       payer: extra?.payer ?? source.payer,
@@ -110,10 +119,9 @@ export function useTaskModels(project: Project, open: boolean) {
       models,
     };
   });
-  const reopen = (provider?: string) => {
+  const reopen = () => {
     asked.clear();
     if (!result.loading) void result.reload();
-    if (provider) expand(provider);
   };
   return { ...result, scope, sources, expand, reopen, last: result.data?.last };
 }

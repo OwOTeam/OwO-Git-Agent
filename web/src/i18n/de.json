@@ -1173,7 +1173,6 @@
   "task.payer_metered_short": "Nach Verbrauch",
   "task.trial_verified": "Werkzeugnutzung bestätigt",
   "task.payer_metered": "Abrechnung nach Verbrauch",
-  "task.no_providers": "Richte unter „KI-Dienste“ einen Anbieter für API- oder lokale Modelle ein.",
   "task.no_source_models": "Wähle unter „KI-Dienste“ ein Modell für diesen Anbieter.",
   "task.try_model": "Werkzeugnutzung testen",
   "task.try_stop": "Modelltest stoppen",

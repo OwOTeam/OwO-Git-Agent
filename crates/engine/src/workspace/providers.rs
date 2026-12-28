@@ -58,6 +58,8 @@ pub struct ProviderView {
     pub local: bool,
     /// Runs on this computer. `local` without this is the own network.
     pub this_computer: bool,
+    /// Keep a configured provider visible even before it can answer.
+    pub set_up: bool,
     /// Has everything it needs for a request.
     pub ready: bool,
 }
@@ -78,16 +80,21 @@ impl Workspace {
     pub async fn providers(&self) -> Vec<ProviderView> {
         let mut views = Vec::new();
         for spec in PROVIDERS {
-            if !spec.private || self.is_set_up(spec.id) {
-                views.push(self.view(spec).await);
+            let view = self.view(spec).await;
+            if !spec.private || view.set_up {
+                views.push(view);
             }
         }
         views
     }
 
-    /// The user has saved something about this provider.
-    pub(super) fn is_set_up(&self, id: &str) -> bool {
-        lock(&self.providers).providers.contains_key(id)
+    /// A catalog address or an empty record left by removing a key is not a choice.
+    fn is_set_up(&self, spec: &ProviderSpec, choice: &Choice, keys: &[FoundKey]) -> bool {
+        !choice.base_url.is_empty()
+            || !choice.model.is_empty()
+            || keys.iter().any(|key| key.place != KeyPlace::Environment)
+            || lock(&self.settings).default_provider.as_deref() == Some(spec.id)
+            || (matches!(spec.id, "ollama" | "lmstudio") && self.tries.has_list(spec.id))
     }
 
     /// What to call a provider: the name the user gave it, or the usual one.
@@ -130,12 +137,14 @@ impl Workspace {
             view.keys.clear();
             let session = self.chatgpt_session().await;
             view.ready &= session.is_some_and(|session| session.plan);
+            view.set_up = view.ready;
         }
         view
     }
 
     pub(super) fn view_with(&self, spec: &ProviderSpec, keys: Vec<FoundKey>) -> ProviderView {
         let choice = self.choice(spec.id);
+        let set_up = self.is_set_up(spec, &choice, &keys);
         let or = |value: String, default: &str| {
             if value.is_empty() {
                 default.to_owned()
@@ -157,6 +166,7 @@ impl Workspace {
             named: !choice.name.is_empty(),
             local: is_local_url(&current_url),
             this_computer: is_this_computer(&current_url),
+            set_up,
             ready: !current_url.is_empty()
                 && !current_model.is_empty()
                 && (key_place.is_some() || !spec.needs_key),
@@ -264,8 +274,9 @@ impl Workspace {
     }
 
     pub async fn provider_models(&self, id: &str) -> Result<Vec<String>> {
+        let started = self.tries.revision();
         let models = connect(self.connection(id).await?)?.models().await?;
-        self.tries.models(id, &models);
+        self.tries.models(id, &models, started);
         Ok(models)
     }
 
@@ -349,4 +360,26 @@ impl Workspace {
 
 pub(super) fn known(id: &str) -> Result<&'static ProviderSpec> {
     find_provider(id).ok_or_else(|| EngineError::new("unknown_provider", id))
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+    use super::*;
+    use crate::store::Home;
+
+    #[tokio::test]
+    async fn only_local_catalogs_count_as_discovery() {
+        let folder = tempfile::tempdir().unwrap();
+        let workspace = Workspace::open(Home::isolated_in(folder.path())).unwrap();
+        for id in ["ollama", "lmstudio", "gemini"] {
+            let spec = known(id).unwrap();
+            let started = workspace.tries.revision();
+            workspace.tries.models(id, &[], started);
+            assert_eq!(workspace.view(spec).await.set_up, id != "gemini");
+            workspace.provider_changed(id);
+            workspace.tries.models(id, &["late".to_owned()], started);
+            assert!(!workspace.view(spec).await.set_up);
+        }
+    }
 }

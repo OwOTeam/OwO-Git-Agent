@@ -7,6 +7,8 @@ mod common;
 mod lifetime;
 #[path = "relay/metadata.rs"]
 mod metadata;
+#[path = "relay/models.rs"]
+mod models;
 #[path = "relay/tries.rs"]
 mod tries;
 use metadata::{answer_context, fake_replies, fake_start, fake_stream};

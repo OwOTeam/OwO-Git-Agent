@@ -375,6 +375,8 @@ export interface Provider {
   local: boolean;
   /** `local` without this is the own network. */
   this_computer: boolean;
+  /** Configured, even when a request would fail. */
+  set_up: boolean;
   ready: boolean;
 }
 

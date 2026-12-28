@@ -81,7 +81,7 @@ impl Cache {
             .retain(|(_, at, _)| now.duration_since(*at) < DAY);
     }
 
-    pub(super) fn revision(&self) -> u64 {
+    pub(in crate::workspace) fn revision(&self) -> u64 {
         lock(&self.0).revision
     }
 
@@ -90,19 +90,34 @@ impl Cache {
         lock(&self.0).revision += 1;
     }
 
-    pub(in crate::workspace) fn models(&self, provider: &str, names: &[String]) {
+    pub(in crate::workspace) fn models(&self, provider: &str, names: &[String], started: u64) {
         let mut next = names.to_vec();
         next.sort();
         next.dedup();
         let mut cache = lock(&self.0);
+        // A late reply from the old address cannot establish local discovery.
+        if cache
+            .changed
+            .get(provider)
+            .is_some_and(|rev| *rev > started)
+        {
+            return;
+        }
         if cache.lists.get(provider).is_some_and(|old| old != &next) {
             cache.remove(provider);
         }
         cache.lists.insert(provider.to_owned(), next);
     }
 
+    /// Both pickers reuse successful model lookups without probing local ports.
+    pub(in crate::workspace) fn has_list(&self, provider: &str) -> bool {
+        lock(&self.0).lists.contains_key(provider)
+    }
+
     pub(in crate::workspace) fn remove(&self, provider: &str) {
-        lock(&self.0).remove(provider);
+        let mut cache = lock(&self.0);
+        cache.lists.remove(provider);
+        cache.remove(provider);
     }
 
     pub(super) fn retry_no(&self, at: &Destination) {
@@ -242,6 +257,7 @@ mod tests {
             cache.models(
                 "custom",
                 &names.iter().map(|n| n.to_string()).collect::<Vec<_>>(),
+                cache.revision(),
             )
         };
         models(&["a", "b"]);
@@ -291,8 +307,8 @@ mod tests {
         ] {
             assert_eq!(cache.get(&other), None);
         }
-        cache.models("custom", &["one".into()]);
-        cache.models("custom", &["two".into()]);
+        cache.models("custom", &["one".into()], started);
+        cache.models("custom", &["two".into()], started);
         assert_eq!(cache.get(&route), None);
         assert!(cache.save(route.clone(), trial.clone(), started).is_err());
         assert_eq!(cache.get(&route), None);

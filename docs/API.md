@@ -340,7 +340,7 @@
 
 | 方法与路径 | 内容 |
 | --- | --- |
-| `GET /projects/{id}/task-models?provider=…` | `{ sources, last, revision }`。服务内的 `revision` 变化时重新读取清单和试用结果。只改默认模型会刷新清单，原型号的试用结果仍有效，自动重试和续接沿用原型号。按来源给名称、执行程序、是否本机（`this_computer`）、本地地址（`local`）、付费方式、可用性和原因、权限及模型。各模型附试用结果和上下文，未知长度先按 32,768。省略参数只列已知型号，给定提供商再向它查“问 AI”的清单和模型运行位置。未核实的本地地址可返回 `payer: unknown`。查询失败看 `list_error`。上次选的按主项目记，订阅为 `null` |
+| `GET /projects/{id}/task-models?provider=…&task=…` | `{ sources, last, revision }`。两个参数都可省略。`sources` 仅列 `set_up` 的非订阅提供商，另保留主项目上次选择和 `task` 指定任务的来源及型号。删除配置或暂时不可用时带 `reason`。全新安装返回 `sources: []`。服务内的 `revision` 变化时重新读取清单和试用结果。只改默认模型会刷新清单，原型号的试用结果仍有效，自动重试和续接沿用原型号。按来源给名称、执行程序、是否本机（`this_computer`）、本地地址（`local`）、付费方式、可用性和原因、权限及模型。各模型附试用结果和上下文，未知长度先按 32,768。省略 `provider` 只列已知型号，不探测本机或联网。指定 `provider` 才向该来源查“问 AI”的清单和模型运行位置。未核实的本地地址可返回 `payer: unknown`。查询失败看 `list_error`。上次选的按主项目记，订阅为 `null` |
 | `POST /projects/{id}/task-models/preview` | `{ route, permission, task? }`。续接时传任务编号核对原绑定。返回执行程序、`payer`（`metered` 按量、`local` 免费、`unknown` 未知）、`trial`、`will_try`、上下文、`warnings`（`small_context`、`tries_tools`）和试用、派发、重选或续接时必须回传的 `seen_route`。只查元数据。试用可能有少量费用 |
 | `GET`、`POST /projects/{id}/tasks` | 任务列表，最近的在前；派一个新任务。启动失败时，若独立工作树相对初始快照有文件改动，返回 `file_changed`，保留工作树和失败记录，用户可撤回或接着做。可以带 `check`：做完后运行的命令，和没通过时最多再改几次。`model` 是 `{ model, effort }`，`null` 时依次用项目、全局的 `agent_models` 和智能体自己的默认；这时在 `seen_model` 里带上给用户看过的那个，和现在的不同就返回 `agent_model_changed`，`details` 里是现在的。带 `card` 时，看板上那张卡片算这个任务在做。还没有允许智能体时返回 `agent_consent_needed`，`details` 里是它的名称；项目只允许本地模型时拒绝订阅任务 |
 | 带 `route` 的任务 | 试用、派发、重选、续接都必须传 `seen_route`，绑定项目、提供商、协议、地址、模型、密钥、项目许可、档位、计费与是否试用。缺失或不符返回 `relay_choice_changed`，重新预演。单独试用成功后也要重新预演。`route: { provider, model }` 覆盖 `agent` 和订阅模型设置。Anthropic 限 Claude 型号，由 Claude Code 执行。其余由 Codex 执行，排除订阅 `chatgpt`。没有试过或上次不会用工具就先试，失败不派。自动档可在任务目录改文件，超出权限问用户。仅本机项目不能完全访问。清单和详情带 `route`、`provider_name`、`payer` 和同一份已累计的 `bill`。其中 `requests` 是生成请求数，`incomplete` 表示缺少用量，`cost` 是总费用（十亿分之一美元），本地为 0，未知为 `null`。查清单不扫描账本或按当前价格重算。连接失败或明确被拒的请求只记总账。可写任务没有成功完成工具操作（不含提问）时 `result` 为 `nothing_done`，不能采用 |
@@ -483,7 +483,7 @@
 
 | 方法与路径 | 内容 |
 | --- | --- |
-| `GET /providers` | 列表；只返回密钥存放位置，不返回密钥。已保存的自定义名称也会返回 |
+| `GET /providers` | 列表；只返回密钥存放位置，不返回密钥。已保存的自定义名称也会返回。非订阅提供商保存了密钥、地址或型号，选为默认值，或本次启动以来读到过 Ollama、LM Studio 的模型清单时，`set_up` 为真。只有内置值、环境变量或空记录时为假。`ready` 表示具备发起问答的条件 |
 | `PUT /providers/{id}` | `{ name, base_url, model, key }`；`key` 替换正在使用的密钥，为 `null` 时不变。`name` 只有 `custom` 能有，最多 40 个字符，为空时用原来的名称，不写时不变 |
 | `POST /providers/{id}/keys` | `{ alias, key }`，再存一个密钥；别名最多 40 个字符，可以为空 |
 | `PUT /providers/{id}/keys/{key}` | `{ alias, key?, used }`，`key` 为 `null` 或省略时保留密钥，`used` 为 `true` 时改用它。`environment` 是环境变量里的，只能选用 |

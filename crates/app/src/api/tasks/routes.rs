@@ -6,6 +6,7 @@ use owo_git_engine::workspace::{TaskModels, TaskPreview, TaskRoute};
 #[serde(deny_unknown_fields)]
 pub(super) struct Expand {
     provider: Option<String>,
+    task: Option<String>,
 }
 
 pub(super) async fn list(
@@ -15,7 +16,7 @@ pub(super) async fn list(
 ) -> Reply<TaskModels> {
     reply(
         app.workspace
-            .task_models(&id, query.provider.as_deref())
+            .task_models(&id, query.provider.as_deref(), query.task.as_deref())
             .await?,
     )
 }

@@ -118,6 +118,8 @@ for (const payer of ['local', 'metered', 'unknown'] as const) {
 
 test('sources, models and permissions explain why they cannot be used', async ({ page, world, provider }) => {
   await prepare(page, world, provider.url, 'local_only');
+  await call(page, 'PUT', '/providers/openai', { base_url: provider.url, model: MODEL, key: KEY });
+  await call(page, 'DELETE', '/providers/openai/keys/main');
   const who = await panel(page, 'Who does it');
   await who.getByRole('button', { name: 'OpenAI API', exact: true }).click();
   await expect(providerGroup(page, 'OpenAI API')).toContainText('The API key is missing');
@@ -182,6 +184,28 @@ test('the tool test can be stopped without sending the task', async ({ page, wor
   await expect(startButton(page)).toBeEnabled();
   await expect.poll(() => provider.abandoned).toBe(1);
   expect(await call(page, 'GET', `${path}/tasks`)).toEqual([]);
+});
+
+test('a removed gateway still explains both the current task and the last choice', async ({ page, world, provider }) => {
+  await prepare(page, world, provider.url);
+  await description(page).fill('only talk');
+  await pick(page, GATEWAY, CLOUD);
+  await testModel(page, true);
+  await expect(page.locator('.task-route-status')).toContainText('The model can use tools');
+  await dispatch(page);
+  const label = `${CLOUD} · ${GATEWAY}`;
+  const change = page.getByRole('button', { name: `Change model: ${label}` });
+  await expect(change).toBeVisible();
+  await call(page, 'DELETE', '/providers/custom/keys/main');
+  await call(page, 'PUT', '/providers/custom', { base_url: '', model: '' });
+  await change.click();
+  const group = providerGroup(page, GATEWAY);
+  await expect(group).toContainText('No AI model is set up yet');
+  await expect(group.getByRole('button', { name: CLOUD, pressed: true })).toBeDisabled();
+  await shut(page, page.getByRole('dialog', { name: 'Change model', exact: true }));
+  await page.getByRole('button', { name: 'New task' }).click();
+  await expect(page.getByRole('button', { name: `Who does it: ${label}` })).toBeVisible();
+  await expect(page.locator('.new-task .task-route-status')).toContainText('No AI model is set up yet');
 });
 
 test('a reply without action can be continued with another model', async ({ page, world, provider, ui }) => {
@@ -258,7 +282,13 @@ for (const [language, width, scheme] of [
     await prepare(page, world, provider.url);
     const { projects: [project] } = await call(page, 'GET', '/projects');
     const path = `/projects/${project.id}/task-models`;
+    const more = ['anthropic', 'openai', 'deepseek', 'lmstudio', 'gemini', 'openrouter', 'mistral', 'qwen', 'moonshot', 'zhipu', 'xai'];
+    for (const id of more) {
+      await call(page, 'PUT', `/providers/${id}`, { base_url: provider.url, model: id === 'anthropic' ? 'claude-sonnet-4-6' : MODEL, key: KEY });
+    }
     const catalog = await call(page, 'GET', path) as TaskModels;
+    expect(catalog.sources.map(({ id }) => id).sort()).toEqual([...more, 'ollama', 'custom'].sort());
+    // Keep the 32 long-name fixtures in addition to the configured catalog.
     const sample = catalog.sources.find(({ id }) => id === 'ollama')!;
     const many: TaskSource[] = Array.from({ length: 32 }, (_, at) => ({
       ...sample, id: `source-${at + 1}`, name: `Model server ${at + 1} with a long name`,
@@ -296,17 +326,48 @@ for (const [language, width, scheme] of [
   });
 }
 
-test('a project without configured providers has an entry to AI services', async ({ page, world }) => {
+test('only the two agents appear until a provider is added through settings', async ({ page, world, provider }) => {
+  taskAgents(world);
   const repo = world.repo('shop');
   repo.write('README.md', 'Shop\n');
   repo.commit('feat: start');
   await open(page, world, [repo]);
   await openView(page, 'Tasks');
   const who = await panel(page, 'Who does it');
-  await expect(who).toContainText('Set up a provider in AI services');
-  await who.getByRole('button', { name: 'AI services', exact: true }).click();
+  const groups = who.getByRole('group', { name: /^Models of / });
+  const search = who.getByRole('searchbox', { name: 'Search models' });
+  const add = who.getByRole('button', { name: 'Add a provider', exact: true });
+  await expect(search).toBeFocused();
+  await expect(groups).toHaveCount(2);
+  for (const agent of ['Claude Code', 'Codex']) await expect(providerGroup(page, agent)).toBeVisible();
+  await search.fill('no matching model');
+  await expect(groups).toHaveCount(0);
+  for (let step = 0; step < 20 && !await add.evaluate((el) => el === document.activeElement); step++) {
+    await page.keyboard.press('Tab');
+  }
+  await expect(add).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(who).toHaveCount(0);
-  await expect(page.getByRole('dialog').last()).toContainText('AI services');
+  const services = page.getByRole('tabpanel', { name: 'AI services' });
+  await services.getByRole('button', { name: 'Add a provider' }).click();
+  const form = page.getByRole('dialog', { name: 'Add a provider', exact: true });
+  await form.getByLabel('Provider').selectOption('custom');
+  await form.getByLabel(/^Name/).fill(GATEWAY);
+  await form.getByLabel('Address').fill(provider.url);
+  await form.getByRole('combobox', { name: 'Model' }).fill(MODEL);
+  await form.getByRole('button', { name: 'Save and use' }).click();
+  await expect(page.getByText(`${GATEWAY} is now used`)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(form).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(services).toHaveCount(0);
+  await panel(page, 'Who does it');
+  await expect(search).toBeFocused();
+  await expect(groups).toHaveCount(3);
+  await search.fill('test gateway');
+  await expect(groups).toHaveCount(1);
+  await expect(providerGroup(page, GATEWAY)).toContainText(MODEL);
+  await expect(add).toBeVisible();
 });
 
 test('a different provider list clears the previous tool test', async ({ page, world, provider }) => {

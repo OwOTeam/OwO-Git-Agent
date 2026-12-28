@@ -4,6 +4,7 @@ import type { ModelChoice, Project, Provider } from '../api/types';
 import { useI18n } from '../i18n';
 import { canChat, isPassedOn } from '../lib/usage';
 import { useResource } from '../lib/useResource';
+import { missingProviderKey } from './models';
 import { withNames } from './providers';
 import { useAction, useShell } from './shell';
 
@@ -42,7 +43,9 @@ export function useModelPicker(project: Project, onDone: () => void) {
   // The one in use stays on the list, also when its key is gone.
   const named = withNames(data ?? [], t);
   const usual = named.find((item) => item.id === settings.default_provider);
-  const all = named.filter((item) => item.ready || item.id === project.chat_model?.provider);
+  // Chat can also use a ready provider supplied by the environment.
+  const all = named.filter((item) => item.set_up || item.id === project.chat_model?.provider ||
+    (item.key_place === 'environment' && item.ready));
   const provider = chosen ? all.find((item) => item.id === chosen.provider) : usual;
   const fallback = usual?.current_model || t('model.none');
   const follow = t('model.usual', { model: usual && provider !== usual ? `${usual.name} · ${fallback}` : fallback });
@@ -50,7 +53,9 @@ export function useModelPicker(project: Project, onDone: () => void) {
   /** The project must not leave this computer. */
   const refuses = (one: Provider) => localOnly && !one.local;
   // Only the selected provider (including the current default) may be asked.
-  const asked = provider && !refuses(provider) && (chosen || provider.ready) ? provider : undefined;
+  const issue = !provider || provider.ready ? null : !provider.current_url ? t('error.ai_not_configured')
+    : missingProviderKey(provider, '') ? t('error.ai_key_missing') : null;
+  const asked = provider && !issue && !refuses(provider) && (chosen || provider.ready) ? provider : undefined;
   const names = useResource(asked ? `chat-models:${asked.id}` : null, () => api.get<string[]>(`/providers/${asked!.id}/models`));
   const kept = project.chat_model?.provider === provider?.id ? project.chat_model?.model : undefined;
   const model = chosen?.model ?? usual?.current_model ?? '';
@@ -62,6 +67,7 @@ export function useModelPicker(project: Project, onDone: () => void) {
     providers: { all, error, loading, reload, refuses },
     provider,
     chosen,
+    issue,
     usual,
     follow,
     model,
@@ -80,7 +86,7 @@ export function useModelPicker(project: Project, onDone: () => void) {
       if (name === follow) setChosen(null);
       else if (provider) setChosen({ provider: provider.id, model: name });
     },
-    canSave: !chosen || (provider !== undefined && !refuses(provider) && !(localOnly && passedOn) && (known || (names.error !== undefined && model.trim() !== ''))),
+    canSave: !chosen || (provider !== undefined && !issue && !refuses(provider) && !(localOnly && passedOn) && (known || (names.error !== undefined && model.trim() !== ''))),
     busy: busy !== null,
     save: () =>
       run('model', async () => {

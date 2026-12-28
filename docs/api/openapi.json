@@ -14781,7 +14781,8 @@
   },
   "/projects/{id}/task-models": {
    "get": {
-    "summary": "Task sources and known models. Only fetch the catalog for the named provider.",
+    "summary": "Configured task sources and known models",
+    "description": "Includes non-subscription providers marked set_up, the project's last selection and the selected task's route. Unavailable sources retain their models and a reason. Without provider, no local or online services are contacted.",
     "operationId": "getProjectsIdTaskModels",
     "parameters": [
      {
@@ -14795,6 +14796,15 @@
      {
       "name": "provider",
       "in": "query",
+      "description": "Fetch the catalog only for this listed provider when available.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "task",
+      "in": "query",
+      "description": "Keep the provider and model of this task in the project even after their settings are removed.",
       "schema": {
        "type": "string"
       }
@@ -20197,6 +20207,7 @@
      "keys",
      "local",
      "this_computer",
+     "set_up",
      "ready",
      "plan"
     ],
@@ -20266,6 +20277,10 @@
      "this_computer": {
       "type": "boolean",
       "description": "Runs on this computer. `local` without this is the own network"
+     },
+     "set_up": {
+      "type": "boolean",
+      "description": "A saved key, address or model, the default provider, or a successful Ollama or LM Studio catalog lookup since startup. Catalog defaults and environment keys alone do not count. For a subscription this follows ready."
      },
      "ready": {
       "type": "boolean"
@@ -37767,6 +37782,7 @@
     "properties": {
      "sources": {
       "type": "array",
+      "description": "Configured non-subscription providers plus retained choices. Empty on a fresh installation.",
       "items": {
        "$ref": "#/components/schemas/TaskSource"
       }

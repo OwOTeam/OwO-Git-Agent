@@ -1,7 +1,7 @@
 //! A list is not permission to contact every provider. As in chat, only
 //! expand a provider's remote list when the user has selected that source.
 use super::{
-    Connection, Context, Destination, Payer, TaskRoute, ToolAbility, ToolTrial, Workspace,
+    Connection, Context, Destination, Payer, TaskRoute, ToolAbility, ToolTrial, Workspace, lock,
     selection::permits,
 };
 use crate::{
@@ -144,15 +144,31 @@ impl Workspace {
         }
     }
 
-    pub async fn task_models(&self, project: &str, expand: Option<&str>) -> Result<TaskModels> {
+    pub async fn task_models(
+        &self,
+        project: &str,
+        expand: Option<&str>,
+        task: Option<&str>,
+    ) -> Result<TaskModels> {
         let repo = self.project(project)?;
         let last = read_json::<Option<TaskRoute>>(&self.last_route(&repo.id))?.flatten();
+        let current = match task {
+            Some(id) => lock(&self.live_task(&repo.id, id)?.task).route.clone(),
+            None => None,
+        };
         let mut sources = Vec::new();
         for spec in ai::PROVIDERS {
-            if spec.plan || (spec.private && !self.is_set_up(spec.id)) {
+            if spec.plan {
                 continue;
             }
             let view = self.view(spec).await;
+            let retained = [last.as_ref(), current.as_ref()]
+                .into_iter()
+                .flatten()
+                .any(|route| route.provider == spec.id);
+            if !view.set_up && !retained {
+                continue;
+            }
             let agent = route::executor(spec.id);
             let mut reason = permits(&repo, Permission::Plan).err().map(|e| e.code);
             if !self.program_of(agent).is_file() {
@@ -169,7 +185,7 @@ impl Workspace {
                 });
             }
             let mut names = vec![view.current_model.clone()];
-            for kept in [last.as_ref(), repo.chat_model.as_ref()]
+            for kept in [last.as_ref(), current.as_ref(), repo.chat_model.as_ref()]
                 .into_iter()
                 .flatten()
             {
@@ -185,9 +201,15 @@ impl Workspace {
             } else {
                 "model"
             };
+            // A removed local server must not silently fall back to a catalog address.
+            let started = self.tries.revision();
             let mut connection = match self.relay_connection(spec.id, sample).await {
                 Err(error) => {
                     reason = Some(error.code);
+                    None
+                }
+                Ok(_) if !view.set_up => {
+                    reason = Some("ai_not_configured");
                     None
                 }
                 Ok(target) => Some(target),
@@ -202,7 +224,7 @@ impl Workspace {
                 };
                 match list {
                     Ok(mut more) => {
-                        self.tries.models(spec.id, &more);
+                        self.tries.models(spec.id, &more, started);
                         more.sort();
                         names.extend(more);
                     }

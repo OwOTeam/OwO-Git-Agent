@@ -33,6 +33,14 @@ test('a provider is a distinct source even when it shares an executor', () => {
   expect(taskLabel({ agent: 'claude' })).toBe('Claude Code');
 });
 
+test('a saved choice stays visible even when its name would normally be filtered out', () => {
+  const saved = { provider: source.id, model: 'text-embedding-3-small' };
+  const catalog = { revision: 1, sources: [source], last: null };
+  expect(taskSources(catalog)[0]?.models).toHaveLength(2);
+  expect(taskSources({ ...catalog, last: saved })[0]?.models).toEqual(source.models);
+  expect(taskSources(catalog, '', saved)[0]?.models).toEqual(source.models);
+});
+
 test('reject unavailable levels, but leave an undecided project a way to ask', () => {
   expect(blockedRoute(source, 'writer', 'full')).toBe(true);
   expect(blockedRoute({ ...source, available: false, reason: 'ai_local_only' }, 'writer', 'auto')).toBe(true);
