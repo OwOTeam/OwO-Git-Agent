@@ -1,6 +1,7 @@
 //! Hands work to Claude Code or Codex, follows it, and takes the result over
 //! or back (ADR-0023).
 
+mod access;
 mod check;
 mod live;
 mod result;
@@ -45,7 +46,7 @@ pub(super) struct Tasks {
     live: Mutex<HashMap<String, Arc<Live>>>,
     reserved: Mutex<std::collections::HashSet<String>>,
     /// Tokens of running tasks, for the tools they may use.
-    tokens: Mutex<HashMap<String, (Arc<Live>, String)>>,
+    tokens: Mutex<HashMap<String, access::Access>>,
     /// Where the service listens, once it does.
     address: OnceLock<String>,
     codex: PathBuf,
@@ -75,14 +76,6 @@ impl Tasks {
 
     pub fn set_codex(&mut self, program: &Path) {
         self.codex = program.to_owned();
-    }
-
-    pub fn of_token(&self, token: &str) -> Option<Arc<Live>> {
-        self.caller(token).map(|(live, _)| live)
-    }
-
-    pub fn caller(&self, token: &str) -> Option<(Arc<Live>, String)> {
-        lock(&self.tokens).get(token).cloned()
     }
 }
 
@@ -318,8 +311,10 @@ impl Workspace {
     /// together with everything they have started.
     pub fn stop_all_tasks(&self) {
         self.tasks.stopping.store(true, Ordering::Relaxed);
-        for (_, (live, _)) in lock(&self.tasks.tokens).drain() {
-            live.disconnect();
+        let tokens = std::mem::take(&mut *lock(&self.tasks.tokens));
+        for access in tokens.into_values() {
+            access.live.disconnect();
+            self.end_sharing(&access.connection);
         }
         for live in lock(&self.tasks.live).values() {
             live.stop_check();

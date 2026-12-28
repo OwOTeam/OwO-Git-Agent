@@ -181,6 +181,12 @@ impl Workspace {
     /// For Git, the first word before the command arrives. For a reserve,
     /// check again and say everything here, without ever asking for the line.
     pub fn prove(&self, key: &str) -> Result<Proof> {
+        if let Some(proof) = self.git_greeting(key) {
+            return Ok(Proof {
+                proof,
+                reason: None,
+            });
+        }
         let reserve = lock(&self.holding.gate).reserves.answer(key);
         if let Some((agent, proof)) = reserve {
             let reason = self.reserve_stop(agent).map(|hit| {

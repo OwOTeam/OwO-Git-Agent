@@ -137,15 +137,23 @@ fn closing_the_bridge_also_drops_a_question_from_inside_a_task() {
     let dir = tempfile::tempdir().unwrap();
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let address = listener.local_addr().unwrap();
+    let folder = dir.path().join("turn-test");
+    let bin = folder.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    write_json(
+        &folder.join("bridge.json"),
+        &(address.port(), concat!("te", "st")),
+    )
+    .unwrap();
+    let paths = std::env::var_os("PATH").unwrap();
+    let paths = std::iter::once(bin).chain(std::env::split_paths(&paths));
     let mut child = Command::new(programs()[0])
         .arg("mcp")
         .current_dir(dir.path())
+        .env("PATH", std::env::join_paths(paths).unwrap())
         .env("OWO_GIT_AGENT_HOME", dir.path())
-        .env(
-            "OWO_GIT_AGENT_TASK_URL",
-            format!("http://{address}/api/v1/mcp"),
-        )
-        .env("OWO_GIT_AGENT_TASK_TOKEN", "test")
+        .env("OWO_GIT_AGENT_TASK_TURN", "1")
+        .env_remove("OWO_GIT_AGENT_TASK_TOKEN")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -164,4 +172,22 @@ fn closing_the_bridge_also_drops_a_question_from_inside_a_task() {
         child.try_wait().unwrap()
     });
     assert!(is_silent(&child.wait_with_output().unwrap()));
+}
+
+#[test]
+fn a_task_without_its_bridge_credentials_never_gets_outside_tools() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut child = Command::new(programs()[0])
+        .arg("mcp")
+        .env("OWO_GIT_AGENT_HOME", dir.path())
+        .env("OWO_GIT_AGENT_TASK_TURN", "1")
+        .env_remove("OWO_GIT_AGENT_TASK_TOKEN")
+        .env_remove("OWO_GIT_AGENT_TASK_URL")
+        .env("PATH", dir.path())
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    assert!(!child.wait().unwrap().success());
 }

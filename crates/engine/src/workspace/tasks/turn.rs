@@ -15,13 +15,23 @@ use super::super::tools::FREE_TOOLS;
 use super::super::{Workspace, lock};
 use super::live::Live;
 use crate::agents::{self, End, Event, Order, Pushing, Session, Start, Tools};
-use crate::error::Result;
+use crate::error::{EngineError, Result};
 use crate::git::Git;
 
 /// An agent at work, until it has said everything.
 struct Turn {
     token: String,
     events: mpsc::Receiver<Event>,
+}
+
+// If the caller cancels an in-flight handshake, no token survives.
+struct Registering<'a>(&'a Workspace, Option<String>);
+impl Drop for Registering<'_> {
+    fn drop(&mut self) {
+        if let Some(token) = self.1.take() {
+            self.0.end_turn(&token);
+        }
+    }
 }
 
 impl Workspace {
@@ -52,8 +62,13 @@ impl Workspace {
             loop {
                 let ended = workspace.follow_task(&repo.id, &live, turn.events).await;
                 workspace.end_turn(&turn.token);
-                live.disconnect();
-                let Some(mut end) = ended else { break };
+                let Some(mut end) = ended else {
+                    let _ = live.change(|task| {
+                        owo_git_domain::task::cut_off(&mut task.steps);
+                        task.state = State::Stopped;
+                    });
+                    break;
+                };
                 // The last file is safe and the old session is disconnected.
                 // Keep a fresh stop reported during this turn even if a full
                 // reading would now fail.
@@ -101,8 +116,9 @@ impl Workspace {
 
     fn end_turn(&self, token: &str) {
         let ended = lock(&self.tasks.tokens).remove(token);
-        if let Some((_, connection)) = ended {
-            self.end_sharing(&connection);
+        if let Some(access) = ended {
+            access.live.disconnect();
+            self.end_sharing(&access.connection);
         }
     }
 
@@ -127,6 +143,7 @@ impl Workspace {
         let own = || PathBuf::from(&repo.path);
         let folder = task.tree.map_or_else(own, |tree| tree.folder);
         let (beyond, credits) = self.beside_plan(task.agent);
+        let access = super::access::Access::new(self, live, &address)?;
         let start = Start {
             program: self.program_of(task.agent).to_owned(),
             folder: folder.clone(),
@@ -140,7 +157,7 @@ impl Workspace {
             credits,
             resume: task.conversation,
             counted: task.counted,
-            guard: self.tasks.guard.get().cloned(),
+            guard: access.folder(),
             tools: Tools {
                 url: format!("{address}/api/v1/mcp"),
                 token: token.clone(),
@@ -149,12 +166,16 @@ impl Workspace {
         };
         self.may_start_turn(task.agent)?;
         // Before the start: the agent may use a tool at once.
-        let connection = super::super::terminals::random_id()?;
-        lock(&self.tasks.tokens).insert(token.clone(), (Arc::clone(live), connection));
-        let session = agents::start(task.agent, start).await;
-        let Session { orders, events } = session.inspect_err(|_| {
-            self.end_turn(&token);
-        })?;
+        {
+            let mut tokens = lock(&self.tasks.tokens);
+            if self.tasks.stopping.load(Ordering::Relaxed) {
+                return Err(EngineError::code("cancelled"));
+            }
+            live.open_round(&access.connection);
+            tokens.insert(token.clone(), access);
+        }
+        let mut registration = Registering(self, Some(token.clone()));
+        let Session { orders, events } = agents::start(task.agent, start).await?;
         tracing::info!(agent = ?task.agent, permission = ?task.permission, "task");
         live.change(|task| {
             task.steps.extend(said);
@@ -163,11 +184,10 @@ impl Workspace {
         live.connect(orders, &folder);
         if let Err(error) = live.order(Order::Say(text.to_owned())).await {
             // It would count as working, and nobody could start another one.
-            self.end_turn(&token);
-            live.disconnect();
             live.change(|task| task.state = State::Failed)?;
             return Err(error);
         }
+        registration.1 = None;
         Ok(Turn { token, events })
     }
 
@@ -205,11 +225,7 @@ impl Workspace {
                 tracing::warn!(%error, "task not written down");
             }
         }
-        // The service is stopping, or the wire broke.
-        let _ = live.change(|task| {
-            owo_git_domain::task::cut_off(&mut task.steps);
-            task.state = State::Stopped;
-        });
+        // Revoke the keys before making the task available again.
         None
     }
 }

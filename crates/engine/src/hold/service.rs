@@ -45,6 +45,7 @@ pub(super) enum Trouble {
     /// Nobody has shown that they are the service. It is closed, or the time was
     /// over before.
     Nobody,
+    Blocked,
     /// The service is there and has the line, but says nothing.
     TooLate,
     /// The service was there and has ended, or says something nobody understands.
@@ -91,7 +92,12 @@ pub(super) fn reserve_reason(gate: &Gate, clock: &Clock) -> Option<String> {
 fn greet(gate: &Gate, clock: &Clock) -> Result<(TcpStream, Proof), Trouble> {
     let address = SocketAddr::from((Ipv4Addr::LOCALHOST, gate.port));
     let service = TcpStream::connect_timeout(&address, NEARBY);
-    let mut service = service.map_err(|_| Trouble::Nobody)?;
+    let mut service = service.map_err(|e| match e.kind() {
+        ErrorKind::PermissionDenied
+        | ErrorKind::NetworkUnreachable
+        | ErrorKind::HostUnreachable => Trouble::Blocked,
+        _ => Trouble::Nobody,
+    })?;
     let greeting = clock.within(GREETING);
     send(&mut service, &request(gate, "GET", ""), &greeting).map_err(|_| Trouble::Nobody)?;
     let proof: Option<Proof> = hear(&mut service, &greeting)
@@ -116,6 +122,10 @@ pub(super) fn ask(gate: &Gate, held: &Held, clock: &Clock) -> Result<Verdict, Tr
 }
 
 fn request(gate: &Gate, method: &str, body: &str) -> String {
+    request_to(gate, method, body, "agents/holds")
+}
+
+fn request_to(gate: &Gate, method: &str, body: &str, path: &str) -> String {
     let Gate { port, key, .. } = gate;
     let length = body.len();
     let ends = if body.is_empty() {
@@ -124,10 +134,43 @@ fn request(gate: &Gate, method: &str, body: &str) -> String {
         "close"
     };
     format!(
-        "{method} /api/v1/agents/holds HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n\
+        "{method} /api/v1/{path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n\
          Authorization: Bearer {key}\r\nContent-Type: application/json\r\n\
          Content-Length: {length}\r\nConnection: {ends}\r\n\r\n{body}"
     )
+}
+
+impl Gate {
+    // A public lookup value for GET. It grants no access to the POST.
+    pub(crate) fn greeting(&self) -> Gate {
+        Gate {
+            port: self.port,
+            key: crate::keyed::digest(self.key.as_bytes(), &["git greeting"]),
+            answer: crate::keyed::digest(self.answer.as_bytes(), &["git proof"]),
+        }
+    }
+
+    pub fn git_answer(
+        &self,
+        body: &str,
+        limit: Duration,
+    ) -> Result<serde_json::Value, &'static str> {
+        let clock = Clock::start(limit);
+        let (mut service, _) = greet(&self.greeting(), &clock).map_err(|why| match why {
+            Trouble::Blocked => {
+                "The sandbox or network policy denied access to the local Git approval service."
+            }
+            _ => "OwO! Git Agent is not running or could not prove its identity.",
+        })?;
+        let missing = "No verified answer from OwO! Git Agent. Git was not run.";
+        let text = request_to(self, "POST", body, "git-wishes");
+        send(&mut service, &text, &clock).map_err(|_| missing)?;
+        let reply = hear(&mut service, &clock).map_err(|_| missing)?;
+        let answer: serde_json::Value = serde_json::from_slice(&reply).map_err(|_| missing)?;
+        same(answer["proof"].as_str().ok_or(missing)?, &self.answer)
+            .then_some(answer)
+            .ok_or(missing)
+    }
 }
 
 /// How long to wait for the other side before looking at the clock again.

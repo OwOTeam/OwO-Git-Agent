@@ -28,7 +28,7 @@
 | `This would delete files that Git ignores, …` | Same for `git clean -x` or `git worktree remove` | Name only what you created, or ask the user |
 | `This would delete work that is in no commit and no backup: …` | Uncommitted work in tree/submodule, or inner repo | Commit your work there first, or ask the user |
 | `This names the storage of the project instead of one of its folders, …` | Cannot preview `--git-dir`/`--work-tree` | Run inside the folder without those flags |
-| `This has to run outside of the sandbox.` | Sandbox blocks reaching the service | Ask to run the same command outside. In Antigravity's sandbox, previews cannot reach the service either |
+| `The sandbox or network policy denied access to the local Git approval service.` | The Git preview could not reach the approval service | Tell the user and ask them to run the same command in an environment that can reach the service and show the preview |
 | `OwO! Git Agent stopped this commit. It looks as if there are secrets in it:` | Pre-commit secret check flagged a file/line | Never print the value. Remove it or let the user decide in the program; do not use `--no-verify` |
 | `OwO! Git Agent has asked the user, but nobody answered in time.` | The user was not there | Nothing ran. Tell the user what you wanted |
 | `Nothing was done. Too many commands wait for the user already.` | Other commands are waiting for the user | Wait for decisions, then retry |

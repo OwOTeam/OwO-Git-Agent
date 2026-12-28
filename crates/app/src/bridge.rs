@@ -44,8 +44,10 @@ struct Service {
 pub async fn carry(port: u16) -> Result<()> {
     let folder = std::env::current_dir()?;
     let failed = |error: reqwest::Error| EngineError::new("request_failed", error.to_string());
-    let client = reqwest::Client::builder().no_proxy();
-    let service = Arc::new(Service::new(client.build().map_err(failed)?, port));
+    let client = reqwest::Client::builder()
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none());
+    let service = Arc::new(Service::new(client.build().map_err(failed)?, port)?);
     let audience = match service.task {
         Some(_) => Audience::InTask,
         None => Audience::Outside,
@@ -151,14 +153,38 @@ fn object(value: &mut Value) -> &mut Map<String, Value> {
 }
 
 impl Service {
-    fn new(client: reqwest::Client, port: u16) -> Self {
-        let set = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
-        let task = set(guard::URL).zip(set(guard::TOKEN));
-        let (url, task) = match task {
-            Some((url, token)) => (url, Some(token)),
-            None => (format!("http://127.0.0.1:{port}/api/v1/mcp"), None),
+    fn new(client: reqwest::Client, port: u16) -> Result<Self> {
+        let path = std::env::var_os("PATH").unwrap_or_default();
+        let turn = std::env::split_paths(&path).find_map(|dir| {
+            let parent = dir.parent()?;
+            (dir.is_absolute()
+                && dir.ends_with("bin")
+                && parent.file_name()?.to_str()?.starts_with("turn-"))
+            .then(|| parent.to_owned())
+        });
+        let marked = [
+            guard::URL,
+            guard::TOKEN,
+            "OWO_GIT_AGENT_TASK_TURN",
+            "OWO_GIT_AGENT_TASK_APPROVAL",
+        ]
+        .iter()
+        .any(|name| std::env::var_os(name).is_some());
+        let (port, task) = if let Some(dir) = turn {
+            let (port, key) =
+                owo_git_engine::store::read_json::<(u16, String)>(&dir.join("bridge.json"))?
+                    .ok_or_else(|| EngineError::code("signed_out"))?;
+            (port, Some(key))
+        } else if marked {
+            return Err(EngineError::code("signed_out"));
+        } else {
+            (port, None)
         };
-        Service { client, url, task }
+        Ok(Service {
+            client,
+            url: format!("http://127.0.0.1:{port}/api/v1/mcp"),
+            task,
+        })
     }
 
     async fn answer(&self, message: &Value, asks: bool) -> Value {

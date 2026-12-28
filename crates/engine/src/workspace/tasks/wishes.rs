@@ -39,16 +39,26 @@ pub enum Verdict {
 impl Workspace {
     /// Asks the user about a command, unless they do not want to be asked.
     pub async fn git_wish(&self, token: &str, wish: Wish) -> Result<Verdict> {
-        let live = self.tasks.of_token(token);
-        let live = live.ok_or_else(|| EngineError::code("signed_out"))?;
-        live.is_guarded.store(true, Ordering::Relaxed);
+        let (live, connection) = self.git_access(token)?;
+        let stop = live.in_round(&connection, |stop| {
+            live.is_guarded.store(true, Ordering::Release);
+            stop.clone()
+        })?;
+        tokio::select! {
+            biased;
+            () = stop.cancelled()=>Err(EngineError::code("signed_out")),
+            result = self.current_wish(&live, &connection, wish)=>result,
+        }
+    }
+
+    async fn current_wish(&self, live: &Live, connection: &str, wish: Wish) -> Result<Verdict> {
         let operation = match effect(&wish.args) {
             Effect::Looks => return Ok(Verdict::Go { checked: false }),
             Effect::Does(operation) => operation,
             Effect::Unknown => Operation::Other,
         };
         // Its question was left out, so this is the only one there will be.
-        let owed = live.settle(&wish.args);
+        let owed = live.in_round(connection, |_| live.settle(&wish.args))?;
         let task = live.task();
         if task.permission == Permission::Plan {
             return Ok(no("This task only makes a plan. Nothing may be changed."));
@@ -95,7 +105,14 @@ impl Workspace {
         // After a failure, the question fails in the same way and says why.
         if asks || (here && !git.passes_unseen(&wish).await.unwrap_or(false)) {
             let line = written(&shown);
-            let ask = self.ask_about_wish(&live, &git, operation, (&wish, &line), (here, secrets));
+            let ask = self.ask_about_wish(
+                live,
+                connection,
+                &git,
+                operation,
+                (&wish, &line),
+                (here, secrets),
+            );
             match ask.await {
                 Ok(Verdict::Go { .. }) => {}
                 Err(error) => return refused(error),
@@ -116,6 +133,7 @@ impl Workspace {
     async fn ask_about_wish(
         &self,
         live: &Live,
+        connection: &str,
         git: &Git,
         operation: Operation,
         (wish, line): (&Wish, &str),
@@ -135,10 +153,10 @@ impl Workspace {
         let mut known = Some(secrets);
         loop {
             // The same command again: the answer may have come in between.
-            let decided = match live.take_decision(&id) {
+            let decided = match live.in_round(connection, |_| live.take_decision(&id))? {
                 Some(allowed) => Some(allowed),
                 None => {
-                    let answer = match live.wait_again(&id) {
+                    let answer = match live.in_round(connection, |_| live.wait_again(&id))? {
                         Some(answer) => answer,
                         None => {
                             let secrets = match known.take() {
@@ -152,13 +170,15 @@ impl Workspace {
                                 ..Rehearsal::default()
                             });
                             rehearsal.secrets = secrets;
-                            lock(&live.shown).insert(id.clone(), basis);
-                            live.ask_git(&id, operation, line, rehearsal.revealed())?
+                            live.in_round(connection, |_| {
+                                lock(&live.shown).insert(id.clone(), basis);
+                                live.ask_git(&id, operation, line, rehearsal.revealed())
+                            })??
                         }
                     };
                     match tokio::time::timeout_at(until, answer).await {
                         Ok(Ok(allowed)) => {
-                            live.take_decision(&id);
+                            live.in_round(connection, |_| live.take_decision(&id))?;
                             Some(allowed)
                         }
                         // The task was stopped.
@@ -170,7 +190,7 @@ impl Workspace {
             let Some(allowed) = decided else {
                 return Ok(Verdict::Wait);
             };
-            let shown = lock(&live.shown).remove(&id);
+            let shown = live.in_round(connection, |_| lock(&live.shown).remove(&id))?;
             if !allowed {
                 return Ok(verdict(false));
             }
@@ -190,7 +210,7 @@ impl Workspace {
     /// so there is only that one. But a shell can find another `git` before
     /// ours. Until ours has been heard of, nothing is taken for granted.
     pub fn is_asked_later(&self, live: &Live, line: &str) -> bool {
-        if !live.is_guarded.load(Ordering::Relaxed) {
+        if !live.is_guarded.load(Ordering::Acquire) {
             return false;
         }
         let Some(args) = only_git(line) else {

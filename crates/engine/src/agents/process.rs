@@ -253,10 +253,12 @@ fn add_settings(command: &mut Command, settings: &[(String, &str)]) {
     command.env("GIT_CONFIG_COUNT", (before + settings.len()).to_string());
 }
 
-/// Puts the stand-in for `git` in front of the real one, and tells it whom to
-/// ask, and about which project. The token opens nothing but the tools and this
-/// question.
+/// Put only the turn's executables on PATH. Do not pass credentials
+/// to project commands in environment variables.
 pub fn guard(command: &mut Command, start: &Start) {
+    command
+        .env_remove("OWO_GIT_AGENT_TASK_TOKEN")
+        .env_remove("OWO_GIT_AGENT_TASK_APPROVAL");
     // The reserve is checked at turn boundaries even without Git previews.
     command.env(crate::hold::TASK_TURN, "1");
     let Some(folder) = &start.guard else {
@@ -267,8 +269,6 @@ pub fn guard(command: &mut Command, start: &Start) {
     if let Ok(paths) = std::env::join_paths(all) {
         command.env("PATH", paths);
         command.env("OWO_GIT_AGENT_TASK_URL", &start.tools.url);
-        command.env("OWO_GIT_AGENT_TASK_TOKEN", &start.tools.token);
-        command.env("OWO_GIT_AGENT_TASK_FOLDER", &start.folder);
     }
 }
 

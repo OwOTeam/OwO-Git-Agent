@@ -67,7 +67,6 @@ waiting = None
 sandbox = None
 thread = None
 earlier = 0
-token = None
 holding = False
 model = None
 
@@ -111,7 +110,11 @@ for line in sys.stdin:
         send(id=message["id"], result={"data": page, "nextCursor": "more" if first else None})
     elif method in ("thread/start", "thread/resume"):
         sandbox = params["sandbox"]
-        token = params["config"]["mcp_servers.owo"]["http_headers"]["Authorization"].split()[1]
+        auth = params["config"]["mcp_servers.owo"]["http_headers"]["Authorization"]
+        assert auth.startswith("Bearer ") and auth.split()[1]
+        assert not any(auth.split()[1] in value for value in os.environ.values())
+        assert not os.environ.get("OWO_GIT_AGENT_TASK_TOKEN")
+        assert not os.environ.get("OWO_GIT_AGENT_TASK_APPROVAL")
         thread = params.get("threadId", "thread")
         earlier = 1 if method == "thread/resume" else 0
         # Who goes on without a model or a level gets those of the conversation.
@@ -138,8 +141,14 @@ for line in sys.stdin:
             waiting = item(id="f", type="fileChange", changes=[{"path": "hello.txt"}])
             send(id=99, method="item/fileChange/requestApproval", params={"itemId": "f"})
         elif text.startswith(("run ", "hold ")):
-            # Asks for a line of the shell, and tells the test its token.
-            say(token)
+            if earlier and os.environ.get("OWO_GIT_AGENT_TASK_URL", "").startswith("http://127.0.0.1:1/"):
+                import time
+                ready = pathlib.Path(os.environ["PATH"].split(os.pathsep)[0]).parent / "ready"
+                for _ in range(500):
+                    if ready.exists() or not ready.parent.name.startswith("turn-"):
+                        break
+                    time.sleep(0.01)
+            say("running")
             verb, command = text.split(" ", 1)
             # Goes on until it is stopped.
             holding = verb == "hold"

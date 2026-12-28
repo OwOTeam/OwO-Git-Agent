@@ -33,6 +33,8 @@ pub async fn begin_in(line: &str, tree: bool) -> Fixture {
     let codex = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/agents/codex");
     let workspace = Workspace::open(Home::isolated_in(home.path())).unwrap();
     let workspace = Arc::new(workspace.with_agents(Path::new("/no/claude"), &codex));
+    workspace.guards_git_with(home.path().to_owned());
+    workspace.listens_at("http://127.0.0.1:1".into());
     let repo = TestRepo::new();
     let mut entry = workspace.add(&repo.path).await.unwrap();
     entry.agent_policy = AgentPolicy::Allow;
@@ -80,6 +82,7 @@ impl Fixture {
             .say_to_task(&self.project, &self.task, &text)
             .await;
         said.unwrap();
+        self.greet().await;
     }
 
     /// Runs a line, and then the agent goes on working.
@@ -87,6 +90,7 @@ impl Fixture {
         let (project, task) = (&self.project, &self.task);
         let said = self.workspace.say_to_task(project, task, line).await;
         said.unwrap();
+        self.greet().await;
         for _ in 0..1500 {
             let steps = self.now().steps;
             if matches!(steps.last(), Some(Step::Tool { outcome, .. }) if *outcome == Outcome::Done)
@@ -126,14 +130,37 @@ pub fn wish(folder: &Path, args: &[&str]) -> Wish {
 }
 
 impl Fixture {
-    /// The agent of the stand-in says it at the beginning of each turn.
+    fn gate_folder(&self) -> std::path::PathBuf {
+        std::fs::read_dir(self.kept.1.path())
+            .unwrap()
+            .flatten()
+            .find(|f| f.file_name().to_string_lossy().starts_with("turn-"))
+            .unwrap()
+            .path()
+    }
+
     pub fn token(&self) -> String {
-        let task = self.now();
-        let said = task.steps.iter().rev().find_map(|step| match step {
-            Step::Agent { text } => Some(text.clone()),
-            _ => None,
-        });
-        said.unwrap()
+        owo_git_engine::hold::Gate::find(&Home::isolated_in(self.gate_folder()))
+            .unwrap()
+            .key
+    }
+
+    pub fn bridge_key(&self) -> String {
+        let file = self.gate_folder().join("bridge.json");
+        let (_, key) = owo_git_engine::store::read_json::<(u16, String)>(&file)
+            .unwrap()
+            .unwrap();
+        key
+    }
+
+    async fn greet(&self) {
+        let wish = wish(&self.kept.0.path, &["status"]);
+        self.workspace.git_wish(&self.token(), wish).await.unwrap();
+        self.skip_greeting();
+    }
+
+    pub fn skip_greeting(&self) {
+        std::fs::write(self.gate_folder().join("ready"), "").unwrap();
     }
 
     /// Has the stand-in for `git` heard of, and is ready for the next line.

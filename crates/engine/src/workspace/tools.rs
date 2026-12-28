@@ -21,7 +21,6 @@ use super::assistant::facts;
 use super::lookups::{COMMITS, DISK_USAGE, LINE_HISTORY, SHOW_COMMIT};
 use super::quotas::QUOTAS;
 use super::requests::{REQUEST, ToolTime};
-use super::tasks::Task;
 use super::{Workspace, lock};
 use crate::agents::subject;
 use crate::error::{EngineError, Result};
@@ -112,6 +111,18 @@ pub struct TaskCaller {
 }
 
 impl Caller {
+    fn task(live: Arc<super::tasks::Live>, connection: String) -> Self {
+        Self::Task(TaskCaller {
+            live,
+            connection,
+            bridge: None,
+        })
+    }
+
+    pub fn is_bridge(&self) -> bool {
+        matches!(self, Self::Task(task) if task.bridge.is_some())
+    }
+
     pub fn connection(&self) -> &str {
         match self {
             Self::Outside(visitor) => &visitor.connection,
@@ -135,14 +146,18 @@ impl Caller {
 }
 
 impl Workspace {
+    pub fn bridge_caller(&self, token: &str, visitor: Visitor) -> Option<Caller> {
+        if visitor.connection.is_empty() {
+            return None;
+        }
+        let (live, connection) = self.tasks.bridge(token)?;
+        Some(Caller::task(live, connection).in_bridge(visitor))
+    }
+
     /// The task a token was made for, while its agent runs.
     pub fn task_caller(&self, token: &str) -> Option<Caller> {
         let (live, connection) = self.tasks.caller(token)?;
-        Some(Caller::Task(TaskCaller {
-            live,
-            connection,
-            bridge: None,
-        }))
+        Some(Caller::task(live, connection))
     }
 
     pub async fn use_tool(
@@ -155,8 +170,8 @@ impl Workspace {
             return self.conversations(caller, name, input).await;
         }
         match caller {
-            Caller::Task(TaskCaller { live, .. }) if name == "approve" => {
-                self.approve(live, input).await
+            Caller::Task(task) if name == "approve" && task.bridge.is_none() => {
+                self.approve(task, input).await
             }
             Caller::Task(TaskCaller { live, .. }) => {
                 let task = lock(&live.task).clone();
@@ -331,19 +346,24 @@ impl Workspace {
 
 impl Workspace {
     /// Claude Code asks here. The words of the answer are its own.
-    async fn approve(&self, live: &super::tasks::Live, input: &Value) -> Result<String> {
+    async fn approve(&self, caller: &TaskCaller, input: &Value) -> Result<String> {
+        let live = &caller.live;
         let name = input["tool_name"].as_str().unwrap_or("tool");
         let id = input["tool_use_id"].as_str().unwrap_or(name);
-        let task: Task = live.task();
+        let task = live.task();
         let refuse = |why: &str| json!({ "behavior": "deny", "message": why }).to_string();
         if task.permission == Permission::Plan {
             return Ok(refuse("The user reads the plan first. Stop here."));
         }
         let command = input["input"]["command"].as_str().unwrap_or_default();
-        if name == "Bash" && self.is_asked_later(live, command) {
+        let connection = &caller.connection;
+        if name == "Bash" && live.in_round(connection, |_| self.is_asked_later(live, command))? {
             return Ok(json!({ "behavior": "allow" }).to_string());
         }
-        if live.ask(id, name, subject(&input["input"])).await? {
+        if live
+            .ask(connection, id, name, subject(&input["input"]))
+            .await?
+        {
             Ok(json!({ "behavior": "allow" }).to_string())
         } else {
             Ok(refuse("The user said no."))

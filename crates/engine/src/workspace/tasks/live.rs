@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -16,8 +16,7 @@ use owo_git_domain::usage::Tokens;
 use serde::{Deserialize, Serialize};
 use tokio::sync::{Notify, mpsc, oneshot};
 
-use super::super::board::now_exactly;
-use super::super::lock;
+use super::super::{board::now_exactly, lock};
 use crate::agents::{End, Event, Order};
 use crate::error::{EngineError, Result};
 use crate::git::Beginning;
@@ -81,6 +80,7 @@ pub struct Live {
     pub task: Mutex<Task>,
     file: PathBuf,
     pub(super) starting: tokio::sync::Mutex<()>,
+    pub(super) round: Mutex<Option<(String, tokio_util::sync::CancellationToken)>>,
     /// Set while the agent runs.
     orders: Mutex<Option<mpsc::Sender<Order>>>,
     /// Requests that came through the tool and wait for an answer.
@@ -120,6 +120,7 @@ impl Live {
             file: folder.join(format!("{}.json", task.id)),
             task: Mutex::new(task),
             starting: Default::default(),
+            round: Default::default(),
             orders: Mutex::default(),
             waiting: Mutex::default(),
             saved: Mutex::new(Instant::now()),
@@ -151,6 +152,7 @@ impl Live {
             file,
             task: Mutex::new(task),
             starting: Default::default(),
+            round: Default::default(),
             orders: Mutex::default(),
             waiting: Mutex::default(),
             saved: Mutex::new(Instant::now()),
@@ -228,6 +230,12 @@ impl Live {
 
     /// Without the wire, the process ends, and nobody waits any more.
     pub fn disconnect(&self) {
+        let mut round = lock(&self.round);
+        if let Some((_, cancel)) = round.take() {
+            cancel.cancel();
+        }
+        self.is_guarded.store(false, Ordering::Release);
+        lock(&self.shown).clear();
         *lock(&self.orders) = None;
         lock(&self.waiting).clear();
         lock(&self.decided).clear();
@@ -242,10 +250,17 @@ impl Live {
     }
 
     /// Asks the user and waits, however long it takes.
-    pub async fn ask(&self, id: &str, name: &str, about: &str) -> Result<bool> {
-        self.wait_for_report(id).await;
-        let answer = self.listen(id);
-        self.request(id, name, about)?;
+    pub async fn ask(&self, connection: &str, id: &str, name: &str, about: &str) -> Result<bool> {
+        let stop = self.in_round(connection, Clone::clone)?;
+        tokio::select! {
+            () = stop.cancelled() => return Ok(false),
+            () = self.wait_for_report(id) => {}
+        }
+        let answer = self.in_round(connection, |_| {
+            let answer = self.listen(id);
+            self.request(id, name, about)?;
+            Ok::<_, EngineError>(answer)
+        })??;
         // The sender goes away when the agent is stopped.
         Ok(answer.await.unwrap_or(false))
     }

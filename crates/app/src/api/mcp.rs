@@ -29,9 +29,12 @@ async fn message(
     let caller = if app.access.accepts(&headers) {
         Some(Caller::Outside(visitor(&message)))
     } else {
-        bearer(&headers)
-            .and_then(|token| app.workspace.task_caller(token))
-            .map(|task| task.in_bridge(visitor(&message)))
+        bearer(&headers).and_then(|token| {
+            app.workspace
+                .task_caller(token)
+                .map(|task| task.in_bridge(visitor(&message)))
+                .or_else(|| app.workspace.bridge_caller(token, visitor(&message)))
+        })
     };
     let caller = caller.ok_or_else(|| EngineError::code("signed_out"))?;
     let Some(id) = message.get("id") else {
@@ -42,6 +45,7 @@ async fn message(
         return Ok(StatusCode::ACCEPTED.into_response());
     };
     let audience = match caller {
+        Caller::Task(_) if caller.is_bridge() => Audience::InTask,
         Caller::Task(_) => Audience::Task,
         Caller::Outside(_) => Audience::Outside,
     };
@@ -111,11 +115,13 @@ async fn wish(
         editor: body.editor,
     };
     let token = bearer(&headers).unwrap_or_default();
-    reply(match app.workspace.git_wish(token, wish).await? {
+    let mut answer = match app.workspace.git_wish(token, wish).await? {
         Verdict::Go { checked } => json!({ "verdict": "go", "checked": checked }),
         Verdict::Wait => json!({ "verdict": "wait" }),
         Verdict::No(reason) => json!({ "verdict": "no", "reason": reason }),
-    })
+    };
+    answer["proof"] = json!(app.workspace.git_proof(token)?);
+    reply(answer)
 }
 
 pub(super) fn bearer(headers: &HeaderMap) -> Option<&str> {

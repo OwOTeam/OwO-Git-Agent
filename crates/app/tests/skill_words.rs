@@ -52,16 +52,21 @@ fn answers_to_a_request_are_the_real_ones() {
 #[test]
 fn messages_are_the_real_ones() {
     let guard = include_str!("../src/guard.rs");
+    let handshake = include_str!("../../engine/src/hold/service.rs");
     for message in [
         "The user is still looking at a preview of this command.",
         "OwO! Git Agent does not answer, so nothing was changed.",
-        "This has to run outside of the sandbox.",
     ] {
         assert!(
             guard.contains(message) && GIT.contains(message),
             "{message}"
         );
     }
+    let denied = "The sandbox or network policy denied access to the local Git approval service.";
+    assert!(
+        handshake.contains(denied) && GIT.contains(denied),
+        "{denied}"
+    );
     let kept = include_str!("../../engine/src/git/rehearse/ignored.rs");
     for message in [
         "This would replace files that Git ignores, ",

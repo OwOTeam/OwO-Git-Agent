@@ -117,7 +117,7 @@ fn decide(
         Ok(Verdict::No { reason }) => Some(said("deny", Some(&reason))),
         Err(Trouble::TooLate) => Some(said("deny", Some(TOO_LATE))),
         Err(Trouble::Gone) => Some(said("deny", Some(GONE))),
-        Err(Trouble::Nobody) => {
+        Err(Trouble::Nobody | Trouble::Blocked) => {
             missed::note(home, &held);
             None
         }

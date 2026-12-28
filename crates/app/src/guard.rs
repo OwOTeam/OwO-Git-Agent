@@ -3,23 +3,18 @@
 //! will happen and asks.
 
 use std::ffi::OsString;
-use std::io::{ErrorKind, Read, Write};
-use std::net::{SocketAddr, TcpStream};
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 use std::time::Duration;
 
-use owo_git_domain::git_command::{
-    Effect, Operation, effect, parts, places, reads_input, spelled_out,
-};
+use owo_git_domain::git_command::{Effect, Operation, effect, parts, reads_input, spelled_out};
 use owo_git_engine::Result;
-use owo_git_engine::git::{CHECKED, is_apart};
-use serde_json::{Value, json};
+use owo_git_engine::git::CHECKED;
+use serde_json::json;
 
 pub const URL: &str = "OWO_GIT_AGENT_TASK_URL";
 pub const TOKEN: &str = "OWO_GIT_AGENT_TASK_TOKEN";
-/// Where the agent works for the user.
-const FOLDER: &str = "OWO_GIT_AGENT_TASK_FOLDER";
 /// Git also takes a place from here. The service has to know it.
 const PLACES: [(&str, &str); 2] = [("GIT_DIR", "--git-dir"), ("GIT_WORK_TREE", "--work-tree")];
 /// Set for what Git itself starts, such as hooks. The user has agreed to the
@@ -27,11 +22,10 @@ const PLACES: [(&str, &str); 2] = [("GIT_DIR", "--git-dir"), ("GIT_WORK_TREE", "
 const INSIDE: &str = "OWO_GIT_AGENT_INSIDE";
 /// Longer than the service waits for the user.
 const TIMEOUT: Duration = Duration::from_secs(150);
-/// Nobody listens there: go on at once.
-const NEARBY: Duration = Duration::from_millis(300);
 /// The service listens, but is busy. If the greeting comes too late, the user
 /// is asked about the first command twice.
 const GREETING: Duration = Duration::from_secs(3);
+const MISSING: &str = "OwO! Git Agent does not answer, so nothing was changed.";
 const REFUSED: u8 = 1;
 /// Conventional for "try again later".
 const LATER: u8 = 75;
@@ -74,7 +68,7 @@ pub async fn run() -> ExitCode {
     let words = without_short_names(&git, words);
     let operation = match effect(&words) {
         Effect::Looks => {
-            greet();
+            let _ = greet();
             return start(&git, &args, None, &[]);
         }
         Effect::Does(operation) => operation,
@@ -84,6 +78,11 @@ pub async fn run() -> ExitCode {
     // Agents keep lists of files of their own, which are not the user's.
     let own_index = std::env::var_os("GIT_INDEX_FILE").is_some();
     if std::env::var_os(INSIDE).is_some() || (own_index && operation == Operation::Stage) {
+        // Skip the duplicate question, but still verify the service for writes.
+        if let Err(reason) = greet() {
+            eprintln!("fatal: {reason}");
+            return ExitCode::from(REFUSED);
+        }
         return start(&git, &args, None, &[]);
     }
     let words = with_places(words, |name| std::env::var(name).ok());
@@ -96,16 +95,6 @@ pub async fn run() -> ExitCode {
         // The hook would only ask about the same secrets once more.
         Answer::Go { checked: true } => start(&git, &args, input, &[INSIDE, CHECKED]),
         Answer::Go { .. } => start(&git, &args, input, &[INSIDE]),
-        // Nobody can be asked from in there. What is about the project has to get
-        // out, and then this program is called again. Some commands would do
-        // half of their work, although `.git` cannot be changed.
-        Answer::Sandbox if is_elsewhere(&git, &words, std::env::var_os(FOLDER)) => {
-            start(&git, &args, input, &[INSIDE])
-        }
-        Answer::Sandbox => {
-            eprintln!("fatal: Operation not permitted. This has to run outside of the sandbox.");
-            ExitCode::from(REFUSED)
-        }
         Answer::No(reason) => {
             eprintln!("fatal: {reason}");
             ExitCode::from(REFUSED)
@@ -124,52 +113,43 @@ enum Answer {
     Go { checked: bool },
     No(String),
     Wait,
-    Sandbox,
 }
 
-/// Where the service listens, the address of its interface, and the token.
-fn service() -> Option<(SocketAddr, String, String)> {
-    let (url, token) = (std::env::var(URL).ok()?, std::env::var(TOKEN).ok()?);
-    let url = url.strip_suffix("/mcp")?;
-    let host = url.strip_prefix("http://")?.split('/').next()?;
-    Some((host.parse().ok()?, url.to_owned(), token))
-}
-
-/// Tells the service that the shell of the agent finds this program and not
-/// the real `git`. Without that, the service would ask about each command.
-/// Nothing depends on the answer, so a sandbox without network does no harm.
-fn greet() {
-    let Some((address, url, token)) = service() else {
-        return;
+// The turn directory above bin holds the gate. Never use an approval
+// URL or a credential supplied by project settings.
+fn gate() -> Option<owo_git_engine::hold::Gate> {
+    let name = PathBuf::from(std::env::args_os().next()?);
+    let path = if name.is_absolute() {
+        name
+    } else {
+        let paths = std::env::var_os("PATH")?;
+        #[cfg(windows)]
+        let name = name.with_extension("exe");
+        std::env::split_paths(&paths)
+            .map(|p| p.join(&name))
+            .find(|p| p.is_file())?
     };
-    let path = url.trim_start_matches("http://");
-    let path = path.find('/').map_or("", |at| &path[at..]);
-    let body = r#"{"args":["status"],"folder":".","input":"","editor":false}"#;
-    let request = format!(
-        "POST {path}/git-wishes HTTP/1.1\r\nHost: {address}\r\nAuthorization: Bearer {token}\r\n\
-         Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
-        body.len()
-    );
-    let Ok(mut stream) = TcpStream::connect_timeout(&address, NEARBY) else {
-        return;
-    };
-    let _ = stream.set_read_timeout(Some(GREETING));
-    if stream.write_all(request.as_bytes()).is_ok() {
-        let _ = stream.read(&mut [0; 16]);
+    let folder = path.parent()?;
+    if !folder.is_absolute() || !folder.ends_with("bin") {
+        return None;
     }
+    owo_git_engine::hold::Gate::find(&owo_git_engine::store::Home::isolated_in(folder.parent()?))
+}
+
+fn greet() -> std::result::Result<(), &'static str> {
+    let gate = gate().ok_or(MISSING)?;
+    let body = r#"{"args":["status"],"folder":".","input":"","editor":false}"#;
+    let answer = gate.git_answer(body, GREETING)?;
+    if answer["verdict"] != "go" {
+        return Err(MISSING);
+    }
+    Ok(())
 }
 
 async fn ask(args: &[String], input: &[u8]) -> Answer {
-    let missing = || Answer::No("OwO! Git Agent does not answer, so nothing was changed.".into());
-    let Some((address, url, token)) = service() else {
-        return missing();
+    let Some(gate) = gate() else {
+        return Answer::No(MISSING.into());
     };
-    // A sandbox without network refuses this in its own way.
-    match TcpStream::connect_timeout(&address, Duration::from_secs(5)) {
-        Ok(_) => {}
-        Err(error) if error.kind() == ErrorKind::PermissionDenied => return Answer::Sandbox,
-        Err(_) => return missing(),
-    }
     let editor = ["GIT_EDITOR", "GIT_SEQUENCE_EDITOR"];
     let body = json!({
         "args": args,
@@ -177,16 +157,10 @@ async fn ask(args: &[String], input: &[u8]) -> Answer {
         "input": String::from_utf8_lossy(input),
         "editor": editor.iter().any(|name| std::env::var(name).is_ok_and(starts_something)),
     });
-    let client = reqwest::Client::builder().timeout(TIMEOUT).no_proxy();
-    let Ok(client) = client.build() else {
-        return missing();
+    let answer = match gate.git_answer(&body.to_string(), TIMEOUT) {
+        Ok(reply) => reply,
+        Err(reason) => return Answer::No(reason.into()),
     };
-    let request = client.post(format!("{url}/git-wishes"));
-    let answer = request.bearer_auth(token).json(&body).send().await;
-    let Ok(answer) = answer else {
-        return missing();
-    };
-    let answer: Value = answer.json().await.unwrap_or_default();
     match answer["verdict"].as_str() {
         Some("go") => Answer::Go {
             checked: answer["checked"] == true,
@@ -214,23 +188,6 @@ fn with_places(words: Vec<String>, set: impl Fn(&str) -> Option<String>) -> Vec<
         Some(format!("{option}={place}"))
     });
     named.chain(words).collect()
-}
-
-/// Whether a command is about a repository that is not the project, such as one
-/// for a test. Where there is none yet, nothing can be lost.
-fn is_elsewhere(git: &Path, words: &[String], project: Option<OsString>) -> bool {
-    let options = parts(words).map_or(&[][..], |parts| parts.options);
-    let mut command = Command::new(git);
-    command.args(places(options));
-    let output = command.args(["rev-parse", "--absolute-git-dir"]).output();
-    let (Some(project), Ok(output)) = (project, output) else {
-        return false;
-    };
-    let storage = String::from_utf8_lossy(&output.stdout).trim().to_owned();
-    match storage.is_empty() {
-        true => true,
-        false => is_apart(Path::new(&project), Path::new(&storage)),
-    }
 }
 
 /// Replaces a name somebody has defined by what it stands for. That can be a
@@ -314,29 +271,6 @@ mod tests {
         let set = |name: &str| (name == "GIT_DIR").then(|| "../.git".to_owned());
         assert_eq!(with_places(words(), set), ["--git-dir=../.git", "reset"]);
         assert_eq!(with_places(words(), |_| Some(String::new())), words());
-    }
-
-    #[test]
-    fn only_other_repositories_are_changed_inside_of_a_sandbox() {
-        let folder = tempfile::tempdir().unwrap();
-        let [project, other, empty] = ["project", "other", "empty"].map(|name| {
-            let place = folder.path().join(name);
-            std::fs::create_dir(&place).unwrap();
-            place
-        });
-        for place in [&project, &other] {
-            let made = Command::new("git").args(["init", "-q"]).arg(place).status();
-            assert!(made.unwrap().success());
-        }
-        let elsewhere = |place: &Path, project: Option<&Path>| {
-            let words = ["-C", place.to_str().unwrap(), "clean", "-fd"].map(str::to_owned);
-            is_elsewhere(Path::new("git"), &words, project.map(OsString::from))
-        };
-        assert!(elsewhere(&other, Some(&project)) && elsewhere(&empty, Some(&project)));
-        assert!(!elsewhere(&project, Some(&project)));
-        assert!(!elsewhere(&project.join(".git"), Some(&project)));
-        // In doubt, somebody is asked.
-        assert!(!elsewhere(&other, None) && !elsewhere(&other, Some(&empty)));
     }
 
     #[test]
