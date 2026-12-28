@@ -88,6 +88,9 @@ export const glassTint = () => tint;
 
 export const glassIsOn = () => root.dataset.glass === 'on';
 
+/** Why there is none, or `null`. */
+export const glassIsOff = () => (glassIsOn() ? null : motion === 'off' ? 'motion' : solid.matches ? 'system' : 'slow');
+
 export function tintGlass(percent: number) {
   tint = percent;
   localStorage.setItem(TINT, String(percent));

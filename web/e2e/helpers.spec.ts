@@ -146,9 +146,9 @@ test('a server of the user is added, tested, asked about once, and taken back', 
   await dialog.getByRole('button', { name: 'Close' }).last().click();
   await expect(page.getByRole('list', { name: 'MCP servers' }).getByRole('listitem')).toHaveCount(1);
   await page.getByRole('heading', { name: 'MCP servers', exact: true }).scrollIntoViewIfNeeded();
-  // The knob is round. The sign of a ticked box must not get into it.
+  // The knob is round, in glass a pill. The sign of a ticked box must not get into it.
   const knob = await page.getByRole('switch', { name: 'Use Weather' }).evaluate((element) => getComputedStyle(element, '::before').height);
-  expect(knob).toBe('16px');
+  expect(knob).toBe(ui === 'glass' ? '24px' : '16px');
   await check(page, `${ui}-servers`);
   await page.getByRole('button', { name: 'Open “AI services”' }).click();
   await expect(page.getByText('1 server, 1 on. The list is under “MCP”.')).toBeInViewport();

@@ -228,7 +228,9 @@ test('dark change markers, inactive actions and input corners', async ({ page, w
   const marker = page.locator('.change-part .kind').filter({ hasText: /^U$/ });
   const commit = page.locator('.commit-box, .composer').getByRole('button', { name: /^Commit/ }).first();
   await expect(commit).toBeDisabled();
-  await expect(commit).toHaveCSS('border-style', 'dashed');
+  // In glass its ground is fainter than that of a button that can be pressed.
+  if (ui === 'glass') await expect(commit).not.toHaveCSS('background-color', await page.getByRole('button', { name: 'Stage all' }).evaluate((one) => getComputedStyle(one).backgroundColor));
+  else await expect(commit).toHaveCSS('border-style', 'dashed');
   await expect(commit).toHaveCSS('opacity', '1');
   await expect(marker).toBeVisible();
   const contrast = await marker.evaluate((item) => {
@@ -251,7 +253,7 @@ test('dark change markers, inactive actions and input corners', async ({ page, w
   const frame = ui === 'glass' ? page.locator('.find').filter({ has: search }) : search;
   await expect(frame).toHaveCSS('border-top-left-radius', ui === 'glass' ? '999px' : '8px');
   await expect(page.getByRole('textbox', { name: /^Name of a new branch/ }))
-    .toHaveCSS('border-top-left-radius', ui === 'glass' ? '10px' : '8px');
+    .toHaveCSS('border-top-left-radius', ui === 'glass' ? '14px' : '8px');
   await page.keyboard.press('Control+,');
   await page.getByRole('tab', { name: 'Skills' }).click();
   await expect(page.getByRole('searchbox', { name: 'Filter by name, purpose or author' }))

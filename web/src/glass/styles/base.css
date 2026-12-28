@@ -16,10 +16,10 @@ svg.i{width:min(1.25rem,28px);height:min(1.25rem,28px);fill:none;stroke:currentC
 .scroll{overflow-y:auto;scrollbar-gutter:stable}
 
 /* 玻璃：只给浮在内容上的控件和导航。画在 ::before 上，这样里面弹出的菜单仍能模糊背后的内容 */
-/* --lens 是这块玻璃自己的滤镜，lens.ts 会换成带边缘折射的那一种。它不往里面传，里面的玻璃各有各的 */
+/* --lens 是这块玻璃自己的滤镜，lens.ts 会换成带边缘折射的那一种。它不往里面传，里面的玻璃各有各的；::before 也算里面，要自己写 inherit */
 @property --lens{syntax:"*";inherits:false}
 .glass{isolation:isolate;--lens:var(--glass-fx);--pane:var(--glass)} .glass.thick{--lens:var(--glass-fx-thick);--pane:var(--glass-thick)} :where(.glass){position:relative}
-.glass::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:linear-gradient(var(--glass-tint) 0 0),var(--pane);backdrop-filter:var(--lens);box-shadow:var(--rim),var(--lift);pointer-events:none}
+.glass::before{content:"";--lens:inherit;position:absolute;inset:0;z-index:-1;border-radius:inherit;background:linear-gradient(var(--glass-tint) 0 0),var(--pane);backdrop-filter:var(--lens);box-shadow:var(--rim),var(--lift);pointer-events:none}
 .glass.thick::before{box-shadow:var(--rim),var(--shadow)}
 
 /* 按钮：胶囊。primary 每屏最多一个，是唯一的蓝色实底；quiet 只有蓝字；danger 是浅红底红字，不用红色实底 */

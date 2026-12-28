@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { FlaskConical, Folder, FolderGit2, Hand, Map, Settings, ShieldCheck, X, Zap, type LucideIcon } from 'lucide-react';
 import type { TaskPermission } from '../../api/types';
 import { useI18n } from '../../i18n';
@@ -58,7 +59,7 @@ export function NewTaskForm({ state }: { state: TasksState }) {
       <Unfold>{choice.permission === 'full' && <Note>{t('task.full_warning')}</Note>}</Unfold>
       {state.missing && (
         <div className={names.row} data-task-agent={choice.agent}>
-          <span role="status">{t(state.missing)}</span>
+          <span role="status">{t(state.missing, { agent })}</span>
           <Button icon={Settings} onClick={() => openSettings('models')}>{t('settings.models')}</Button>
         </div>
       )}
@@ -110,6 +111,8 @@ function Check({ state }: { state: TasksState }) {
   const { t } = useI18n();
   const { Field, names } = useKit();
   const { check, checks } = state;
+  // An empty field is a mistake once somebody has left it.
+  const [left, setLeft] = useState(false);
   const now = !checks ? t('check.off') : check.command.trim() || t('check.missing');
   return (
     <Dropped icon={FlaskConical} label={t('task.after')} value={<span>{now}</span>} spoken={now} hot={state.lacksCheck}>
@@ -122,10 +125,11 @@ function Check({ state }: { state: TasksState }) {
           <Unfold>
             {checks && (
               <div className="panel__part">
-                <Field label={t('check.command')} hint={state.lacksCheck ? t('check.missing') : undefined}>
+                <Field label={t('check.command')} hint={state.lacksCheck && left ? t('check.missing') : undefined}>
                   <input
                     className={names.input}
-                    aria-invalid={state.lacksCheck || undefined}
+                    aria-invalid={(state.lacksCheck && left) || undefined}
+                    onBlur={() => setLeft(true)}
                     value={check.command}
                     spellCheck={false}
                     placeholder="npm test"

@@ -113,7 +113,9 @@ input.switch.switch:is(:disabled, [aria-disabled='true']) { opacity: 0.55; curso
 [data-marquee] { text-overflow: clip !important; }
 
 /* At a button, in the top layer. The look of `.menu` comes from each interface. */
-.lifted.lifted { position: fixed; }
+/* Bars let clicks through beside their buttons. A menu in them must not. */
+.lifted.lifted { position: fixed; pointer-events: auto; }
+.lifted[data-leaving] { pointer-events: none !important; }
 :where(.lifted) { margin: 0; border: 0; color: var(--p-ink); }
 
 /* Right click. The look of `.menu` comes from each interface. */

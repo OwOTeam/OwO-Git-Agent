@@ -11,7 +11,7 @@ async function beside(page: Page) {
   await settled(page);
 }
 
-test('a click beside a window closes it, but not where something would be lost', async ({ page, world }) => {
+test('a click beside a window closes it, but not where something would be lost', async ({ page, world, ui }) => {
   await page.setViewportSize({ width: 1360, height: 860 });
   const repo = world.repo('shop');
   repo.write('menu.txt', 'one\n');
@@ -28,7 +28,9 @@ test('a click beside a window closes it, but not where something would be lost',
   const before = await tabs.boundingBox();
   await area.evaluate((element) => { element.scrollTop = element.scrollHeight; });
   await expect.poll(() => area.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
-  await expect(area).toHaveCSS('border-bottom-width', '1px');
+  // Its end stays in place while it scrolls: a line, or in glass a short fade.
+  if (ui === 'glass') await expect(area).not.toHaveCSS('mask-image', 'none');
+  else await expect(area).toHaveCSS('border-bottom-width', '1px');
   expect(await tabs.boundingBox()).toEqual(before);
   await top(page).getByText('Ask before every action').first().click();
   await beside(page);

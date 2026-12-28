@@ -23,6 +23,9 @@ test('the glass can be clearer or more tinted, and stays so', async ({ page, wor
   await slider.press('End');
   await expect.poll(density).toBe(1);
   await check(page, 'glass-tinted');
+  // What lies behind is blurred. The ground is drawn by `::before`, which could miss the filter of its glass.
+  const filters = () => page.locator('.glass').evaluateAll((all) => all.map((one) => getComputedStyle(one, '::before').backdropFilter));
+  expect((await filters()).filter((one) => !/blur|url/.test(one))).toEqual([]);
   await slider.press('ArrowLeft');
   await expect.poll(density).toBe(0.95);
   // It is there before the page is drawn, and nothing of it is sent.
@@ -33,6 +36,6 @@ test('the glass can be clearer or more tinted, and stays so', async ({ page, wor
   // Without glass there is nothing to set, and it says why.
   await page.getByRole('group', { name: 'Motion' }).getByText('Off', { exact: true }).click();
   await expect(again).toBeDisabled();
-  await expect(page.getByText(/^Solid now:/)).toBeVisible();
+  await expect(page.getByText('Solid, because motion is off.')).toBeVisible();
   await check(page, 'glass-off');
 });

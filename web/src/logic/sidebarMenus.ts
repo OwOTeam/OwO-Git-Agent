@@ -3,6 +3,8 @@ import {
   ArrowUpFromLine,
   Boxes,
   ChartPie,
+  ChevronsDownUp,
+  ChevronsUpDown,
   Copy,
   EyeOff,
   FolderOpen,
@@ -264,8 +266,8 @@ function useGroupMenu({ toggle, isClosed, setAll, summaries }: GroupMenuProps) {
     const { ready, reason } = fetchableProjects(t, projects, summaries);
     return [
       { label: t(isClosed(name) ? 'group.open' : 'group.close'), icon: ListTree, run: () => toggle(name) },
-      { label: t('group.open_all'), run: () => setAll(false) },
-      { label: t('group.close_all'), run: () => setAll(true) },
+      { label: t('group.open_all'), icon: ChevronsUpDown, run: () => setAll(false) },
+      { label: t('group.close_all'), icon: ChevronsDownUp, run: () => setAll(true) },
       null,
       { label: t('group.fetch'), icon: RefreshCw, disabledReason: reason, run: () => void fetchAll(ready) },
       { label: t('group.rename'), icon: Pencil, run: () => void rename(name, projects) },

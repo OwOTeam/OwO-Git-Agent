@@ -31,8 +31,8 @@
   /* 玻璃：glass 给按钮和输入框，glass-thick 给文字多的边栏、菜单和面板，背后散得更开，看不出一块块的印子。solid 是没有玻璃时的不透明底色。
      --glass 和 --glass-thick 是滑杆推到最透明时的样子，对比度按它算；--tinted 是滑杆的位置（0 到 1），往上再盖一层同色的 --glass-tint，只会更清楚 */
   --glass:rgb(255 255 255/.7); --glass-thick:rgb(250 250 252/.74); --glass-fx:blur(20px) saturate(1.7); --glass-fx-thick:blur(44px) saturate(1.7);
-  --tinted:.3; --glass-tint:rgb(255 255 255/calc(var(--tinted)*.8));
-  --solid:#fff; --solid-thick:#f5f5f7;
+  --tinted:.3; --glass-tint:rgb(255 255 255/calc(var(--tinted)*.8)); --sheet-tint:rgb(240 240 245/calc(var(--tinted)*.8));
+  --solid:#fff; --solid-thick:#f5f5f7; --solid-sheet:#f0f0f5;
   /* 玻璃的边：压暗一圈，左上和右下各一道更亮的高光。--edge 是浅色下白底上的卡片的细边 */
   --rim:inset 0 0 0 .5px rgb(0 0 0/.16),inset 0 0 7px rgb(0 0 0/.07),inset 1.2px 1.6px 1px -.6px #fff,inset -1.2px -1.6px 1px -.6px rgb(255 255 255/.85); --edge:none;
   --shadow:0 22px 60px rgb(0 0 0/.2),0 2px 8px rgb(0 0 0/.06); --lift:0 10px 34px rgb(0 0 0/.13),0 2px 8px rgb(0 0 0/.06); --low:0 1px 3px rgb(20 24 36/.16);
@@ -98,8 +98,8 @@
   --hover:rgb(255 255 255/.07); --press:rgb(255 255 255/.13); --veil:rgb(8 10 16/.36);
   /* brightness 把背后的亮色压暗，白字才看得清 */
   --glass:rgb(60 64 77/.69); --glass-thick:rgb(50 53 65/.74); --glass-fx:blur(20px) saturate(1.7) brightness(.64); --glass-fx-thick:blur(44px) saturate(1.7) brightness(.64);
-  --glass-tint:rgb(56 60 73/calc(var(--tinted)*.8));
-  --solid:#3a3d48; --solid-thick:#2d3039;
+  --glass-tint:rgb(56 60 73/calc(var(--tinted)*.8)); --sheet-tint:rgb(36 39 48/calc(var(--tinted)*.8));
+  --solid:#3a3d48; --solid-thick:#2d3039; --solid-sheet:#262932;
   --rim:inset 0 0 0 .5px rgb(0 0 0/.55),inset 0 0 8px rgb(0 0 0/.25),inset 1.2px 1.6px 1px -.6px rgb(255 255 255/.5),inset -1.2px -1.6px 1px -.6px rgb(255 255 255/.28);
   --shadow:0 22px 60px rgb(0 0 0/.42); --lift:0 12px 38px rgb(0 0 0/.36); --low:0 1px 3px rgb(0 0 0/.3);
   --p-owl-wing:#b23418; --p-owl-cap:#5b84c9; --p-star:#ffd257; --p-star-edge:#e09a1a;
@@ -108,6 +108,8 @@
 /* 深色的下拉面板浮得最高，里面的卡片、控件和次要文字再亮一级 */
 :root[data-theme=dark] .raised { --card:#3a3d48; --fill:#4a4e5a; --field:#2c2f38; --line:#515562; --strong:#a4a8b4; --muted:#bfc2cc; --knob:#696d79; --act-soft:#2c4465; --act-ink:#a3d0ff; --danger-soft:#573538; --danger-ink:#ffabac; }
 /* 主内容区是白底，白卡片要加一条细边才看得出 */
+/* 弹窗的底偏灰，按钮和输入框要再深一级，次要文字跟着深一点 */
+:root:not([data-theme=dark]) :is(.sheet,.window) { --fill:#e2e2e8; --muted:#54545a; }
 :root:not([data-theme=dark]) .on-white { --edge:inset 0 0 0 1px var(--line); }
 /* 没有玻璃：选择器要带 :root，否则优先级低于深色主题，变量换不掉，文字会叠在一起 */
 :root[data-glass=off] { --glass:var(--solid); --glass-thick:var(--solid-thick); --tinted:0; --sheer:100%; }

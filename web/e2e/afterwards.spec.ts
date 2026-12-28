@@ -1,5 +1,6 @@
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { settled } from './checks';
 import { widths } from './phones';
 import { agree, expect, open, openView, restore, test } from './world';
 
@@ -67,6 +68,8 @@ test('a message about a failure goes when the same action works', async ({ page,
 });
 
 test('thousands of new files do not stop the window', async ({ page, world }) => {
+  // The browser arranges a thousand rows, which takes long while other tests run beside it.
+  test.slow();
   const repo = world.repo('code');
   repo.write('a.txt', '1\n');
   repo.commit('init');
@@ -116,6 +119,8 @@ test('a message does not cover the menu that was opened', async ({ page, world, 
   }
   const menu = page.getByRole('menu');
   await expect(menu).toBeVisible();
+  // In glass it grows out of its button.
+  await settled(page);
   const covered = await menu.evaluate((element) => {
     const box = element.getBoundingClientRect();
     const onTop = (x: number, y: number) => element.contains(document.elementFromPoint(x, y));

@@ -25,9 +25,12 @@ export function contentTop(): number {
   return Math.round(Math.max(pageTop() + BAR, bars, content));
 }
 
-/** A menu or the list of a select field is open. The next click or Escape only closes that. */
+/**
+ * A menu or the list of a select field is open. The next click or Escape only
+ * closes that. The picture of one that goes away (`lib/grow.ts`) does not count.
+ */
 export const listIsOpen = () =>
-  document.querySelector(':is(.context-menu, .pick-list):popover-open') !== null ||
+  document.querySelector(':is(.context-menu, .pick-list):popover-open:not([data-leaving])') !== null ||
   // Only browsers that know `:open` let the page draw such a list.
   (CSS.supports('selector(:open)') && document.querySelector('select:open') !== null);
 

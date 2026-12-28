@@ -310,7 +310,7 @@ test('without motion, nothing in a finished picture keeps turning', async ({ pag
   await page.keyboard.press('Control+,');
   await page.getByRole('button', { name: 'Watch only “Tasks for agents”' }).click();
   await expect(scene(page)).toHaveAttribute('data-beat', endOf('tasks', 0));
-  await expect(scene(page).locator('[data-at=begin] button')).toHaveText('Start task');
+  await expect(scene(page).locator('[data-at=begin]')).toHaveAttribute('title', 'Start task');
   const turning = () =>
     scene(page).evaluate(
       (picture) =>

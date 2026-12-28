@@ -34,7 +34,7 @@ test('without a conversation, what to do and the switches are one block', async 
     // The switches keep their distance from the frame around them.
     const frame = await block(page).locator('.desks__follow').first().evaluate((element) => {
       const card = element.closest('.desks__start > *')!;
-      return { space: element.getBoundingClientRect().left - card.getBoundingClientRect().left, edge: getComputedStyle(card).boxShadow !== 'none' || getComputedStyle(card).borderTopWidth !== '0px' };
+      return { space: element.getBoundingClientRect().left - card.getBoundingClientRect().left, edge: getComputedStyle(card).boxShadow !== 'none' || getComputedStyle(card).borderTopWidth !== '0px' || getComputedStyle(card).backgroundColor !== 'rgba(0, 0, 0, 0)' };
     });
     expect(frame.edge).toBe(true);
     expect(frame.space).toBeGreaterThanOrEqual(12);

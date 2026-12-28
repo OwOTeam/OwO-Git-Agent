@@ -1,4 +1,4 @@
-import { Layers, RotateCcw, Save, Search, Terminal } from 'lucide-react';
+import { Layers, RotateCcw, Save, Search, Terminal, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import type { AgentModel } from '../../api/agentModels';
 import type { Agent, Project } from '../../api/types';
@@ -23,7 +23,19 @@ interface Props {
   onChange: (value: AgentModel | null) => void;
 }
 
-const AGENTS: Agent[] = ['claude', 'codex'];
+interface Source {
+  id: string;
+  name: string;
+  icon: LucideIcon;
+  /** Who does the work with a model from here. */
+  agent: Agent;
+}
+
+/** Where models come from, in the order of the panel. The panel is drawn from this list alone. */
+const SOURCES: Source[] = [
+  { id: 'claude', name: AGENT_NAMES.claude, icon: Terminal, agent: 'claude' },
+  { id: 'codex', name: AGENT_NAMES.codex, icon: Terminal, agent: 'codex' },
+];
 const WEEK = 7 * 24 * 60;
 
 /** What is left of the week, as far as somebody knows it. */
@@ -69,11 +81,11 @@ function Choices({ project, agent, value, onAgent, onChange, choices }: Props & 
   const { t } = useI18n();
   const { Button, Field, Views, names } = useKit();
   const choice = choices[agent];
-  const [source, setSource] = useState<Agent | 'all'>('all');
+  const [source, setSource] = useState('all');
   const [query, setQuery] = useState('');
   const [typing, setTyping] = useState(value !== null && choice.strange !== null);
   const kept = useProjectModel(project, agent);
-  const shown = !onAgent ? [agent] : source === 'all' ? AGENTS : [source];
+  const shown = SOURCES.filter((one) => (onAgent ? source === 'all' || source === one.id : one.agent === agent));
   const choose = (of: Agent, model: AgentModel | null) => {
     if (of !== agent) onAgent?.(of);
     onChange(model);
@@ -93,22 +105,22 @@ function Choices({ project, agent, value, onAgent, onChange, choices }: Props & 
         {onAgent && (
           <div className="model-panel__rail" role="group" aria-label={t('task.agent')}>
             <button type="button" aria-pressed={source === 'all'} onClick={() => setSource('all')}><Layers size={16} aria-hidden /><span>{t('model.all')}</span></button>
-            {AGENTS.map((id) => (
-              <button key={id} type="button" aria-pressed={source === id} onClick={() => setSource(id)}><Terminal size={16} aria-hidden /><span>{AGENT_NAMES[id]}</span></button>
+            {SOURCES.map(({ id, name, icon: Picture }) => (
+              <button key={id} type="button" aria-pressed={source === id} onClick={() => setSource(id)}><Picture size={16} aria-hidden /><span>{name}</span></button>
             ))}
           </div>
         )}
         <div className="model-panel__list">
-          {shown.map((id) => (
+          {shown.map((one) => (
             <Models
-              key={id}
-              agent={id}
-              choice={choices[id]}
-              isAgent={id === agent && !typing}
+              key={one.id}
+              source={one}
+              choice={choices[one.agent]}
+              isAgent={one.agent === agent && !typing}
               query={query.trim().toLowerCase()}
               onChoose={(model, types) => {
                 setTyping(types);
-                choose(id, model);
+                choose(one.agent, model);
               }}
             />
           ))}
@@ -156,7 +168,7 @@ function Choices({ project, agent, value, onAgent, onChange, choices }: Props & 
 }
 
 interface ListProps {
-  agent: Agent;
+  source: Source;
   choice: ModelChoice;
   /** This agent does the work, and with a model from the list. */
   isAgent: boolean;
@@ -164,12 +176,11 @@ interface ListProps {
   onChoose: (value: AgentModel | null, types: boolean) => void;
 }
 
-function Models({ agent, choice, isAgent, query, onChoose }: ListProps) {
+function Models({ source: { agent, name }, choice, isAgent, query, onChoose }: ListProps) {
   const { t } = useI18n();
   const { Loading, names } = useKit();
   const left = useWeekLeft()(agent);
   const { offers, listed, follows, strange, canLeave, chosen, pick, followText, ownText, error, loading, allowed } = choice;
-  const name = AGENT_NAMES[agent];
   const rows = [
     ...(follows ? [{ id: FOLLOW, title: followText! }] : []),
     ...(canLeave ? [{ id: OWN, title: ownText }] : []),
