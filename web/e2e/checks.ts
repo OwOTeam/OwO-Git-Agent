@@ -108,6 +108,26 @@ async function badlyPlaced(page: Page) {
       element.style.overflow = before;
       return spills(element);
     });
+    // A row of peers has at most one main action. Destructive confirmations
+    // have a footer of their own and never compete with a blue submit button.
+    const main = 'button:is(.btn.primary, .button--primary)';
+    const destructive = 'button:is(.btn.danger, .button--danger)';
+    const wrongActions = visible.filter((item) => {
+      if (item.matches(destructive) && !item.closest('dialog :is(.window-f, .dialog__footer)')) return true;
+      if (!item.matches(main + ', ' + destructive)) return false;
+      return [...item.parentElement!.children].some((other) =>
+        other !== item && other.matches(main + ', ' + destructive) && other.checkVisibility({ visibilityProperty: true }),
+      );
+    });
+    // Both the main glass tabs and the longer groups in GitHub have an underline.
+    const navigation = [...document.querySelectorAll('.seg > :is([aria-selected=true], [aria-pressed=true])')]
+      .filter((chosen) => {
+        if (!chosen.checkVisibility({ visibilityProperty: true })) return false;
+        const long = chosen.parentElement!.children.length > 4;
+        const line = getComputedStyle(chosen).borderBottomWidth === '2px' ||
+          getComputedStyle(chosen, '::before').height === '2px';
+        return line !== long;
+      });
     // A name, icon or count must not cover its neighbour's. Checked inside the
     // rows where tabs, labels and chips repeat; an item's own icon, name and
     // count may touch, only a different item's parts may not.
@@ -129,7 +149,7 @@ async function badlyPlaced(page: Page) {
       }
     }
     return [
-      ...[...outside, ...tooHigh, ...cut, ...words, ...squeezed, ...pushed, ...sideways, ...longer, ...wrapped, ...spilling].map(
+      ...[...outside, ...tooHigh, ...cut, ...words, ...squeezed, ...pushed, ...sideways, ...longer, ...wrapped, ...spilling, ...wrongActions, ...navigation].map(
         ({ clientWidth, scrollWidth, clientHeight, scrollHeight, outerHTML }) =>
           `${clientWidth}/${scrollWidth} x ${clientHeight}/${scrollHeight} ${outerHTML.slice(0, 140)}`,
       ),

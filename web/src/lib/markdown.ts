@@ -1,5 +1,5 @@
 import DOMPurify from 'dompurify';
-import { Marked, type Token, type TokenizerAndRendererExtension, type Tokens } from 'marked';
+import { Marked, type Renderer, type Token, type TokenizerAndRendererExtension, type Tokens } from 'marked';
 import type { Block } from './blocks';
 import { formulas } from './formulas';
 
@@ -8,6 +8,10 @@ const escape = (text: string) => text.replace(/[&<>"]/g, (sign) => `&#${sign.cha
 const renderer = {
   // A box that cannot be ticked is a sign, not a control.
   checkbox: ({ checked }: Tokens.Checkbox) => (checked ? '☑ ' : '☐ '),
+  listitem(this: Renderer, item: Tokens.ListItem): string | false {
+    if (!item.task) return false;
+    return `<li data-task>${this.parser.parse(item.tokens)}</li>\n`;
+  },
   // Its language is only ever looked up by name, never used as a style.
   code: ({ text, lang }: Tokens.Code) =>
     `<pre><code data-lang="${escape(lang?.trim().split(/\s/)[0] ?? '')}">${escape(text)}\n</code></pre>\n`,
@@ -101,7 +105,7 @@ export function buildBlock(html: string, { external, online, link: find, gone, o
     FORBID_TAGS: ['style', 'form', 'input', 'button', 'select', 'textarea', 'dialog', 'audio', 'video', 'source', 'picture'],
     FORBID_ATTR: ['style', 'class', 'id', 'name', 'srcset', 'background', 'tabindex', 'role'],
     ALLOW_DATA_ATTR: false,
-    ADD_ATTR: ['data-lang', 'data-formula'],
+    ADD_ATTR: ['data-lang', 'data-formula', 'data-task'],
     ALLOW_ARIA_ATTR: false,
   });
   if (!part) return document.createDocumentFragment();
@@ -145,6 +149,7 @@ export function buildBlock(html: string, { external, online, link: find, gone, o
       // There is no page behind it here.
       link.removeAttribute('href');
       link.title = address;
+      if (!whole) link.dataset.relative = '';
     }
   }
   for (const image of part.querySelectorAll('img')) {

@@ -151,11 +151,14 @@ input.switch.switch:is(:disabled, [aria-disabled='true']) { opacity: 0.55; curso
 /* Links that leave the program: next to buttons the sign of GitHub, in texts a small arrow */
 a.github-link.github-link { background: color-mix(in srgb, var(--p-ink) 7%, transparent); color: var(--p-ink); }
 a.github-link.github-link:hover { background: color-mix(in srgb, var(--p-ink) 13%, transparent); }
-.out-link { display: inline-flex; gap: 3px; align-items: center; min-width: 0; max-width: 100%; min-height: 24px; color: var(--p-ink); font-weight: 500; text-decoration: none; vertical-align: middle; }
+.out-link { display: inline-flex; gap: 3px; align-items: center; min-width: 0; max-width: 100%; min-height: 24px; font-weight: 500; vertical-align: middle; }
 .out-link > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.out-link > svg { flex: none; color: var(--p-muted); }
-.out-link:hover { text-decoration: underline; text-underline-offset: 3px; }
-.out-link:hover > svg { color: inherit; }
+.out-link > svg, a.hub-card__name > svg { flex: none; color: inherit; }
+a.out-link, a.hub-card__name, .out-link > span, a.hub-card__name > span,
+:is(.md-text, .prose-text) a[href]:not([data-missing], [data-gone]),
+.storage__way button, .storage__name button, .shared-folder__name, .tokens__open, .commit-link {
+  color: var(--p-accent-ink); text-decoration: underline; text-underline-offset: 3px;
+}
 
 /* Questions with several answers */
 .ways { display: grid; gap: 4px; min-width: 0; margin: 0; padding: 0; border: 0; }
@@ -184,7 +187,6 @@ a.github-link.github-link:hover { background: color-mix(in srgb, var(--p-ink) 13
 .commit-id { display: flex; gap: 4px; align-items: center; min-width: 0; }
 .commit-id > :first-child { min-width: 0; overflow-wrap: anywhere; }
 .commit-link { min-height: 24px; padding: 0 8px; border: 0; border-radius: 6px; background: var(--p-fill); color: var(--p-accent-ink); font-family: var(--p-mono); font-size: var(--p-small); }
-.commit-link:hover { text-decoration: underline; }
 @media (max-width: 480px) { .facts > div { grid-template-columns: minmax(0, 1fr); gap: 0; } }
 
 /* While something is held over the window */
@@ -271,3 +273,26 @@ html[data-desktop] dialog:modal, html[data-desktop] dialog::backdrop { inset-blo
 .strip > span { min-width: 3px; background: var(--kind); }
 .strip-key { flex: none; width: 12px; height: 12px; border: 1px solid var(--p-control); border-radius: 3px; background: var(--kind); }
 @media (forced-colors: active) { .strip > span, .strip-key { forced-color-adjust: none; } }
+
+/* The old Window, Sheet and Dialog headers still supply their own icon button. */
+.close-button, :is(.window-h, .dialog__header, .sheet-h) > button:last-child {
+  display: inline-grid; flex: none; place-items: center; width: var(--p-control-height); height: var(--p-control-height);
+  padding: 0; border: 0; border-radius: var(--p-radius-button); color: var(--p-ink); background: transparent;
+}
+.close-button:hover, .dialog__header > button:last-child:hover { background: var(--p-hover); }
+
+/* Fade only the last 16px of padding. At the end even the final line is above it. */
+.sheet-b, .window-b, .dialog__body:not(:has(> .settings)), .dialog__body > .settings {
+  scroll-padding-bottom: 20px;
+  mask-image: linear-gradient(to top, transparent, currentColor 16px);
+}
+.sheet-b, .window-b:not(:has(+ .window-f)), .dialog__body:not(:has(+ .dialog__footer, > .settings)), .dialog__body > .settings {
+  border-bottom: 1px solid var(--p-line);
+  mask-image: linear-gradient(to top, currentColor 1px, transparent 1px, currentColor 16px);
+}
+
+/* Disk usage alone. Other charts reuse the original fourth swatch for cached tokens. */
+.storage { --p-kind-new: var(--p-added); }
+.desk-steps progress[value] { color: var(--p-accent); }
+.desk-steps progress[value]::-webkit-progress-value { background: var(--p-accent); }
+.desk-steps progress[value]::-moz-progress-bar { background: var(--p-accent); }

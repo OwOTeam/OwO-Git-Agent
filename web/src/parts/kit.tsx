@@ -1,12 +1,12 @@
-import { TriangleAlert, type LucideIcon } from 'lucide-react';
-import { createContext, useContext, type ComponentType, type MouseEvent, type ReactNode } from 'react';
+import { TriangleAlert, X, type LucideIcon } from 'lucide-react';
+import { createContext, useContext, useMemo, type ComponentType, type MouseEvent, type ReactNode } from 'react';
 import type { ApiError } from '../api/client';
 import type { ChangeKind, FileChange, FileDiff } from '../api/types';
 import type { MenuEntry } from '../lib/menu';
+import { CloseButton } from './CloseButton';
 
 export interface ButtonProps {
   icon?: LucideIcon;
-  /** `remove` takes something away: quiet, with red words. */
   /** `remove` for what deletes, `caution` for what throws away the result of a run or costs time again. */
   kind?: 'primary' | 'quiet' | 'remove' | 'caution';
   type?: 'button' | 'submit';
@@ -141,7 +141,22 @@ export interface Kit {
 
 const Context = createContext<Kit | null>(null);
 
-export const KitProvider = Context;
+// Older file views supply a labelled X and the word "Close" to Button.
+// Keep their accessible file name without drawing a second, text-based close control.
+function withFileClose(Button: Kit['Button']): Kit['Button'] {
+  return function Action(props) {
+    if (props.icon === X && props.kind === 'quiet' && props.label && props.onClick &&
+        !props.disabled && !props.busy && !props.disabledReason && !props.type && !props.first && props.tabIndex === undefined) {
+      return <CloseButton label={props.label} onClick={props.onClick} />;
+    }
+    return <Button {...props} />;
+  };
+}
+
+export function KitProvider({ value, children }: { value: Kit; children?: ReactNode }) {
+  const kit = useMemo(() => ({ ...value, Button: withFileClose(value.Button) }), [value]);
+  return <Context value={kit}>{children}</Context>;
+}
 
 export function useKit(): Kit {
   const kit = useContext(Context);

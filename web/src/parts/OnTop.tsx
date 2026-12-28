@@ -1,6 +1,6 @@
 import { Children, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { contentTop, showOnTop, useTopWindow } from '../lib/windows';
+import { contentTop, openPanel, showOnTop, useTopWindow } from '../lib/windows';
 import { Gliding } from './Gliding';
 
 /** Between the messages and whatever is above them. */
@@ -39,7 +39,7 @@ function Box({ children }: { children: ReactNode }) {
     place();
     // A window that grows, or one more message, can bring the two together.
     const watch = new ResizeObserver(() => covers(box, box.offsetTop) && place());
-    const around = box.closest('dialog');
+    const around = box.closest('dialog') ?? openPanel();
     watch.observe(box);
     if (around) watch.observe(around);
     addEventListener('resize', place);
@@ -64,7 +64,8 @@ function topOf(box: HTMLElement): number {
 
 /** The button that closes the window, if the messages would lie on it from `top` on. */
 function covers(box: HTMLElement, top: number) {
-  const button = box.closest('dialog')?.querySelector<HTMLElement>('[data-close]');
+  const around = box.closest('dialog') ?? openPanel();
+  const button = around?.querySelector<HTMLElement>('[data-close], .sheet-h > button');
   if (!button) return null;
   const close = restingPlace(button);
   const meets = close.right > box.offsetLeft && close.bottom + GAP > top && close.top < top + box.offsetHeight + GAP;

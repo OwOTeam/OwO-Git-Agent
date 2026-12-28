@@ -1,17 +1,27 @@
-import { X } from 'lucide-react';
+import { useLayoutEffect, useState } from 'react';
 import { NoticeAction } from '../features/NoticeAction';
 import { useWithCard } from '../features/transfer/TransferCard';
 import { useI18n } from '../i18n';
+import { latestNotice, useWindowNotices } from '../lib/notices';
+import { openPanel } from '../lib/windows';
 import { useShell, type Notice } from '../logic/shell';
+import { CloseButton } from '../parts/CloseButton';
 import { OnTop } from '../parts/OnTop';
 import { MESSAGES } from '../parts/results';
-import { Icon, IconBtn, RawText } from './kit';
+import { Icon, RawText } from './kit';
 
 const LOOKS = { good: 'good', plain: 'plain', warning: 'late', problem: 'failed' };
 
 export function Notices() {
   const { t } = useI18n();
   const { notices, dismiss, unfold } = useShell();
+  // The sheet is a sibling, not a native dialog. It keeps its element while shut.
+  const [sheet, setSheet] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const shown = Boolean(openPanel());
+    if (shown !== (sheet !== null)) setSheet(shown ? latestNotice(notices) : null);
+  });
+  const visible = useWindowNotices(notices);
   const draw = (notice: Notice) => {
     const { icon, tone } = MESSAGES[notice.tone];
     const button = notice.action && <NoticeAction action={notice.action} dismiss={() => dismiss(notice.id)} />;
@@ -39,11 +49,11 @@ export function Notices() {
             button
           )}
         </div>
-        <IconBtn icon={X} label={t('common.dismiss')} onClick={() => dismiss(notice.id)} />
+        <CloseButton label={t('common.dismiss')} onClick={() => dismiss(notice.id)} />
       </div>
     );
   };
-  const all = useWithCard(notices, draw, {
+  const all = useWithCard(sheet === null ? visible : visible.filter(({ id }) => id > sheet), draw, {
     className: 'notice glass thick raised enter',
     picture: (icon, late) => (
       <span className={`glyph ${late ? 'late' : 'plain'}`}>
@@ -51,5 +61,5 @@ export function Notices() {
       </span>
     ),
   });
-  return <OnTop>{all}</OnTop>;
+  return <OnTop key={sheet ?? 'page'}>{all}</OnTop>;
 }

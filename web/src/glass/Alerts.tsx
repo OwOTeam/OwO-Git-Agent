@@ -5,7 +5,6 @@ import { useShell } from '../logic/shell';
 import { QuestionBody } from '../features/QuestionBody';
 import { hasPictures } from '../features/rehearsal/Pictures';
 import { useQuestion } from '../logic/question';
-import { useModal } from '../parts/useModal';
 import type { Shell } from '../logic/shell';
 import { Btn } from './kit';
 import { Window } from './Window';
@@ -25,6 +24,17 @@ export function Alerts() {
           key={consent.id}
           title={t(consentWords(consent).title, { project: consent.project.name })}
           onCancel={() => consent.answer(null)}
+          footer={
+            <>
+              <Btn data-focus onClick={() => consent.answer(null)}>
+                {t('common.cancel')}
+              </Btn>
+              {!consent.agent && <Btn onClick={() => consent.answer('local_only')}>{t('consent.local_only')}</Btn>}
+              <Btn kind="primary" onClick={() => consent.answer('allow')}>
+                {t('consent.allow')}
+              </Btn>
+            </>
+          }
         >
           <p>{t(consentWords(consent).text, { provider: consent.provider })}</p>
           <ul className="bullets">
@@ -32,15 +42,6 @@ export function Alerts() {
               <li key={line}>{t(line)}</li>
             ))}
           </ul>
-          <div className="choices">
-            <Btn data-focus onClick={() => consent.answer(null)}>
-              {t('common.cancel')}
-            </Btn>
-            {!consent.agent && <Btn onClick={() => consent.answer('local_only')}>{t('consent.local_only')}</Btn>}
-            <Btn kind="primary" onClick={() => consent.answer('allow')}>
-              {t('consent.allow')}
-            </Btn>
-          </div>
         </Alert>
       )}
     </>
@@ -82,8 +83,9 @@ function Asked({ question }: { question: NonNullable<Shell['question']> }) {
       </Btn>
     </>
   );
-  const form = (more?: ReactNode) => (
+  const form = (
     <form
+      className="stack"
       id={id}
       onSubmit={(event) => {
         event.preventDefault();
@@ -91,26 +93,18 @@ function Asked({ question }: { question: NonNullable<Shell['question']> }) {
       }}
     >
       {body}
-      {more}
     </form>
   );
-  // A preview can be long, and the buttons have to stay in sight.
-  if (question.forecast)
-    return (
-      <Window
-        title={question.title}
-        middle={hasPictures(question.forecast.rehearsal)}
-        stays={question.danger}
-        onClose={state.cancel}
-        footer={buttons}
-      >
-        {form()}
-      </Window>
-    );
   return (
-    <Alert title={question.title} stays={question.danger} onCancel={state.cancel}>
-      {form(<div className="choices">{buttons}</div>)}
-    </Alert>
+    <Window
+      title={question.title}
+      middle={question.forecast && hasPictures(question.forecast.rehearsal)}
+      stays={question.danger}
+      onClose={state.cancel}
+      footer={buttons}
+    >
+      {form}
+    </Window>
   );
 }
 
@@ -118,19 +112,14 @@ interface AlertProps {
   title: string;
   stays?: boolean;
   onCancel: () => void;
+  footer?: ReactNode;
   children: ReactNode;
 }
 
-export function Alert({ title, stays, onCancel, children }: AlertProps) {
-  const heading = useId();
-  // The safe answer has the focus, so that Return cannot do harm.
-  const modal = useModal({ onClose: onCancel, stays, saves: true });
+export function Alert({ title, stays, onCancel, footer, children }: AlertProps) {
   return (
-    <dialog {...modal} className="alert glass thick raised" aria-labelledby={heading}>
-      <div>
-        <h2 id={heading}>{title}</h2>
-        {children}
-      </div>
-    </dialog>
+    <Window title={title} stays={stays} onClose={onCancel} footer={footer}>
+      {children}
+    </Window>
   );
 }

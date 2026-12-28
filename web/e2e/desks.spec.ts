@@ -14,6 +14,7 @@ test('everybody has a desk around the one that leads, and says what goes on', as
   const sort = desk(page, 'Sort the notes');
   await expect(sort).toContainText('Sort by colour');
   await expect(sort).toContainText('2 of 4 steps done');
+  expect(await colourOf(sort.locator('.desk-steps progress'))).toBe('blue');
   // One that failed does not hide the one that went well.
   await expect(sort).toContainText('1 done, 1 failed, 1 running');
   await expect(sort.locator('.desk-mark')).toHaveCount(3);

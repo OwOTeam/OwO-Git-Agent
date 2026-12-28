@@ -37,7 +37,7 @@ import { useBrings } from '../parts/useBrings';
 import { Bar } from './Bar';
 import { Columns } from './Columns';
 import { FrameProvider } from './frame';
-import { Btn, Icon, IconBtn, Loading, Problem } from './kit';
+import { Btn, Icon, IconBtn, Loading, Problem, Seg } from './kit';
 import { BoardPane } from './panes/BoardPane';
 import { BranchesPane } from './panes/BranchesPane';
 import { ChangesPane } from './panes/ChangesPane';
@@ -45,7 +45,7 @@ import { ConflictsPane } from './panes/ConflictsPane';
 import { HistoryPane } from './panes/HistoryPane';
 import { Waiting } from './panes/Waiting';
 import { MoreViews } from '../features/MoreViews';
-import { SyncButton, Toolbar, Views } from './Toolbar';
+import { SyncButton, Toolbar } from './Toolbar';
 
 const ICONS: Record<Tab, LucideIcon> = {
   conflicts: TriangleAlert,
@@ -154,7 +154,9 @@ export function ProjectFrame({ project, summary, standing, onChanged, covered, s
             </>
           }
           center={
-            <Views value={tab} options={options} onChange={go} />
+            <div className="views glass">
+              <Seg className="tab-row" tabs="main" label={t('common.views')} value={tab} options={options} onChange={go} />
+            </div>
           }
           end={
             <>

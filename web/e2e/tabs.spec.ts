@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { check, settled } from './checks';
-import { expect, open, speak, test } from './world';
+import { diverged, expect, open, speak, test } from './world';
 
 /** The row that scrolls, and what it lies in. */
 const PLACES = {
@@ -33,6 +33,7 @@ const places = (page: Page, { row, bar }: { row: string; bar: string }) =>
 for (const [width, scheme] of [
   [1500, 'light'],
   [1360, 'light'],
+  [1280, 'dark'],
   [1100, 'dark'],
   [860, 'light'],
 ] as const) {
@@ -50,6 +51,7 @@ for (const [width, scheme] of [
       const now = await places(page, PLACES[ui]);
       expect(Math.abs(now.aside), language).toBeLessThanOrEqual(2);
       expect(now, language).toMatchObject({ rows: 1, inSight: true });
+      if (ui === 'glass') expect(now.fits, language).toBe(true);
       await check(page, `${ui}-tabs-${language}-${width}`);
     }
     // An open file is one more tab.
@@ -67,7 +69,8 @@ for (const [width, scheme] of [
 }
 
 test('tabs that do not fit are reached by dragging, and the chosen one stays in sight', async ({ page, world, ui }) => {
-  await page.setViewportSize({ width: ui === 'glass' ? 1100 : 860, height: 800 });
+  test.skip(ui === 'glass', 'the project tabs wrap as whole words instead');
+  await page.setViewportSize({ width: 860, height: 800 });
   const repo = world.repo('online-shop');
   repo.write('menu.txt', 'one\n');
   repo.commit('feat: a menu');
@@ -115,4 +118,67 @@ test('tabs that do not fit are reached by dragging, and the chosen one stays in 
   await github.press('Home');
   await expect(page.getByRole('tab', { name: /Änderungen/ })).toHaveAttribute('aria-selected', 'true');
   await expect(async () => expect(await now()).toMatchObject({ inSight: true, left: 0 })).toPass({ timeout: 3_000 });
+});
+
+test('the tabs make room for a sidebar and a narrow file still opens its difference', async ({ page, world, ui }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const repo = world.repo('shop');
+  repo.write('menu.txt', 'one\n');
+  repo.commit('feat: a menu');
+  repo.write('menu.txt', 'changed price\n');
+  await open(page, world, [repo]);
+  const tabs = page.locator(PLACES[ui].row);
+  const allVisible = async () => {
+    await settled(page);
+    const hidden = await tabs.evaluate((row) => {
+      const area = row.getBoundingClientRect();
+      return [...row.querySelectorAll('[role=tab]')].filter((tab) => {
+        const box = tab.getBoundingClientRect();
+        return box.left < area.left - 1 || box.right > area.right + 1 || tab.scrollWidth > tab.clientWidth + 1;
+      }).map((tab) => tab.textContent);
+    });
+    expect(hidden).toEqual([]);
+  };
+  await expect(tabs.getByRole('tab', { name: 'GitHub' })).toBeVisible();
+  await allVisible();
+  await page.getByRole('button', { name: ui === 'glass' ? 'Hide projects' : 'Fold the project list' }).click();
+  await allVisible();
+  await page.setViewportSize({ width: 860, height: 720 });
+  if (ui === 'glass') {
+    await allVisible();
+    await expect(page.locator('.top')).toHaveAttribute('data-lines', 'two');
+    const more = page.getByRole('button', { name: 'More ways to sync' });
+    await more.press('Enter');
+    await expect(page.getByRole('menu')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(more).toBeFocused();
+    await expect(more).toHaveCSS('outline-style', 'solid');
+    await expect(more).toHaveCSS('outline-offset', '-3px');
+  }
+  await page.locator('.change-part [data-path-file=open][title="menu.txt"]').click();
+  await expect(page.getByText('changed price', { exact: false }).first()).toBeInViewport();
+  if (ui === 'glass') {
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await expect(page.locator('.change-part [title="menu.txt"]').first()).toBeInViewport();
+  }
+});
+
+test('on a narrow screen a conflict still leaves both ends of the glass toolbar readable', async ({ page, world, ui }) => {
+  test.skip(ui !== 'glass', 'the classic tab row scrolls');
+  await page.setViewportSize({ width: 860, height: 720 });
+  const repo = diverged(world);
+  expect(() => repo.git('merge', 'main')).toThrow();
+  await open(page, world, [repo]);
+  const tabs = page.locator(PLACES.glass.row);
+  await expect(tabs.getByRole('tab', { name: /Conflicts/ })).toHaveAttribute('aria-selected', 'true');
+  await speak(page, 'de');
+  await settled(page);
+  await expect(page.locator('.top')).toHaveAttribute('data-lines', 'two');
+  for (const name of [/Änderungen/, /GitHub/]) {
+    const tab = tabs.getByRole('tab', { name });
+    await expect(tab).toBeInViewport({ ratio: 1 });
+    await tab.click();
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
+    expect((await places(page, PLACES.glass)).fits).toBe(true);
+  }
 });

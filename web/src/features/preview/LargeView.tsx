@@ -1,10 +1,11 @@
-import { Maximize, Minus, Plus, Scan, X } from 'lucide-react';
+import { Maximize, Minus, Plus, Scan } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEventHandler, type ReactNode, type RefObject } from 'react';
 import { useI18n } from '../../i18n';
 import { showWindow } from '../../lib/windows';
 import { useAddress } from '../../logic/content';
 import { useLargeView, type LargeFilm, type LargePicture, type Shot } from '../../logic/largeView';
 import { useZoom } from '../../logic/zoom';
+import { CloseButton } from '../../parts/CloseButton';
 import { useKit } from '../../parts/kit';
 
 /** A picture or a film over the whole window. Only one at a time. */
@@ -25,8 +26,6 @@ interface FrameProps {
 
 /** The browser keeps the focus inside and closes it on Escape. */
 function Frame({ name, facts, head, onClose, onKeyDown, children }: FrameProps) {
-  const { t } = useI18n();
-  const { IconButton } = useKit();
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useId();
   useEffect(() => {
@@ -60,7 +59,7 @@ function Frame({ name, facts, head, onClose, onKeyDown, children }: FrameProps) 
           {facts && <span>{facts}</span>}
         </div>
         <div className="large-view__close">
-          <IconButton icon={X} label={t('common.close')} onClick={onClose} />
+          <CloseButton onClick={onClose} />
         </div>
       </header>
     </dialog>

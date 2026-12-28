@@ -22,6 +22,14 @@ test('a click beside a window closes it, but not where something would be lost',
   // Settings are in effect at once, so there is nothing to lose.
   await page.keyboard.press('Control+,');
   await expect(top(page)).toBeVisible();
+  await settled(page);
+  const tabs = top(page).getByRole('tablist');
+  const area = top(page).locator('.sheet-b, .dialog__body > .settings');
+  const before = await tabs.boundingBox();
+  await area.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+  await expect.poll(() => area.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  await expect(area).toHaveCSS('border-bottom-width', '1px');
+  expect(await tabs.boundingBox()).toEqual(before);
   await top(page).getByText('Ask before every action').first().click();
   await beside(page);
   await expect(page.locator('dialog:modal, .sheet:not([hidden])')).toHaveCount(0);
@@ -35,6 +43,12 @@ test('a click beside a window closes it, but not where something would be lost',
   // What was typed would be gone, until it is taken back.
   await page.getByRole('button', { name: 'Add projects' }).first().click();
   const folder = page.getByRole('dialog').getByRole('textbox', { name: 'Folder' });
+  await expect(folder).toBeVisible();
+  await settled(page);
+  expect((await top(page).boundingBox())!.y).toBeGreaterThanOrEqual(16);
+  const close = top(page).getByRole('button', { name: 'Close', exact: true }).first();
+  await expect(close).toHaveText('');
+  await expect(close.locator('svg')).toHaveCount(1);
   await folder.fill('/somewhere');
   await beside(page);
   await expect(folder).toHaveValue('/somewhere');
@@ -58,6 +72,13 @@ test('a click beside a window closes it, but not where something would be lost',
   await page.getByRole('tab', { name: /^Changes/ }).click();
   await page.getByRole('button', { name: 'Discard changes in menu.txt' }).click();
   await expect(top(page)).toBeVisible();
+  const footer = top(page).locator('.dialog__footer, .window-f');
+  await expect(footer.locator('.danger, .button--danger')).toHaveText('Discard changes');
+  await expect(footer.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await settled(page);
+  const bottom = (await footer.boundingBox())!;
+  const danger = (await footer.locator('.danger, .button--danger').boundingBox())!;
+  expect(bottom.y + bottom.height - danger.y - danger.height).toBeGreaterThanOrEqual(16);
   await beside(page);
   await expect(top(page)).toBeVisible();
   await page.keyboard.press('Escape');

@@ -16,9 +16,9 @@
 .files > li > :is(button:first-child, .flat-path__main) > svg { flex: none; }
 .files__name { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .files__folder { flex: 1 1 0; min-width: 0; overflow: hidden; color: var(--color-text-secondary); font-size: var(--font-size-label); text-overflow: ellipsis; white-space: nowrap; }
-.kind { flex: none; width: 18px; border-radius: 4px; background: var(--color-surface-container-highest); color: var(--color-primary-ink); font: 700 var(--font-size-label)/18px var(--font-family-mono); text-align: center; text-decoration: none; }
+.kind { flex: none; width: 18px; border-radius: 4px; background: var(--color-surface-container-highest); color: var(--color-text-primary); font: 700 var(--font-size-label)/18px var(--font-family-mono); text-align: center; text-decoration: none; }
 .kind--added,
-.kind--untracked { color: var(--color-success-ink); }
+.kind--untracked { color: var(--color-success-ink); background: var(--color-added); }
 .kind--deleted { color: var(--color-danger-ink); }
 .kind--renamed,
 .kind--copied { color: var(--color-warning-ink); }
@@ -180,3 +180,8 @@ circle.lane--5 { fill: var(--color-lane-5); }
 .settings .panel h2 { font-size: var(--font-size-body); }
 .settings fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .dialog__body > .tabs { flex: none; min-height: calc(var(--row) + var(--space-sm)); overflow-y: hidden; }
+
+/* Longer groups use the same underline as the main tabs. */
+.seg:has(> button:nth-child(5)) { gap: var(--space-xs); padding: 0; border-radius: 0; background: none; box-shadow: inset 0 -1px 0 var(--color-border); }
+.seg:has(> button:nth-child(5)) > button { flex: none; min-height: var(--control); padding-inline: var(--space-sm); border-bottom: 2px solid transparent; border-radius: var(--radius-tag) var(--radius-tag) 0 0; }
+.seg:has(> button:nth-child(5)) > button[aria-pressed='true'] { border-bottom-color: var(--color-primary); background: none; box-shadow: none; }

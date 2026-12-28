@@ -1,16 +1,17 @@
-import { X } from 'lucide-react';
 import { NoticeAction } from '../../features/NoticeAction';
 import { QuestionBody } from '../../features/QuestionBody';
 import { hasPictures } from '../../features/rehearsal/Pictures';
 import { useWithCard } from '../../features/transfer/TransferCard';
+import { useI18n } from '../../i18n';
+import { useWindowNotices } from '../../lib/notices';
+import { consentWords } from '../../logic/consent';
 import { useQuestion } from '../../logic/question';
 import { useShell, type Notice, type Shell } from '../../logic/shell';
-import { useI18n } from '../../i18n';
-import { consentWords } from '../../logic/consent';
+import { CloseButton } from '../../parts/CloseButton';
 import { OnTop } from '../../parts/OnTop';
 import { MESSAGES } from '../../parts/results';
 import { Details } from '../../parts/Unfold';
-import { Button, Dialog, IconButton } from './ui';
+import { Button, Dialog } from './ui';
 
 /** Messages, confirmations and the question before code goes to the cloud. */
 export function Notices() {
@@ -45,11 +46,11 @@ export function Notices() {
             button
           )}
         </div>
-        <IconButton icon={X} label={t('common.dismiss')} onClick={() => dismiss(toast.id)} />
+        <CloseButton label={t('common.dismiss')} onClick={() => dismiss(toast.id)} />
       </div>
     );
   };
-  const all = useWithCard(notices, draw, {
+  const all = useWithCard(useWindowNotices(notices), draw, {
     className: 'toast',
     picture: (Icon) => (
       <span className="transfer__picture">

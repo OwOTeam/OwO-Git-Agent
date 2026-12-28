@@ -1,5 +1,31 @@
 /* Layout of the previews and the line editor, shared by both interfaces.
    Colours, radii and spacing are variables that each interface sets (--v-*). */
+/* Keep file actions together when the assistant takes part of the window.
+   The keyboard hint gives way before the buttons do. */
+.file-page { container: file-tools / inline-size; }
+.file-page .file-page__do { min-width: 0; max-width: 100%; flex-wrap: nowrap; }
+.file-page .file-page__do > div:has(> .edit-keys) { display: contents; }
+.file-page .file-page__do > div > button { flex: none; }
+.file-page .edit-keys { min-width: 4rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@container file-tools (max-width: 36rem) {
+  .file-page__do > div > button { padding-inline: var(--v-gap-small); gap: 4px; }
+}
+@container file-tools (max-width: 33rem) {
+  .file-page .edit-keys { display: none; }
+}
+/* At phone widths, keep find and close by the name and the three edits together. */
+@container file-tools (max-width: 27rem) {
+  .file-page .file-page__head { column-gap: var(--v-gap-small); }
+  .file-page .file-page__head h2 { flex-basis: 0; }
+  .file-page .file-page__do { display: contents; }
+  .file-page .file-page__do > div:has(> .edit-keys) {
+    display: flex; flex: 1 0 100%; gap: 4px; order: 1; flex-wrap: nowrap;
+  }
+  .file-page .file-page__do > div:has(> .edit-keys) > button {
+    flex: 1 1 auto; min-width: 0; padding-inline: 4px; overflow-wrap: anywhere;
+  }
+}
+
 .file-content, .compare, .md { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--v-gap); min-width: 0; container-type: inline-size; }
 .preview-bar { display: flex; flex-wrap: wrap; gap: var(--v-gap-small) var(--v-gap); align-items: center; min-width: 0; }
 .preview-note { margin: 0; color: var(--v-muted); font-size: var(--v-small); overflow-wrap: anywhere; }
@@ -101,19 +127,21 @@
 .md-text :is(ul, ol) { padding-inline-start: 1.6em; }
 .md-text ul { list-style: disc; }
 .md-text ol { list-style: decimal; }
+.md-text ul > li[data-task] { list-style: none; }
 .md-text [data-level] { margin: 0.4em 0; font-weight: 600; line-height: 1.3; }
 .md-text [data-level='1'] { font-size: 1.6em; }
 .md-text [data-level='2'] { font-size: 1.35em; }
 .md-text [data-level='3'] { font-size: 1.15em; }
 .md-text :is([data-level='4'], [data-level='5'], [data-level='6']) { font-size: 1em; }
 .md-text code { padding: 0.1em 0.35em; border-radius: 4px; background: var(--v-code); font-family: var(--v-mono); font-size: 0.9em; }
-.md-text pre { padding: 10px 12px; border-radius: var(--v-radius-small); background: var(--v-code); font-family: var(--v-mono); font-size: 0.9em; line-height: 1.5; white-space: pre-wrap; }
+.md-text pre { --hl-name: var(--v-ink); padding: 10px 12px; border-radius: var(--v-radius-small); background: var(--v-code); color: var(--v-ink); font-family: var(--v-mono); font-size: 0.9em; line-height: 1.5; white-space: pre-wrap; }
 .md-text pre code { padding: 0; background: none; font-size: 1em; }
 .md-text blockquote { padding-inline-start: 1em; border-inline-start: 3px solid var(--v-control); }
 .md-text hr { height: 1px; margin: 0.6em 0; border: 0; background: var(--v-control); }
-.md-text a[href] { color: var(--v-link); }
+.md-text a[data-relative] { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
+.md-text a[href][target='_blank']::after { content: '↗' / ''; margin-inline-start: 0.2em; }
 .md-text img { max-width: 100%; height: auto; vertical-align: middle; }
-.md-text [data-external] { display: inline-block; padding: 0 0.5em; border: 1px dashed var(--v-control); border-radius: 4px; font-size: var(--v-small); }
+.md-text [data-external] { display: inline-block; max-width: calc(100% - 0.7em); margin-inline: 0.35em; padding: 0 0.5em; border: 1px dashed var(--v-control); border-radius: 4px; font-size: var(--v-small); }
 .md-text [data-table] { overflow-x: auto; }
 .md-text table { border-collapse: collapse; }
 .md-text :is(th, td) { padding: 4px 10px; border: 1px solid var(--v-control); text-align: start; }

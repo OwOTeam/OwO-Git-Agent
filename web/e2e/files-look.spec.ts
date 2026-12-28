@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs';
-import { check } from './checks';
+import { check, settled } from './checks';
 import { diagram, pdf, png } from './samples';
-import { call, expect, open, test } from './world';
+import { call, expect, open, test, useModel } from './world';
 
 const LOOKS = [
   { language: 'en', scheme: 'light', width: 1360 },
@@ -32,6 +32,64 @@ Start the service with \`serve\`. It listens on port 7421 of this computer.
 owo-git-agent serve --port 7421
 \`\`\`
 `;
+
+test('Markdown distinguishes commands, tasks and links from surrounding text', async ({ page, world, ui }) => {
+  const repo = world.repo('handbook');
+  repo.write('README.md', README + '\n- ordinary\n\n[plan](docs/plan.md) [website](https://example.com) ![logo](https://example.com/a.png)**Bold**\n');
+  repo.write('docs/plan.md', '# Plan\n');
+  repo.commit('docs: handbook');
+  await open(page, world, [repo]);
+  await page.getByRole('treeitem', { name: 'README.md' }).click();
+  const read = page.locator('.file-page .md__page');
+  const items = read.locator('li');
+  await expect(items.filter({ hasText: 'works offline' })).toHaveCSS('list-style-type', 'none');
+  await expect(items.filter({ hasText: 'prints pages' })).toHaveCSS('list-style-type', 'none');
+  await expect(items.filter({ hasText: 'ordinary' })).toHaveCSS('list-style-type', 'disc');
+  const plan = read.getByText('plan', { exact: true });
+  await expect(plan).toHaveAttribute('title', 'docs/plan.md');
+  await expect(plan).not.toHaveAttribute('href');
+  await expect(plan).toHaveCSS('text-decoration-line', 'underline');
+  const website = read.getByRole('link', { name: 'website' });
+  await expect(website).toHaveCSS('text-decoration-line', 'underline');
+  expect(await website.evaluate((link) => getComputedStyle(link, '::after').content)).toContain('↗');
+  const ink = await read.getByText('Bold').evaluate((word) => getComputedStyle(word).color);
+  await expect(plan).toHaveCSS('color', ink);
+  await expect(website).not.toHaveCSS('color', ink);
+  await expect(read.locator('pre .code-title').first()).toHaveCSS('color', ink);
+  await expect(read.locator('[data-external]')).not.toHaveCSS('margin-inline-end', '0px');
+  await check(page, `${ui}-markdown-signs`);
+});
+
+test('editing beside Ask AI keeps save, find and close on the same row', async ({ page, world, model, ui }) => {
+  const repo = world.repo('handbook');
+  repo.write('README.md', README);
+  repo.commit('docs: handbook');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, world, [repo]);
+  await useModel(page, model);
+  await page.getByRole('treeitem', { name: 'README.md' }).click();
+  const tools = page.locator('.file-page__do');
+  const close = tools.getByRole('button', { name: 'Close README.md' });
+  await expect(close).toHaveText('');
+  await expect(close).toHaveClass(/close-button/);
+  await tools.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('button', { name: 'Ask AI' }).click();
+  await expect(page.getByLabel('Your question')).toBeInViewport();
+  await expect(tools.getByRole('button', { name: 'Save' })).toBeVisible();
+  await expect(close).toBeInViewport({ ratio: 1 });
+  await settled(page);
+  const centers = await tools.getByRole('button').evaluateAll((buttons) =>
+    buttons.map((button) => {
+      const { top, height } = button.getBoundingClientRect();
+      return top + height / 2;
+    }),
+  );
+  expect(centers).toHaveLength(5);
+  expect(Math.max(...centers) - Math.min(...centers)).toBeLessThan(1);
+  await check(page, `${ui}-edit-with-assistant`);
+  await close.click();
+  await expect(tools).toHaveCount(0);
+});
 
 for (const look of LOOKS) {
   test(`previews and editing look right: ${look.language}, ${look.scheme}, ${look.width}px`, async ({ page, world, ui }) => {

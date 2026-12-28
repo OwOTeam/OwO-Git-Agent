@@ -217,3 +217,47 @@ test('changes to the other interface and keeps everything', async ({ page, world
   expect(styles).toContain(other);
   expect(styles).not.toContain(ui);
 });
+
+test('dark change markers, inactive actions and input corners', async ({ page, world, ui }) => {
+  const start = await prepare(page, world, { language: 'en', scheme: 'dark', width: 1360, tabs: EN });
+  const repo = world.repo('marker');
+  repo.write('first.txt', 'first\n');
+  repo.commit('first');
+  repo.write('new.txt', 'new\n');
+  await start([repo]);
+  const marker = page.locator('.change-part .kind').filter({ hasText: /^U$/ });
+  const commit = page.locator('.commit-box, .composer').getByRole('button', { name: /^Commit/ }).first();
+  await expect(commit).toBeDisabled();
+  await expect(commit).toHaveCSS('border-style', 'dashed');
+  await expect(commit).toHaveCSS('opacity', '1');
+  await expect(marker).toBeVisible();
+  const contrast = await marker.evaluate((item) => {
+    const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+    const luminance = (value: string) => {
+      pen.clearRect(0, 0, 1, 1);
+      pen.fillStyle = value;
+      pen.fillRect(0, 0, 1, 1);
+      const [r, g, b, alpha] = pen.getImageData(0, 0, 1, 1).data;
+      if (!alpha) throw Error('A marker needs a background');
+      const linear = (v: number) => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+      return 0.2126 * linear(r! / 255) + 0.7152 * linear(g! / 255) + 0.0722 * linear(b! / 255);
+    };
+    const { color, backgroundColor } = getComputedStyle(item);
+    return (luminance(color) + 0.05) / (luminance(backgroundColor) + 0.05);
+  });
+  expect(contrast).toBeGreaterThanOrEqual(4.5);
+  await page.getByRole('tab', { name: EN[2] }).click();
+  const search = page.getByRole('searchbox', { name: 'Filter branches' });
+  const frame = ui === 'glass' ? page.locator('.find').filter({ has: search }) : search;
+  await expect(frame).toHaveCSS('border-top-left-radius', ui === 'glass' ? '999px' : '8px');
+  await expect(page.getByRole('textbox', { name: /^Name of a new branch/ }))
+    .toHaveCSS('border-top-left-radius', ui === 'glass' ? '10px' : '8px');
+  await page.keyboard.press('Control+,');
+  await page.getByRole('tab', { name: 'Skills' }).click();
+  await expect(page.getByRole('searchbox', { name: 'Filter by name, purpose or author' }))
+    .toHaveCSS('border-top-left-radius', ui === 'glass' ? '999px' : '8px');
+  await page.getByRole('tab', { name: 'About' }).click();
+  const link = page.getByRole('dialog').locator('a.out-link').first();
+  await expect(link).toHaveCSS('text-decoration-line', 'underline');
+  await expect(link.locator('svg.lucide-arrow-up-right')).toHaveCount(1);
+});

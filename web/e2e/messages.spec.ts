@@ -1,6 +1,7 @@
 import { check, colourOf, inItsPlace, settled } from './checks';
 import { drop } from './drop';
 import { onPhone } from './phones';
+import { codexTalk } from './talks';
 import { diverged, expect, open, openView, plan, test } from './world';
 
 const SHOTS = process.env.SCREENSHOTS;
@@ -86,7 +87,7 @@ test('a message is in its place in the wiki', async ({ page, world, ui }) => {
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/${ui}-message-wiki.png` });
 });
 
-test('a message stays where it is, whatever opens, and on a narrow page', async ({ page, world, ui }) => {
+test('a message stays in place but waits behind a window', async ({ page, world, ui }) => {
   const repo = world.repo('code');
   repo.write('a.txt', '1\n');
   repo.commit('init');
@@ -100,16 +101,58 @@ test('a message stays where it is, whatever opens, and on a narrow page', async 
   await page.getByRole('button', { name: 'Settings' }).first().click();
   for (const tab of ['General', 'About']) {
     await page.getByRole('tab', { name: tab }).click();
-    expect(await inItsPlace(page, /./)).toBe(place);
+    await expect(page.locator('.toast, .notice')).toHaveCount(0);
     await check(page, `${ui}-message-settings-${tab}`);
   }
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).first().click();
+  expect(await inItsPlace(page, /./)).toBe(place);
   for (const size of [{ width: 390, height: 1040 }, { width: 320, height: 640 }]) {
     await onPhone(page, size, async () => {
       await inItsPlace(page, /./);
       await check(page, `${ui}-message-${size.width}`);
     });
   }
+});
+
+test('previous errors cannot intercept the buttons of a new question', async ({ page, world }) => {
+  await page.setViewportSize({ width: 860, height: 720 });
+  const repo = world.repo('shop');
+  repo.write('a.txt', 'old\n');
+  repo.commit('first');
+  repo.write('a.txt', 'new\n');
+  await open(page, world, [repo]);
+  const messages = page.locator('.on-top [role=alert]');
+  for (const [at, code] of ['git_locked', 'io_failed'].entries()) {
+    await page.route('**/stage', (route) => route.fulfill({ status: 500, json: { code } }), { times: 1 });
+    await page.getByRole('button', { name: 'Stage all' }).press('Enter');
+    await expect(messages).toHaveCount(at + 1);
+  }
+  await page.getByRole('button', { name: 'Discard changes in a.txt' }).press('Enter');
+  const question = page.getByRole('dialog');
+  await expect(question).toBeVisible();
+  await expect(messages).toHaveCount(0);
+  await question.getByRole('button', { name: 'Discard changes' }).click({ trial: true });
+  await question.getByRole('button', { name: 'Cancel' }).click();
+  await expect(messages).toHaveCount(2);
+  expect(repo.read('a.txt')).toBe('new\n');
+});
+
+test('turning a switch back replaces its previous message inside settings', async ({ page, world }) => {
+  await page.setViewportSize({ width: 860, height: 720 });
+  const repo = world.repo('shop');
+  codexTalk(world, repo, 'a', { request: 'Read the file', reply: 'Read it.' });
+  await open(page, world, [repo]);
+  await page.keyboard.press('Control+,');
+  const settings = page.getByRole('dialog', { name: 'Settings', exact: true });
+  await settings.getByRole('tab', { name: 'Board' }).click();
+  const box = settings.getByRole('switch', { name: /Codex/ });
+  await box.uncheck();
+  const message = page.locator('.on-top [role=status]');
+  await expect(message).toContainText('Conversations with Codex are no longer read');
+  await box.press('Space');
+  await expect(message).toContainText('Conversations with Codex may be read now');
+  await inItsPlace(page, 'Conversations with Codex may be read now');
+  await expect(message).toHaveCount(0, { timeout: 3_500 });
 });
 
 test('a new message comes below the others, and none of them moves', async ({ page, world }) => {
@@ -153,9 +196,11 @@ test('a message waits while its details are read', async ({ page, world }) => {
   const message = page.locator('.toast, .notice').filter({ hasText: 'These 2 are on the list already' });
   await message.getByText('Details').click();
   await expect(message.getByText('first, second')).toBeVisible();
-  // Longer than it would stay otherwise, also after a window took it along.
+  // The message waits behind the window and stays expanded.
   await page.getByRole('button', { name: /^Settings/ }).first().click();
+  await expect(message).toHaveCount(0);
   await page.waitForTimeout(5_000);
+  await page.keyboard.press('Escape');
   await expect(message.getByText('first, second')).toBeVisible();
   await message.getByText('Details').click();
   await expect(message).toHaveCount(0);

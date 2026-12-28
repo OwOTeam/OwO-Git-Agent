@@ -40,10 +40,15 @@ async function openStorage(page: Page) {
 test('shows what takes up the space, and looks into folders', async ({ page, world, ui }) => {
   const repo = project(world);
   await open(page, world, [repo]);
+  const added = page.locator('.change-part .kind').filter({ hasText: 'U' }).first();
+  await expect(added).toBeVisible();
+  const green = await added.evaluate((mark) => getComputedStyle(mark).color);
   await openStorage(page);
   const window = dialog(page);
   await expect(window).toContainText('of the disk');
   await expect(window).toContainText('Ignored files');
+  await expect(window.locator('.strip-key[data-of=new]').first()).toHaveCSS('background-color', green);
+  await expect(window.locator('.strip > [data-of=new]').first()).toHaveCSS('background-color', green);
   const list = window.getByRole('list', { name: 'Where it goes' });
   await expect(list.getByRole('listitem').first()).toContainText('target');
   await expect(window.getByRole('list', { name: 'Largest files' }).getByRole('listitem').first()).toContainText(

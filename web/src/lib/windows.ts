@@ -34,6 +34,9 @@ export const listIsOpen = () =>
 /** Something is open that a window which comes up by itself must not cover. In one interface the panels at the side are no dialogs of the browser. */
 export const isCovered = () => document.querySelector('dialog[open], [aria-modal=true]:not([hidden])') !== null || listIsOpen();
 
+/** A panel that blocks the page without using a native dialog. */
+export const openPanel = () => document.querySelector<HTMLElement>('[aria-modal=true]:not(dialog, [hidden])');
+
 /** Shows a dialog above everything else. The answer closes it again. */
 export function showWindow(dialog: HTMLDialogElement): () => void {
   if (!dialog.open) dialog.showModal();

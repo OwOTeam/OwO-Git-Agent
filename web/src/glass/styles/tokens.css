@@ -58,7 +58,7 @@
   --p-ground:var(--card); --p-inf:var(--inf);
   --p-much:var(--good); --p-half:var(--caution); --p-little:var(--danger); --p-little-soft:var(--danger-soft);
   --p-ink:var(--ink); --p-alarm:var(--alarm-ink); --p-danger:var(--danger-ink); --p-danger-soft:var(--danger-soft); --p-added:var(--add); --p-removed:var(--del); --p-shade:var(--veil); --p-shadow:var(--shadow);
-  /* 占用空间的四种颜色：两种蓝是项目自己的，暖色多数能重新生成，灰色是新文件。三种色弱下两两可分 */
+  /* 占用空间的四种颜色：两种蓝是项目自己的，暖色多数能重新生成，灰色留给用量图中的缓存，新文件用 --p-added */
   --p-kind-tracked:#4f83d1; --p-kind-history:#27457c; --p-kind-ignored:#c07a2c; --p-kind-new:#8b8f9a;
   /* 看板标签的重要程度，越重要越明显：1 只有感叹号变黄，写在 --fill 上；2 浅橙底；3 红底白字，两种主题一样 */
   --p-weight-1:#7d6000; --p-weight-2-soft:#fde6d3; --p-weight-2-ink:#8a3b00; --p-weight-3:#c4122a; --p-on-weight-3:#fff;

@@ -5,7 +5,7 @@
 /* 打开的文件占满整宽；wiki 和 GitHub 左边是目录，窄一些 */
 .app .body:has(>.left .whole){grid-template-columns:minmax(0,1fr)} .pane.whole{overflow:hidden;mask-image:none} .app .body:has(>.left .hub){grid-template-columns:clamp(336px,30vw,420px) minmax(0,1fr)}
 @media (max-width:1023px){.app .body:is(:has(>.left .whole),:has(>.left .hub)){grid-template-columns:minmax(0,1fr)}}
-.hub .rows .top-line{flex-wrap:nowrap} .hub .seg{flex-wrap:nowrap;max-width:100%;border-radius:var(--pill)} .hub .seg button{padding-inline:var(--s2)} .hub .hub-head>.seg{flex-wrap:wrap;border-radius:var(--r2)} /* 放不下时换行；只有一行时，这个圆角看起来就是胶囊 */
+.hub .rows .top-line{flex-wrap:nowrap} .hub .seg{flex-wrap:nowrap;max-width:100%;border-radius:var(--pill)} .hub .seg button{padding-inline:var(--s2)} .hub .hub-head>.seg{flex-wrap:wrap;border-radius:0}
 /* 仓库的详情：和菜单一样是浮在最上面的玻璃 */
 .hover-card{background:var(--glass-thick);backdrop-filter:var(--glass-fx);border-radius:var(--r2);box-shadow:var(--rim),var(--shadow)} @media (forced-colors:active){.hover-card{border:1px solid ButtonBorder!important}}
 /* 边栏下半：当前项目的文件 */
