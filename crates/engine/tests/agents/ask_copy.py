@@ -123,9 +123,13 @@ def codex(args, key):
     assert Path(params["cwd"]).resolve() == Path.cwd()
     settings = {"mcp_servers": {"personal": {"command": "private-config"},
                                "owo": {"url": "private-address"}},
-                "plugins": {"test@home": {"enabled": True}}}
+                "plugins": {"test@home": {"enabled": True}},
+                # The real one always reports this.
+                "chatgpt_base_url": "https://chatgpt.com/backend-api/"}
     if Path("ask-gateway").exists():
         settings["openai_base_url"] = "private-address"
+    if Path("ask-chatgpt-gateway").exists():
+        settings["chatgpt_base_url"] = "https://gateway.example.com/backend-api/"
     send(id=call, result={"config": settings, "origins": {}})
     call, params = request("configRequirements/read")
     otel = {"exporter": {"otlp_http": {}}} if Path("ask-otel").exists() else None

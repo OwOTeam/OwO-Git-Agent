@@ -220,6 +220,7 @@ async fn a_forced_hook_or_changed_account_stops_before_turn_start() {
         ("ask-forced-server", "ask_failed"),
         ("ask-key", "ask_denied"),
         ("ask-gateway", "ask_denied"),
+        ("ask-chatgpt-gateway", "ask_denied"),
     ] {
         let it = setup().await;
         it.subscribed().await;

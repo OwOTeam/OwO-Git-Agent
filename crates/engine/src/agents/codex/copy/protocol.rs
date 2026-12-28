@@ -81,7 +81,9 @@ impl<'a> Protocol<'a> {
         let way = account["type"].as_str();
         let subscription = way == Some("chatgpt");
         let gateway = config["openai_base_url"].is_string()
-            || config["chatgpt_base_url"].is_string()
+            || config["chatgpt_base_url"]
+                .as_str()
+                .is_some_and(|address| !is_own(address))
             || config["model_provider"]
                 .as_str()
                 .is_some_and(|name| name != "openai")
@@ -109,6 +111,11 @@ impl<'a> Protocol<'a> {
     }
 }
 
+/// Codex always names the address of ChatGPT, also when nobody has changed it.
+fn is_own(address: &str) -> bool {
+    address.trim_end_matches('/') == "https://chatgpt.com/backend-api"
+}
+
 pub(super) fn error(message: &Value) -> EngineError {
     if message["error"]["message"]
         .as_str()
@@ -117,5 +124,19 @@ pub(super) fn error(message: &Value) -> EngineError {
         EngineError::code("ask_version")
     } else {
         failed()
+    }
+}
+
+#[test]
+fn only_the_address_of_chatgpt_is_no_gateway() {
+    assert!(is_own("https://chatgpt.com/backend-api/"));
+    assert!(is_own("https://chatgpt.com/backend-api"));
+    for other in [
+        "",
+        "http://chatgpt.com/backend-api/",
+        "https://chatgpt.com.example.com/backend-api/",
+        "https://chatgpt.com/backend-api/other",
+    ] {
+        assert!(!is_own(other), "{other}");
     }
 }
