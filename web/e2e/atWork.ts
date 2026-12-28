@@ -176,7 +176,11 @@ function work(world: World, repo: Repo, commit: string) {
 }
 
 export const parts = (page: Page) => page.getByRole('group', { name: 'What the board shows' });
-export const list = (page: Page, agent: string) => page.getByRole('region', { name: agent, exact: true });
+/** The combined list, or the agent's own section in the grouped list and tiles. */
+export const list = (page: Page, agent: string) =>
+  page.getByRole('region', { name: agent, exact: true }).or(
+    page.getByRole('region', { name: 'List', exact: true }).filter({ has: page.getByText(agent, { exact: true }) }),
+  );
 export const details = (page: Page, name: string) => page.getByRole('dialog', { name });
 
 export async function conversations(page: Page, world: World, more?: (repo: Repo) => void) {

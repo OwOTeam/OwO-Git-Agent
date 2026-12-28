@@ -62,7 +62,7 @@ export function SharedFiles({ project, map, folder }: Props) {
             </Thing>
           ))}
         </Things>
-        {left > 0 && <Button onClick={more}>{t('files.more', { count: left })}</Button>}
+        {left > 0 && <Button kind="quiet" onClick={more}>{t('files.more', { count: left })}</Button>}
       </div>
     </Window>
   );

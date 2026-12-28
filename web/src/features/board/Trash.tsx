@@ -1,4 +1,4 @@
-import { ArrowRight, MessageSquare, Trash2 } from 'lucide-react';
+import { ArrowRight, Undo2, MessageSquare, Trash2 } from 'lucide-react';
 import { useId, useState } from 'react';
 import type { Trashed } from '../../api/types';
 import { useI18n } from '../../i18n';
@@ -9,18 +9,16 @@ import { Gliding } from '../../parts/Gliding';
 import { useKit } from '../../parts/kit';
 import './board.css';
 
-/** The way to the trash. Without anything in it, there is nothing to say. */
+/** The way to the trash. Also when there is nothing in it yet. */
 export function TrashButton({ state }: { state: BoardState }) {
   const { t } = useI18n();
   const { Button } = useKit();
   const { all, items, open } = state.trash;
   return (
     <>
-      {all.length > 0 && (
-        <Button kind="quiet" icon={Trash2} onClick={() => open('all')}>
-          {`${t('board.trash')} ${all.length}`}
-        </Button>
-      )}
+      <Button kind="quiet" icon={Trash2} onClick={() => open('all')}>
+        {`${t('board.trash')} ${all.length}`}
+      </Button>
       {items && <TrashWindow state={state} items={items} />}
     </>
   );
@@ -44,7 +42,7 @@ function TrashWindow({ state, items }: { state: BoardState; items: Trashed[] }) 
       footer={
         items.length > 0 && (
           <>
-            <Button disabled={!chosen.length || isBusy} onClick={() => void trash.putBack(chosen)}>
+            <Button icon={Undo2} disabled={!chosen.length || isBusy} onClick={() => void trash.putBack(chosen)}>
               {t('board.trash_back')}
             </Button>
             <Button
@@ -60,9 +58,11 @@ function TrashWindow({ state, items }: { state: BoardState; items: Trashed[] }) 
         )
       }
     >
-      <p>{t('board.trash_text')}</p>
+      {items.length > 0 && <p>{t('board.trash_text')}</p>}
       {items.length === 0 ? (
-        <Empty icon={Trash2} title={t('board.trash_empty')} />
+        <Empty icon={Trash2} title={t('board.trash_empty')}>
+          <p>{t('board.trash_scope')}</p>
+        </Empty>
       ) : (
         <div className="trash-groups">
           {trashGroups(items).map((group) => (

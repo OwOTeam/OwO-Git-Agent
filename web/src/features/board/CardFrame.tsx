@@ -1,9 +1,12 @@
+import { CircleSlash, Trash2 } from 'lucide-react';
 import type { MouseEvent, ReactNode } from 'react';
-import type { Card } from '../../api/types';
+import type { Card, Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { pieces } from '../../lib/boardSearch';
 import type { Beside } from '../../lib/dropPlace';
 import type { BoardState } from '../../logic/board';
+import { useCardMenu } from '../../logic/cardMenu';
+import { useMenu } from '../../logic/menu';
 import { sideOf } from '../../logic/cardDrag';
 import { cardTitle, whereFound } from '../../logic/cardWords';
 import { useKit } from '../../parts/kit';
@@ -71,4 +74,19 @@ export function CardAdvice({ card, state }: { card: Card; state: BoardState }) {
   const { t } = useI18n();
   if (state.order.rule !== 'suggested' || !card.advice) return null;
   return <span className="card-advice">≈ {t('board.advice', { reason: card.advice })}</span>;
+}
+
+/** On a local card the trash icon means deletion, with only Undo to get it back. */
+export function useBoardMenu(project: Project, state: BoardState) {
+  const { t } = useI18n();
+  const menu = useMenu();
+  const entries = useCardMenu(project, state);
+  return (event: MouseEvent, card: Card) => {
+    const actions = entries(card).map((entry) => {
+      if (entry?.icon === CircleSlash) return { ...entry, danger: true };
+      if (entry?.icon === Trash2 && card.origin === 'manual') return { ...entry, hint: t('board.skip_trash') };
+      return entry;
+    });
+    menu.open(event, cardTitle(card, t), actions);
+  };
 }

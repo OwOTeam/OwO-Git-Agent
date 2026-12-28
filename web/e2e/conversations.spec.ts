@@ -1,10 +1,15 @@
 import { COUNT, conversations, details, list, LOOKS, parts, rivals, scripts, shop } from './atWork';
-import { check } from './checks';
+import { check, colourOf } from './checks';
 import { codexTalk } from './talks';
 import { call, expect, open, openView, speak, test } from './world';
 
 test('the board shows who worked in the project, and what each one does', async ({ page, world }) => {
   await conversations(page, world);
+  const rows = page.getByRole('region', { name: 'List', exact: true }).getByRole('listitem');
+  await expect(rows).toHaveCount(3);
+  await expect(rows.filter({ hasText: 'Print the invoices' })).toContainText('Codex');
+  await expect(rows.filter({ hasText: 'Sort the customers' })).toContainText('Claude Code');
+  await page.getByRole('checkbox', { name: 'Group by agent' }).check();
   const claude = list(page, 'Claude Code').getByRole('listitem');
   // Whoever is at work comes first, and a helper stands with its conversation.
   await expect(claude.first()).toContainText('Sort the customers');
@@ -12,6 +17,9 @@ test('the board shows who worked in the project, and what each one does', async 
   await expect(claude.first()).toContainText('Now: Sort by the last order');
   await expect(claude.first()).toContainText('Opus 5.6 · 1/3 steps done · 1 file changed · 2 subagents · last active');
   await expect(claude.first()).toContainText('In the background: 2 running · 1 done · 1 failed');
+  const failure = claude.first().getByText('1 failed', { exact: true });
+  await expect(failure.locator('svg')).toHaveCount(1);
+  expect(await colourOf(failure)).toBe('red');
   await expect(claude.last()).toContainText('Mail service');
   await expect(claude.last()).not.toContainText('Working');
   // A conversation of Codex is called after its first request.

@@ -77,6 +77,24 @@ function team(world: World, repo: Repo, count: number) {
   parts.forEach((part) => add(part, 48));
 }
 
+test('a narrow tree shows the names and states at the ends at full size on opening', async ({ page, world }) => {
+  await conversations(page, world, (repo) => team(world, repo, 4));
+  await page.setViewportSize({ width: 860, height: 720 });
+  await page.getByRole('group', { name: 'How they are shown' }).getByRole('button', { name: 'Map' }).click();
+  const map = page.getByRole('region', { name: 'Map' });
+  const ends = map.locator('[data-box]').filter({ has: page.getByRole('button', { name: /^Part \d+$/ }) });
+  await expect(ends).toHaveCount(4);
+  await expect(page.locator('.talk-map__scale')).toHaveText('100%');
+  await settled(page);
+  const area = (await map.boundingBox())!;
+  for (const end of await ends.all()) {
+    await expect(end.locator('.tag, .badge').first()).toBeVisible();
+    const box = (await end.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(area.x);
+    expect(box.x + box.width).toBeLessThanOrEqual(area.x + area.width);
+  }
+});
+
 test('the map opens with the one at work that leads, and does not move after that', async ({ page, world, ui }) => {
   const repo = await conversations(page, world, (repo) => team(world, repo, 14));
   const ways = page.getByRole('group', { name: 'How they are shown' });
@@ -179,6 +197,38 @@ test('the map can also be arranged by what they have in common, or freely', asyn
   expect(await map.locator('[data-box]').evaluateAll((boxes) => boxes.map((box) => box.parentElement!.style.left))).toEqual(before);
   await map.getByRole('button', { name: 'Mail service' }).click();
   await expect(details(page, 'Mail service')).toBeVisible();
+});
+
+test('before one in the morning there are minute marks, and All opens on the last activity', async ({ page, world }) => {
+  await conversations(page, world);
+  const midnight = await page.evaluate(() => new Date(2026, 11, 28).getTime());
+  const now = midnight + 26 * 60_000;
+  await page.clock.setFixedTime(now);
+  const span = (day: number) => ({
+    from: new Date(midnight + day * 86_400_000 + 5 * 60_000).toISOString(),
+    to: new Date(midnight + day * 86_400_000 + 12 * 60_000).toISOString(),
+  });
+  await page.route('**/board/timeline?*', (route) => {
+    const all = new URL(route.request().url()).searchParams.get('lately') === 'all';
+    const busy = all ? [span(-30), span(0)] : [span(0)];
+    return route.fulfill({ json: { rows: [{ id: 'a', title: 'Print', agent: 'claude', going: false, clashes: [], busy }] } });
+  });
+  await page.getByRole('group', { name: 'How they are shown' }).getByRole('button', { name: 'Timeline' }).click();
+  const times = page.getByRole('region', { name: 'Timeline' });
+  await expect(times.locator('.timeline__ticks')).toContainText('00:05');
+  await expect(times.locator('.timeline__ticks')).toContainText('00:26');
+  await expect(times.locator('.timeline__who')).toContainText('00:12');
+  // Nobody worked here for the next ten days. The last bar must still be in sight.
+  await page.clock.setFixedTime(now + 10 * 86_400_000);
+  await page.getByRole('group', { name: 'Period' }).getByRole('button', { name: 'All' }).click();
+  const bars = times.locator('.timeline__busy');
+  await expect(bars).toHaveCount(2);
+  await settled(page);
+  const last = (await bars.last().boundingBox())!;
+  const who = (await times.locator('.timeline__who').boundingBox())!;
+  const area = (await times.boundingBox())!;
+  expect(last.x).toBeGreaterThan(who.x + who.width);
+  expect(last.x + last.width).toBeLessThan(area.x + area.width);
 });
 
 test('the timeline shows who was at work when, and who was in the way', async ({ page, world }) => {

@@ -62,7 +62,7 @@ export function CardWorkers({ project, card, state, leave }: CardWorkersProps) {
                     {t(worker.task ? 'board.who_by_task' : 'board.who_by_user')} · {dateTime(worker.at)}
                   </span>
                 </span>
-                <Button kind="quiet" icon={X} disabled={state.busy === 'claim'} onClick={() => void claims.takeBack(card, worker)}>
+                <Button kind="remove" icon={X} busy={state.busy === 'claim'} onClick={() => void claims.takeBack(card, worker)}>
                   {t('board.unclaim')}
                 </Button>
               </div>

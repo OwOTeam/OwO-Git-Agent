@@ -1,7 +1,8 @@
+import { Square } from 'lucide-react';
 import type { Card } from '../../api/types';
 import { useI18n } from '../../i18n';
 import type { BoardState } from '../../logic/board';
-import { cardLine, cardReason, talkName } from '../../logic/cardWords';
+import { cardLine, cardReason, needsTick, talkName } from '../../logic/cardWords';
 import { useKit } from '../../parts/kit';
 import { RunningMark } from './Background';
 import { Marked } from './CardFrame';
@@ -35,6 +36,19 @@ export function CardLine({ card, state }: { card: Card; state: BoardState }) {
             <Marked text={line} words={words} /> ·{' '}
           </>
         )
+      )}
+      {needsTick(card) && (
+        <>
+          <button
+            type="button"
+            className="card-source card-unticked"
+            title={t('board.tick')}
+            disabled={!card.line || state.busy !== null}
+            onClick={() => void state.tick(card, true)}
+          >
+            <Square size={14} aria-hidden /> {t('board.unticked')}
+          </button>{' · '}
+        </>
       )}
       <CardWho card={card} words={words} />
       <RunningMark count={state.runningBehind(card)} />

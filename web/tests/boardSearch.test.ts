@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { Card } from '../src/api/types';
+import type { Board, Card } from '../src/api/types';
 import { pieces, propose, readQuery, search, without, withoutLast, wordsOf, type More } from '../src/lib/boardSearch';
+import { translate } from '../src/i18n';
+import { addedCard } from '../src/logic/boardFinder';
+import { cardReason, needsTick } from '../src/logic/cardWords';
 import { cleanLabel, labelsOf, readCardLabel } from '../src/lib/cardLabels';
 
 const card = (id: string, part: Partial<Card>) =>
@@ -137,4 +140,38 @@ it('takes one condition out of the text and leaves the rest', () => {
   expect(without(text, { kind: 'label', value: 'API' })).toBe('sign "two words" label:web model:"Opus 5"');
   expect(without(text, { kind: 'model', value: 'opus 5' }).trim()).toBe('label:api sign "two words" label:web');
   expect(without(text, { kind: 'label', value: 'sign' })).toBe(text);
+});
+
+it('ranks names, whole phrases, all words and then last-word completions before the limit', () => {
+  const values = ['Old notes', 'Notes without a network', 'Notes: the sort', 'How to sort the notes', '[WIP-Dev] Sort the notes'];
+  const cards = values.map((value) => card(value, { workers: [worker(value)] }));
+  cards.push(card('partial', { labels: Array.from({ length: 10 }, (_, at) => `notes${at}`) }));
+  const names = (query: string) => propose(cards, query, []).map((one) => one.value);
+  expect(names('Sort the NOTES').slice(0, 3)).toEqual(values.slice(2).reverse());
+  expect(names('label:api "Sort the notes"')[0]).toBe(values[4]);
+  expect(names('talk:notes')).toContain('Old notes');
+});
+
+it('file marks and manually finished checkboxes never cite a conversation title', () => {
+  const file = CARDS[2]!;
+  const t = (key: string) => translate('en', key);
+  for (const reason of ['marked', 'waiting', 'paused']) {
+    expect(cardReason({ ...file, reason }, t)).toBe('The file contains a status mark.');
+    const moved = { ...file, reason, stage: 'done' as const };
+    expect(needsTick(moved)).toBe(true);
+    expect(cardReason(moved, t)).toBe('Not ticked in file');
+    expect(needsTick({ ...moved, reason: 'ticked' })).toBe(false);
+  }
+  expect(cardReason({ ...CARDS[0]!, reason: 'marked' }, t)).toContain('conversation');
+});
+
+it('finds the new card even if an old one has the same title or changed its id', () => {
+  const old = { ...CARDS[2]!, numbering: 1 };
+  const moved = { ...old, id: 'moved', numbering: 2 };
+  const added = { ...old, id: 'added', numbering: 2 };
+  const next = { cards: [moved, added], numbering: 2, moved: { [old.id]: moved.id } } as Board;
+  expect(addedCard([old], next, true, 'Export')).toBe(added);
+  expect(addedCard([old], next, false, 'Export')).toBeUndefined();
+  const local = card('local', { title: 'Export', origin: 'manual' });
+  expect(addedCard([old], { ...next, cards: [...next.cards, local] }, false, '[API] Export')).toBe(local);
 });

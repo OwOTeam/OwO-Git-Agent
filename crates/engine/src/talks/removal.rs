@@ -45,6 +45,17 @@ pub enum Refusal {
     Gone,
 }
 
+/// Why a conversation still on the board cannot go to the trash.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Protection {
+    Open,
+    Recent,
+    Unknown,
+    Archived,
+    Task,
+}
+
 /// What deleting a conversation does. All of its files go, or none.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Removal {
@@ -54,6 +65,8 @@ pub struct Removal {
     /// How many files the conversation has.
     pub pieces: usize,
     pub refused: Option<Refusal>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub protection: Option<Protection>,
     /// Attached files stay, because another conversation uses them.
     pub files_stay: bool,
     /// These began with a copy of its last messages. Nobody can read what came
@@ -92,6 +105,7 @@ impl Removal {
             bytes: 0,
             pieces: 0,
             refused: Some(why),
+            protection: None,
             files_stay: false,
             beginning_of: Vec::new(),
             agent: None,
@@ -111,14 +125,14 @@ impl Library {
     }
 
     /// Whether somebody may be at work in a conversation that was found before.
-    pub async fn may_go_on(&self, talk: &Talk) -> Result<bool> {
+    pub async fn protection(&self, talk: &Talk) -> Result<Option<Protection>> {
         let ids: Vec<String> = talk.files().cloned().collect();
         let files = ids.iter().flat_map(|id| self.files_of(talk.agent, id));
         let files: Vec<Entry> = files.map(|known| known.entry).collect();
         let Some(root) = self.places.of(talk.agent) else {
-            return Ok(true);
+            return Ok(Some(Protection::Unknown));
         };
-        blocking(move || is_going(&root, &files, &ids, SystemTime::now())).await
+        blocking(move || protection(&root, &files, &ids, SystemTime::now())).await
     }
 
     /// What deleting these conversations of a project would do. Changes nothing.
@@ -214,19 +228,26 @@ fn check(places: &Places, removal: &Removal, now: SystemTime) -> Option<Refusal>
     if !removal.files.iter().all(|file| is_inside(root, &file.path)) {
         return Some(Refusal::Failed);
     }
-    is_going(root, &removal.files, &removal.ids, now).then_some(Refusal::Running)
+    protection(root, &removal.files, &removal.ids, now).map(|_| Refusal::Running)
 }
 
 /// Whether one of the files is open, or was written a moment ago.
-fn is_going(root: &Path, files: &[Entry], ids: &[String], now: SystemTime) -> bool {
-    let limit = Duration::from_secs(STILL_GOING);
-    let is_recent = |file: &Entry| {
-        // A time in the future or none at all is no reason to delete.
-        let age = file.changed.and_then(|at| now.duration_since(at).ok());
-        age.is_none_or(|age| age < limit)
-    };
+fn protection(root: &Path, files: &[Entry], ids: &[String], now: SystemTime) -> Option<Protection> {
     let opened = Opened::read(root);
-    files.iter().any(is_recent) || ids.iter().any(|id| opened.state(id).is_some())
+    if ids.iter().any(|id| opened.state(id).is_some()) {
+        return Some(Protection::Open);
+    }
+    let limit = Duration::from_secs(STILL_GOING);
+    let age = |file: &Entry| file.changed.and_then(|at| now.duration_since(at).ok());
+    // A time in the future or none at all is no reason to delete.
+    if files.iter().any(|file| age(file).is_none()) {
+        return Some(Protection::Unknown);
+    }
+    files
+        .iter()
+        .filter_map(age)
+        .any(|age| age < limit)
+        .then_some(Protection::Recent)
 }
 
 /// An ordinary file in the folder of the agent, and no link to somewhere else.

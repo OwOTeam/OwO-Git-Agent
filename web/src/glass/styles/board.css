@@ -3,7 +3,9 @@
 .board{display:grid;gap:var(--s4);grid-template-columns:minmax(0,1fr);container:board/inline-size}
 .board-head{display:grid;gap:var(--s3);grid-template-columns:minmax(0,1fr)} .board-head>.stack{gap:var(--s2)} .board-head .btn.small{margin-top:var(--s2)}
 /* 栏是浅灰的区域，卡片是白的，和右栏里的卡片一致 */
-.lanes{display:grid;gap:var(--s3);align-items:start;grid-template-columns:repeat(5,minmax(0,1fr))}
+.board-head>.state{padding-block:var(--s4) 0}
+.lanes{--p-lane-count:5;display:grid;gap:var(--s3);align-items:start;grid-template-columns:repeat(var(--p-lane-count),minmax(0,1fr))}
+.lanes>.lane-box{display:flex;flex-direction:column;align-items:flex-start} .lane-box>.lane-title{top:calc(var(--top) + var(--s1))}
 .lane-box{display:grid;gap:var(--s2);justify-items:start;min-width:0;padding:var(--s3);border-radius:var(--r2);background:var(--group)} .lane-box[data-over]{background:var(--act-soft)} .lane-box>:is(h2,p){padding-inline:var(--s1)} .lane-box h2{font-size:var(--f3)}
 /* 空着时只留一条窄的，用来放回卡片；手指不能拖，就不显示 */ .waiting[data-empty]{display:flex;flex-wrap:wrap;align-items:baseline;padding-block:var(--s2);background:none;outline:1px dashed var(--strong);outline-offset:-1px} .waiting[data-empty][data-over]{background:var(--act-soft)} @media (hover:none){.waiting[data-empty]{display:none}}
 /* 判断不出进度的计划，横着排在各栏上方 */ .waiting .tickets{grid-template-columns:repeat(auto-fill,minmax(min(17rem,100%),1fr))}
@@ -13,7 +15,7 @@
 .alike{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--s1)} .alike .i{width:1rem;height:1rem;margin-top:1px;color:var(--alarm-ink)}
 /* 输入时的提醒：以前提过的事 */
 .hits{display:grid;gap:var(--s2);padding:var(--s3) var(--s4);border-radius:var(--r1);background:var(--group)} .hits ul{display:grid;gap:var(--s2)} .hits li{display:grid;min-width:0;overflow-wrap:anywhere}
-.alert.window:has(.card-form){width:min(640px,calc(100vw - 32px))} .card-form{gap:var(--s3)}
+.alert.window:has(.card-form){width:min(640px,calc(100vw - 32px))} .card-form{gap:var(--s3)} .window:has(.card-form)>.window-f>.window-aside>.btn.quiet{color:var(--danger-ink)}
 /* 五栏并排时底边对齐，也有更大的地方放卡片 */ @container board (min-width:70.01rem){.lanes.packed.packed{grid-auto-rows:auto;align-items:stretch} .lanes>.lane-box{grid-row-end:auto!important;align-content:start}}
-@container board (max-width:70rem){.lanes{grid-template-columns:repeat(3,minmax(0,1fr))}} @container board (max-width:48rem){.lanes{grid-template-columns:repeat(2,minmax(0,1fr))}} @container board (max-width:35rem){.lanes{grid-template-columns:minmax(0,1fr)}}
+@container board (max-width:70rem){.lanes{--p-lane-count:3}} @container board (max-width:48rem){.lanes{--p-lane-count:2}} @container board (max-width:35rem){.lanes{--p-lane-count:1}}
 @media (forced-colors:active){.lane-box,.ticket,.hits{border:1px solid} .lane-box[data-over]{outline:3px solid Highlight}}

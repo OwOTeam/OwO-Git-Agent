@@ -15,6 +15,7 @@ use owo_git_domain::board::order::Rule;
 use owo_git_domain::board::trash::Cause;
 use owo_git_domain::board::{Agent, Origin, Stage};
 use owo_git_domain::model::Settings;
+use owo_git_engine::talks::{Protection, Refusal};
 use owo_git_engine::workspace::{BoardView, Lately, SeenTalk};
 use serde_json::{Value, json};
 use version_1_0_0 as old;
@@ -161,15 +162,28 @@ async fn what_is_in_use_does_not_go_there() {
     let it = fixture().await;
     let [export, _, _] = it.three();
     it.scan().await;
+    assert_eq!(it.plan("import").await[0].refused, Some(Refusal::Wanted));
     it.open("import", "idle");
+    assert_eq!(
+        it.plan("import").await[0].protection,
+        Some(Protection::Open)
+    );
     assert_eq!(it.bin(&["import"]).await.unwrap_err(), "talk_running");
     // All of them, or none.
     let both = it.bin(&["paging", "import"]).await;
     assert_eq!(both.unwrap_err(), "talk_running");
     assert!(it.scan().await.trash.is_empty());
     touch(&export, 600);
+    assert_eq!(
+        it.plan("export").await[0].protection,
+        Some(Protection::Recent)
+    );
     assert_eq!(it.bin(&["export"]).await.unwrap_err(), "talk_running");
     it.archive("paging", true).await;
+    assert_eq!(
+        it.plan("paging").await[0].protection,
+        Some(Protection::Archived)
+    );
     assert_eq!(it.bin(&["paging"]).await.unwrap_err(), "talk_archived");
 
     // A task of this program can go on with it.

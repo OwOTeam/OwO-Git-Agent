@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{Asked, BoardView, Sorted, now, now_seconds};
 use crate::error::{EngineError, Result};
-use crate::talks::{Refusal, Removal, STILL_GOING};
+use crate::talks::{Protection, Refusal, Removal, STILL_GOING};
 use crate::workspace::Workspace;
 use crate::workspace::trees::Look;
 
@@ -136,6 +136,22 @@ impl Workspace {
         }
     }
 
+    /// The preview and the move itself use the same checks, on fresh data each time.
+    async fn protected(
+        &self,
+        sorted: &Sorted,
+        talk: &Talk,
+        tasks: &[String],
+    ) -> Result<Option<Protection>> {
+        if sorted.archived.holds(talk) {
+            return Ok(Some(Protection::Archived));
+        }
+        if talk.files().any(|file| tasks.contains(file)) {
+            return Ok(Some(Protection::Task));
+        }
+        self.boards.library.protection(talk).await
+    }
+
     /// Puts conversations into the trash. No file changes, and their cards wait
     /// there with everything the user did to them. All of them, or none.
     pub async fn bin_talks(&self, id: &str, talks: &[String]) -> Result<BoardView> {
@@ -149,16 +165,13 @@ impl Workspace {
         let wanted = sorted.find(&talks)?;
         let of_tasks = self.task_conversations(id)?;
         for talk in &wanted {
-            let refused = |code| Err(EngineError::new(code, talk.id.clone()));
-            if sorted.archived.holds(talk) {
-                return refused("talk_archived");
-            }
-            if talk.files().any(|file| of_tasks.contains(file)) {
-                return refused("talk_of_task");
-            }
-            if self.boards.library.may_go_on(talk).await? {
-                return refused("talk_running");
-            }
+            let code = match self.protected(&sorted, talk, &of_tasks).await? {
+                Some(Protection::Archived) => "talk_archived",
+                Some(Protection::Task) => "talk_of_task",
+                Some(_) => "talk_running",
+                None => continue,
+            };
+            return Err(EngineError::new(code, talk.id.clone()));
         }
         self.change_board(id, |board| {
             // The first one is at the top of the list.
@@ -203,20 +216,34 @@ impl Workspace {
         let mut board = self.load_board(id)?;
         let all = self.talks(id, Look::Whole, &mut board.above).await?;
         let sorted = self.sort_out(id, all.clone(), &board, Asked::ByUser);
-        let trash = sorted.await?.trash;
-        let wanted = trash.iter().filter(|item| talks.contains(&item.talk));
+        let sorted = sorted.await?;
+        let wanted = sorted
+            .trash
+            .iter()
+            .filter(|item| talks.contains(&item.talk));
         let files = |item: &Trashed| item.files.iter().map(|file| file.talk.clone()).collect();
         let known = wanted.map(|item| (item.agent, files(item))).collect();
         let (places, others) = self.all_places_of(id, &board.above).await?;
         let library = &self.boards.library;
         let mut plan = library.plan_removal(known, &places, &others).await?;
         name_the_losing(&mut plan, &all_of(all));
+        let mut tasks = None;
         for talk in talks {
             if !plan.iter().any(|removal| removal.talk == *talk) {
-                plan.push(Removal::refused(talk, Refusal::Wanted));
+                // A conversation still on the board is never eligible for deletion.
+                let mut kept = Removal::refused(talk, Refusal::Wanted);
+                if let Some(one) = sorted.talks.iter().find(|one| one.is(talk)) {
+                    if tasks.is_none() {
+                        tasks = Some(self.task_conversations(id)?);
+                    }
+                    kept.protection = self
+                        .protected(&sorted, one, tasks.as_deref().unwrap_or_default())
+                        .await?;
+                }
+                plan.push(kept);
             }
         }
-        Ok((plan, trash))
+        Ok((plan, sorted.trash))
     }
 
     /// Deletes conversations that are in the trash and look as they did when

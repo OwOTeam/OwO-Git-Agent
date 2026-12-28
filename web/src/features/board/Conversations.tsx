@@ -1,10 +1,12 @@
 import { MessagesSquare } from 'lucide-react';
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { CodeText } from '../code';
 import type { Project, WorkActor } from '../../api/types';
 import { useI18n } from '../../i18n';
+import { keyOf } from '../../lib/bonds';
 import { AGENT_NAMES } from '../../logic/agents';
 import type { BoardState } from '../../logic/board';
+import { conversationsFor, type TalkFilter } from '../../logic/board.talks';
 import { talkName } from '../../logic/cardWords';
 import {
   PARTS,
@@ -17,8 +19,11 @@ import {
   type Way,
 } from '../../logic/conversations';
 import { useTalkMenu, type TalkMenu } from '../../logic/talkMenu';
+import { Gliding } from '../../parts/Gliding';
 import { useKit } from '../../parts/kit';
 import { part } from '../../parts/part';
+import { RESULTS } from '../../parts/results';
+import { Tick } from '../../parts/Tick';
 import { AccountMark } from '../usage/AccountMark';
 import { ProjectTokens } from '../usage/ProjectTokens';
 import { ClashLines } from './Bonds';
@@ -95,29 +100,21 @@ export function Conversations({ project, state }: { project: Project; state: Boa
         )}
         {way === 'map' && groups.length > 0 && <TalkMap project={project} state={state} talks={talks} />}
         {way === 'time' && groups.length > 0 && <TalkTimeline project={project} state={state} onOpen={open} />}
-        <div className={`actors__groups actors__groups--${way}`}>
-          {(way === 'list' || way === 'tiles') && groups.map(({ agent, talks: members }) => (
-            <section key={agent} className="actors__group" aria-label={AGENT_NAMES[agent]}>
-              <h3>
-                <AccountMark of={agent} name={AGENT_NAMES[agent]} />
-                {AGENT_NAMES[agent]} <span className={names.muted}>{members.length}</span>
-              </h3>
-              {way === 'tiles' ? (
+        {way === 'list' && count > 0 && <List talks={talks} menu={menu} onOpen={open} />}
+        {way === 'tiles' && (
+          <div className="actors__groups actors__groups--tiles">
+            {groups.map(({ agent, talks: members }) => (
+              <section key={agent} className="actors__group" aria-label={AGENT_NAMES[agent]}>
+                <Heading agent={agent} count={members.length} />
                 <TalkTiles actors={members} talks={talks} menu={menu} onOpen={open} />
-              ) : (
-                <ul>
-                  {members.map((actor) => (
-                    <Line key={actor.id} actor={actor} talks={talks} menu={menu} onOpen={() => open(actor)} />
-                  ))}
-                </ul>
-              )}
-            </section>
-          ))}
-        </div>
+              </section>
+            ))}
+          </div>
+        )}
         {view && (
           <div className="actors__rest">
             {!all && view.older > 0 && (
-              <Button busy={found.loading} onClick={talks.showAll}>
+              <Button kind="quiet" busy={found.loading} onClick={talks.showAll}>
                 {t('talks.older', { count: view.older })}
               </Button>
             )}
@@ -131,15 +128,76 @@ export function Conversations({ project, state }: { project: Project; state: Boa
   );
 }
 
-function Line({ actor, talks, menu, onOpen }: { actor: WorkActor; talks: State; menu: TalkMenu; onOpen: () => void }) {
+function Heading({ agent, count }: { agent: WorkActor['agent']; count: number }) {
+  const { names } = useKit();
+  return (
+    <h3>
+      <AccountMark of={agent} name={AGENT_NAMES[agent]} />
+      {AGENT_NAMES[agent]} <span className={names.muted}>{count}</span>
+    </h3>
+  );
+}
+
+interface ListProps {
+  talks: State;
+  menu: TalkMenu;
+  onOpen: (actor: WorkActor) => void;
+}
+
+function List({ talks, menu, onOpen }: ListProps) {
+  const { t } = useI18n();
+  const { Views, Button, Empty, names } = useKit();
+  const [filter, setFilter] = useState<TalkFilter>('all');
+  const [grouped, setGrouped] = useState(false);
+  const { shown, waiting, failed } = conversationsFor(talks.groups, filter, grouped);
+  return (
+    <>
+      <div className="actors__filters">
+        <Views
+          label={t('board.kind_state')}
+          value={filter}
+          options={[
+            { id: 'all', label: t('talks.range_all') },
+            { id: 'waiting', label: <><RESULTS.approval.icon size={16} aria-hidden data-waits={waiting || undefined} /> {t('talks.waiting_count', { count: waiting })}</> },
+            { id: 'failed', label: <><RESULTS.failed.icon size={16} aria-hidden data-failed={failed || undefined} /> {t('talks.failed_count', { count: failed })}</> },
+          ]}
+          onChange={(id) => setFilter(id as TalkFilter)}
+        />
+        <label className={names.check}>
+          <Tick type="checkbox" checked={grouped} onChange={(event) => setGrouped(event.target.checked)} />
+          {t('talks.by_agent')}
+        </label>
+      </div>
+      {shown.length === 0 && (
+        <Empty icon={MessagesSquare} title={t('board.find_none')}>
+          <Button kind="quiet" onClick={() => setFilter('all')}>{t('desks.show_all')}</Button>
+        </Empty>
+      )}
+      <div className="actors__groups actors__groups--list">
+        {shown.map(({ agent, talks: members }) => (
+          <section key={agent ?? 'all'} className="actors__group" aria-label={agent ? AGENT_NAMES[agent] : t('talks.way_list')}>
+            {agent && <Heading agent={agent} count={members.length} />}
+            <Gliding flock="board-talks">
+              {members.map((actor) => (
+                <Line key={keyOf(actor)} actor={actor} talks={talks} menu={menu} onOpen={onOpen} grouped={grouped} />
+              ))}
+            </Gliding>
+          </section>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function Line({ actor, talks, menu, onOpen, grouped }: ListProps & { actor: WorkActor; grouped: boolean }) {
   const { t } = useI18n();
   const { names } = useKit();
   const line = useActorLine();
   const id = useId();
   return (
-    <li className="actor" onContextMenu={menu.has(actor) ? (event) => menu.show(event, actor) : undefined}>
+    <li className="actor" data-key={keyOf(actor)} onContextMenu={menu.has(actor) ? (event) => menu.show(event, actor) : undefined}>
       <span className="actor__top">
-        <button type="button" className="actor__name" aria-describedby={describedBy(id)} onClick={onOpen}>
+        <button type="button" className="actor__name" aria-describedby={describedBy(id)} onClick={() => onOpen(actor)}>
           <CodeText text={talkName(actor, t)} inline />
         </button>
         <span className="actor__state">
@@ -152,7 +210,10 @@ function Line({ actor, talks, menu, onOpen }: { actor: WorkActor; talks: State; 
       <ClashLines actor={actor} talks={talks} />
       <Features names={talks.features(actor)} />
       <BesideLine actor={actor} />
-      <span className={names.muted}>{line(actor, talks.helpers(actor))}</span>
+      <span className={names.muted}>
+        {!grouped && <><span className="actor__agent">{AGENT_NAMES[actor.agent]}</span> · </>}
+        {line(actor, talks.helpers(actor))}
+      </span>
     </li>
   );
 }

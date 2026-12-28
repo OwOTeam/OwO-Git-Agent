@@ -26,10 +26,25 @@ export function StorePick({ state, className }: { state: BoardState; className: 
 
 /** Below the field: which file, which branch, and the very lines. */
 export function StorePanel({ state }: { state: BoardState }) {
-  const { Problem } = useKit();
+  const { t } = useI18n();
+  const { Button, Problem } = useKit();
+  const { hidden } = state.finder;
   const { inFile, capture } = state.storing;
   const { plan, error, reload } = capture;
-  return <Unfold>{!inFile ? null : plan ? <Panel state={state} plan={plan} /> : error ? <Problem error={error} onRetry={reload} /> : null}</Unfold>;
+  return (
+    <>
+      <Unfold>
+        {hidden && (
+          <div className="store__same" role="status">
+            <Info size={16} aria-hidden />
+            <span>{t('board.added_hidden', { title: hidden.title })}</span>
+            <Button kind="quiet" onClick={() => state.open(hidden.id)}>{t('board.open')}</Button>
+          </div>
+        )}
+      </Unfold>
+      <Unfold>{!inFile ? null : plan ? <Panel state={state} plan={plan} /> : error ? <Problem error={error} onRetry={reload} /> : null}</Unfold>
+    </>
+  );
 }
 
 function Panel({ state, plan }: { state: BoardState; plan: TaskPlan }) {

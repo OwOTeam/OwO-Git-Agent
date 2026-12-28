@@ -60,9 +60,13 @@ test('returning from a page, a closed panel and another project shows the same a
   await expect(page.getByRole('list', { name: 'Looked at 1 thing' })).toContainText('menu.txt');
   await expect(question(page)).toHaveValue('');
   await expect(stop(page)).toBeVisible();
+  await question(page).fill('Next question for this conversation');
   release();
   await expect(answer(page)).toHaveText(whole);
   await expect(stop(page)).toHaveCount(0);
+  await expect(question(page)).toHaveValue('Next question for this conversation');
+  await page.getByRole('button', { name: 'New conversation' }).click();
+  await expect(question(page)).toHaveValue('');
   await expect(page.getByText(ready)).toHaveCount(0);
   expect(model.requests).toHaveLength(2);
   expect(model.left).toBe(0);

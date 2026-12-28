@@ -1,4 +1,4 @@
-import { Check, Search, SearchX, X } from 'lucide-react';
+import { Check, Plus, Search, SearchX, X } from 'lucide-react';
 import { useId, useState, type KeyboardEvent } from 'react';
 import type { BoardRule } from '../../api/types';
 import { useI18n, type Translate } from '../../i18n';
@@ -176,13 +176,12 @@ export function FindCards({ state }: { state: BoardState }) {
         <Empty icon={SearchX} title={t('board.find_none')}>
           <p className={names.muted}>{t('board.find_none_text')}</p>
           <div className={names.row}>
-            <Button onClick={finder.clear}>{t('board.find_clear')}</Button>
+            <Button kind="quiet" onClick={finder.clear}>{t('board.find_clear')}</Button>
             {words.length > 0 && (
               <Button
-                kind="quiet"
+                icon={Plus}
                 onClick={() => {
                   state.setTyped(finder.typedWords.replaceAll('"', ''));
-                  finder.clear();
                   state.capture.current?.focus();
                 }}
               >

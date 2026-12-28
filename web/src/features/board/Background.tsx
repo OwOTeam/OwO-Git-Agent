@@ -7,7 +7,7 @@ import { talkName } from '../../logic/cardWords';
 import { useBesideLine, useClock } from '../../logic/conversations';
 import { useKit } from '../../parts/kit';
 import { Fact } from '../Fact';
-import { STEPS, type Look } from '../../parts/results';
+import { RESULTS, STEPS, type Look } from '../../parts/results';
 import { CodeText, Command } from '../code';
 import { Presence } from './Presence';
 import { Thing, Things } from './Things';
@@ -44,11 +44,15 @@ function Outcome({ end }: { end: WorkEnd }) {
 
 /** In the list of conversations: how much goes on beside it, and how it ended. */
 export function BesideLine({ actor }: { actor: WorkActor }) {
+  const { t } = useI18n();
+  const { Tag } = useKit();
   const words = useBesideLine()(actor);
+  const failed = actor.beside.failed && t('talks.beside_failed', { count: actor.beside.failed });
+  const [before, after] = failed ? words.split(failed) : [words];
   return words ? (
     <span className="beside-line">
       <Layers size={14} aria-hidden />
-      <span>{words}</span>
+      <span>{before}{failed ? <Tag {...RESULTS.failed}>{failed}</Tag> : null}{after}</span>
     </span>
   ) : null;
 }

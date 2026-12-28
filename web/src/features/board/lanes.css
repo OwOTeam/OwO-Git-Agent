@@ -1,0 +1,11 @@
+/* Keep a saved track within the grid while it is being resized. */
+[data-lane-track='1'] { grid-column: 1; }
+[data-lane-track='2'] { grid-column: min(2, var(--p-lane-count)); }
+[data-lane-track='3'] { grid-column: min(3, var(--p-lane-count)); }
+[data-lane-track='4'] { grid-column: min(4, var(--p-lane-count)); }
+[data-lane-track='5'] { grid-column: min(5, var(--p-lane-count)); }
+.lane-preview { display: flex; justify-content: center; gap: var(--p-gap); color: var(--p-muted); font-size: var(--p-small); }
+.lane-preview > span { min-width: 0; overflow-wrap: anywhere; text-align: center; }
+.lane-preview > span + span { padding-inline-start: var(--p-gap); border-inline-start: 1px solid var(--p-line); }
+.drop-target > .lane-title { position: sticky; z-index: 2; align-self: start; background: inherit; }
+[data-lane-track] li[data-card] :is(button, input) { scroll-margin-block-start: calc(var(--p-control-height) + var(--p-gap)); }

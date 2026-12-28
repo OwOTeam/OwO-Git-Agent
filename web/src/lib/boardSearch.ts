@@ -151,6 +151,17 @@ export interface Proposal extends Condition {
 
 const MOST_PROPOSALS = 8;
 
+/** Rank before truncating. A title prefix like [WIP-api] isn't part of the name. */
+function relevance(name: string, words: string[]) {
+  if (!words.length) return 0;
+  const text = plain(name).trim().replace(/\s+/g, ' ');
+  const phrase = words.join(' ');
+  if (text === phrase || text.replace(/^(\[[^\]]+\]\s*)+/, '') === phrase) return 0;
+  if (text.includes(phrase)) return 1;
+  if (words.every((word) => text.includes(word))) return 2;
+  return 3;
+}
+
 /** Conditions that fit what is typed and would leave some cards, the most useful first. */
 export function propose(cards: Card[], typed: string, used: Condition[]): Proposal[] {
   const found = new Map<string, Proposal>();
@@ -172,7 +183,8 @@ export function propose(cards: Card[], typed: string, used: Condition[]): Propos
   // `label:a` proposes labels only, and `a` everything with it.
   const last = /(?:([a-z]+):)?(\S*)$/i.exec(typed)!;
   const kind = KINDS.find((one) => one === last[1]?.toLowerCase());
-  const wanted = plain(last[2] ?? '');
+  const words = kind ? [plain(last[2] ?? '')] : readQuery(typed).words;
+  const wanted = words.at(-1) ?? '';
   const names = ({ kind, value }: Proposal) => (kind === 'stage' ? placeNames(value as Place) : [value]);
   const fits = (one: Proposal) =>
     !used.some((other) => sameCondition(one, other)) &&
@@ -181,8 +193,11 @@ export function propose(cards: Card[], typed: string, used: Condition[]): Propos
   const rank = (one: Proposal) => KINDS.indexOf(one.kind);
   return [...found.values()]
     .filter(fits)
-    .sort((a, b) => rank(a) - rank(b) || b.count - a.count || a.value.localeCompare(b.value))
-    .slice(0, MOST_PROPOSALS);
+    .map((item) => ({ item, score: Math.min(...names(item).map((name) => relevance(name, words))) }))
+    .sort(({ item: a, score }, { item: b, score: other }) =>
+      score - other || rank(a) - rank(b) || b.count - a.count || a.value.localeCompare(b.value))
+    .slice(0, MOST_PROPOSALS)
+    .map(({ item }) => item);
 }
 
 /** Without the condition that was just chosen from the list. */

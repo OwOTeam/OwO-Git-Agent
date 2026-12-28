@@ -208,6 +208,7 @@ test('one search finds cards wherever they are', async ({ page, world, ui }) => 
   await expect(page.getByRole('textbox', { name: 'Note an idea' })).toHaveValue('Print Labels');
   await page.keyboard.press('Enter');
   await expect(card(lane(page, 'Ideas'), 'Print Labels')).toBeVisible();
+  await expect(find(page)).toHaveValue('Print Labels');
 
   // Nobody should think that cards are lost: the search is gone after leaving.
   await find(page).fill('paging');

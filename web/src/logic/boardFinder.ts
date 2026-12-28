@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api/client';
-import type { Card, Mention, Project } from '../api/types';
+import type { Board, Card, Mention, Project } from '../api/types';
 import { useI18n } from '../i18n';
 import {
   propose,
@@ -13,17 +13,21 @@ import {
   wordsOf,
   type Found,
 } from '../lib/boardSearch';
+import { heldCard, idNow } from '../lib/numbering';
 import { hasCommandKey } from '../lib/platform';
 import { windowIsOpen } from '../lib/windows';
 import { cardLine, cardReason, cardWho } from './cardWords';
 import { useShell } from './shell';
+
+const EMPTY: Card[] = [];
 
 /**
  * The one filter of the board. A label that is clicked, a condition from the
  * list and typed words all end up here. Nothing of it is kept: whoever comes
  * back must not think that cards are gone.
  */
-export function useFinder(project: Project, cards: Card[]) {
+export function useFinder(project: Project, board: Board | null | undefined) {
+  const cards = board?.cards ?? EMPTY;
   const { t } = useI18n();
   const { fail } = useShell();
   const field = useRef<HTMLInputElement>(null);
@@ -38,6 +42,8 @@ export function useFinder(project: Project, cards: Card[]) {
     const more = conditions.filter((one) => !chosen.some((other) => sameCondition(one, other)));
     return { words, conditions: [...chosen, ...more] };
   }, [typed, chosen]);
+  const [last, remember] = useState<{ card: Card; filter: typeof query } | null>(null);
+  const recent = board && last?.filter === query ? heldCard(board, last.card).card : null;
   const words = query.words.join('\n');
   const active = words !== '' || query.conditions.length > 0;
 
@@ -93,6 +99,12 @@ export function useFinder(project: Project, cards: Card[]) {
 
   return {
     field,
+    added: (next: Board, inFile: boolean, title: string) => {
+      if (!active) return;
+      const item = addedCard(cards, next, inFile, title);
+      remember(item ? { card: item, filter: query } : null);
+    },
+    hidden: recent && found && !found.has(recent.id) ? recent : undefined,
     typed,
     setTyped,
     /** As they were typed, for a new card. */
@@ -129,3 +141,12 @@ export function useFinder(project: Project, cards: Card[]) {
 }
 
 export type Finder = ReturnType<typeof useFinder>;
+
+/** Adding returns the whole board, possibly rescanned with different ids for existing lines. */
+export function addedCard(before: Card[], next: Board, inFile: boolean, title: string) {
+  const prior = new Set(before.map((card) => idNow(next, card)));
+  const added = next.cards.filter((card) => card.origin === (inFile ? 'file' : 'manual') && !prior.has(card.id));
+  if (added.length === 1) return added[0];
+  const exact = added.filter((card) => card.title === title);
+  return exact.length === 1 ? exact[0] : undefined;
+}

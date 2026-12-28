@@ -23,6 +23,21 @@ async function show(page: Page, world: World) {
   await expect(line(page, 'Export the invoices')).toBeVisible();
 }
 
+test('waiting and failed conversations come first and both counts filter the list', async ({ page, world }) => {
+  await show(page, world);
+  const rows = page.getByRole('region', { name: 'List', exact: true }).getByRole('listitem');
+  const waiting = ROWS.filter(({ colour }) => colour === 'orange');
+  await expect(rows.nth(waiting.length)).toContainText('Check the sums');
+  await named(page, `Awaiting my reply ${waiting.length}`).click();
+  await expect(rows).toHaveCount(waiting.length);
+  for (const row of waiting) await expect(line(page, row.title)).toBeVisible();
+  await named(page, 'Failed 1').click();
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText('Check the sums');
+  await page.getByRole('group', { name: 'State', exact: true }).getByRole('button', { name: 'All' }).click();
+  await expect(rows).toHaveCount(ROWS.length);
+});
+
 test('the list says of each conversation how its last turn came out', async ({ page, world }) => {
   await show(page, world);
   await expect(list(page, 'Claude Code').getByRole('listitem')).toHaveCount(ROWS.length);

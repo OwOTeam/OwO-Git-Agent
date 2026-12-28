@@ -1,7 +1,10 @@
 import { Bot, CircleAlert, Settings2 } from 'lucide-react';
+import { useSyncExternalStore } from 'react';
 import type { AnswerSource, Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { allTokens, paidBy, runsWhere } from '../../lib/usage';
+import { answersFor } from '../../logic/chatAnswers';
+import { useFamily } from '../../logic/trees';
 import { useChatModel, useModelPicker } from '../../logic/chatModel';
 import { CHATGPT_USAGE } from '../../logic/chatgpt';
 import { isGateway } from '../../logic/providers';
@@ -16,6 +19,19 @@ import { ProviderOptions } from '../services/ProviderOptions';
 
 /** Says who will answer, and lets the user choose somebody else. */
 export function ModelButton({ project, disabled }: { project: Project; disabled: boolean }) {
+  const { t } = useI18n();
+  const answers = answersFor(useFamily().home(project).id);
+  const { current, listed } = useSyncExternalStore(answers.subscribe, answers.read);
+  const target = current ? t('chats.continue', { title: current.title }) : t('chats.new');
+  return (
+    <>
+      <span className="chat-target" hidden={listed} title={target} data-copyable>{target}</span>
+      <CurrentModel project={project} disabled={disabled} />
+    </>
+  );
+}
+
+function CurrentModel({ project, disabled }: { project: Project; disabled: boolean }) {
   const { t, money } = useI18n();
   const { Button, Tag } = useKit();
   const { open } = useTools();
@@ -56,7 +72,6 @@ export function ModelWindow({ project, onClose }: { project: Project; onClose: (
   const { t, explain } = useI18n();
   const { openSettings } = useShell();
   const { Button, Field, Loading, Problem, Window, names } = useKit();
-  const { usual } = useChatModel(project);
   const picker = useModelPicker(project, onClose);
   const { providers, provider, unlisted } = picker;
   const by = provider && !isGateway(provider) ? BY[paidBy(provider)] : null;
@@ -90,7 +105,6 @@ export function ModelWindow({ project, onClose }: { project: Project; onClose: (
         </>
       }
     >
-      <p className={names.muted}>{t('model.text')}</p>
       {providers.error && <Problem error={providers.error} onRetry={providers.reload} />}
       {providers.loading && <Loading />}
       {!providers.loading && !providers.error && (
@@ -98,10 +112,10 @@ export function ModelWindow({ project, onClose }: { project: Project; onClose: (
           <select
             className={names.input}
             aria-label={t('models.provider')}
-            value={provider?.id ?? ''}
+            value={picker.chosen?.provider ?? ''}
             onChange={(event) => picker.chooseProvider(event.target.value)}
           >
-            <option value="">{t('model.usual', { model: usual ?? t('model.none') })}</option>
+            <option value="">{t('model.default_provider', { name: picker.usual?.name ?? t('model.none') })}</option>
             <ProviderOptions all={providers.all} refuses={providers.refuses} />
           </select>
         </Field>
@@ -111,18 +125,21 @@ export function ModelWindow({ project, onClose }: { project: Project; onClose: (
           <PermissionLink onClose={onClose} />
         </div>
       )}
-      {provider && (
+      {!providers.loading && !providers.error && (
         <Field label={t('model.model')} hint={said || undefined}>
           <PickField
             label={t('model.model')}
             className={names.input}
-            value={picker.model}
-            options={picker.models}
+            value={picker.chosen ? picker.model : picker.follow}
+            disabled={!provider || providers.refuses(provider)}
+            onFocus={(event) => { if (!picker.chosen) event.target.select(); }}
+            options={provider && !providers.refuses(provider) ? picker.models : []}
             spellCheck={false}
             onChange={picker.chooseModel}
           />
         </Field>
       )}
+      {picker.chosen?.model.trim() && <p className={names.muted}>{t('model.only_here', { project: project.name })}</p>}
     </Window>
   );
 }

@@ -7,6 +7,7 @@
 .timeline__sheet ul { margin: 0; padding: 0; list-style: none; }
 .timeline__ticks { position: sticky; z-index: 3; top: 0; height: 32px; margin-inline-start: var(--timeline-who); overflow: clip; border-bottom: 1px solid var(--p-line); background: var(--p-ground); color: var(--p-muted); font-size: var(--p-tiny); font-variant-numeric: tabular-nums; }
 .timeline__ticks > span { position: absolute; top: 8px; padding-inline-start: 5px; white-space: nowrap; }
+.timeline__ticks[data-today] > span:last-child { padding-inline: 0 5px; transform: translateX(-100%); }
 .timeline__ticks > [data-day] { color: var(--p-ink); font-weight: 600; }
 .timeline__row { display: grid; grid-template-columns: var(--timeline-who) minmax(0, 1fr); }
 .timeline__row + .timeline__row { border-top: 1px solid var(--p-line); }

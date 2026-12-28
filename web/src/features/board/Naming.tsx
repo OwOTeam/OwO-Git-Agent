@@ -53,7 +53,7 @@ function NamingWindow({ project, state }: { project: Project; state: BoardState 
         {t('board.names_model')}
       </Button>
       {asking ? (
-        <Button icon={Square} onClick={naming.stop}>
+        <Button kind="caution" icon={Square} onClick={naming.stop}>
           {t('assistant.stop')}
         </Button>
       ) : (

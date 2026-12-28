@@ -43,7 +43,7 @@ pub use log::Found;
 pub(crate) use log::codex::calls::changed;
 pub(crate) use log::tools::{CODEX_ASKS, server_tool, what};
 pub(crate) use places::{claude_settings, folder_of};
-pub use removal::{Refusal, Removal, STILL_GOING};
+pub use removal::{Protection, Refusal, Removal, STILL_GOING};
 pub(crate) use used::{Counted, File as Record};
 
 /// Files that are read at the same time.

@@ -1,5 +1,5 @@
 import { Maximize, Minus, Plus } from 'lucide-react';
-import type { CSSProperties } from 'react';
+import { useLayoutEffect, type CSSProperties } from 'react';
 import type { Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { toSeeFirst } from '../../lib/actors';
@@ -37,6 +37,20 @@ export default function TalkMap({ project, state, talks }: Props) {
   const map = useTalkMap(project, state, talks);
   const { arrangement, lines, bond } = map;
   const { area, sheet, scale, smaller, larger, fit, handlers } = useSheet(arrangement, () => toSeeFirst(talks.actors).map(keyOf));
+  // Keep the leader in view vertically. When the tree is too wide, the part to
+  // lose on the left is the project name, before any name or state on the right.
+  useLayoutEffect(() => {
+    const frame = area.current;
+    if (arrangement !== 'tree' || !frame || frame.scrollWidth <= frame.clientWidth) return;
+    const bounds = frame.getBoundingClientRect();
+    const edge = bounds.left + frame.clientLeft + frame.clientWidth;
+    let right = edge;
+    for (const node of frame.querySelectorAll('[data-box]')) {
+      const box = node.getBoundingClientRect();
+      if (box.bottom > bounds.top && box.top < bounds.bottom) right = Math.max(right, box.right);
+    }
+    if (right > edge) frame.scrollBy({ left: right - edge + 12, behavior: 'instant' });
+  }, [arrangement]);
   // The lines are measured, so nothing here may slide. What a click unfolds fades in.
   const brings = useBrings(map);
   const gap = lines.length ? WIDE_GAP : GAP;

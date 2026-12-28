@@ -1,6 +1,8 @@
 /* Board: columns that fold by the width of the area, not of the window */
+.content:has(> .board [data-tour='board-lanes']) { scrollbar-gutter: stable; }
 .board { container: board / inline-size; display: grid; gap: var(--space-md); align-content: start; padding: var(--space-md) var(--page) var(--page); }
 .board__capture { display: grid; gap: var(--space-sm); min-width: 0; }
+.board > .state--empty { padding-block-end: 0; }
 .board__hits { width: 100%; }
 .board__hits strong { display: flex; gap: var(--space-xs); align-items: center; }
 .board__hits ul { display: grid; gap: var(--space-sm); width: 100%; }
@@ -9,7 +11,10 @@
 .board__notes { display: grid; gap: var(--space-sm); }
 .board__notes:empty { display: none; }
 .board__hint { font-size: var(--font-size-label); }
-.board__columns { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-md); align-items: start; }
+.board__columns { --p-lane-count: 5; display: grid; grid-template-columns: repeat(var(--p-lane-count), minmax(0, 1fr)); gap: var(--space-md); align-items: start; }
+.board__columns > .board__column { display: flex; flex-direction: column; }
+.board__column > .lane-title { top: 0; }
+.dialog__body:has(.board__part) + .dialog__footer > .push-left.button--quiet { color: var(--color-danger-ink); }
 .board__column { display: grid; gap: var(--space-sm); min-width: 0; padding: var(--space-sm); border: 1px solid transparent; border-radius: var(--radius-md); background: var(--color-surface-container-highest); }
 .board__column--over { border-color: var(--color-focus-ring); }
 .board__column h2 { padding: var(--space-xs) var(--space-sm); font-size: var(--font-size-body); }
@@ -38,13 +43,13 @@
 }
 
 @container board (max-width: 1120px) {
-  .board__columns { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .board__columns { --p-lane-count: 3; }
 }
 
 @container board (max-width: 768px) {
-  .board__columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .board__columns { --p-lane-count: 2; }
 }
 
 @container board (max-width: 560px) {
-  .board__columns { grid-template-columns: minmax(0, 1fr); }
+  .board__columns { --p-lane-count: 1; }
 }

@@ -31,7 +31,7 @@ export function BoardHelp() {
 function Content() {
   const { t } = useI18n();
   const { notify } = useShell();
-  const { Button, Card, names } = useKit();
+  const { IconButton, Card, names } = useKit();
   const rule = t('board_help.rule');
   const copy = async () => {
     await toClipboard(rule);
@@ -87,9 +87,7 @@ function Content() {
         <p>{t('board_help.agent_text')}</p>
         <p className={names.raw}>{rule}</p>
         <div className={names.row}>
-          <Button icon={Copy} onClick={() => void copy()}>
-            {t('menu.copy')}
-          </Button>
+          <IconButton icon={Copy} label={t('menu.copy')} onClick={() => void copy()} />
         </div>
       </Card>
     </>

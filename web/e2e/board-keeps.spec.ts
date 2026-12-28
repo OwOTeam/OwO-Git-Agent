@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
+import { settled } from './checks';
 import { talk } from './talks';
 import { call, expect, open, openView, test, useModel, type Repo, type World } from './world';
 
@@ -26,6 +27,82 @@ async function board(page: Page, world: World, repo: Repo = shop(world)) {
   const { projects } = await call(page, 'GET', '/projects');
   return `/projects/${projects[0].id}/board`;
 }
+
+test('the first idea starts below the explanation with just one row for all five stages', async ({ page, world }) => {
+  const repo = world.repo('empty');
+  repo.write('README.md', 'Shop');
+  repo.commit('docs: start');
+  await page.setViewportSize({ width: 860, height: 720 });
+  await board(page, world, repo);
+  const explanation = page.getByText('The board is empty');
+  await expect(explanation).toBeVisible();
+  const stages = page.locator('[data-tour=board-lanes] > span');
+  await expect(stages).toHaveText(['Ideas', 'Planned', 'In progress', 'To review', 'Done']);
+  await settled(page);
+  expect(new Set(await stages.evaluateAll((items) => items.map((item) => item.getBoundingClientRect().top))).size).toBe(1);
+  const heading = (await explanation.boundingBox())!;
+  expect((await field(page).boundingBox())!.y).toBeGreaterThan(heading.y + heading.height);
+  await expect(page.getByText('Nothing here', { exact: true })).toHaveCount(0);
+  await field(page).fill('Gift vouchers');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(card(lane(page, 'Ideas'), 'Gift vouchers')).toBeVisible();
+  await expect(stages).toHaveCount(0);
+  await expect(page.locator('.lane-title')).toHaveCount(5);
+});
+
+test('a narrow board keeps the same places while dragging and the same columns after the drop', async ({ page, world }) => {
+  await page.setViewportSize({ width: 860, height: 960 });
+  await board(page, world);
+  const planned = lane(page, 'Planned');
+  await expect(titles(planned)).toHaveCount(3);
+  const places = () => page.locator('[data-tour=board-lanes] > * > section').evaluateAll((lanes) =>
+    lanes.map((lane) => {
+      const { left, top } = lane.getBoundingClientRect();
+      return { left, top: top - lane.parentElement!.getBoundingClientRect().top };
+    }),
+  );
+  await settled(page);
+  const before = await places();
+  const tracks = before.map(({ left }) => left);
+  expect(new Set(tracks).size).toBe(3);
+  // The next two lanes fit beneath Ideas and In progress, beside the tall Planned lane.
+  expect(tracks.slice(3)).toEqual([tracks[0], tracks[2]]);
+  await card(planned, 'Export').hover();
+  await page.mouse.down();
+  const ideas = lane(page, 'Ideas');
+  const drop = (await ideas.boundingBox())!;
+  await page.mouse.move(drop.x + 24, drop.y + 24, { steps: 6 });
+  await page.mouse.move(drop.x + 28, drop.y + 24);
+  await expect(lane(page, 'Archive')).toHaveAttribute('data-held', 'true');
+  await settled(page);
+  expect(await places()).toEqual(before);
+  await page.mouse.up();
+  await expect(card(ideas, 'Export')).toBeVisible();
+  await settled(page);
+  expect((await places()).map(({ left }) => left)).toEqual(tracks);
+  await page.setViewportSize({ width: 1920, height: 960 });
+  await settled(page);
+  expect(new Set((await places()).map(({ left }) => left)).size).toBe(5);
+});
+
+test('the name, count and add button stay in sight down a long lane', async ({ page, world }) => {
+  const repo = shop(world);
+  repo.write('TODO.md', Array.from({ length: 15 }, (_, at) => `- [ ] Task ${String.fromCharCode(65 + at)}\n`).join(''));
+  repo.commit('docs: more');
+  await page.setViewportSize({ width: 860, height: 720 });
+  await board(page, world, repo);
+  const planned = lane(page, 'Planned');
+  await expect(titles(planned)).toHaveCount(12);
+  await titles(planned).nth(10).evaluate((title) => title.scrollIntoView({ block: 'center' }));
+  await settled(page);
+  expect((await planned.boundingBox())!.y).toBeLessThan(0);
+  await expect(planned.getByRole('heading', { name: 'Planned 15' })).toBeInViewport({ ratio: 1 });
+  const add = planned.getByRole('button', { name: 'Add to “Planned”' });
+  await expect(add).toBeInViewport({ ratio: 1 });
+  await add.click();
+  await expect(field(page)).toBeFocused();
+  await expect(page.getByLabel('Column', { exact: true })).toHaveValue('planned');
+});
 
 test('what was typed into a card is saved before it moves into a file', async ({ page, world }) => {
   const base = await board(page, world);

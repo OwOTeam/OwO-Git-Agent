@@ -93,9 +93,12 @@ test('one that somebody goes on with is back on the board, and one that is open 
   await open(page, world, [repo]);
   await openView(page, 'Board');
   await page.getByRole('button', { name: 'Not now' }).click();
+  const moves: string[] = [];
+  page.on('request', (request) => { if (request.url().endsWith('/trash/move')) moves.push(request.url()); });
   await card(page, 'Import the customers').click({ button: 'right' });
   await entry(page, 'Move to the trash').click();
-  await expect(page.getByText('This conversation is open, or somebody worked in it within the last hour.')).toBeVisible();
+  await expect(page.getByText('The file changed recently, so try again an hour after its last change.')).toBeVisible();
+  expect(moves).toHaveLength(0);
   await expect(card(page, 'Import the customers')).toBeVisible();
 
   await card(page, 'Paging').click({ button: 'right' });

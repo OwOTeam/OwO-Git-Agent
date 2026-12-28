@@ -70,11 +70,18 @@ export function cardLine(card: Card, t: Translate): string {
 }
 
 /** Why it is in its column. Empty for what the user or a model put there. */
-export const cardReason = (card: Card, t: Translate) =>
-  card.reason && !card.finished.length ? t(`board.reason_${card.reason}`) : '';
+export function cardReason(card: Card, t: Translate) {
+  if (card.finished.length) return '';
+  if (needsTick(card)) return t('board.unticked');
+  if (!card.reason) return '';
+  if (card.origin === 'file' && ['marked', 'waiting', 'paused'].includes(card.reason)) return t('board.file_mark');
+  return t(`board.reason_${card.reason}`);
+}
 
 /** Stands for a box in a file that is not ticked yet. */
 export const hasOpenBox = (card: Card) => typeof card.file?.line === 'number' && card.reason !== 'ticked';
+
+export const needsTick = (card: Card) => card.stage === 'done' && hasOpenBox(card);
 
 /** What the user marked as resting or waiting. */
 export function cardMark(card: Card): 'waiting' | 'paused' | null {

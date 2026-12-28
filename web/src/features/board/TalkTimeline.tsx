@@ -7,7 +7,7 @@ import type { ActorId } from '../../lib/actors';
 import { partOf, RANGES, type Range, type Stretch } from '../../lib/timeline';
 import type { BoardState } from '../../logic/board';
 import { talkName } from '../../logic/cardWords';
-import { useTimeline, type TimeLine } from '../../logic/timeline';
+import { openingPosition, useTimeline, type TimeLine } from '../../logic/timeline';
 import { useKit } from '../../parts/kit';
 import './timeline.css';
 
@@ -24,14 +24,20 @@ export default function TalkTimeline({ project, state, onOpen }: Props) {
   const times = useTimeline(project, state.sources.read);
   const { found, range, axis, width, ticks, lines } = times;
   const area = useRef<HTMLDivElement>(null);
+  const scale = useRef<HTMLDivElement>(null);
   const isThere = lines.length > 0;
   useLayoutEffect(() => {
-    // Now is at the right end, and that is what one looks for first.
-    area.current?.scrollTo({ left: area.current.scrollWidth, behavior: 'instant' });
+    // Choose a place only when opening. A refresh must not undo the user's scrolling.
+    const box = area.current;
+    if (!box || !scale.current) return;
+    const track = scale.current.clientWidth;
+    const room = track - (box.scrollWidth - box.clientWidth);
+    const left = range === 'all' ? openingPosition(lines, axis, track, room) : box.scrollWidth;
+    box.scrollTo({ left, behavior: 'instant' });
   }, [range, isThere]);
 
   const day = new Intl.DateTimeFormat(language, { day: 'numeric', month: 'short' });
-  const hour = new Intl.DateTimeFormat(language, { hour: 'numeric', minute: '2-digit' });
+  const hour = new Intl.DateTimeFormat(language, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   const left = (at: number): CSSProperties => ({ left: `${partOf(at, axis) * 100}%` });
   return (
     <div className="timeline">
@@ -48,7 +54,7 @@ export default function TalkTimeline({ project, state, onOpen }: Props) {
         <>
           <div className="timeline__area" ref={area} role="region" aria-label={t('talks.way_time')} tabIndex={0}>
             <div className="timeline__sheet" style={{ '--timeline-width': `${Math.round(width)}px` } as CSSProperties}>
-              <div className="timeline__ticks" aria-hidden>
+              <div className="timeline__ticks" ref={scale} data-today={range === 'today' || undefined} aria-hidden>
                 {ticks.map(({ at, isDay }) => (
                   <span key={at} style={left(at)} data-day={isDay || undefined}>
                     {(isDay ? day : hour).format(at)}

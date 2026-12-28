@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import type { TimeRow } from '../src/api/types';
 import { axisOf, lengthOf, partOf, pieces, ticksOf, widthOf, within, type Stretch } from '../src/lib/timeline';
+import { openingPosition, todayTicks } from '../src/logic/timeline';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -9,6 +10,31 @@ const at = (day: number, hour = 0, minute = 0) => new Date(2026, 11, day, hour, 
 const span = (from: number, to: number) => ({ from: new Date(from).toISOString(), to: new Date(to).toISOString() });
 const row = (...busy: [number, number][]) => ({ busy: busy.map(([from, to]) => span(from, to)) }) as TimeRow;
 const now = at(25, 14, 30);
+
+test('today has clock marks in the first hour and leaves room for the current minute', () => {
+  const axis = { from: at(25), to: at(25, 0, 26) };
+  const ticks = todayTicks(axis);
+  expect(ticks.map(({ at }) => (at - axis.from) / MINUTE)).toEqual([0, 5, 10, 15, 20, 26]);
+  expect(ticks.every(({ isDay }) => !isDay)).toBe(true);
+  expect(todayTicks({ ...axis, to: axis.from + 10_000 })).toHaveLength(1);
+  const afternoon = todayTicks({ ...axis, to: now });
+  expect(afternoon.at(-1)?.at).toBe(now);
+  expect(afternoon.length).toBeLessThan(9);
+});
+
+test('all opens near the latest work even when nothing has happened since then', () => {
+  const axis = { from: at(1), to: at(31) };
+  const track = 3000;
+  const room = 500;
+  const lines = [
+    { busy: [{ from: at(2), to: at(3) }, { from: at(11), to: at(12) }] },
+    { busy: [{ from: at(5), to: at(6) }] },
+  ];
+  const left = openingPosition(lines, axis, track, room);
+  expect(left).toBeLessThan(1100);
+  expect(left + room).toBeGreaterThan(1100);
+  expect(openingPosition(lines, axis, track, track)).toBe(0);
+});
 
 test('the axis shows whole days up to now', () => {
   const rows = [row([at(10, 9), at(10, 10)], [at(25, 9), at(25, 10)]), row([at(12, 9), at(12, 10)])];

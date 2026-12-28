@@ -35,21 +35,25 @@ export function useChatModel(project: Project) {
 /** Who could answer, with which of its models, and the choice between them. */
 export function useModelPicker(project: Project, onDone: () => void) {
   const { t } = useI18n();
-  const { changeProject, notify } = useShell();
+  const { changeProject, notify, settings } = useShell();
   const { busy, run } = useAction();
   const [chosen, setChosen] = useState<ModelChoice | null>(project.chat_model);
   const { data, error, loading, reload } = useResource('chat-providers', () => api.get<Provider[]>('/providers'));
   // The one in use stays on the list, also when its key is gone.
-  const all = withNames(data ?? [], t).filter((item) => item.ready || item.id === project.chat_model?.provider);
-  const provider = all.find((item) => item.id === chosen?.provider);
+  const named = withNames(data ?? [], t);
+  const usual = named.find((item) => item.id === settings.default_provider);
+  const all = named.filter((item) => item.ready || item.id === project.chat_model?.provider);
+  const provider = chosen ? all.find((item) => item.id === chosen.provider) : usual;
+  const fallback = usual?.current_model || t('model.none');
+  const follow = t('model.usual', { model: usual && provider !== usual ? `${usual.name} · ${fallback}` : fallback });
   const localOnly = project.ai_policy === 'local_only';
   /** The project must not leave this computer. */
   const refuses = (one: Provider) => localOnly && !one.local;
-  // Nobody is asked before it is chosen.
-  const asked = provider && !refuses(provider) ? provider : undefined;
+  // Only the selected provider (including the current default) may be asked.
+  const asked = provider && !refuses(provider) && (chosen || provider.ready) ? provider : undefined;
   const names = useResource(asked ? `chat-models:${asked.id}` : null, () => api.get<string[]>(`/providers/${asked!.id}/models`));
   const kept = project.chat_model?.provider === provider?.id ? project.chat_model?.model : undefined;
-  const model = chosen?.model ?? '';
+  const model = chosen?.model ?? usual?.current_model ?? '';
   const models = [...new Set([provider?.current_model, kept, ...(names.data ?? []).filter(canChat).sort()])].filter((name) => name !== undefined && name !== '') as string[];
   /** The provider is here, but it runs this model somewhere else. */
   const passedOn = Boolean(provider?.local) && isPassedOn(model);
@@ -57,8 +61,11 @@ export function useModelPicker(project: Project, onDone: () => void) {
   return {
     providers: { all, error, loading, reload, refuses },
     provider,
+    chosen,
+    usual,
+    follow,
     model,
-    models,
+    models: usual ? [follow, ...models] : models,
     /** Why the list could not be loaded. Then the name can be typed. */
     unlisted: names.error,
     asking: names.loading,
@@ -69,7 +76,10 @@ export function useModelPicker(project: Project, onDone: () => void) {
       const next = all.find((item) => item.id === id);
       setChosen(next ? { provider: next.id, model: next.current_model } : null);
     },
-    chooseModel: (name: string) => provider && setChosen({ provider: provider.id, model: name }),
+    chooseModel: (name: string) => {
+      if (name === follow) setChosen(null);
+      else if (provider) setChosen({ provider: provider.id, model: name });
+    },
     canSave: !chosen || (provider !== undefined && !refuses(provider) && !(localOnly && passedOn) && (known || (names.error !== undefined && model.trim() !== ''))),
     busy: busy !== null,
     save: () =>

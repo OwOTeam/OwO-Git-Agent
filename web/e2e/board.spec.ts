@@ -97,9 +97,14 @@ test('a new idea says when it is not new', async ({ page, world }) => {
   // With the mouse it can be dragged, otherwise the dialog moves it.
   await card(page, 'Ideas', 'Print shipping labels').dragTo(lane(page, 'In progress'));
   await expect(card(page, 'In progress', 'Print shipping labels')).toBeVisible();
+  await opener(page, 'In progress', 'Print shipping labels').click({ button: 'right' });
+  await expect(page.getByRole('menuitem', { name: /Delete/ })).toContainText('Skips the trash');
+  await page.keyboard.press('Escape');
   await opener(page, 'In progress', 'Print shipping labels').click();
+  await expect(page.getByRole('dialog')).toContainText('Deleted local cards skip the trash');
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
   await expect(card(page, 'In progress', 'Print shipping labels')).toBeHidden();
+  await expect(page.getByText('Deleted local cards skip the trash.')).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(card(page, 'In progress', 'Print shipping labels')).toContainText('paper');
 });
@@ -325,4 +330,29 @@ test('explains the marks, and cards go straight into a column', async ({ page, w
   await page.keyboard.type('Translate it');
   await page.keyboard.press('Enter');
   await expect(card(page, 'In progress', 'Translate it')).toBeVisible();
+});
+
+test('a filtered-out addition opens directly without losing the search', async ({ page, world }) => {
+  const repo = shop(world);
+  await open(page, world, [repo]);
+  await openBoard(page);
+  await page.getByRole('button', { name: 'Trash 0' }).click();
+  await expect(page.getByRole('dialog')).toContainText('You can restore conversations moved here.');
+  await page.keyboard.press('Escape');
+  const input = page.getByLabel('Note an idea');
+  await input.fill('Prices');
+  await input.press('Enter');
+  const find = page.getByRole('combobox', { name: 'Find cards' });
+  await find.fill('Prices');
+  await find.press('Enter');
+  await input.fill('Check stock');
+  await input.press('Enter');
+  await expect(page.getByText('Added “Check stock”, hidden by the current filter.')).toBeVisible();
+  await page.getByRole('button', { name: 'Open the card' }).click();
+  await expect(page.getByRole('dialog').locator('input').first()).toHaveValue('Check stock');
+  await page.keyboard.press('Escape');
+  await expect(find).toHaveValue('Prices');
+  await page.getByRole('button', { name: 'Clear the search' }).click();
+  await expect(card(page, 'Ideas', 'Check stock')).toHaveCount(1);
+  await expect(page.getByText(/hidden by the current filter/)).toHaveCount(0);
 });

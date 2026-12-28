@@ -26,6 +26,8 @@ const EMPTY: Conversation = { current: null, messages: [] };
 interface Request {
   policy: AiPolicy;
   text: string;
+  target: string | null;
+  created: (id: string, untouched: string) => void;
   draft: (change: (old: string) => string) => void;
   write: (
     chat: string | null,
@@ -121,14 +123,19 @@ export class ChatAnswers {
 
   async ask(request: Request) {
     const text = request.text.trim();
-    if (!text || this.job) return;
+    if (!text || this.job || this.view.listed || request.target !== (this.view.current?.id ?? null)) return;
     this.choice++;
     const { current, messages } = this.view;
     const controller = new AbortController();
     const job = { controller, request, before: { current, messages }, policy: request.policy };
     this.job = job;
     const next: ChatMessage[] = [...messages, { speaker: 'user', text }];
-    request.draft(() => '');
+    // A suggested question must not eat an unrelated draft.
+    let untouched = '';
+    request.draft((old) => {
+      untouched = old === request.text ? '' : old;
+      return untouched;
+    });
     this.put({ messages: next, answer: '', listed: false });
     const show = (answer: string) => {
       if (this.job === job) this.put({ answer });
@@ -143,6 +150,7 @@ export class ChatAnswers {
       this.job = null;
       this.clearNotice();
       const { source, used, text } = reply;
+      if (!current) request.created(reply.chat.id, untouched);
       this.put({
         current: reply.chat,
         messages: [...next, { speaker: 'assistant', text, source, used }],

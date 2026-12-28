@@ -221,8 +221,17 @@ test('a project can have a model of its own for questions', async ({ page, world
   // Two lists that open, and not one long one with everything.
   const provider = dialog(page).getByLabel('Provider');
   const name = dialog(page).getByRole('combobox', { name: 'Model' });
-  await expect(provider.locator('option:checked')).toHaveText(/^The usual model: .*large$/);
-  await expect(name).toHaveCount(0);
+  await expect(provider.locator('option:checked')).toHaveText(/^Default provider /);
+  await expect(name).toHaveValue('The usual model: large');
+  await name.click();
+  const options = page.getByRole('listbox').getByRole('option');
+  await expect(options.first()).toHaveText('The usual model: large');
+  await options.filter({ hasText: /^small$/ }).click();
+  await expect(dialog(page)).toContainText('Only for shop');
+  await name.click();
+  await options.first().click();
+  await expect(name).toHaveValue('The usual model: large');
+  await expect(dialog(page)).not.toContainText('Only for shop');
   await provider.selectOption({ label: 'Ollama' });
   await expect(name).toHaveValue('small');
   const use = dialog(page).getByRole('button', { name: 'Use this model' });
@@ -254,7 +263,10 @@ test('a project can have a model of its own for questions', async ({ page, world
 
   await button.click();
   await expect(provider.locator('option:checked')).toHaveText('Ollama');
-  await provider.selectOption('');
+  await name.click();
+  await expect(options.first()).toHaveText(/^The usual model: .* · large$/);
+  await options.first().click();
+  await expect(provider).toHaveValue('');
   await dialog(page).getByRole('button', { name: 'Use this model' }).click();
   await expect(button).toContainText('large');
 });

@@ -22,7 +22,22 @@ export function useAssistant(project: Project) {
   const answers = answersFor(home.id);
   const { messages, current, answer, live, listed, saved } = useSyncExternalStore(answers.subscribe, answers.read);
   const chats = useResource(`${base}:${saved}`, () => api.get<ChatSummary[]>(base));
-  const [question, setQuestion] = useKept(`question:${home.id}`, '');
+  // Keep the original key for an unsent first question, also after changing views.
+  const [first, setFirst] = useKept(`question:${home.id}`, '');
+  const [drafts, setDrafts] = useKept<Record<string, string>>(`follow-ups:${home.id}`, {});
+  const question = current ? drafts[current.id] ?? '' : first;
+  const update = (id: string, change: (old: string) => string) => setDrafts((old) => {
+    const next = { ...old, [id]: change(old[id] ?? '') };
+    if (!next[id]) delete next[id];
+    return next;
+  });
+  const draft = (change: (old: string) => string) => current ? update(current.id, change) : setFirst(change);
+  // A follow-up typed during the first answer belongs to the id that answer brings back.
+  const created = (id: string, untouched: string) => setFirst((next) => {
+    if (next === untouched) return next;
+    if (next) update(id, () => next);
+    return '';
+  });
 
   useLayoutEffect(() => {
     const see = () => answers.visible(!document.hidden);
@@ -35,10 +50,12 @@ export function useAssistant(project: Project) {
   }, [answers]);
 
   const ask = (text: string) =>
-    answers.ask({
+    listed ? Promise.resolve() : answers.ask({
       text,
       policy: home.ai_policy,
-      draft: setQuestion,
+      target: current?.id ?? null,
+      draft,
+      created,
       write: (chat, show, signal, hear) =>
         assist<Answered>(project, 'chat', { chat, text: text.trim(), language }, show, signal, hear),
       changed: () => void announce(project.id),
@@ -88,6 +105,7 @@ export function useAssistant(project: Project) {
     if (!agreed) return;
     await run('delete', async () => {
       await api.remove(`${base}/${chat.id}`);
+      update(chat.id, () => '');
       answers.removed(chat.id);
       await chats.reload();
       notify({ tone: 'ok', title: t('chats.deleted') });
@@ -96,8 +114,8 @@ export function useAssistant(project: Project) {
   return {
     project,
     messages,
-    question,
-    setQuestion,
+    question: listed ? '' : question,
+    setQuestion: (value: string) => draft(() => value),
     answer,
     live,
     decide,

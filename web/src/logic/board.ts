@@ -39,7 +39,7 @@ const NONE: Card[] = [];
 /** What was started, what is left and what was only mentioned in a project. */
 export function useBoard(project: Project) {
   const { t, language } = useI18n();
-  const { ask, assist, fail, notify } = useShell();
+  const { assist, fail, notify } = useShell();
   const { busy, run } = useAction();
   const base = `/projects/${project.id}/board`;
   const saved = useResource(project.id, () => api.get<Board>(base));
@@ -47,6 +47,11 @@ export function useBoard(project: Project) {
   const [latest, setLatest] = useState<Board | null>(null);
   /** The same for what goes on after a change, when the page has not followed yet. */
   const current = useRef<Board | null>(null);
+  const [completion, showCompletion] = useState<{
+    file: string;
+    line: number;
+    choose: (action: 'tick' | 'move' | null) => void;
+  } | null>(null);
   const [typed, setTyped] = useState('');
   /** Where the next card goes. */
   const [target, setTarget] = useState<Stage>('idea');
@@ -130,7 +135,7 @@ export function useBoard(project: Project) {
     run: () => void settle(action).catch(fail),
   });
 
-  const finder = useFinder(project, board?.cards ?? NONE);
+  const finder = useFinder(project, board);
   const { found } = finder;
   const matching = useMemo(() => {
     const cards = board?.cards ?? NONE;
@@ -162,19 +167,20 @@ export function useBoard(project: Project) {
     const title = typed.trim();
     if (!title) return;
     const note = () => change('add', () => api.post(`${base}/cards`, { title, note: '', stage: target }));
-    if (await (storing.inFile ? storing.add() : note())) setTyped('');
+    if (await (storing.inFile ? storing.add() : note())) {
+      setTyped('');
+      if (current.current) finder.added(current.current, storing.inFile, title);
+    }
   };
   const save = async (card: Card, words: Words) => {
     if (words.stage === 'done' && card.stage !== 'done' && hasOpenBox(card)) {
       const { path: file, line } = card.file!;
-      const answer = await ask({
-        title: t('board.tick_title'),
-        lines: [t('board.tick_text', { file, line: line! })],
-        options: ['tick', 'move'].map((id) => ({ id, label: t(`board.tick_${id}`) })),
-        confirm: t('board.tick_confirm'),
+      const answer = await new Promise<'tick' | 'move' | null>((choose) => {
+        showCompletion({ file, line: line!, choose });
       });
+      showCompletion(null);
       if (!answer) return false;
-      if (answer.option === 'tick') {
+      if (answer === 'tick') {
         const same = words.title === card.title && words.note === card.note;
         return (same || (await change('save', () => put(card, words)))) && tick(card, true);
       }
@@ -212,6 +218,7 @@ export function useBoard(project: Project) {
     notify({
       tone: 'ok',
       title: t('board.removed', { title: card.title }),
+      text: t('board.no_trash'),
       action: undo(() => cards.post(card, '/restore')),
     });
   };
@@ -277,6 +284,7 @@ export function useBoard(project: Project) {
     useFile: (path: string, used: boolean) =>
       change('scan', () => api.post<Board>(`${base}/scan`, { above: null, files: { [path]: used } })),
     tick,
+    completion,
     busy,
     scan,
     /** From the button: asks first if nothing may be read. */

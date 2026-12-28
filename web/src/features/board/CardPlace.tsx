@@ -63,6 +63,7 @@ function InProgram({ card, state, leave }: Props) {
   return (
     <div className="card-place">
       <span className={names.muted}>{t('board.kept_program_text')}</span>
+      <span className={names.muted}>{t('board.no_trash')}</span>
       <span className={`break-anywhere ${names.mono}`} data-copyable>
         {path}
       </span>

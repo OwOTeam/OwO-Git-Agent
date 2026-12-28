@@ -70,7 +70,7 @@ test('shows plans and lists of the project, and ticks a box when asked to', asyn
   expect(repo.read('docs/TODO.md')).toBe(LIST);
 
   await exported.dragTo(lane(page, 'Done'));
-  await question.getByRole('button', { name: 'Move', exact: true }).click();
+  await question.getByRole('button', { name: 'Tick TODO.md and move', exact: true }).click();
   await expect(card(lane(page, 'Done'), 'Export as a spreadsheet')).toBeVisible();
   expect(repo.read('docs/TODO.md')).toBe(LIST.replace('- [ ] Export', '- [x] Export'));
   await page.getByRole('button', { name: 'Undo' }).last().click();
@@ -78,10 +78,20 @@ test('shows plans and lists of the project, and ticks a box when asked to', asyn
   expect(repo.read('docs/TODO.md')).toBe(LIST);
 
   await exported.dragTo(lane(page, 'Done'));
+  await expect(question.getByRole('radio').first()).toBeChecked();
   await question.getByRole('radio', { name: 'Only move the card' }).check();
-  await question.getByRole('button', { name: 'Move', exact: true }).click();
-  await expect(card(lane(page, 'Done'), 'Export as a spreadsheet')).toBeVisible();
+  await question.getByRole('button', { name: 'Only move the card', exact: true }).click();
+  const moved = card(lane(page, 'Done'), 'Export as a spreadsheet');
+  const unticked = moved.getByRole('button', { name: 'Not ticked in file' });
+  await expect(unticked).toBeVisible();
   expect(repo.read('docs/TODO.md')).toBe(LIST);
+  await moved.locator('.card-open').click();
+  await expect(page.getByRole('dialog')).toContainText('Not ticked in file');
+  await expect(page.getByRole('dialog')).not.toContainText('conversation this way');
+  await page.keyboard.press('Escape');
+  await unticked.click();
+  await expect(unticked).toHaveCount(0);
+  expect(repo.read('docs/TODO.md')).toBe(LIST.replace('- [ ] Export', '- [x] Export'));
 
   // The card says where it comes from, and leads there.
   await plan.getByRole('button').click();
@@ -111,7 +121,7 @@ test('ticks the line that the user has seen, or none', async ({ page, world }) =
   const move = async () => {
     await planned.first().dragTo(lane(page, 'Done'));
     await expect(question).toContainText('TODO.md, line 1');
-    await question.getByRole('button', { name: 'Move', exact: true }).click();
+    await question.getByRole('button', { name: 'Tick TODO.md and move', exact: true }).click();
   };
   await move();
   await expect(done).toHaveCount(1);

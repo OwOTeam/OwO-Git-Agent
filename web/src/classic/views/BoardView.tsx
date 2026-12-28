@@ -7,16 +7,14 @@ import { countOf } from '../../lib/boardSearch';
 import type { Beside } from '../../lib/dropPlace';
 import { useBoard, type BoardState } from '../../logic/board';
 import { useCardDrop } from '../../logic/cardDrag';
-import { useCardMenu } from '../../logic/cardMenu';
-import { cardMark, cardTitle } from '../../logic/cardWords';
-import { useMenu } from '../../logic/menu';
+import { cardMark } from '../../logic/cardWords';
 import { useKit } from '../../parts/kit';
 import { part } from '../../parts/part';
 import { Packed } from '../../parts/Packed';
 import { Tick } from '../../parts/Tick';
 import { Archive } from '../../features/board/Archive';
 import { BoardLine, BoardTools } from '../../features/board/BoardTools';
-import { CardAdvice, CardFrame, Marked } from '../../features/board/CardFrame';
+import { CardAdvice, CardFrame, Marked, useBoardMenu } from '../../features/board/CardFrame';
 import { CardLine } from '../../features/board/CardLine';
 import { CardLabels } from '../../features/board/CardLabels';
 import { MarkWindow } from '../../features/board/CardMarks';
@@ -25,6 +23,7 @@ import { Conversations } from '../../features/board/Conversations';
 import { DropNote } from '../../features/board/DropNote';
 import { FindCards } from '../../features/board/FindCards';
 import { Fork } from '../../features/board/Fork';
+import { LanePreview, useLanes } from '../../features/board/Lanes';
 import { CardProgress } from '../../features/board/Papers';
 import { StagePick } from '../../features/board/StagePick';
 import { AwayNote, MoveWindow, StorePanel, StorePick } from '../../features/board/Storing';
@@ -37,11 +36,9 @@ const Desks = part(() => import('../../features/desks/Desks'));
 
 /** What was started, what is left and what was only mentioned. */
 export function BoardView({ project }: { project: Project }) {
-  const { t } = useI18n();
   const state = useBoard(project);
-  const menu = useMenu();
-  const entries = useCardMenu(project, state);
-  const onMenu = (event: MouseEvent, card: Card) => menu.open(event, cardTitle(card, t), entries(card));
+  const lanes = useLanes(state.holding);
+  const onMenu = useBoardMenu(project, state);
   const { saved, board } = state;
   if (saved.error && !board) return <Problem error={saved.error} onRetry={saved.reload} />;
   if (!board) return <Loading />;
@@ -49,7 +46,7 @@ export function BoardView({ project }: { project: Project }) {
   return (
     <div className="board">
       <BoardLine state={state} />
-      {state.parts.part === 'cards' && <Stages project={project} board={board} state={state} onMenu={onMenu} />}
+      {state.parts.part === 'cards' && <Stages project={project} board={board} state={state} onMenu={onMenu} lanes={lanes} />}
       {state.parts.part === 'talks' && <Conversations project={project} state={state} />}
       {state.parts.part === 'desks' && <Desks project={project} state={state} />}
       {state.card && <CardDialog key={state.cardKey} project={project} card={state.card} state={state} />}
@@ -65,17 +62,25 @@ interface StagesProps {
   board: Board;
   state: BoardState;
   onMenu: ColumnProps['onMenu'];
+  lanes: ReturnType<typeof useLanes>;
 }
 
-function Stages({ project, board, state, onMenu }: StagesProps) {
+function Stages({ project, board, state, onMenu, lanes }: StagesProps) {
   const { t } = useI18n();
   const { Disclose } = useKit();
   const { columns, archived, dropped, busy } = state;
   const reading = busy === 'scan';
+  const empty = board.cards.length === 0;
   const { active, found } = state.finder;
   return (
     <>
+      {empty && !reading && (
+        <Empty icon={NotebookPen} title={t('board.none')}>
+          <p>{t('board.empty_sources')}</p>
+        </Empty>
+      )}
       <Capture state={state} />
+      {empty && <LanePreview />}
       <BoardTools project={project} state={state} />
       <div className="board__notes">
         {board.above && (
@@ -101,33 +106,28 @@ function Stages({ project, board, state, onMenu }: StagesProps) {
             {board.overview.left_out > 0 && (
               <p className="muted">{t('board.left_out', { count: board.overview.left_out })}</p>
             )}
-            <Button busy={busy === 'forget'} onClick={state.forget}>
+            <Button tone="remove" busy={busy === 'forget'} onClick={state.forget}>
               {t('board.forget')}
             </Button>
           </Claim>
         )}
-        {board.cards.length === 0 && !reading && (
-          <Empty icon={NotebookPen} title={t('board.none')}>
-            <p>{t('board.none_text')}</p>
-          </Empty>
-        )}
       </div>
-      {board.cards.length > 0 && <FindCards state={state} />}
+      {!empty && <FindCards state={state} />}
       {(active ? state.unsorted.count > 0 : state.sortable) && <Waiting column={state.unsorted} state={state} onMenu={onMenu} />}
-      <div hidden={found?.size === 0}>
-        <div data-tour="board-lanes">
-          <Packed className="board__columns">
-            {columns.map((column) => (
-              <Column key={column.stage} column={column} state={state} onMenu={onMenu} />
-            ))}
-          </Packed>
-        </div>
-        {board.cards.length > 0 && (
+      {!empty && (
+        <div hidden={found?.size === 0}>
+          <div ref={lanes} data-tour="board-lanes">
+            <Packed className="board__columns">
+              {columns.map((column) => (
+                <Column key={column.stage} column={column} state={state} onMenu={onMenu} />
+              ))}
+            </Packed>
+          </div>
           <Archive state={state}>
             <Cards column={archived} state={state} onMenu={onMenu} />
           </Archive>
-        )}
-      </div>
+        </div>
+      )}
       {dropped.count > 0 && (
         <div className="board__dropped">
           <Disclose open={active} summary={`${t('board.stage_dropped')} ${dropped.count}`}>
@@ -160,7 +160,7 @@ function Capture({ state }: { state: BoardState }) {
         />
         <StagePick className="input" state={state} />
         <StorePick className="input" state={state} />
-        <Button type="submit" tone="primary" icon={Plus} busy={state.busy === 'add' || state.busy === 'store'} disabled={!state.typed.trim() || !state.storing.ready}>
+        <Button type="submit" icon={Plus} busy={state.busy === 'add' || state.busy === 'store'} disabled={!state.typed.trim() || !state.storing.ready}>
           {t('board.add')}
         </Button>
       </div>

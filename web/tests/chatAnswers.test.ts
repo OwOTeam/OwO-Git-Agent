@@ -39,6 +39,8 @@ function begin(id = 'shop', policy: AiPolicy = 'allow') {
   const write = vi.fn((_chat: string | null, _show: (text: string) => void, _signal: AbortSignal, _hear: (event: AssistEvent) => void) => stream.promise);
   const request = {
     text: draft.text,
+    target: answers.read().current?.id ?? null,
+    created: vi.fn(),
     policy,
     draft: (change: (old: string) => string) => { draft.text = change(draft.text); },
     write,
@@ -295,4 +297,29 @@ test('a late read from the list cannot replace the last chat chosen before a fol
   turn.stream.finish(reply('mine'));
   await turn.done;
   expect(answers.read().messages.map((one) => one.text)).toEqual(['Mine', 'Why?', 'All done']);
+});
+
+test('history and stale send handlers cannot send to another conversation', async () => {
+  const turn = begin();
+  turn.stream.finish(reply('one'));
+  await turn.done;
+  expect(turn.request.created).toHaveBeenCalledWith('one', '');
+  turn.answers.setListed(true);
+  await turn.answers.ask({ ...turn.request, target: 'one' });
+  await turn.answers.open(summary('two'), async () => earlier('Other'));
+  await turn.answers.ask({ ...turn.request, target: 'one' });
+  await turn.answers.ask(turn.request);
+  expect(turn.write).toHaveBeenCalledOnce();
+  expect(turn.answers.read().messages).toEqual(earlier('Other'));
+});
+
+test('a suggested question leaves an unrelated draft intact', async () => {
+  const turn = begin();
+  turn.answers.stop();
+  turn.draft.text = 'Something else';
+  const next = turn.answers.ask(turn.request);
+  expect(turn.draft.text).toBe('Something else');
+  turn.stream.finish(reply('one'));
+  await next;
+  expect(turn.request.created).toHaveBeenCalledWith('one', 'Something else');
 });

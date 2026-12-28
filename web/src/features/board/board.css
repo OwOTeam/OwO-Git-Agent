@@ -38,6 +38,8 @@ li[data-card] { position: relative; min-width: 0; }
 .card-line { font-size: var(--p-small); }
 .card-line > time { white-space: nowrap; }
 .card-source { position: relative; z-index: 1; max-width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentcolor 40%, transparent); text-underline-offset: 3px; overflow-wrap: anywhere; cursor: pointer; }
+.card-source.card-unticked { color: var(--p-alarm); }
+.card-unticked svg { vertical-align: middle; }
 .card-source:hover { color: var(--p-accent-ink); text-decoration-color: currentcolor; }
 .card-found, .card-advice { overflow-wrap: anywhere; font-size: var(--p-small); }
 .card-advice { color: var(--p-inf); }
@@ -127,7 +129,7 @@ li[data-drop='after']::before { top: auto; bottom: calc(var(--p-gap) / -2 - 1.5p
 /* On one line the first part takes the room that is left. In a line of its own the second one does, and fills it. */
 .board-tools__line, .board-tools__help, .board-tools__fill { display: flex; flex-wrap: wrap; gap: var(--p-gap); align-items: center; min-width: 0; }
 .board-tools__line > .board-tools__help { flex: 999 1 auto; }
-:is(.board-tools__line > .board-tools__fill, .board-tools__fill > button) { flex: 1 1 auto; }
+:is(.board-tools__line > .board-tools__fill, .board-tools__fill > button:last-child) { flex: 1 1 auto; }
 .capture { container: capture / inline-size; }
 /* What is said about an idea has no place as long as there is nothing to say */
 .capture > [role='status']:empty { margin-top: calc(-1 * var(--p-gap)); }
