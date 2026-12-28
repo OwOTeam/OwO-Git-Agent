@@ -240,6 +240,8 @@ impl Git {
             }
             if !self.known_elsewhere(&path, target).await? {
                 path = closest(&names, &path)?;
+            } else if matches!(target, Target::Storage) {
+                path = self.spelled_on_disk(path)?;
             }
         }
 
@@ -278,6 +280,19 @@ impl Git {
             }
             _ => Ok(false),
         }
+    }
+
+    /// Windows and macOS find `src` under the name `SRC` too. The storage
+    /// report only knows the name that is on the disk.
+    fn spelled_on_disk(&self, path: String) -> Result<String> {
+        let place = true_path(self.inside(&path)?)?;
+        let root = true_path(self.path())?;
+        // Behind a link it is outside. The next check refuses that.
+        let Ok(rest) = place.strip_prefix(root) else {
+            return Ok(path);
+        };
+        let parts: Vec<_> = rest.iter().map(|part| part.to_string_lossy()).collect();
+        Ok(parts.join("/"))
     }
 
     async fn check_model_path(&self, path: &str, target: Target<'_>) -> Result<()> {
