@@ -5,7 +5,7 @@ use super::pieces::{Around, Input, Place, Word};
 use super::reader::{Manner, Reader};
 use super::words::{
     FIND_RUNS, GOES, GOES_BACK, GOES_FOR_NOW, GOING, LINE_TAKERS, OWN_STARTERS, QUIET, RESERVED,
-    SETTERS, SHELLS, STARTERS, moves_git, name_of, names_git,
+    SETTERS, SHELLS, STARTERS, moves_git, name_of, names_git, start_after, starts_something,
 };
 use super::{Found, InLine, Shell, read};
 use crate::git_command::front::is_place;
@@ -31,7 +31,7 @@ impl Reader<'_> {
             if is_assignment(&first.text) {
                 let is_quiet = !first.odd && QUIET.contains(&first.text.as_str());
                 around.certain &= is_quiet;
-                self.alone &= is_quiet;
+                self.alone &= is_quiet && !self.manner.reserve;
                 if moves_git(&first.text) {
                     around.place.lost = true;
                     self.place.lost |= rest.is_empty();
@@ -44,15 +44,41 @@ impl Reader<'_> {
                 around.certain = false;
                 words = rest;
             } else if name == "git" {
+                self.launches.other = true;
                 self.alone &= first.text == "git";
                 return self.git(words, input, &around);
             } else if is(&OWN_STARTERS) {
                 (around.certain, self.alone) = (false, false);
                 let options = rest.iter().take_while(|word| word.text.starts_with('-'));
+                if self.manner.reserve
+                    && name == "command"
+                    && options
+                        .clone()
+                        .any(|word| matches!(word.text.as_str(), "-v" | "-V"))
+                {
+                    self.launches.other = true;
+                    return;
+                }
                 words = &rest[options.count()..];
             } else if is(&STARTERS) {
                 (around.certain, self.alone) = (false, false);
-                let Some(start) = rest.iter().position(starts_something) else {
+                if self.manner.reserve
+                    && name == "env"
+                    && let Some((option, args)) = rest.split_first()
+                {
+                    let text = &option.text;
+                    if matches!(text.as_str(), "-S" | "--split-string") {
+                        return self.lines_among(&args[..args.len().min(1)], &around);
+                    }
+                    if text.starts_with("-S") || text.starts_with("--split-string=") {
+                        return self.lines_among(&rest[..1], &around);
+                    }
+                }
+                let Some(start) = start_after(&name, rest, self.manner.reserve) else {
+                    if self.manner.reserve && name != "watch" {
+                        self.launches.other = true;
+                        return;
+                    }
                     return self.lines_among(rest, &around);
                 };
                 around.place.lost |= rest[..start].iter().any(|word| {
@@ -61,6 +87,8 @@ impl Reader<'_> {
                 });
                 words = &rest[start..];
             } else if is(&GOES) || is(&GOES_FOR_NOW) || is(&GOES_BACK) {
+                self.alone &= !self.manner.reserve;
+                self.launches.other = true;
                 return self.go(&name, rest);
             } else {
                 self.alone = false;
@@ -142,6 +170,7 @@ impl Reader<'_> {
         };
         match name {
             "find" => {
+                self.launches.other = true;
                 let ends = |word: &Word| word.text == ";" || word.text == "+";
                 for part in rest.split(ends) {
                     let runs = |word: &Word| FIND_RUNS.contains(&word.text.as_str());
@@ -156,6 +185,7 @@ impl Reader<'_> {
             }
             "eval" | "iex" | "invoke-expression" => self.deeper(&joined(rest), shell, &unsure),
             "trap" => {
+                self.launches.other = true;
                 if let Some(line) = rest.first() {
                     self.deeper(&line.text, shell, &unsure);
                 }
@@ -188,8 +218,10 @@ impl Reader<'_> {
                 self.shell(rest, input, around);
             }
             _ if SETTERS.contains(&name) => {
+                self.launches.other = true;
                 self.place.lost |= rest.iter().any(|word| moves_git(&word.text));
             }
+            _ if self.manner.reserve => self.launches.command(name, rest),
             _ => {}
         }
     }
@@ -217,8 +249,9 @@ impl Reader<'_> {
         let from_input = |word: &Word| matches!(word.text.as_str(), "-" | "-s" | "/dev/stdin");
         let has_script = rest.iter().any(|word| !word.text.starts_with(['-', '+']));
         if has_script && !rest.iter().any(from_input) {
+            self.launches.other = true;
             // `script` and `su` can also get a program.
-            if let Some(start) = rest.iter().position(starts_something) {
+            if let Some(start) = rest.iter().position(|word| starts_something(word, false)) {
                 let mut unsure = around.clone();
                 unsure.certain = false;
                 self.deep(|own| own.run(&rest[start..], &Input::default(), unsure));
@@ -243,7 +276,7 @@ impl Reader<'_> {
             let text = word.text.as_str();
             let text = text.strip_prefix("--split-string=").unwrap_or(text);
             let text = text.strip_prefix("-S").unwrap_or(text);
-            if names_git(text) {
+            if self.manner.reserve || names_git(text) {
                 self.deeper(text, self.manner.shell, around);
             }
         }
@@ -261,8 +294,14 @@ impl Reader<'_> {
     /// Another line inside of this one.
     pub(super) fn deeper(&mut self, line: &str, shell: Shell, around: &Around) {
         if let Some(depth) = self.one_less(line) {
-            let home = self.manner.home;
-            let found = read(line, Manner { shell, home }, depth);
+            let found = read(
+                line,
+                Manner {
+                    shell,
+                    ..self.manner
+                },
+                depth,
+            );
             let is_known = shell == Shell::Posix;
             let certain = around.certain && is_known;
             let around = Around {
@@ -274,6 +313,7 @@ impl Reader<'_> {
     }
 
     pub(super) fn adopt(&mut self, found: Found, around: &Around) {
+        self.launches.include(found.launches);
         for mut command in found.commands {
             around.place.around(&mut command);
             command.certain &= around.certain && !command.lost;
@@ -290,13 +330,6 @@ impl Reader<'_> {
 fn joined(words: &[Word]) -> String {
     let words: Vec<&str> = words.iter().map(|word| word.text.as_str()).collect();
     words.join(" ")
-}
-
-/// Whether the words from here on are a command that is looked at.
-fn starts_something(word: &Word) -> bool {
-    let name = name_of(&word.text);
-    let more = ["cmd", "find", "git", "powershell", "pwsh"];
-    more.contains(&name.as_str()) || SHELLS.contains(&name.as_str())
 }
 
 /// Whether only the shell knows where a command of Git runs: the words in front

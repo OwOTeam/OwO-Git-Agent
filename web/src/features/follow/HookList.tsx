@@ -48,11 +48,11 @@ export function HookList({ kind, label }: { kind: HookKind; label: string }) {
 function Row({ kind, hook, state, onOpen }: Props & { onOpen: () => void }) {
   const { t } = useI18n();
   const { Button, Tag, names } = useKit();
-  const { agent, obstacle, version, oldest } = hook;
+  const { agent, obstacle } = hook;
   const { busy, connect, openCodex } = state;
   const name = AGENT_NAMES[agent];
   const isOff = hook.state === 'off';
-  const why = obstacle === 'hook_agent_too_old' ? t('follow.too_old', { oldest, version: version ?? t('follow.no_version') }) : obstacle && t(`error.${obstacle}`);
+  const why = useObstacle(hook);
   const project = state.projects[0];
   return (
     <li>
@@ -64,6 +64,7 @@ function Row({ kind, hook, state, onOpen }: Props & { onOpen: () => void }) {
         {why && <span className={names.muted}>{why}</span>}
         {hook.silenced && !isOff && <span className={names.muted}>{t(`${kind}.silenced`)}</span>}
         {agent === 'codex' && !isOff && <span className={names.muted}>{t('follow.codex_step')}</span>}
+        {kind === 'hold' && !isOff && <span className={names.muted}>{t('reserve.disconnect')}</span>}
       </span>
       <span className="hook-buttons">
         {agent === 'codex' && !isOff && project && (
@@ -86,8 +87,37 @@ function Row({ kind, hook, state, onOpen }: Props & { onOpen: () => void }) {
   );
 }
 
+function useObstacle(hook?: AgentHook) {
+  const { t } = useI18n();
+  if (!hook) return;
+  const { obstacle, oldest, version } = hook;
+  return obstacle === 'hook_agent_too_old' ? t('follow.too_old', { oldest, version: version ?? t('follow.no_version') }) : obstacle && t(`error.${obstacle}`);
+}
+
+/** Only ask for versions and the proposed change when the user asks to connect. */
+export function ConnectHold({ agent }: { agent: Agent }) {
+  const { t } = useI18n();
+  const { Button, Problem, names } = useKit();
+  const [open, setOpen] = useState(false);
+  const state = useFollow('hold');
+  const { data, error, loading, reload } = useHookSetup(open);
+  const hook = data?.find((item) => item.agent === agent);
+  const why = useObstacle(hook);
+  const problem = why || (hook?.silenced && t('reserve.silenced')) || (data && !hook && t('follow.none_installed'));
+  return (
+    <>
+      {problem ? <span className={names.muted}>{problem}</span> : error ? <Problem error={error} onRetry={reload} /> : (
+        <Button busy={loading} onClick={() => setOpen(true)}>{t('reserve.connect')}</Button>
+      )}
+      {!problem && hook && open && (
+        <HookWindow kind="hold" hook={{ ...hook, ...hook.hold }} state={state} onClose={() => setOpen(false)} reserve />
+      )}
+    </>
+  );
+}
+
 /** Before anything is written, everything that will be written. */
-function HookWindow({ kind, hook, state, onClose }: Props & { onClose: () => void }) {
+function HookWindow({ kind, hook, state, onClose, reserve }: Props & { onClose: () => void; reserve?: boolean }) {
   const { t } = useI18n();
   const { Button, Window } = useKit();
   const { agent, file, entries } = hook;
@@ -97,7 +127,7 @@ function HookWindow({ kind, hook, state, onClose }: Props & { onClose: () => voi
   return (
     <Window
       wide
-      title={t(`${kind}.window`, { name: AGENT_NAMES[agent] })}
+      title={t(reserve ? 'reserve.window' : `${kind}.window`, { name: AGENT_NAMES[agent] })}
       onClose={onClose}
       footer={
         <>
@@ -109,6 +139,7 @@ function HookWindow({ kind, hook, state, onClose }: Props & { onClose: () => voi
       }
     >
       <p>{t(`${kind}.means`)}</p>
+      {kind === 'hold' && <p>{t('reserve.shared')}</p>}
       <p>{t('follow.will_write')}</p>
       <Address text={file} label={t('follow.copy_file')} />
       <div className="hook-entries" role="region" aria-label={t('follow.entries')} tabIndex={0} data-copyable>

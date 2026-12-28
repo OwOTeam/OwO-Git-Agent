@@ -1,5 +1,6 @@
 import { useLayoutEffect, useState } from 'react';
 import { NoticeAction } from '../features/NoticeAction';
+import { ReserveNotice } from '../features/Reserve';
 import { useWithCard } from '../features/transfer/TransferCard';
 import { useI18n } from '../i18n';
 import { latestNotice, useWindowNotices } from '../lib/notices';
@@ -39,6 +40,7 @@ export function Notices() {
           <p className={notice.note && 'said-title'}>{notice.title}</p>
           {notice.note && <p className="said-note">{notice.note}</p>}
           {notice.text && <p>{notice.text}</p>}
+          {notice.reserve && <ReserveNotice reserve={notice.reserve} />}
           <RawText text={notice.detail} open={notice.open} onToggle={(open) => unfold(notice, open)} />
           {notice.foot ? (
             <div className="said-foot">
@@ -49,7 +51,7 @@ export function Notices() {
             button
           )}
         </div>
-        <CloseButton label={t('common.dismiss')} onClick={() => dismiss(notice.id)} />
+        {!notice.reserve && <CloseButton label={t('common.dismiss')} onClick={() => dismiss(notice.id)} />}
       </div>
     );
   };

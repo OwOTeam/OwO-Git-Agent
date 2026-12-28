@@ -232,6 +232,8 @@ async fn reports_both_agents_without_private_fields_and_skips_keep_for_other_len
     }
     let claude_row = rows.iter().find(|r| r["name"] == "Claude Code").unwrap();
     assert_eq!(claude_row["state"], "ok");
+    assert_eq!(claude_row["stops_tasks"], true);
+    assert_eq!(claude_row["stops_terminal"], false);
     assert!(claude_row["read_at"].as_str().unwrap().ends_with('Z'));
     let limits = claude_row["limits"].as_array().unwrap();
     assert_eq!(limits[0]["length"], "5h");

@@ -16,7 +16,7 @@ use owo_git_domain::task::{Permission, State};
 use owo_git_domain::usage::Paid;
 use owo_git_domain::zone::Zone;
 use owo_git_engine::store::Home;
-use owo_git_engine::workspace::{NewTask, Program, Task, UsageView, Workspace};
+use owo_git_engine::workspace::{NewTask, PlanChange, Program, Task, UsageView, Workspace};
 use serde_json::json;
 
 struct Fixture {
@@ -108,9 +108,23 @@ impl Fixture {
     }
 }
 
+/// These two tests deliberately keep spending credits at 100% usage.
+async fn using_credits() -> Fixture {
+    let all = fixture(false).await;
+    let change = PlanChange {
+        keep_week: Some(0),
+        ..PlanChange::default()
+    };
+    all.workspace
+        .change_plan(Program::Codex, &change)
+        .await
+        .unwrap();
+    all
+}
+
 #[tokio::test]
 async fn credits_beside_the_subscription_are_charged() {
-    let all = fixture(false).await;
+    let all = using_credits().await;
     let data = all.workspace.home().data.clone();
     std::fs::create_dir_all(&data).unwrap();
     let begin = async |all: &Fixture| {
@@ -157,7 +171,7 @@ async fn credits_beside_the_subscription_are_charged() {
 
 #[tokio::test]
 async fn credits_that_nobody_mentions_are_not_free() {
-    let all = fixture(false).await;
+    let all = using_credits().await;
     // The plan is used up, and Codex leaves out whether there are credits.
     all.done(Agent::Codex, "beyond the plan in silence").await;
     let usage = all.usage();

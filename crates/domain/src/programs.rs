@@ -2,7 +2,7 @@
 //! Kept apart from `domain::board::Agent`, which is stored in files read by
 //! older versions.
 
-use owo_git_domain::board::Agent;
+use crate::board::Agent;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]

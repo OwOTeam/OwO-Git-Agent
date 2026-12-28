@@ -99,6 +99,20 @@ pub struct Live {
     checking: Mutex<Option<Arc<Notify>>>,
 }
 
+impl Task {
+    pub(super) fn problem(&mut self, code: &str, detail: String) {
+        self.steps.push(Step::Problem {
+            code: code.to_owned(),
+            detail,
+        });
+        self.state = if code == "agent_reserve_reached" {
+            State::Stopped
+        } else {
+            State::Failed
+        };
+    }
+}
+
 impl Live {
     pub fn new(task: Task, folder: &Path) -> Result<Self> {
         let live = Live {
@@ -320,12 +334,11 @@ impl Live {
         self.order(Order::Answer { id, allow }).await
     }
 
-    /// Writes down what the agent reported. Returns true at the end of a turn.
-    pub fn follow(&self, event: Event) -> Result<bool> {
+    /// Writes down what the agent reported.
+    pub fn follow(&self, event: Event) -> Result<()> {
         let ended = matches!(event, Event::Ended(_));
         if let Event::Asks { id, name, about } = &event {
-            self.request(id, name, about)?;
-            return Ok(false);
+            return self.request(id, name, about);
         }
         let urgent = ended || matches!(event, Event::Known(_));
         let mut task = lock(&self.task);
@@ -346,18 +359,14 @@ impl Live {
             Event::Works(model) => task.works = Some(model),
             Event::Ended(end) => {
                 settle(&mut task.steps);
-                task.state = match end {
+                match end {
                     // It is only ready after the check.
                     End::Done if task.check.is_some() && task.permission != Permission::Plan => {
-                        State::Working
+                        task.state = State::Working
                     }
-                    End::Done => State::Ready,
-                    End::Stopped => State::Stopped,
-                    End::Failed { code, detail } => {
-                        let code = code.to_owned();
-                        task.steps.push(Step::Problem { code, detail });
-                        State::Failed
-                    }
+                    End::Done => task.state = State::Ready,
+                    End::Stopped => task.state = State::Stopped,
+                    End::Failed { code, detail } => task.problem(code, detail),
                 };
             }
             // Handled elsewhere.
@@ -367,6 +376,6 @@ impl Live {
         if urgent || lock(&self.saved).elapsed() > PAUSE {
             self.save(&mut task)?;
         }
-        Ok(ended)
+        Ok(())
     }
 }

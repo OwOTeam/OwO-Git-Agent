@@ -1,4 +1,5 @@
 import { NoticeAction } from '../../features/NoticeAction';
+import { ReserveNotice } from '../../features/Reserve';
 import { QuestionBody } from '../../features/QuestionBody';
 import { hasPictures } from '../../features/rehearsal/Pictures';
 import { useWithCard } from '../../features/transfer/TransferCard';
@@ -31,6 +32,7 @@ export function Notices() {
           <p className={toast.note && 'said-title'}>{toast.title}</p>
           {toast.note && <p className="said-note">{toast.note}</p>}
           {toast.text && <p>{toast.text}</p>}
+          {toast.reserve && <ReserveNotice reserve={toast.reserve} />}
           {toast.detail && (
             <Details className="disclose" open={toast.open} onToggle={(open) => unfold(toast, open)}>
               <summary>{t('common.details')}</summary>
@@ -46,7 +48,7 @@ export function Notices() {
             button
           )}
         </div>
-        <CloseButton label={t('common.dismiss')} onClick={() => dismiss(toast.id)} />
+        {!toast.reserve && <CloseButton label={t('common.dismiss')} onClick={() => dismiss(toast.id)} />}
       </div>
     );
   };

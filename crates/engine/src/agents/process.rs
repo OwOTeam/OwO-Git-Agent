@@ -227,6 +227,8 @@ fn add_settings(command: &mut Command, settings: &[(String, &str)]) {
 /// ask, and about which project. The token opens nothing but the tools and this
 /// question.
 pub fn guard(command: &mut Command, start: &Start) {
+    // The reserve is checked at turn boundaries even without Git previews.
+    command.env(crate::hold::TASK_TURN, "1");
     let Some(folder) = &start.guard else {
         return;
     };

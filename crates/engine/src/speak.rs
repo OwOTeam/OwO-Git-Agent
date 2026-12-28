@@ -14,6 +14,7 @@ use crate::store::Home;
 const PATIENCE: Duration = Duration::from_secs(90);
 const TIMEOUT: Duration = Duration::from_secs(20);
 
+#[derive(Clone)]
 pub enum Speaker {
     /// Tests must not show anything on the screen of the user.
     Silent,

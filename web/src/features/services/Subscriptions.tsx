@@ -9,6 +9,7 @@ import { useAgentTools } from '../../logic/agentTools';
 import { useShell } from '../../logic/shell';
 import { useKit } from '../../parts/kit';
 import { Tick } from '../../parts/Tick';
+import { ReserveSettings } from './ReserveSettings';
 import { ModelFields } from '../tasks/ModelFields';
 import '../tasks/tasks.css';
 import { AccountMark } from '../usage/AccountMark';
@@ -157,7 +158,7 @@ export function AgentWindow({ plan, onClose }: { plan: Plan; onClose: () => void
           onChange={(event) => form.setKeepSession(event.target.value)}
         />
       </Field>
-      <Field label={t('plan.keep_week')} hint={form.keepWeekBad ? t('plan.keep_invalid') : t('plan.keep_hint')}>
+      <Field label={t('plan.keep_week')} hint={form.keepWeekBad ? t('plan.keep_invalid') : t('reserve.zero')}>
         <input
           className={names.input}
           type="number"
@@ -170,6 +171,7 @@ export function AgentWindow({ plan, onClose }: { plan: Plan; onClose: () => void
           onChange={(event) => form.setKeepWeek(event.target.value)}
         />
       </Field>
+      <ReserveSettings plan={plan} stop={form.stop} setStop={form.setStop} />
     </Window>
   );
 }

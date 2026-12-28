@@ -1,5 +1,6 @@
 //! What is left of the subscriptions the agents are signed in with.
 
+mod refresh;
 mod saved;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -113,6 +114,8 @@ pub struct PlanView {
     /// Percent kept back for the user, for five hours and for a week.
     pub keep_session: u8,
     pub keep_week: u8,
+    #[serde(flatten)]
+    pub guard: super::reserve::GuardView,
     pub windows: Vec<WindowView>,
     /// What pays once the subscription is used up. `None` if there is nothing,
     /// or if nobody says so.
@@ -142,6 +145,9 @@ pub struct PlanChange {
     /// Percent kept back for the user, 0 to 90.
     pub keep_session: Option<u8>,
     pub keep_week: Option<u8>,
+    pub stop_at_reserve: Option<bool>,
+    pub allow_until_reset: Option<bool>,
+    pub seen_reset: Option<String>,
 }
 
 impl Workspace {
@@ -151,18 +157,8 @@ impl Workspace {
             // After signing in to another account, the models are others, too.
             self.forget_offers();
         }
-        let old = |id: &str| {
-            let checked = self.plans.saved.row(id).map_or(0, |plan| plan.checked_at);
-            let tried = lock(&self.plans.tried).get(id).copied().unwrap_or(0);
-            // Whoever never used an agent here does not want it to be started.
-            let known = lock(&self.plans.accounts).contains_key(id);
-            checked > 0
-                && ((!known && tried == 0)
-                    || now() - checked.max(tried) > FRESH
-                    || self.plans.is_overdue(id))
-        };
         let ask = async |program: Program| {
-            if refresh || old(program.id()) {
+            if refresh || self.due(program, false) {
                 self.ask_plan(program, refresh).await
             } else {
                 Ok(())
@@ -230,6 +226,7 @@ impl Workspace {
             );
         }
         lock(&self.plans.accounts).insert(id.to_owned(), answer);
+        self.reserve_changed(program);
         Ok(())
     }
 
@@ -243,6 +240,8 @@ impl Workspace {
         let id = Program::from(agent).id();
         if let Err(error) = self.plans.learn(id, windows, credits, false) {
             tracing::warn!(%error, "limits not written down");
+        } else {
+            self.reserve_changed(agent.into());
         }
     }
 
@@ -312,6 +311,7 @@ impl Workspace {
             own_threshold: plan.threshold.is_some(),
             keep_session: plan.keep_session(),
             keep_week: plan.keep_week(),
+            guard: self.guard_view(program),
             windows: windows.collect(),
             credits: plan.credits,
             checked_at: (plan.checked_at > 0).then(|| rfc3339(plan.checked_at)),
@@ -332,20 +332,30 @@ impl Workspace {
         if change.keep_week.is_some_and(|percent| percent > MAX_KEEP) {
             return Err(EngineError::new("bad_request", "keep_week"));
         }
-        self.plans.saved.change(program.id(), |plan| {
-            if let Some(watched) = change.watched {
-                plan.off = !watched;
-                plan.threshold = change.threshold;
-            } else if let Some(threshold) = change.threshold {
-                plan.threshold = Some(threshold);
-            }
-            if let Some(percent) = change.keep_session {
-                plan.keep_session = (percent != USUAL_KEEP_SESSION).then_some(percent);
-            }
-            if let Some(percent) = change.keep_week {
-                plan.keep_week = (percent != USUAL_KEEP_WEEK).then_some(percent);
-            }
-        })?;
+        let ordinary = change.watched.is_some()
+            || change.threshold.is_some()
+            || change.keep_session.is_some()
+            || change.keep_week.is_some();
+        if ordinary && (change.allow_until_reset.is_some() || change.seen_reset.is_some()) {
+            return Err(EngineError::new("bad_request", "seen_reset"));
+        }
+        if ordinary {
+            self.plans.saved.change(program.id(), |plan| {
+                if let Some(watched) = change.watched {
+                    plan.off = !watched;
+                    plan.threshold = change.threshold;
+                } else if let Some(threshold) = change.threshold {
+                    plan.threshold = Some(threshold);
+                }
+                if let Some(percent) = change.keep_session {
+                    plan.keep_session = (percent != USUAL_KEEP_SESSION).then_some(percent);
+                }
+                if let Some(percent) = change.keep_week {
+                    plan.keep_week = (percent != USUAL_KEEP_WEEK).then_some(percent);
+                }
+            })?;
+        }
+        self.change_reserve(program, change)?;
         let chatgpt = self.chatgpt_payer().await;
         Ok(self.plan_view(program, chatgpt.as_deref()))
     }

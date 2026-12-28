@@ -14641,7 +14641,7 @@
    "post": {
     "summary": "Hand a task to an agent",
     "operationId": "postProjectsIdTasks",
-    "description": "Starts Claude Code or Codex as the user installed it. The project has to allow AI in the cloud",
+    "description": "Starts Claude Code or Codex as the user installed it. The project has to allow AI in the cloud. At the reserve line, agent_reserve_reached includes the reset time in details",
     "parameters": [
      {
       "name": "id",
@@ -14815,7 +14815,8 @@
      "default": {
       "$ref": "#/components/responses/Error"
      }
-    }
+    },
+    "description": "The same reserve check applies as at task start. A task stopped at a turn boundary can continue after reset or user permission."
    }
   },
   "/projects/{id}/tasks/{task}/answer": {
@@ -15335,12 +15336,13 @@
      "default": {
       "$ref": "#/components/responses/Error"
      }
-    }
+    },
+    "description": "A fresh reserve is reported only for unscoped five-hour and weekly limits. A subscription near its reserve is read more often."
    }
   },
   "/plans/{agent}": {
    "put": {
-    "summary": "When to warn about a subscription",
+    "summary": "Set a subscription warning, reserve or decision for this period",
     "operationId": "putPlansAgent",
     "parameters": [
      {
@@ -15397,6 +15399,19 @@
           "minimum": 0,
           "maximum": 90,
           "description": "Percent kept back for the user on the weekly limit. Omitted leaves it unchanged"
+         },
+         "stop_at_reserve": {
+          "type": "boolean",
+          "description": "Stop tasks and, where connected, terminal commands. False only warns"
+         },
+         "allow_until_reset": {
+          "type": "boolean",
+          "description": "Allow this agent to use the reserve until the displayed reset, or revoke that decision. Send separately from percentage changes"
+         },
+         "seen_reset": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Acknowledge this reserve. Required when allow_until_reset is true. Must match the current reset"
          }
         }
        }
@@ -15751,7 +15766,7 @@
    "get": {
     "summary": "Shows the hook of an agent that this is the service",
     "operationId": "getAgentsHolds",
-    "description": "The hook asks this first, over the same connection, and only sends the line afterwards. The key from `gate.json` is the bearer token, as for the line itself",
+    "description": "With a Git key from gate.json, prove identity before receiving the line on the same connection. A separate per-agent key from reserve-gate.json asks only about the reserve. It cannot authorize a POST.",
     "responses": {
      "200": {
       "description": "Done",
@@ -26160,7 +26175,11 @@
      "windows",
      "credits",
      "checked_at",
-     "error"
+     "error",
+     "stop_at_reserve",
+     "allowed_until",
+     "hold_connected",
+     "reserve"
     ],
     "properties": {
      "agent": {
@@ -26299,6 +26318,66 @@
        "null"
       ],
       "description": "Name of the error, if the agent could not be asked"
+     },
+     "stop_at_reserve": {
+      "type": "boolean"
+     },
+     "allowed_until": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "hold_connected": {
+      "type": "boolean",
+      "description": "The shared terminal hook is present and not silenced"
+     },
+     "reserve": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "additionalProperties": false,
+      "required": [
+       "minutes",
+       "keep",
+       "left",
+       "resets_at",
+       "expires_at",
+       "seen"
+      ],
+      "properties": {
+       "minutes": {
+        "type": "integer",
+        "enum": [
+         300,
+         10080
+        ]
+       },
+       "keep": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 90
+       },
+       "left": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 90
+       },
+       "resets_at": {
+        "type": "string",
+        "format": "date-time"
+       },
+       "expires_at": {
+        "type": "string",
+        "format": "date-time",
+        "description": "When this reading can no longer stop a task"
+       },
+       "seen": {
+        "type": "boolean"
+       }
+      }
      }
     }
    },
@@ -35924,7 +36003,11 @@
     "properties": {
      "proof": {
       "type": "string",
-      "description": "The second key from `gate.json`. Without it, the hook does not believe the answer"
+      "description": "The second key from the corresponding gate. Without it the hook ignores the answer"
+     },
+     "reason": {
+      "type": "string",
+      "description": "Only for a valid reserve key, if that agent still has to stop"
      }
     }
    },

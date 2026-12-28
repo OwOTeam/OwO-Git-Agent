@@ -132,6 +132,10 @@ impl<'a> Reader<'a> {
     /// `$(cat <<'EOF'`, the way agents write a long message. The shell puts the
     /// text there as it is, without the last ends of lines.
     fn message(&mut self) -> Option<&'a str> {
+        // Even a literal message from `cat` starts a second command.
+        if self.manner.reserve {
+            return None;
+        }
         let blank = |text: &'a str| text.trim_start_matches(BLANK);
         let rest = blank(self.rest().strip_prefix('(')?).strip_prefix("cat")?;
         let rest = blank(blank(rest).strip_prefix("<<")?);

@@ -170,6 +170,12 @@ export interface Plan {
   /** Percent kept back for the user, for five hours and for a week. */
   keep_session: number;
   keep_week: number;
+  stop_at_reserve: boolean;
+  /** One exception for the whole agent, expiring at this reset. */
+  allowed_until: string | null;
+  /** Only a fresh reading of a limit for the whole subscription. */
+  reserve: Reserve | null;
+  hold_connected: boolean;
   windows: PlanWindow[];
   /** Null: there are none, or nobody says so. */
   credits: Credits | null;
@@ -177,11 +183,24 @@ export interface Plan {
   error: string | null;
 }
 
+export interface Reserve {
+  minutes: number;
+  keep: number;
+  left: number;
+  resets_at: string;
+  expires_at: string;
+  seen: boolean;
+}
+
 export interface PlanChange {
   watched?: boolean;
   threshold?: number | null;
   keep_session?: number;
   keep_week?: number;
+  stop_at_reserve?: boolean;
+  allow_until_reset?: boolean;
+  /** What the user saw, also when agreeing to go beyond the reserve. */
+  seen_reset?: string;
 }
 
 export interface PlanWindow {

@@ -15,6 +15,52 @@ fn is_alone(line: &str) -> bool {
 }
 
 #[test]
+fn at_the_reserve_line_the_whole_line_must_be_for_finishing() {
+    let only_finishing =
+        |line: &str, shell| reserve_targets(line, shell, Some(Program::Codex)).is_empty();
+    for shell in [Shell::Posix, Shell::PowerShell] {
+        for line in [
+            "git status && git diff --stat",
+            "git log -3; git --no-pager show HEAD",
+            "git add -- a.txt && git commit -m 'fix: x; npm test'",
+            "git -C web add -A",
+            "git commit -m 'literal $(expr) > file'",
+        ] {
+            assert!(only_finishing(line, shell), "{shell:?}: {line}");
+        }
+        for line in [
+            "",
+            "npm test",
+            "git stage a",
+            "git update-index a",
+            "git push",
+            "git add a && git commit -m x && git push",
+            "git status | head",
+            "git status > file",
+            "git status > /dev/null",
+            "git status 2>&1",
+            "cd web && git status",
+            "git add a; cd web",
+            "git status; npm test",
+            "cargo check\ngit commit -m x",
+            "git commit -m \"$(npm test)\"",
+            "git commit -m \"$(cat <<'EOF'\nx\nEOF\n)\"",
+            "git add $file",
+            "git -c core.pager=other status",
+            "GIT_EDITOR=true git commit -m x",
+            "git unknown",
+        ] {
+            assert!(!only_finishing(line, shell), "{shell:?}: {line}");
+        }
+    }
+    assert!(only_finishing(
+        "git commit -F - <<'EOF'\nx\nEOF",
+        Shell::Posix
+    ));
+    assert!(!only_finishing("git status", Shell::Unknown));
+}
+
+#[test]
 fn finds_every_command_of_git() {
     for (line, expected) in [
         ("git push", &["push"][..]),

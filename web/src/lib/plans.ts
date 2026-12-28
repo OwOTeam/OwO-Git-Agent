@@ -24,11 +24,15 @@ export function planNews(plans: Plan[], before: Record<string, string>) {
         continue;
       }
       now[key] = `${window.level} ${window.resets_at?.slice(0, 13)}`;
-      if (before[key] !== now[key]) news.push({ plan, window });
+      if (before[key] !== now[key] && !reserveSaysIt(plan, window)) news.push({ plan, window });
     }
   }
   return { now, news };
 }
+
+/** No second message about the same limit when the reserve is reached. */
+export const reserveSaysIt = (plan: Plan, window: PlanWindow) =>
+  window.scope === null && plan.reserve?.minutes === window.minutes;
 
 // `max` is from Claude Code, which does not say whether it is the one with five or twenty times as much.
 const NAMES: Record<string, string> = { max: 'Max', go: 'Go', plus: 'Plus', pro: 'Pro', prolite: 'Pro Lite', promax: 'Pro Max', team: 'Team' };

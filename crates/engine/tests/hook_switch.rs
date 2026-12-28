@@ -249,3 +249,103 @@ async fn the_removal_of_the_program_takes_both_entries_out() {
     let left = remove_hooks(&home);
     assert_eq!(left, [world.home.path().join("agents/codex")]);
 }
+
+#[tokio::test]
+async fn one_hook_checks_the_reserve_even_when_no_project_holds_git() {
+    use owo_git_engine::hold::Gate;
+    use owo_git_engine::store::read_json;
+    use owo_git_engine::workspace::{PlanChange, Program};
+    use serde_json::Value;
+
+    let world = world_with_agents().await;
+    let service = &world.workspace;
+    let home = service.home();
+    let file = home.data.join("reserve-gate.json");
+    let program = std::env::current_exe().unwrap();
+    let connect = async |agent| service.set_hold_hook(agent, Some(&program)).await.unwrap();
+    let signs = || read_json::<Value>(&file).unwrap().unwrap();
+    let change = async |agent, change| service.change_plan(agent, &change).await.unwrap();
+    let keep = |percent| PlanChange {
+        keep_week: Some(percent),
+        ..PlanChange::default()
+    };
+    service.open_gate(7).unwrap();
+    service.plans(true).await.unwrap();
+    connect(Agent::Codex).await;
+    connect(Agent::Claude).await;
+    assert!(!file.exists() && Gate::find(home).is_none());
+    // The stand-in for Codex has 15% left this week.
+    change(Program::Codex, keep(20)).await;
+    let codex = signs();
+    assert!(codex.get("claude").is_none());
+    let gate: Gate = serde_json::from_value(codex["codex"]["gate"].clone()).unwrap();
+    assert!(Gate::find(home).is_none());
+    let proof = service.prove(&gate.key).unwrap();
+    assert!(proof.proof == gate.answer);
+    let reason = proof.reason.unwrap();
+    for word in [
+        "Codex",
+        "week",
+        "20%",
+        "15%",
+        "2100-01-01",
+        "save",
+        "commit",
+        "subagents",
+    ] {
+        assert!(reason.contains(word), "{reason}");
+    }
+    assert!(service.prove(&gate.answer).is_err());
+    // A project switch changes only the Git gate.
+    service.hold(&world.id, true).unwrap();
+    let git = Gate::find(home).unwrap();
+    assert!(service.prove(&git.key).unwrap().reason.is_none());
+    assert!(signs() == codex);
+    let stop = |on| PlanChange {
+        stop_at_reserve: Some(on),
+        ..PlanChange::default()
+    };
+    change(Program::Codex, stop(false)).await;
+    assert!(!file.exists() && service.prove(&gate.key).is_err());
+    assert!(Gate::find(home).is_some());
+    change(Program::Codex, stop(true)).await;
+    let again = signs();
+    service.hold(&world.id, false).unwrap();
+    assert!(Gate::find(home).is_none() && signs() == again);
+    // Two agents can reach the line together and leave it separately.
+    change(Program::Claude, keep(13)).await;
+    let both = signs();
+    assert!(both["codex"] == again["codex"] && both["claude"].is_object());
+    let entry = home.data.join("agents/claude/settings.json");
+    let text = std::fs::read_to_string(&entry).unwrap();
+    connect(Agent::Claude).await;
+    assert_eq!(std::fs::read_to_string(&entry).unwrap(), text);
+    assert!(signs() == both);
+    service.set_hold_hook(Agent::Claude, None).await.unwrap();
+    // Codex can still run Claude Code from its command line.
+    assert!(signs() == both);
+    change(Program::Codex, keep(0)).await;
+    let claude = signs();
+    assert!(claude.get("codex").is_none() && claude["claude"] == both["claude"]);
+    let key = claude["claude"]["gate"]["key"].as_str().unwrap();
+    assert!(
+        service
+            .prove(key)
+            .unwrap()
+            .reason
+            .unwrap()
+            .contains("Claude Code")
+    );
+    service.set_hold_hook(Agent::Codex, None).await.unwrap();
+    assert!(!file.exists() && service.prove(key).is_err());
+    connect(Agent::Claude).await;
+    assert!(file.exists() && Gate::find(home).is_none());
+    service.close_gate();
+    assert!(!file.exists());
+    assert!(remove_hooks(home).is_empty());
+    assert!(
+        !std::fs::read_to_string(entry)
+            .unwrap()
+            .contains("agent-hold")
+    );
+}

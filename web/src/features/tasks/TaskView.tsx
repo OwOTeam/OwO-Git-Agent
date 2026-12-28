@@ -16,6 +16,9 @@ import { RehearsalView } from '../rehearsal/RehearsalView';
 import { Difference } from '../submodules/StepView';
 import { ModelFields } from './ModelFields';
 import { TaskMark } from './TasksView';
+import { stoppedAtReserve } from '../../lib/reserve';
+import { TaskReserve } from '../Reserve';
+import { Unfold } from '../../parts/Unfold';
 
 /** The command that checks the work. Unlike a step of the agent it says whether all of it is right. */
 const CHECKS = { done: RESULTS.passed, failed: RESULTS.failed, refused: RESULTS.cancelled };
@@ -23,7 +26,7 @@ const CHECKS = { done: RESULTS.passed, failed: RESULTS.failed, refused: RESULTS.
 /** The course of a task, its result, and what can be done with it. */
 export function TaskView({ project, id, onChanged }: { project: Project; id: string; onChanged: () => Promise<void> }) {
   const { t, compact } = useI18n();
-  const { Button, Loading, Problem, names } = useKit();
+  const { Button, Loading, Problem, Tag, names } = useKit();
   const control = useTask(project, id, onChanged);
   const { task, active, busy } = control;
   if (!task.data) return task.error ? <Problem error={task.error} onRetry={task.reload} /> : <Loading />;
@@ -36,7 +39,7 @@ export function TaskView({ project, id, onChanged }: { project: Project; id: str
       <header className="task__head">
         <div className="task__title">
           <h2 data-copyable>{data.title}</h2>
-          <TaskMark state={data.state} />
+          {stoppedAtReserve(data) ? <Tag tone="warning">{t('reserve.paused')}</Tag> : <TaskMark state={data.state} />}
         </div>
         <p className={names.muted}>
           {AGENT_NAMES[data.agent]} · {t(`task.permission_${data.permission}`)}
@@ -99,7 +102,7 @@ function ModelLine({ task }: { task: Task }) {
 
 /** `last`: what the agent says at the end, which is its result. */
 function Step({ project, step, task, control, last }: { project: Project; step: TaskStep; task: Task; control: TaskControl; last: boolean }) {
-  const { t } = useI18n();
+  const { t, dateTime } = useI18n();
   const { Button, Claim, Disclose, Note, Tag, names } = useKit();
   switch (step.kind) {
     case 'user':
@@ -193,6 +196,9 @@ function Step({ project, step, task, control, last }: { project: Project; step: 
       );
     }
     case 'problem':
+      if (step.code === 'agent_reserve_reached' && Number.isFinite(Date.parse(step.detail))) {
+        return <p>{t('error.agent_reserve_reached')} {t('plan.resets', { time: dateTime(step.detail) })}</p>;
+      }
       return (
         <Note>
           <strong>{t(`error.${step.code}`)}</strong>
@@ -277,8 +283,9 @@ function Say({ project, task, control }: { project: Project; task: Task; control
         )}
         <p className={names.muted}>{t('model.change_costs')}</p>
       </Disclose>
+      <Unfold>{control.reserve && <TaskReserve plan={control.reserve} />}</Unfold>
       <div className={names.row}>
-        <Button type="submit" icon={Send} busy={control.busy === 'say'} disabled={!control.words.trim() || lacksName(model)}>
+        <Button type="submit" icon={Send} busy={control.busy === 'say'} disabled={!control.words.trim() || lacksName(model) || !!control.reserve}>
           {t('task.send')}
         </Button>
         {lacksName(model) && <span className={names.muted}>{t('model.name_missing')}</span>}

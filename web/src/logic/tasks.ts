@@ -13,6 +13,7 @@ import { takeHandover, useHandover } from './handover';
 import { useSecretCheck } from './secrets';
 import { describeLoss } from '../lib/submodules';
 import { useAction, useShell } from './shell';
+import { refreshOnReserve, useTaskReserve } from './reserve';
 
 export const isActive = (state: TaskState) => state === 'working' || state === 'asking';
 export const isClosed = (state: TaskState) => state === 'accepted' || state === 'discarded';
@@ -45,6 +46,7 @@ export function useTasks(project: Project) {
   const [writing, setWriting] = useState(text !== '');
   const usual = () => remembered(project, settings.default_agent ?? 'codex');
   const [choice, setChoice] = useState(usual);
+  const reserve = useTaskReserve(choice.agent);
   /** Only for this task. What should count for longer is saved for the project. */
   const [model, setModel] = useState<AgentModel | null>(null);
   const change = (part: Partial<Choice>) => {
@@ -76,7 +78,7 @@ export function useTasks(project: Project) {
   const nextModel = inherited(choice.agent, project.agent_models, settings.agent_models);
   const begin = () =>
     run('begin', async () => {
-      if (lacksCheck || lacksModel) return;
+      if (lacksCheck || lacksModel || reserve) return;
       const wanted = checks && check.command.trim() ? check : null;
       const wish: NewTask = {
         ...choice,
@@ -95,7 +97,7 @@ export function useTasks(project: Project) {
           setDraft({ ...draft, card });
           if (!card) notify({ tone: 'attention', title: t('task.card_lost') });
         }
-        throw error;
+        return refreshOnReserve(error);
       });
       if (!task) return;
       // From here on it exists. What follows can fail, but nobody should have a
@@ -141,6 +143,7 @@ export function useTasks(project: Project) {
     text,
     setText: (text: string) => setDraft((old) => ({ ...old, text })),
     choice,
+    reserve,
     change,
     model,
     setModel,
@@ -173,6 +176,7 @@ export function useTask(project: Project, id: string, onChanged: () => Promise<v
   const base = `/projects/${project.id}/tasks/${id}`;
   const [pace, setPace] = useState(1000);
   const task = useResource(base, () => api.get<Task>(base), pace, sameContent);
+  const reserve = useTaskReserve(task.data?.agent);
   const state = task.data?.state;
   const active = state !== undefined && isActive(state);
   useEffect(() => setPace(active || state === undefined ? 1000 : 5000), [active, state]);
@@ -337,6 +341,7 @@ export function useTask(project: Project, id: string, onChanged: () => Promise<v
     });
   return {
     task,
+    reserve,
     active,
     changes,
     busy,
@@ -346,9 +351,9 @@ export function useTask(project: Project, id: string, onChanged: () => Promise<v
     setModel,
     say: () =>
       act('say', async () => {
-        if (lacksName(model)) return;
+        if (lacksName(model) || reserve) return;
         if (model) await api.put<Task>(`${base}/model`, model);
-        if (!(await permit(project, () => api.post<Task>(`${base}/say`, { text: words })))) return;
+        if (!(await permit(project, () => api.post<Task>(`${base}/say`, { text: words })).catch(refreshOnReserve))) return;
         setWords('');
         setModel(null);
       }),

@@ -63,8 +63,8 @@ export function useFollow(kind: HookKind = 'follow') {
 export type FollowState = ReturnType<typeof useFollow>;
 
 /** What can be switched on. It starts both agents for a moment, so only the settings ask for it. */
-export function useHookSetup() {
-  const setup = useResource('agent-hooks-setup', () => api.get<AgentHook[]>('/agents/hooks/setup'));
+export function useHookSetup(enabled = true) {
+  const setup = useResource(enabled ? 'agent-hooks-setup' : null, () => api.get<AgentHook[]>('/agents/hooks/setup'));
   useHooksChanged(setup.reload);
   return setup;
 }

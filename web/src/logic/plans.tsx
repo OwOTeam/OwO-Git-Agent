@@ -3,13 +3,14 @@ import { api } from '../api/client';
 import type { Agent, AgentModel, Plan, PlanChange, PlanWindow, Program } from '../api/types';
 import { useI18n } from '../i18n';
 import { lacksName, withModel } from '../lib/agentModels';
-import { useUsageChanged } from '../lib/changed';
+import { useHooksChanged, useUsageChanged } from '../lib/changed';
 import { desktop } from '../lib/desktop';
 import { minorUnits, periodName, planKind, planNews } from '../lib/plans';
 import { sameContent, useResource, type Resource } from '../lib/useResource';
 import { useAction, useShell } from './shell';
 
-const EVERY = 300_000;
+// This only asks for the service's view. It decides when to read an agent.
+const EVERY = 30_000;
 const TIER_WAIT = 22_000;
 const WARNED = 'owo-plan-warned';
 
@@ -41,9 +42,33 @@ export function PlanProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(timer);
   }, [agyRead, reload]);
   useUsageChanged(plans.reload);
-  useWarnings(plans.data);
-  const value = useMemo(() => plans, [plans.data, plans.error, plans.loading, plans.reload]);
+  useHooksChanged(plans.reload);
+  const data = useCurrentPlans(plans);
+  useWarnings(data);
+  const value = useMemo(() => ({ ...plans, data }), [data, plans.error, plans.loading, plans.reload]);
   return <Context value={value}>{children}</Context>;
+}
+
+/** Release the controls even if the request at expiry fails and useResource keeps its old data. */
+function useCurrentPlans({ data, reload }: Resource<Plan[]>) {
+  const [at, setAt] = useState(Date.now);
+  useEffect(() => {
+    const times = (data ?? []).flatMap((plan) => [plan.allowed_until, plan.reserve?.expires_at]);
+    const next = Math.min(...times.map((time) => time ? Date.parse(time) : 0).filter((time) => time > at));
+    const delay = Math.max(0, next - Date.now());
+    if (delay > 2_147_483_647) return;
+    const timer = setTimeout(() => {
+      setAt(Date.now());
+      void reload();
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [at, data, reload]);
+  return useMemo(() => data?.map((plan) => {
+    const expired = plan.reserve && Date.parse(plan.reserve.expires_at) <= at;
+    const ended = plan.allowed_until && Date.parse(plan.allowed_until) <= at;
+    if (!expired && !ended) return plan;
+    return { ...plan, reserve: expired ? null : plan.reserve, allowed_until: ended ? null : plan.allowed_until };
+  }), [at, data]);
 }
 
 /** Only Claude Code and Codex take tasks and have model/effort settings. */
@@ -195,6 +220,7 @@ export function usePlanForm(plan: Plan, onDone: () => void) {
   const [threshold, setThreshold] = useState(initialThreshold);
   const [keepSession, setKeepSession] = useState(String(plan.keep_session));
   const [keepWeek, setKeepWeek] = useState(String(plan.keep_week));
+  const [stop, setStop] = useState(plan.stop_at_reserve);
   const [model, setModel] = useState<AgentModel | null>(taskAgent ? (settings.agent_models?.[agent] ?? null) : null);
   const sessionValue = parseKeep(keepSession);
   const weekValue = parseKeep(keepWeek);
@@ -209,6 +235,8 @@ export function usePlanForm(plan: Plan, onDone: () => void) {
     keepWeek,
     setKeepWeek,
     keepWeekBad,
+    stop,
+    setStop,
     model,
     setModel,
     busy: busy !== null,
@@ -227,6 +255,7 @@ export function usePlanForm(plan: Plan, onDone: () => void) {
         }
         if (sessionValue !== plan.keep_session) change.keep_session = sessionValue;
         if (weekValue !== plan.keep_week) change.keep_week = weekValue;
+        if (stop !== plan.stop_at_reserve) change.stop_at_reserve = stop;
         if (Object.keys(change).length > 0) await api.put(`/plans/${plan.agent}`, change);
         await reload();
         notify({ tone: 'ok', title: t('quota.saved', { name: plan.name }) });

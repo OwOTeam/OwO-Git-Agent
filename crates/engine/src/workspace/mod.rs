@@ -42,12 +42,12 @@ mod people;
 mod pictures;
 mod places;
 mod plans;
-mod programs;
 mod proposals;
 mod providers;
 mod quota;
 mod quotas;
 mod requests;
+mod reserve;
 mod rewrite;
 mod rule_changes;
 mod screening;
@@ -80,6 +80,7 @@ use std::path::Path;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use owo_git_domain::model::{RepoEntry, Settings};
+use owo_git_domain::programs;
 
 pub use adding::{AddResult, Candidate};
 pub use agent_models::AgentOffersView;
@@ -195,6 +196,7 @@ pub struct Workspace {
     quotas: quota::Quotas,
     updates: updates::Updates,
     plans: plans::Plans,
+    reserves: reserve::Reserves,
     offers: agent_models::AgentOffers,
     tasks: tasks::Tasks,
     /// Questions of the model that wait for the user.
@@ -248,6 +250,7 @@ impl Workspace {
             quotas: quota::Quotas::open(&home)?,
             updates: updates::Updates::open(&home),
             plans: plans::Plans::open(&home)?,
+            reserves: reserve::Reserves::open(&home)?,
             offers: agent_models::AgentOffers::default(),
             tasks: tasks::Tasks::new(&home),
             questions: chats::Questions::default(),

@@ -29,9 +29,13 @@ fn file(home: &Home) -> PathBuf {
 }
 
 impl Gate {
-    pub fn open(home: &Home, port: u16) -> Result<Gate> {
+    pub(super) fn new(port: u16) -> Result<Gate> {
         let (key, answer) = (new_key()?, new_key()?);
-        let gate = Gate { port, key, answer };
+        Ok(Gate { port, key, answer })
+    }
+
+    pub fn open(home: &Home, port: u16) -> Result<Gate> {
+        let gate = Gate::new(port)?;
         write_json(&file(home), &gate)?;
         Ok(gate)
     }

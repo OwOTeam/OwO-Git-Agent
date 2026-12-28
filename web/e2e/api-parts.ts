@@ -1,6 +1,7 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { useFollowing } from './api-follow';
+import { usePlans } from './api-plans';
 import type { Client, Method } from './client';
 import { rule, type HubRules } from './hub-rules';
 import { expect, type Model, type Repo, type World } from './world';
@@ -79,10 +80,7 @@ export async function useTasks(api: Client, on: On, id: string) {
   await until(second, 'ready');
   await on('post', '/tasks/{task}/accept', { task: second }, {});
   await on('get', '/tasks');
-  await api.call('get', '/plans', { refresh: 'true' });
-  await api.call('get', '/plans', { refresh: 'false', cached: 'true' });
-  await api.call('put', '/plans/{agent}', { agent: 'codex' }, { watched: true, threshold: 10 });
-  await api.call('put', '/plans/{agent}', { agent: 'codex' }, { keep_session: 15, keep_week: 8 });
+  await usePlans(api);
   const offers = await api.call('get', '/agents/{agent}/models', { agent: 'codex', project: id, refresh: 'false' });
   expect(offers.data).toMatchObject({ own: { model: 'gpt-5.5', effort: 'medium' }, effort: null, error: null });
   await api.call('get', '/agents/tools');

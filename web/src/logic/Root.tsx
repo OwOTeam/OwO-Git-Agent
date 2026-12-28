@@ -20,6 +20,7 @@ import { LampsProvider } from './lamps';
 import { useChatProjects } from './openAssistant';
 import { OpenFileProvider } from './openFile';
 import { PaceWarnings } from './pace';
+import { ReserveWarnings } from './reserve';
 import { PlanProvider } from './plans';
 import { QuotaProvider } from './quota';
 import { LargeViewProvider } from './largeView';
@@ -200,6 +201,7 @@ function Loaded({ parts, settings, onSettings, startProject }: LoadedProps) {
                   <QuotaProvider>
                     <PlanProvider>
                       <PaceWarnings />
+                      <ReserveWarnings />
                       <RequestsProvider>
                         <VisitsProvider>
                           <LampsProvider projects={projects}>

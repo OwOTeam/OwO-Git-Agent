@@ -153,10 +153,24 @@ impl Workspace {
         Ok(())
     }
 
-    /// The same for the hook that holds commands.
+    /// The one entry shared by the reserve check and Git previews. Changing
+    /// either policy never removes it. Only an explicit disconnect does.
     pub async fn set_hold_hook(&self, agent: Agent, program: Option<&Path>) -> Result<()> {
         self.set_hook(Hook::new(agent, Purpose::Hold), program)
-            .await
+            .await?;
+        self.refresh_reserve_gate();
+        Ok(())
+    }
+
+    /// Check the same path and entry as the setup page. An outdated hook may
+    /// point at an older version that does not know about the reserve.
+    pub(super) fn hold_connected(&self, agent: Agent) -> bool {
+        let Ok(program) = std::env::current_exe() else {
+            return false;
+        };
+        let hook = Hook::new(agent, Purpose::Hold);
+        self.hook_view(hook, &program)
+            .is_ok_and(|(view, _)| view.state == HookState::On && !view.silenced)
     }
 
     async fn set_hook(&self, hook: Hook, program: Option<&Path>) -> Result<()> {

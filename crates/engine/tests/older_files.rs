@@ -235,6 +235,7 @@ async fn somebody_can_go_back_to_the_old_version_and_forth_again() {
     let keep = PlanChange {
         keep_session: Some(20),
         keep_week: Some(12),
+        stop_at_reserve: Some(false),
         ..PlanChange::default()
     };
     workspace.change_plan(Program::Codex, &keep).await.unwrap();
@@ -324,6 +325,7 @@ async fn somebody_can_go_back_to_the_old_version_and_forth_again() {
     let codex = views.iter().find(|plan| plan.agent == Program::Codex);
     let codex = codex.unwrap();
     assert_eq!(codex.threshold, 50);
+    assert!(!codex.guard.stop_at_reserve);
     assert_eq!((codex.keep_session, codex.keep_week), (20, 12));
     assert_eq!(
         codex.credits.as_ref().unwrap().left.as_deref(),

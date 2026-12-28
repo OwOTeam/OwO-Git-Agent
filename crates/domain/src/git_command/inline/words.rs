@@ -1,5 +1,9 @@
 //! What the words in a line mean to a shell.
 
+use super::launches::executable;
+use super::pieces::Word;
+use crate::work::line::is_assignment;
+
 pub(super) const BLANK: [char; 2] = [' ', '\t'];
 pub(super) const SHELLS: [&str; 5] = ["bash", "dash", "ksh", "sh", "zsh"];
 /// They get a line behind `-c`, like the shells.
@@ -101,6 +105,49 @@ pub(super) fn is_plain(letter: char, before: Option<&str>) -> bool {
         '=' => before.is_some(),
         _ => letter.is_alphanumeric() || "-_./:@^+,%".contains(letter),
     }
+}
+
+/// Both policies use the same search. For Git keep looking through unknown
+/// wrapper arguments. For launches, an ordinary program like echo owns the
+/// remaining arguments, even if they name another agent.
+pub(super) fn start_after(wrapper: &str, rest: &[Word], reserve: bool) -> Option<usize> {
+    let simple = matches!(
+        wrapper,
+        "env" | "nohup" | "exec" | "setsid" | "nice" | "time" | "sudo" | "timeout"
+    );
+    let mut value = false;
+    let mut duration = wrapper == "timeout";
+    rest.iter().position(|word| {
+        if reserve && simple {
+            if std::mem::take(&mut value) {
+                return false;
+            }
+            let arg = word.text.as_str();
+            if arg.starts_with('-') || is_assignment(arg) {
+                value = match wrapper {
+                    "env" => matches!(arg, "-u" | "--unset" | "-C" | "--chdir"),
+                    "nice" => matches!(arg, "-n" | "--adjustment"),
+                    "sudo" => matches!(arg, "-u" | "--user" | "-g" | "--group"),
+                    "timeout" => matches!(arg, "-k" | "-s" | "--signal" | "--kill-after"),
+                    "exec" => arg == "-a",
+                    _ => false,
+                };
+                return false;
+            }
+            if std::mem::take(&mut duration) {
+                return false;
+            }
+        }
+        starts_something(word, reserve) || (reserve && simple)
+    })
+}
+
+pub(super) fn starts_something(word: &Word, reserve: bool) -> bool {
+    let name = name_of(&word.text);
+    let more = ["cmd", "find", "git", "powershell", "pwsh"];
+    more.contains(&name.as_str())
+        || SHELLS.contains(&name.as_str())
+        || (reserve && executable(&name).is_some())
 }
 
 /// The program without its folder. Some systems do not care about big letters.

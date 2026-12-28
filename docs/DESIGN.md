@@ -200,6 +200,7 @@
 | FR-198 | 设置里的反馈按模板预览，用自己的 GitHub 账号公开提交到本项目的 Issue | `domain/feedback.rs`、`workspace/feedback.rs`、`github/feedback.rs`、`logic/feedback.ts`、`features/Feedback.tsx` | `feedback.rs`（单元和模拟 GitHub）、`feedback-entry.spec` |
 | FR-199 | 外部智能体首次读代码先询问，添加项目时可选，在设置里统一管理两项许可 | `workspace/requests/reads.rs`、`workspace/tools.rs`、`logic/requests.tsx`、`logic/adding.ts`、`features/Permissions.tsx` | `read_consent.rs`、`read-consent.spec`、`added-consent.spec`、`permissions.spec` |
 | FR-201 | 托盘右键查看等回答的工位、正在做的事和订阅额度，点击直达工位或用量 | 5.29、`domain/work/desks/lamp.rs`、`logic/tray.ts`、`logic/desktop.tsx`、`desktop/src/tray.ts` | `tray.test`、`rules.test`、`bridge.test`、`shell.spec`、`electron.spec` |
+| FR-202 | 到了用户保留的订阅额度，暂停派活和已接入的外部终端命令，可只提醒或临时放行（5.141） | `domain/plan.rs`、`workspace/reserve.rs`、`workspace/plans/refresh.rs`、`workspace/tasks/turn.rs`、`hold/reserve.rs`、`logic/reserve.ts`、`features/Reserve.tsx` | `reserves.rs`、`hook_switch.rs`、`reserve_tests.rs`、`reserve.test`、`reserve.spec` |
 | FR-203 | 同项目的智能体互看对话，先问用户，可只放行本次、一个项目或所有项目 | 5.142、`workspace/tools/conversations.rs`、`workspace/requests/reads/sharing.rs`、`workspace/shared_talks.rs`、`features/TalkSharing.tsx` | `talk_consent.rs`、`shared_talks.rs`、`older_files.rs`、`permissions.test`、`agentRequests.test`、`talk-consent.spec` |
 
 编号 FR-39 和章节 5.18、5.19 没有使用过，不补。
@@ -2586,6 +2587,8 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 
 ### 5.126 拦住外部智能体的 Git 命令（FR-173）
 
+同一条 `agent-hold` 在这里的 Git 判断之前还会检查订阅保留线（5.141）。两个用途各有开关，只有明确断开共用钩子才同时失去两种外部检查。下面是 Git 这一条路径。
+
 取舍和核对过的事实见 [ADR-0072](adr/0072-hold-git-of-agents-outside.md)。
 
 ```
@@ -2796,6 +2799,18 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 - 只有带页面登录令牌的接口能决定。按仍有效的申请编号回答，允许或只用本地只改该项目的 `ai_policy`，在项目设置等处保存这两项也立即唤醒全部等待者。默认聚焦“这次不允许”，选择它或超时都保留 `ask`，按项目编号和自报名（未命名也算一种）在内存中静默一小时，重启清空。给智能体的回答提醒不要重复要求，可请用户到设置修改。
 - 添加项目完成后，只问本批新列出且仍为 `ask` 的项目。接管与打开子模块对照添加前的列表，其余入口用 `known`。自动窗口等已有窗口关掉，单项可推迟，多项在一张滚动清单上分别选，保存前重新读许可。无需修改旧设置文件。
 - 两套界面的“设置 → 许可”都在“看板”下方。按名称筛选，读许可待定的在前，其次是还要询问任务许可的项目。两个选项与项目设置共用 `ai_policy` 和 `agent_policy`，只用本地时不能派任务。Ctrl+K、AI 服务及拒绝提示都可跳转。
+
+### 5.141 留给自己的订阅额度（FR-202）
+
+本节更新 5.130 中关于保留线和技能包的约定。
+
+- **读数与判定**。沿用 `Plans::learn`、已有的查询锁和重试间隔。服务在后台每 30 秒看一次是否该查，平时每 10 分钟查一次。某一家距线不足 5 个百分点，或预测是 `tight`、`short`、`empty`，就只把这一家缩短到约 2 分钟。首次读取由用户查订阅、派任务或已经接上的终端钩子触发。预测只改变读取间隔。是否到线只用 `Plan::reached`，只算未限定模型的 5 小时和每周额度，剩余小于等于保留比例且比例大于零。用本次登录状态和各窗口的读数时间核对，失败、未登录、网关、非订阅、已满 10 分钟、重置时刻未知或已过均不拦。Codex 更新一个窗口并不会刷新另一个。沿用预测轨迹保存的本期重置时刻，避免几秒漂移重复提醒。两种同时到线先显示较早重置的那种，到时重新判断。
+- **任务**。首次派活需要时先查这一家，在建立工作目录前拒绝，续做和检查失败后的下一轮也要查。进行中只记录读数，等 `End::Done` 再停，不撤回正在写的文件或等待答复的操作。到线后保存原对话，状态用已有的 `stopped`，末步 `problem` 写 `agent_reserve_reached` 和重置时刻。重置或放行后由用户接着说，不自动发起下一次模型请求。用户自己用同一订阅登录 ChatGPT 问 AI 时只提醒。
+- **外部命令**。不改 `follow/entry/hold.rs`。安装前展示原条目，接上、更新、断开和卸载都走 5.126。没有项目开着 Git 询问也可检查额度。有钩子接上且至少一家到线需要停时，才在数据目录写 `reserve-gate.json`，按智能体分开存端口、两把独立钥匙和有效期，最迟在读数过期或重置时失效。钩子找不到有效条目就按原流程走，不为额度联网。找到时用该家的钥匙问 `GET /agents/holds`，命令不出钩子。只有服务证明相符且复查后仍给出拒绝理由才拦，服务不在、超时、证明不符、文件过期都不影响原 Git 流程。额度钥匙不能申请 Git。程序内任务单独标明，自身按轮次处理。
+- **启动别家**。程序名和参数只从 `git_command/inline` 现有的读法取得，`Program` 从 `workspace/programs.rs` 移到 `domain/programs.rs` 供两层共用。识别 `claude -p`、`--print`、`--resume`、`codex exec`、`e`、`resume` 和 `agy -p`，包括 `env`、`nohup` 和 `bash -c` 包住的调用。只启动别家时，只核对被启动方，调用方装了钩子就能查，目标方无需安装。多次调用同一家只查一次，夹带其他操作仍查调用方。程序内任务的终端启动别家也查目标。参数里的举例、注释和字面文本不算，藏在脚本里的命令不保证能识别。Antigravity 目前只有分组读数，不能据此拒绝启动。
+- **能拦到哪一步**。核对 [Claude Code 的 JSON 输出](https://code.claude.com/docs/en/hooks#json-output) 和 [Codex 的 PreToolUse](https://learn.chatgpt.com/docs/hooks#pretooluse)（2026-12-28）。两者都用 `permissionDecision: "deny"` 和 `permissionDecisionReason`。Claude 的 `continue: false` 在权限拒绝时无法保证结束本轮，单用也不能保证拒绝工具。Codex 的这个事件不支持 `continue` 或 `stopReason`，带上反会让命令照跑。因而只能拒绝本次终端调用，智能体仍可能继续回答或使用其他工具。Antigravity 没有这个钩子。用 `git_command/inline` 认整行，只有只读 Git、`git add` 和 `git commit` 可收尾，依然接受 Git 询问。夹有其他命令或读不清就不给收尾例外。
+- **提醒和许可**。原百分比仍在 `plans.more.json`，新增的只提醒选择、放行期限、通知和看过的记录单放 `reserves.json`（ADR-0061）。系统按一家、周期种类、重置时刻提醒一次，页面提示按相同规则去重，读数失效后页面也解除限制。工位“要你处理”保留到答复。点“好”只记看过。“继续用”到显示的重置时刻放行这一家，设置里可以收回。只提醒不影响 Git 询问。额度日志只记哪一家、哪种额度、停或放行。
+- **技能包与工具**。`quotas` 说明哪些地方会拦和临时放行期限。每个接活的智能体都要估算下一块的用量，自己查读数，收到额度拒绝就停在完整一步，保存并说明进度，不得换工具、模型、子代理或服务商绕过。只有本对话里用户本人的话能改变约定，用过设置的线要由用户在程序里点“继续用”。不自行启动另一家或翻阅对方对话记录。用户请它看另一个智能体的对话时，用 `talks` 和 `talk`（5.142）；请它去问一句时，说明还做不到，请用户贴出那边的结论。
 
 ### 5.142 同项目的智能体互看对话（FR-203）
 

@@ -1,6 +1,7 @@
 //! Goes through a line once, letter by letter, the way a shell does. What a
 //! command means is in `runs.rs`.
 
+use super::launches::Launches;
 use super::pieces::{Command, Mark, Place, Target};
 use super::words::{has_signs, is_plain, names_git, up_to};
 use super::{Found, InLine, Shell};
@@ -12,6 +13,8 @@ const DEEPEST: usize = 40;
 #[derive(Clone, Copy)]
 pub(super) struct Manner<'a> {
     pub shell: Shell,
+    /// Record launches and apply the stricter rule for finishing with Git.
+    pub reserve: bool,
     /// What `~` stands for, if that is known.
     pub home: Option<&'a str>,
 }
@@ -23,6 +26,7 @@ pub(super) struct Reader<'a> {
     pub(super) depth: usize,
     level: usize,
     pub(super) commands: Vec<(InLine, Option<usize>)>,
+    pub(super) launches: Launches,
     pub(super) place: Place,
     /// Where `popd` goes back to.
     pub(super) places: Vec<Place>,
@@ -49,6 +53,7 @@ impl<'a> Reader<'a> {
             depth,
             level: 0,
             commands: Vec::new(),
+            launches: Launches::default(),
             place: Place::default(),
             places: Vec::new(),
             certain: true,
@@ -63,6 +68,7 @@ impl<'a> Reader<'a> {
 
     pub fn found(mut self) -> Found {
         if let Some(from) = self.unread {
+            self.launches.other = true;
             self.alone = false;
             if names_git(&self.line[from..]) {
                 self.add_unread();
@@ -74,6 +80,7 @@ impl<'a> Reader<'a> {
             ..command
         });
         Found {
+            launches: self.launches,
             commands: commands.collect(),
             alone: self.alone,
         }
@@ -262,6 +269,10 @@ impl<'a> Reader<'a> {
                 false => Target::File,
             }
         });
+        // A literal here-document can be the commit message itself.
+        if self.manner.reserve && !matches!(command.target, Some(Target::Mark { .. })) {
+            self.alone = false;
+        }
     }
 
     fn end_word(&mut self, command: &mut Command) {

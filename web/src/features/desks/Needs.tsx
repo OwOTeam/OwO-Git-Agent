@@ -3,14 +3,21 @@ import { CodeText } from '../code';
 import { useI18n } from '../../i18n';
 import type { DesksState } from '../../logic/desks';
 import type { DeskWords } from '../../logic/deskWords';
+import { pending, period } from '../../lib/reserve';
+import { usePlans } from '../../logic/plans';
+import { useReserveWords } from '../../logic/reserve';
 import { useKit } from '../../parts/kit';
+import { ReserveButtons } from '../Reserve';
 import { AnsweredButton } from './Answered';
 
 /** On top of everything: only what nobody else can do, with the same numbers as at the desks. */
-export function Needs({ state, words }: { state: DesksState; words: DeskWords }) {
+export function Needs({ state, words, hasDesks }: { state: DesksState; words: DeskWords; hasDesks: boolean }) {
   const { t } = useI18n();
   const { Button } = useKit();
   const { needs, at, replay, open, reading } = state;
+  const reserves = usePlans().data?.filter(pending) ?? [];
+  const { title, reset } = useReserveWords();
+  if (!hasDesks && !reading && !reserves.length) return null;
   if (replay.at !== null) {
     return (
       <section className="desk-needs" data-quiet aria-label={t('desks.needs')}>
@@ -22,7 +29,7 @@ export function Needs({ state, words }: { state: DesksState; words: DeskWords })
       </section>
     );
   }
-  if (!needs.length && !reading) {
+  if (!needs.length && !reading && !reserves.length) {
     return (
       <section className="desk-needs" data-quiet aria-label={t('desks.needs')}>
         <p>
@@ -55,6 +62,13 @@ export function Needs({ state, words }: { state: DesksState; words: DeskWords })
             <b className="desk-number">{needs.length + at + 1}</b>
             <p>{read.title} {read.subject && <bdi data-copyable>{read.subject}</bdi>}</p>
             <Button kind={!needs.length && at === 0 ? 'primary' : undefined} onClick={read.open}>{t('desks.look')}</Button>
+          </li>
+        ))}
+        {reserves.map((plan, index) => (
+          <li key={period(plan)}>
+            <b className="desk-number">{needs.length + (reading?.length ?? 0) + index + 1}</b>
+            <p>{title(plan)} <small>{reset(plan.reserve.resets_at)}</small></p>
+            <ReserveButtons plan={plan} />
           </li>
         ))}
       </ol>

@@ -5,6 +5,7 @@
 mod gate;
 mod missed;
 mod program;
+mod reserve;
 mod service;
 mod spot;
 
@@ -18,6 +19,7 @@ pub use gate::Gate;
 pub(crate) use missed::note_lost;
 pub use missed::{Seen, forget, missed};
 pub use program::answer_hold;
+pub(crate) use reserve::ReserveGates;
 pub use service::{Answer, Proof};
 pub(crate) use spot::{Spot, around, spot};
 
@@ -25,6 +27,9 @@ use crate::git::{short_name, straight};
 
 /// In which projects, and in which files the hook is.
 pub(crate) const HELD: &str = "held.json";
+/// A task started here stops at the end of its turn, not in this hook. The
+/// Git stand-in has its own marker and might not have been installed.
+pub(crate) const TASK_TURN: &str = "OWO_GIT_AGENT_TASK_TURN";
 /// For asking Git about all short names in a line. One without an answer is
 /// taken for a command that changes something.
 const SHORT_NAMES: Duration = Duration::from_secs(3);

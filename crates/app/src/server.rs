@@ -87,6 +87,7 @@ impl Server {
         });
         tokio::select! {
             ended = serving.into_future() => ended?,
+            () = agents.watch_reserves() => {},
             // An answer that is still on its way, or a window that reads slowly.
             () = async { stopping.notified().await; tokio::time::sleep(LAST_ANSWER).await } => {
                 tracing::warn!("stopped although an answer was not finished");

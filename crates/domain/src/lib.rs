@@ -38,6 +38,7 @@ pub mod packages;
 pub mod picture;
 pub mod plan;
 pub mod prices;
+pub mod programs;
 pub mod prompt;
 pub mod proposal;
 pub mod pushed;

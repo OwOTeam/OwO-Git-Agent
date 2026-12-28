@@ -190,6 +190,7 @@ impl Workspace {
         if new.check.as_ref().is_some_and(|check| !check.is_valid()) {
             return Err(EngineError::new("bad_request", "check"));
         }
+        self.before_task(new.agent).await?;
         if !new.tree {
             self.is_free(&repo.id, new.permission)?;
         }
@@ -283,6 +284,7 @@ impl Workspace {
         if now.tree.is_none() {
             self.is_free(&repo.id, now.permission)?;
         }
+        self.before_task(now.agent).await?;
         live.change(|task| task.tries = 0)?;
         self.run_task(&repo, &live, text).await?;
         Ok(live.task())

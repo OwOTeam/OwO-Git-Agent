@@ -24,13 +24,16 @@ const QUOTA_WAIT: Duration = Duration::from_secs(20);
 
 pub(super) const QUOTAS: Tool = Tool {
     name: "quotas",
-    about: "What is left of each installed agent's subscription: length, scope, left_percent, resets_at, lasts, read_at, and the user's reserve line (keep, reached) for 5h and week limits.",
+    about: "What is left of each installed agent's subscription: length, scope, left_percent, resets_at, lasts, read_at, and the user's reserve line (keep, reached) for 5h and week limits. stops_tasks and stops_terminal say where the reserve is enforced.",
     arguments: &[],
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 struct AgentQuota {
     name: &'static str,
+    stops_tasks: bool,
+    stops_terminal: bool,
+    allowed_until: Option<String>,
     state: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
     why: Option<&'static str>,
@@ -91,87 +94,49 @@ impl Workspace {
             return None;
         }
         let read_at = (plan.checked_at > 0).then(|| rfc3339(plan.checked_at));
-        let empty = |state, why| {
+        let guard = self.guard_view(program);
+        let active = plan.windows.iter().any(|window| {
+            window.scope.is_none() && plan.keep_for(window).is_some_and(|keep| keep > 0)
+        });
+        let with_limits = |state, why, read_at, limits| {
+            let stops_tasks = state == "ok" && active && guard.stops_tasks();
             Some(AgentQuota {
                 name,
+                stops_tasks,
+                stops_terminal: stops_tasks && guard.hold_connected,
+                allowed_until: guard.allowed_until.clone(),
                 state,
                 why,
-                read_at: None,
-                limits: None,
+                read_at,
+                limits,
             })
         };
-        let limits = || self.limit_entries(id, &plan, now);
+        let empty = |state, why| with_limits(state, why, None, None);
+        let limits = |fresh| Some(self.limit_entries(id, &plan, now, fresh));
+        let stale = |why| {
+            if plan.windows.is_empty() {
+                empty("unreadable", Some(why))
+            } else {
+                with_limits("stale", Some(why), read_at.clone(), limits(false))
+            }
+        };
+        let old = if slow { "slow" } else { "old" };
         match answer {
-            Some(Err(_)) => {
-                if plan.windows.is_empty() {
-                    empty("unreadable", Some("read_failed"))
-                } else {
-                    Some(AgentQuota {
-                        name,
-                        state: "stale",
-                        why: Some("read_failed"),
-                        read_at,
-                        limits: Some(limits()),
-                    })
-                }
+            Some(Err(_)) => stale("read_failed"),
+            Some(Ok(account)) if account.gateway => empty("gateway", None),
+            Some(Ok(account)) if !account.signed_in => empty("signed_out", None),
+            Some(Ok(account)) if !account.subscription => empty("not_subscription", None),
+            Some(Ok(_)) if plan.windows.is_empty() => with_limits("no_limits", None, read_at, None),
+            Some(Ok(_)) if now.saturating_sub(plan.checked_at) <= FRESH => {
+                with_limits("ok", None, read_at, limits(true))
             }
-            Some(Ok(account)) => {
-                if account.gateway {
-                    return empty("gateway", None);
-                }
-                if !account.signed_in {
-                    return empty("signed_out", None);
-                }
-                if !account.subscription {
-                    return empty("not_subscription", None);
-                }
-                if plan.windows.is_empty() {
-                    return Some(AgentQuota {
-                        name,
-                        state: "no_limits",
-                        why: None,
-                        read_at,
-                        limits: None,
-                    });
-                }
-                let old = now - plan.checked_at > FRESH;
-                let (state, why) = if !old {
-                    ("ok", None)
-                } else if slow {
-                    ("stale", Some("slow"))
-                } else {
-                    ("stale", Some("old"))
-                };
-                Some(AgentQuota {
-                    name,
-                    state,
-                    why,
-                    read_at,
-                    limits: Some(limits()),
-                })
-            }
-            None => {
-                if plan.checked_at == 0 {
-                    // Nobody has looked at it in the program, so it is not started here.
-                    return empty("unclear", Some("never_read"));
-                }
-                let why = Some(if slow { "slow" } else { "old" });
-                if plan.windows.is_empty() {
-                    empty("unreadable", why)
-                } else {
-                    Some(AgentQuota {
-                        name,
-                        state: "stale",
-                        why,
-                        read_at,
-                        limits: Some(limits()),
-                    })
-                }
-            }
+            // Never start an unknown program from this tool.
+            None if plan.checked_at == 0 => empty("unclear", Some("never_read")),
+            _ => stale(old),
         }
     }
 
-    fn limit_entries(&self, id: &str, plan: &Plan, now: i64) -> Vec<LimitQuota> {
+    fn limit_entries(&self, id: &str, plan: &Plan, now: i64, fresh: bool) -> Vec<LimitQuota> {
         plan.windows
             .iter()
             .map(|window| LimitQuota {
@@ -181,7 +146,9 @@ impl Workspace {
                 resets_at: window.resets_at.filter(|at| *at > now).map(rfc3339),
                 lasts: self.plans.paces.outlook(id, window, now).lasts(),
                 keep: plan.keep_for(window),
-                reached: plan.reached(window, now),
+                reached: plan
+                    .keep_for(window)
+                    .map(|_| fresh && self.reached_window(id, plan, window, now).is_some()),
             })
             .collect()
     }

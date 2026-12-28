@@ -9,6 +9,7 @@ import { useChatModel, useModelPicker } from '../../logic/chatModel';
 import { CHATGPT_USAGE } from '../../logic/chatgpt';
 import { isGateway } from '../../logic/providers';
 import { useLowQuota } from '../../logic/quota';
+import { useChatReserve } from '../../logic/reserve';
 import { useShell } from '../../logic/shell';
 import { useTools } from '../../logic/tools';
 import { useKit } from '../../parts/kit';
@@ -37,6 +38,7 @@ function CurrentModel({ project, disabled }: { project: Project; disabled: boole
   const { open } = useTools();
   const { loading, current, provider } = useChatModel(project);
   const low = useLowQuota(provider);
+  const reserve = useChatReserve(provider);
   if (loading) return null;
   const text = current ?? t('model.none');
   return (
@@ -55,6 +57,7 @@ function CurrentModel({ project, disabled }: { project: Project; disabled: boole
           <OutLink href={CHATGPT_USAGE}>{t('chatgpt.using')}</OutLink>
         </span>
       )}
+      {reserve && <Tag tone="warning">{t('reserve.chat', { keep: reserve.keep })}</Tag>}
       {low && (
         <Tag tone={low.level === 'empty' ? 'problem' : 'warning'} icon={CircleAlert}>
           {t('quota.only_left', { left: money(Math.max(low.left ?? 0, 0), low.currency) })}

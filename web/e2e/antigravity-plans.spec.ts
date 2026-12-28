@@ -77,6 +77,8 @@ test('Antigravity subscription window omits task controls and saves only changed
   const dialog = page.getByRole('dialog').last();
   await expect(dialog.getByLabel('Model')).toHaveCount(0);
   await expect(dialog.getByLabel('How hard it thinks')).toHaveCount(0);
+  await expect(dialog.getByLabel('When your reserve is reached')).toHaveCount(0);
+  await expect(dialog).toContainText('Can’t stop Antigravity outside this app.');
   const session = dialog.getByLabel('Keep for yourself (5 hours, %)');
   const week = dialog.getByLabel('Keep for yourself (week, %)');
   await expect(session).toHaveValue('10');

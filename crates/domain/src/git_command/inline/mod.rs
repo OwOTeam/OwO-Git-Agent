@@ -7,6 +7,7 @@
 //! hidden deeper, such as in a script, is not found: this reminds the user, and
 //! locks nothing.
 
+mod launches;
 mod pieces;
 mod quotes;
 mod reader;
@@ -16,6 +17,8 @@ mod words;
 use serde::{Deserialize, Serialize};
 
 use super::{Effect, Operation, effect, parts};
+use crate::programs::Program;
+use launches::Launches;
 use reader::{Manner, Reader};
 use words::keeps_home;
 
@@ -68,6 +71,7 @@ impl InLine {
 
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Found {
+    launches: Launches,
     pub commands: Vec<InLine>,
     /// The line has nothing else in it. Whoever agrees to the commands has
     /// agreed to all of it.
@@ -90,12 +94,18 @@ pub fn git_in(line: &str, shell: Shell) -> Found {
 pub fn git_from(line: &str, shell: Shell, home: Option<&str>) -> Found {
     if shell == Shell::Unknown {
         return Found {
+            launches: Launches::default(),
             commands: vec![InLine::unread()],
             alone: false,
         };
     }
     let home = home.filter(|_| keeps_home(line));
-    let mut found = read(line, Manner { shell, home }, DEPTH);
+    let manner = Manner {
+        shell,
+        home,
+        reserve: false,
+    };
+    let mut found = read(line, manner, DEPTH);
     if shell == Shell::PowerShell {
         found.alone = false;
         for command in &mut found.commands {
@@ -103,6 +113,43 @@ pub fn git_from(line: &str, shell: Shell, home: Option<&str>) -> Found {
         }
     }
     found
+}
+
+/// A launch spends the target's quota. Other commands in the same line still
+/// count against the caller, except when the whole line just saves work.
+/// Tasks check their own quota at turn boundaries and pass no caller here.
+pub fn reserve_targets(line: &str, shell: Shell, caller: Option<Program>) -> Vec<Program> {
+    if shell == Shell::Unknown {
+        return caller.into_iter().collect();
+    }
+    let manner = Manner {
+        shell,
+        home: None,
+        reserve: true,
+    };
+    let mut found = read(line, manner, DEPTH);
+    if let Some(caller) = caller
+        && (found.launches.targets.is_empty() || found.launches.other)
+        && !only_finishing(&found)
+    {
+        found.launches.add(caller);
+    }
+    found.launches.targets
+}
+
+/// Git questions still apply to these commands.
+fn only_finishing(found: &Found) -> bool {
+    let allowed = |command: &InLine| {
+        if !command.certain {
+            return false;
+        }
+        let Some(parts) = parts(&command.args) else {
+            return effect(&command.args) == Effect::Looks;
+        };
+        super::brings_nothing(parts.options)
+            && (matches!(parts.name, "add" | "commit") || effect(&command.args) == Effect::Looks)
+    };
+    found.alone && !found.commands.is_empty() && found.commands.iter().all(allowed)
 }
 
 fn read(line: &str, manner: Manner<'_>, depth: usize) -> Found {

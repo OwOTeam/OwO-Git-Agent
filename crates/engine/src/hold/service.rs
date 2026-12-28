@@ -27,6 +27,9 @@ const LONGEST: usize = 1024 * 1024;
 pub struct Proof {
     /// The second key of the gate.
     pub proof: String,
+    /// Only with a reserve key, and only while that agent must stop.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
 }
 
 /// What the service says about a line, and that it is the service.
@@ -78,7 +81,14 @@ impl Clock {
     }
 }
 
-pub(super) fn ask(gate: &Gate, held: &Held, clock: &Clock) -> Result<Verdict, Trouble> {
+/// At the reserve line, the answer to the greeting is all that is needed.
+/// The service never gets the command for this, even after proving itself.
+pub(super) fn reserve_reason(gate: &Gate, clock: &Clock) -> Option<String> {
+    let (_, proof) = greet(gate, &clock.within(NEARBY)).ok()?;
+    proof.reason.filter(|reason| !reason.is_empty())
+}
+
+fn greet(gate: &Gate, clock: &Clock) -> Result<(TcpStream, Proof), Trouble> {
     let address = SocketAddr::from((Ipv4Addr::LOCALHOST, gate.port));
     let service = TcpStream::connect_timeout(&address, NEARBY);
     let mut service = service.map_err(|_| Trouble::Nobody)?;
@@ -87,9 +97,14 @@ pub(super) fn ask(gate: &Gate, held: &Held, clock: &Clock) -> Result<Verdict, Tr
     let proof: Option<Proof> = hear(&mut service, &greeting)
         .ok()
         .and_then(|body| serde_json::from_slice(&body).ok());
-    if !proof.is_some_and(|proof| same(&proof.proof, &gate.answer)) {
-        return Err(Trouble::Nobody);
+    match proof {
+        Some(proof) if same(&proof.proof, &gate.answer) => Ok((service, proof)),
+        _ => Err(Trouble::Nobody),
     }
+}
+
+pub(super) fn ask(gate: &Gate, held: &Held, clock: &Clock) -> Result<Verdict, Trouble> {
+    let (mut service, _) = greet(gate, clock)?;
     let body = serde_json::to_string(held).map_err(|_| Trouble::Gone)?;
     send(&mut service, &request(gate, "POST", &body), clock)?;
     let answer = hear(&mut service, clock)?;

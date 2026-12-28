@@ -184,6 +184,11 @@ pub(super) const CODES: &[Code] = &[
         "The check could not be started",
     ),
     code(
+        40_507,
+        "agent_reserve_reached",
+        "The agent reached the share reserved for you",
+    ),
+    code(
         40_601,
         "update_unreachable",
         "The place with new versions cannot be reached",

@@ -7,6 +7,7 @@ import { useKit } from '../../parts/kit';
 import { Unfold } from '../../parts/Unfold';
 import { useProjectModel } from '../../logic/agentModels';
 import { ModelFields } from './ModelFields';
+import { TaskReserve } from '../Reserve';
 
 const PERMISSIONS: TaskPermission[] = ['plan', 'manual', 'auto', 'full'];
 
@@ -121,11 +122,12 @@ export function NewTaskForm({ state }: { state: TasksState }) {
           )}
         </Unfold>
       </div>
+      <Unfold>{state.reserve && <TaskReserve plan={state.reserve} />}</Unfold>
       <div className="new-task__foot">
         {state.lacksCheck && <span className={names.muted}>{t('check.missing')}</span>}
         {state.lacksModel && <span className={names.muted}>{t('model.name_missing')}</span>}
         {all.length > 0 && <Button onClick={() => state.setWriting(false)}>{t('common.cancel')}</Button>}
-        <Button type="submit" kind="primary" busy={state.busy} disabled={!text.trim() || state.lacksCheck || state.lacksModel}>
+        <Button type="submit" kind="primary" busy={state.busy} disabled={!text.trim() || state.lacksCheck || state.lacksModel || !!state.reserve}>
           {t('task.begin')}
         </Button>
       </div>

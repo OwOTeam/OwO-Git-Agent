@@ -1,11 +1,10 @@
-//! What the program of the hook does before an agent runs a line: if something
-//! in it changes a project in which the user wants to be asked, it waits for
-//! the answer.
+//! Before an agent runs a line, check the reserve, then ask about any Git
+//! changes in a project where the user wants that.
 //!
 //! It must never stand in the way by mistake. As long as nobody has shown that
 //! the service is there, it says nothing: the agent goes on as if there were no
-//! hook, and the line is written down. As soon as the service is there, a line
-//! runs only after an answer.
+//! hook. A missed Git question is written down. Once the service has proved
+//! itself for a Git question, the line runs only after an answer.
 
 use std::ffi::OsString;
 use std::io::{Read, Write, copy, sink};
@@ -14,9 +13,11 @@ use std::time::Duration;
 
 use owo_git_domain::board::Agent;
 use owo_git_domain::follow::Who;
+use owo_git_domain::git_command::reserve_targets;
 use owo_git_domain::hold::{Held, LAST_WORD, Verdict, shell_of};
 use serde_json::{Value, json};
 
+use super::ReserveGates;
 use super::service::{Clock, Trouble, ask};
 use super::{Gate, changes, missed};
 use crate::follow::{HOLD, agent_named};
@@ -24,8 +25,7 @@ use crate::store::Home;
 
 /// Bytes. A message holds the whole line. Longer ones are no messages of a hook.
 const LONGEST: u64 = 64 * 1024 * 1024;
-/// Set for everything that was started from this program, which asks there by
-/// itself already.
+/// A task with the Git stand-in asks for previews itself already.
 const TASK: &str = "OWO_GIT_AGENT_TASK_URL";
 /// For the agent, if not even the service has said that the time is over.
 const TOO_LATE: &str = "OwO! Git Agent has asked the user, but nobody answered in time. \
@@ -44,16 +44,18 @@ pub fn answer_hold(options: &[OsString]) -> bool {
     // The words of a crash can hold a part of the line.
     std::panic::set_hook(Box::new(|_| {}));
     let mut message = std::io::stdin().lock();
-    if std::env::var_os(TASK).is_none()
-        && let (Some(agent), Ok(home)) = (agent_named(options.get(1)), Home::locate())
-        && missed::is_wanted(&home)
+    let git_stand_in = std::env::var_os(TASK).is_some();
+    if let (Some(agent), Ok(home)) = (agent_named(options.get(1)), Home::locate())
+        && let Some(said) = decide(
+            agent,
+            &home,
+            &mut message,
+            &clock,
+            git_stand_in || std::env::var_os(super::TASK_TURN).is_some(),
+            git_stand_in,
+        )
     {
-        let mut bytes = Vec::new();
-        // What came until then may be enough to ask about.
-        let _ = (&mut message).take(LONGEST).read_to_end(&mut bytes);
-        if let Some(said) = decide(agent, &home, &bytes, &clock) {
-            let _ = std::io::stdout().write_all(said.as_bytes());
-        }
+        let _ = std::io::stdout().write_all(said.as_bytes());
     }
     // The agent must not write into a closed pipe.
     let _ = copy(&mut message, &mut sink());
@@ -61,13 +63,39 @@ pub fn answer_hold(options: &[OsString]) -> bool {
 }
 
 /// What the agent reads. `None` lets it go on by its own rules.
-fn decide(agent: Agent, home: &Home, message: &[u8], clock: &Clock) -> Option<String> {
-    // Most lines have nothing to do with Git.
-    let is_git = |letters: &[u8]| letters.eq_ignore_ascii_case(b"git");
-    if !message.windows(3).any(is_git) {
+fn decide(
+    agent: Agent,
+    home: &Home,
+    input: impl Read,
+    clock: &Clock,
+    task: bool,
+    git_stand_in: bool,
+) -> Option<String> {
+    let reserve = ReserveGates::find(home);
+    let asks_git = !git_stand_in && missed::is_wanted(home);
+    if reserve.is_none() && !asks_git {
         return None;
     }
-    let held = read(agent, message)?;
+    let mut message = Vec::new();
+    // What came until then may be enough to ask about.
+    let _ = input.take(LONGEST).read_to_end(&mut message);
+    // Most lines have nothing to do with Git.
+    let is_git = |letters: &[u8]| letters.eq_ignore_ascii_case(b"git");
+    let may_ask = asks_git && message.windows(3).any(is_git);
+    if reserve.is_none() && !may_ask {
+        return None;
+    }
+    let held = read(agent, &message)?;
+    if let Some(signs) = reserve
+        && let Some(reason) = reserve_denial(&held, task, &signs, |sign| sign.reason(clock))
+    {
+        // Codex would run the command on seeing `continue: false` here.
+        return Some(said("deny", Some(&reason)));
+    }
+    // An exception for finishing is never an approval to use Git.
+    if !may_ask {
+        return None;
+    }
     let (held, changes, is_plain) = match catch_unwind(|| changes(&held)) {
         Ok((changes, is_plain)) => (held, changes, is_plain),
         // It has crashed over this line. The service would, too.
@@ -94,6 +122,23 @@ fn decide(agent: Agent, home: &Home, message: &[u8], clock: &Clock) -> Option<St
             None
         }
     }
+}
+
+/// The service only hears from a hook for a subscription named by both the
+/// command and a current sign. No arguments or session details leave the hook.
+fn reserve_denial(
+    held: &Held,
+    task: bool,
+    signs: &ReserveGates,
+    confirm: impl Fn(&super::reserve::Sign) -> Option<String>,
+) -> Option<String> {
+    let caller = (!task).then(|| held.who.agent.into());
+    let targets = catch_unwind(|| reserve_targets(&held.line, held.shell, caller))
+        .unwrap_or_else(|_| caller.into_iter().collect());
+    targets
+        .into_iter()
+        .filter_map(|target| signs.sign(target))
+        .find_map(confirm)
 }
 
 /// `None` if it is about something else than a line for a shell. Whatever is
@@ -161,6 +206,9 @@ fn plain(json: &str) -> String {
     }
     plain
 }
+
+#[cfg(test)]
+mod reserve_tests;
 
 #[cfg(test)]
 mod tests {

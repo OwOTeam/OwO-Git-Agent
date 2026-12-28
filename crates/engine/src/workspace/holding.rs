@@ -15,18 +15,22 @@ use owo_git_domain::board::Agent;
 use owo_git_domain::git_command::{Change, InLine, Operation, shown};
 use owo_git_domain::hold::{Held, Verdict};
 use owo_git_domain::model::RepoEntry;
+use owo_git_domain::plan::period_name;
 use owo_git_domain::requests::HELD;
 use owo_git_domain::time::rfc3339;
 use owo_git_domain::visits::Visitor;
 use serde::Serialize;
 
 use super::consents::Consents;
+use super::plans::PROGRAMS;
 use super::proposals::{Hand, Proposal, Step};
 use super::requests::{CLOSING, Question, Settled};
 use super::{Workspace, lock};
 use crate::error::{EngineError, Result};
 use crate::git::{About, Git, Wish};
-use crate::hold::{self, Answer, Gate, Proof, Seen, Spot, around, changes, folder, spot};
+use crate::hold::{
+    self, Answer, Gate, Proof, ReserveGates, Seen, Spot, around, changes, folder, spot,
+};
 use crate::store::Home;
 use crate::true_path::true_path;
 
@@ -46,6 +50,7 @@ struct Opening {
     /// Set while the service runs.
     port: Option<u16>,
     gate: Option<Gate>,
+    reserves: ReserveGates,
 }
 
 /// A line that ran without a question.
@@ -115,7 +120,9 @@ impl Workspace {
     /// The service can be asked on this port from now on.
     pub fn open_gate(&self, port: u16) -> Result<()> {
         self.holding.consents.keep_only(&self.repos())?;
+        ReserveGates::clear(&self.home);
         lock(&self.holding.gate).port = Some(port);
+        self.refresh_reserve_gate();
         self.open_gate_if_wanted()
     }
 
@@ -123,6 +130,7 @@ impl Workspace {
     pub fn close_gate(&self) {
         let mut opening = lock(&self.holding.gate);
         opening.port = None;
+        opening.reserves.close(&self.home);
         if let Some(gate) = opening.gate.take() {
             gate.close(&self.home);
         }
@@ -145,10 +153,57 @@ impl Workspace {
         Ok(())
     }
 
-    /// The first word to a hook, before it says anything about a line.
+    /// Independent of the projects in which the user wants Git previews.
+    pub(super) fn refresh_reserve_gate(&self) {
+        let mut opening = lock(&self.holding.gate);
+        let Some(port) = opening.port else {
+            return;
+        };
+        // A connected caller can launch a target that has no hook of its own.
+        let mut wanted = Vec::new();
+        for program in PROGRAMS {
+            if let Some(hit) = self.reserve_stop(program) {
+                wanted.push((program, hit.expires_at));
+            }
+        }
+        if !wanted.is_empty()
+            && ![Agent::Claude, Agent::Codex]
+                .into_iter()
+                .any(|agent| self.hold_connected(agent))
+        {
+            wanted.clear();
+        }
+        if opening.reserves.publish(&self.home, port, &wanted).is_err() {
+            tracing::warn!("reserve gate unavailable");
+        }
+    }
+
+    /// For Git, the first word before the command arrives. For a reserve,
+    /// check again and say everything here, without ever asking for the line.
     pub fn prove(&self, key: &str) -> Result<Proof> {
+        let reserve = lock(&self.holding.gate).reserves.answer(key);
+        if let Some((agent, proof)) = reserve {
+            let reason = self.reserve_stop(agent).map(|hit| {
+                let name = agent.name();
+                let period = period_name(Some(hit.minutes));
+                let reset = rfc3339(hit.resets_at);
+                tracing::info!(?agent, %period, "stopped at reserve");
+                format!(
+                    "The user reserved {}% of the {name} {period} quota. {}% remains. \
+                     It resets at {reset}. Stop at a complete step, save your work, commit \
+                     if authorized and tell the user what you completed. Do not switch tools, \
+                     models, subagents or providers to get around this. Wait for the reset \
+                     or for the user to allow more in OwO! Git Agent.",
+                    hit.keep, hit.left
+                )
+            });
+            return Ok(Proof { proof, reason });
+        }
         let proof = self.gate_of(key)?.answer;
-        Ok(Proof { proof })
+        Ok(Proof {
+            proof,
+            reason: None,
+        })
     }
 
     /// Waits for the user. Only a wrong key is an error: whatever else does not

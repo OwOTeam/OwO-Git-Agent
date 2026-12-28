@@ -153,7 +153,7 @@ impl Plan {
     /// Whether what is left has reached the share kept back for the user.
     pub fn reached(&self, window: &Window, now: i64) -> Option<bool> {
         let keep = self.keep_for(window)?;
-        Some(window.left(now) <= keep)
+        Some(keep > 0 && window.scope.is_none() && window.left(now) <= keep)
     }
 
     /// Takes over some of the limits. The others stay as they were.
@@ -329,9 +329,14 @@ mod tests {
             (None, None)
         );
 
+        let scoped = Window {
+            scope: Some("Mini".into()),
+            ..five
+        };
+        assert_eq!(plan.reached(&scoped, 0), Some(false));
         plan.keep_session = Some(0);
         assert_eq!(plan.reached(&window(95, None), 0), Some(false));
-        assert_eq!(plan.reached(&window(100, None), 0), Some(true));
+        assert_eq!(plan.reached(&window(100, None), 0), Some(false));
         plan.keep_week = Some(25);
         assert_eq!(
             plan.reached(

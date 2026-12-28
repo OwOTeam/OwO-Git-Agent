@@ -188,7 +188,7 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
   const notify = useCallback(
     (said: Omit<Notice, 'id'>) => {
       const notice = { ...said, id: ++counter.current };
-      if (settings.notify_done) tellOutside(notice.title);
+      if (settings.notify_done && !notice.reserve) tellOutside(notice.title);
       setNotices((all) => withNew(all, notice));
       startClock(notice);
       return notice.id;

@@ -3,6 +3,7 @@ import type { PaceOutlook } from '../api/pace';
 import type { Plan, PlanWindow } from '../api/types';
 import { useI18n } from '../i18n';
 import { isInSight } from '../lib/inSight';
+import { reserveSaysIt } from '../lib/plans';
 import {
   alarmsOf, calmer, isOver, isPresent, isRowOpen, levelsOf, longText, momentOf, nextMoment, placesOf, pressuresOf, shareOf, URGENCY, urgencyOf, whenText,
   type Choice, type Levels, type PacePlace, type Pressure,
@@ -161,7 +162,7 @@ export function PaceWarnings() {
         for (const { window, key, level } of alarmsOf(place)) {
           if ((told[key] ?? 0) >= level) continue;
           told[key] = level;
-          if (isShown(key)) continue;
+          if (isShown(key) || reserveSaysIt(place.plan, window)) continue;
           const { pace } = window;
           const name = [planName(place.plan), nameOf(window)].filter(Boolean).join(' · ');
           notify({

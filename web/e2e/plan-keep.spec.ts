@@ -33,7 +33,9 @@ test('reserve settings stay distinct from warnings, validate bounds, and send on
   const week = dialog.getByLabel('Keep for yourself (week, %)');
   await expect(session).toHaveValue('10');
   await expect(week).toHaveValue('5');
-  await expect(dialog.getByText('Agents should stop here, but nothing forces them to.')).toBeVisible();
+  await expect(dialog.getByText('Enter 0 to keep nothing back.')).toBeVisible();
+  await expect(dialog.getByLabel('When your reserve is reached')).toHaveValue('stop');
+  await expect(dialog).toContainText('Can’t stop Claude Code outside this app yet.');
 
   await session.fill('91');
   await expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled();

@@ -276,8 +276,12 @@ test('ChatGPT answers with the plan of the user', async ({ page, world, ui }) =>
     await checkBoth(page, `${ui}-chatgpt-row`);
     await page.getByRole('tab', { name: 'Usage' }).click();
     await expect(page.getByText('Codex + ChatGPT')).toBeVisible();
+    // The owner still gets to ask, even where an agent would have to stop.
+    const plan = await call(page, 'PUT', '/plans/codex', { keep_week: 15 });
+    await call(page, 'PUT', '/plans/codex', { seen_reset: plan.reserve.resets_at });
     await page.reload();
     await ask(page, 'Why?');
+    await expect(page.locator('.model-button')).toContainText('Your 15% reserve is in use');
     await expect(page.locator('.answer')).toContainText('Because.');
     await expect(page.getByText(/Included in your ChatGPT plan/)).toBeVisible();
     await expect(page.getByRole('link', { name: 'Using ChatGPT plan' })).toBeVisible();

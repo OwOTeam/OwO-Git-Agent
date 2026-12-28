@@ -165,6 +165,8 @@ test('a message comes when something covers the row', async ({ page, world }) =>
   limits(world, { claude: [{ ...ALARM, read: ALARM.read.slice(0, -1) }] });
   say(66, ALARM.left);
   await desks(page, world);
+  // Here we want the forecast warning itself. A reserve would take its place.
+  await call(page, 'PUT', '/plans/claude', { keep_session: 0 });
   const button = account(page, 'Claude Code').getByRole('button', { name: 'See who uses most' });
   await expect(button).toBeVisible();
   await forgetEarly(page);

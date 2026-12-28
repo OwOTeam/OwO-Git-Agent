@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
 import type { SyncKind } from '../api/transfers';
+import type { Program } from '../api/types';
 import { LANGUAGES, translate } from '../i18n';
 import { useTopWindow } from './windows';
 
@@ -24,6 +25,8 @@ export interface Notice {
   /** What to know before pressing the button. */
   foot?: string;
   action?: { label: string; sync?: { project: string; kind: SyncKind }; run: () => void };
+  /** The service sends the system notification. This one offers the two answers. */
+  reserve?: { agent: Program; reset: string };
   /** Waits until it was read, as problems always do. */
   stays?: boolean;
   /** Its details are unfolded. */

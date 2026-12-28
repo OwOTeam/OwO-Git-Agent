@@ -135,6 +135,12 @@ impl Workspace {
         project: &str,
         feature: Feature,
     ) -> Result<Answer> {
+        if model.provider == super::chatgpt::ID {
+            // The account match (with_chatgpt) controls the hint. The user
+            // asking a question in person can always spend the reserve.
+            self.check_plan(owo_git_domain::board::Agent::Codex, false)
+                .await;
+        }
         let project = self.project_id(project);
         let mut entry = self.ledger.begin(model, &project, feature);
         let reply = ask(model, request, progress, &mut entry.bill).await;

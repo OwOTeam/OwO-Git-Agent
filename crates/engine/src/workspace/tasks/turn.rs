@@ -6,6 +6,7 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use owo_git_domain::agent_model::AgentModel;
+use owo_git_domain::board::Agent;
 use owo_git_domain::model::RepoEntry;
 use owo_git_domain::task::{State, Step};
 use tokio::sync::mpsc;
@@ -13,7 +14,7 @@ use tokio::sync::mpsc;
 use super::super::tools::FREE_TOOLS;
 use super::super::{Workspace, lock};
 use super::live::Live;
-use crate::agents::{self, Event, Order, Pushing, Session, Start, Tools};
+use crate::agents::{self, End, Event, Order, Pushing, Session, Start, Tools};
 use crate::error::Result;
 use crate::git::Git;
 
@@ -24,6 +25,18 @@ struct Turn {
 }
 
 impl Workspace {
+    pub(super) async fn before_task(&self, agent: Agent) -> Result<()> {
+        self.check_plan(agent, true).await;
+        self.may_start_turn(agent)
+    }
+
+    fn may_start_turn(&self, agent: Agent) -> Result<()> {
+        match self.reserve_stop(agent) {
+            Some(hit) => Err(hit.error()),
+            None => Ok(()),
+        }
+    }
+
     pub(super) async fn run_task(
         self: &Arc<Self>,
         repo: &RepoEntry,
@@ -37,13 +50,37 @@ impl Workspace {
         let (workspace, live, repo) = (Arc::clone(self), Arc::clone(live), repo.clone());
         self.tasks.running.spawn(async move {
             loop {
-                workspace.follow_task(&repo.id, &live, turn.events).await;
+                let ended = workspace.follow_task(&repo.id, &live, turn.events).await;
                 workspace.end_turn(&turn.token);
                 live.disconnect();
+                let Some(mut end) = ended else { break };
+                // The last file is safe and the old session is disconnected.
+                // Keep a fresh stop reported during this turn even if a full
+                // reading would now fail.
+                let agent = live.task().agent;
+                if !workspace.tasks.stopping.load(Ordering::Relaxed) {
+                    if workspace.reserve_stop(agent).is_none() {
+                        workspace.ask_plan_of(agent).await;
+                    }
+                    if end == End::Done
+                        && let Some(hit) = workspace.reserve_stop(agent)
+                    {
+                        let error = hit.error();
+                        end = End::Failed {
+                            code: error.code,
+                            detail: error.detail,
+                        };
+                    }
+                }
+                if let Err(error) = live.follow(Event::Ended(end)) {
+                    tracing::warn!(%error, "task not written down");
+                    break;
+                }
                 // The step of the check already says why it goes on.
                 let Some(text) = workspace.check_task(&repo, &live).await else {
                     break;
                 };
+                workspace.check_plan(live.task().agent, true).await;
                 if workspace.tasks.stopping.load(Ordering::Relaxed) {
                     let _ = live.change(|task| task.state = State::Stopped);
                     break;
@@ -52,18 +89,11 @@ impl Workspace {
                     Ok(next) => turn = next,
                     Err(error) => {
                         let _ = live.change(|task| {
-                            let (code, detail) = (error.code.to_owned(), error.detail);
-                            task.steps.push(Step::Problem { code, detail });
-                            task.state = State::Failed;
+                            task.problem(error.code, error.detail);
                         });
                         break;
                     }
                 }
-            }
-            let agent = live.task().agent;
-            drop(live);
-            if !workspace.tasks.stopping.load(Ordering::Relaxed) {
-                workspace.ask_plan_of(agent).await;
             }
         });
         Ok(())
@@ -117,6 +147,7 @@ impl Workspace {
                 free: FREE_TOOLS.to_vec(),
             },
         };
+        self.may_start_turn(task.agent)?;
         // Before the start: the agent may use a tool at once.
         let connection = super::super::terminals::random_id()?;
         lock(&self.tasks.tokens).insert(token.clone(), (Arc::clone(live), connection));
@@ -140,7 +171,12 @@ impl Workspace {
         Ok(Turn { token, events })
     }
 
-    async fn follow_task(&self, project: &str, live: &Live, mut events: mpsc::Receiver<Event>) {
+    async fn follow_task(
+        &self,
+        project: &str,
+        live: &Live,
+        mut events: mpsc::Receiver<Event>,
+    ) -> Option<End> {
         let agent = live.task().agent;
         while let Some(event) = events.recv().await {
             match &event {
@@ -162,10 +198,11 @@ impl Workspace {
                 let _ = live.order(Order::Answer { id, allow: true }).await;
                 continue;
             }
-            match live.follow(event) {
-                Ok(false) => {}
-                Ok(true) => return,
-                Err(error) => tracing::warn!(%error, "task not written down"),
+            if let Event::Ended(end) = event {
+                return Some(end);
+            }
+            if let Err(error) = live.follow(event) {
+                tracing::warn!(%error, "task not written down");
             }
         }
         // The service is stopping, or the wire broke.
@@ -173,5 +210,6 @@ impl Workspace {
             owo_git_domain::task::cut_off(&mut task.steps);
             task.state = State::Stopped;
         });
+        None
     }
 }
