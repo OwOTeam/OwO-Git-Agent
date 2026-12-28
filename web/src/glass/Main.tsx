@@ -191,15 +191,13 @@ export function Main({ workspace }: { workspace: Workspace }) {
             />
           )}
           {panel === 'project' && edited && (
-            <SheetBody>
-              <ProjectPanel
-                key={edited.id}
-                project={edited}
-                groups={[...new Set(projects.map((item) => item.group).filter(Boolean))]}
-                onClose={closePanel}
-                onChanged={workspace.refresh}
-              />
-            </SheetBody>
+            <ProjectPanel
+              key={edited.id}
+              project={edited}
+              groups={[...new Set(projects.map((item) => item.group).filter(Boolean))]}
+              onClose={closePanel}
+              onChanged={workspace.refresh}
+            />
           )}
         </Sheet>
         <Notices />

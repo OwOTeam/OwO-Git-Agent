@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import { settled } from './checks';
 import { agree, expect, open, test } from './world';
 
 test('takes over the project list of Sublime Merge', async ({ page, world }) => {
@@ -90,11 +91,32 @@ test('moving a pinned project leaves its group visible on the row', async ({ pag
   const row = nav.getByRole('button', { name: /^shop/ }).first();
   await row.click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Pin to the top' }).click();
-  await expect(row).toContainText('No group');
+  await expect(row).toContainText('Group · projects');
   await row.click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Move to a group' }).click();
   await page.getByRole('dialog').getByLabel('Group').fill('Checkout');
   await agree(page, 'Move to a group');
-  await expect(row).toContainText('Checkout');
+  await expect(row).toContainText('Group · Checkout');
   await expect(nav.getByRole('heading', { name: 'Pinned' })).toBeVisible();
+});
+
+test('the project path has a line of its own and saving stays in reach', async ({ page, world }) => {
+  const repo = world.repo('projects-with-long-names/another-folder/shop');
+  await open(page, world, [repo]);
+  await page.getByRole('button', { name: 'Settings for shop' }).click();
+  await page.setViewportSize({ width: 860, height: 720 });
+  const dialog = page.getByRole('dialog', { name: 'shop', exact: true });
+  const save = dialog.getByRole('button', { name: 'Save', exact: true });
+  await expect(save).toBeInViewport({ ratio: 1 });
+  await settled(page);
+  const path = (await dialog.locator('.address').first().boundingBox())!;
+  const tools = (await dialog.getByRole('button', { name: 'Open folder' }).boundingBox())!;
+  expect(tools.y).toBeGreaterThanOrEqual(path.y + path.height);
+  const before = (await save.boundingBox())!;
+  const window = (await dialog.boundingBox())!;
+  expect(window.y + window.height - before.y - before.height).toBeGreaterThanOrEqual(16);
+  await dialog.locator('.sheet-b, .dialog__body').evaluate((body) => { body.scrollTop = body.scrollHeight; });
+  expect((await save.boundingBox())!.y).toBe(before.y);
+  await save.click();
+  await expect(dialog).toBeHidden();
 });

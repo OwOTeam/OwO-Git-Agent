@@ -15,8 +15,17 @@ const along = (from: number, to: number, start: number, end: number) =>
   // What can be seen already stays where it is, so that a small picture does not move at all.
   start >= from && end <= to ? 0 : (start + end - from - to) / 2;
 
-/** How far `area` has to scroll until `part` is in the middle of it, in both directions. The browser stops at the ends. */
-export const wayTo = (area: Edges, part: Edges) => ({
-  left: along(area.left, area.right, part.left, part.right),
-  top: along(area.top, area.bottom, part.top, part.bottom),
-});
+/** Centre the lead if necessary. Leave the first visible neighbour's name intact
+ * when there is room for both. The browser stops at the ends. */
+export function wayTo(area: Edges, part: Edges, neighbours: Edges[] = []) {
+  const left = along(area.left, area.right, part.left, part.right);
+  let top = along(area.top, area.bottom, part.top, part.bottom);
+  const edge = area.top + top;
+  const gap = 8;
+  for (const box of neighbours) {
+    if (box.bottom <= edge || box.top >= edge + gap) continue;
+    const reveal = box.top - area.top - gap;
+    if (Math.max(part.bottom, box.bottom) - reveal <= area.bottom - gap) top = Math.min(top, reveal);
+  }
+  return { left, top };
+}

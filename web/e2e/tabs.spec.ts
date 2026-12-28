@@ -140,6 +140,10 @@ test('the tabs make room for a sidebar and a narrow file still opens its differe
     expect(hidden).toEqual([]);
   };
   await expect(tabs.getByRole('tab', { name: 'GitHub' })).toBeVisible();
+  await page.getByRole('button', { name: 'Ask AI' }).click();
+  await expect(page.getByLabel('Your question')).toBeVisible();
+  await allVisible();
+  await page.getByRole('button', { name: 'Ask AI' }).click();
   await allVisible();
   await page.getByRole('button', { name: ui === 'glass' ? 'Hide projects' : 'Fold the project list' }).click();
   await allVisible();
@@ -181,4 +185,25 @@ test('on a narrow screen a conflict still leaves both ends of the glass toolbar 
     await expect(tab).toHaveAttribute('aria-selected', 'true');
     expect((await places(page, PLACES.glass)).fits).toBe(true);
   }
+});
+
+test('German navigation balances whole tabs at large text sizes', async ({ page, world, ui }) => {
+  await page.setViewportSize({ width: 1360, height: 860 });
+  await open(page, world, [world.repo('shop')]);
+  await speak(page, 'de');
+  if (ui === 'classic') await page.getByRole('button', { name: 'KI fragen' }).click();
+  await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+  await settled(page);
+  const row = page.locator(PLACES[ui].row);
+  const counts = await row.getByRole('tab').evaluateAll((buttons) => {
+    const lines = new Map<number, number>();
+    for (const button of buttons) {
+      const y = Math.round(button.getBoundingClientRect().top);
+      lines.set(y, (lines.get(y) ?? 0) + 1);
+    }
+    return [...lines.values()];
+  });
+  expect(counts.length).toBeGreaterThan(1);
+  expect(Math.min(...counts)).toBeGreaterThan(1);
+  expect((await places(page, PLACES[ui])).fits).toBe(true);
 });

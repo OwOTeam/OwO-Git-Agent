@@ -84,6 +84,7 @@ export function useFeedback() {
   const { settings, openSettings, notify } = useShell();
   const github = useGitHubAccount();
   const [lostLogin, setLostLogin] = useState(false);
+  const [prompt, setPrompt] = useState(false);
   const login = lostLogin ? undefined : github.data?.account?.login;
   const signedOut = lostLogin || Boolean(github.data && !login && (!github.data.error || signInNeeded(github.data.error)));
   const platform = useResource(login ? 'feedback-platform' : null, readPlatform);
@@ -105,8 +106,10 @@ export function useFeedback() {
       await action();
     } catch (error) {
       setPreview(null);
-      if (signInNeeded(toApiError(error).code)) setLostLogin(true);
-      else setProblem(feedbackProblem(error, step === 'submit'));
+      if (signInNeeded(toApiError(error).code)) {
+        setLostLogin(true);
+        setPrompt(true);
+      } else setProblem(feedbackProblem(error, step === 'submit'));
     } finally {
       working.current = false;
       setBusy(undefined);
@@ -120,6 +123,7 @@ export function useFeedback() {
   };
 
   const showPreview = () => {
+    if (signedOut) return setPrompt(true);
     if (!login || (draft.attach && !attachment)) return;
     const fields = Object.fromEntries(FEEDBACK_FIELDS[draft.kind].map(({ name }) => [name, draft.fields[name]]));
     const request: FeedbackRequest = {
@@ -152,6 +156,7 @@ export function useFeedback() {
   return {
     github, login, signedOut, platform, attachment, draft, change, busy, preview, problem, result,
     githubError: github.error?.code ?? github.data?.error,
+    prompt, closePrompt: () => setPrompt(false),
     signIn: () => openSettings('signing', 'github'),
     showPreview, publish,
     closePreview: () => {

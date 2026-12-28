@@ -83,12 +83,12 @@ export function useChangeLists(project: Project, status: Status, changes: Change
 
 export type ChangePart = ReturnType<typeof useChangeLists>['parts'][number];
 
-export function changedLines(hunk: Hunk) {
-  return hunk.lines.flatMap((line) => {
-    if (line.kind === 'added') return [`+ ${line.new_no}  ${line.text}`];
-    if (line.kind === 'removed') return [`− ${line.old_no}  ${line.text}`];
-    return [];
-  });
+export function changedLines(path: string, hunk: Hunk): FileDiff {
+  const lines = hunk.lines.filter(({ kind }) => kind === 'added' || kind === 'removed');
+  return {
+    path, version: hunk.fingerprint, binary: false, truncated: false,
+    hunks: [{ ...hunk, header: '', lines }],
+  };
 }
 
 export interface Both {
@@ -154,7 +154,7 @@ export function discardItem(t: Translate, path: string, both?: Both) {
 export async function discardDetails(t: Translate, base: string, files: FileChange[], status: Status) {
   const partial = new Set(partialPaths(status).map(({ path }) => path));
   const items = [];
-  const groups = [];
+  let preview: FileDiff | undefined;
   for (const file of files) {
     const both = partial.has(file.path);
     if (!both && (files.length > 1 || file.kind === 'untracked')) {
@@ -166,11 +166,11 @@ export async function discardDetails(t: Translate, base: string, files: FileChan
     const unstaged = countParts(diff);
     items.push(discardItem(t, file.path, both ? { staged, unstaged } : undefined));
     if (files.length === 1 && unstaged === 1) {
-      groups.push({ title: t('changes.discard'), items: changedLines(diff.hunks[0]!) });
+      preview = changedLines(file.path, diff.hunks[0]!);
     }
   }
   const lines = [];
   if (files.some((file) => file.kind !== 'untracked')) lines.push(t('changes.saved_backup'));
   if (files.some((file) => file.kind === 'untracked')) lines.push(t('changes.saved_new'));
-  return { lines, items, groups };
+  return { lines, items, diff: preview };
 }

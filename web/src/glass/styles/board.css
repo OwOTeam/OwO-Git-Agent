@@ -5,7 +5,9 @@
 /* 栏是浅灰的区域，卡片是白的，和右栏里的卡片一致 */
 .board-head>.state{padding-block:var(--s4) 0}
 .lanes{--p-lane-count:5;display:grid;gap:var(--s3);align-items:start;grid-template-columns:repeat(var(--p-lane-count),minmax(0,1fr))}
-.lanes>.lane-box{display:flex;flex-direction:column;align-items:flex-start} .lane-box>.lane-title{top:calc(var(--top) + var(--s1))}
+/* 把滚动区的上沿放在浮动工具栏下方，卡片到固定栏头就消失。 */
+.pane.stack:has(>.board){--lane-start:calc(var(--top) + var(--s1));margin-top:var(--lane-start);height:calc(100% - var(--lane-start));padding-top:0;scroll-padding-top:0;--fade:linear-gradient(currentColor,currentColor)}
+.lanes>.lane-box{display:flex;flex-direction:column;align-items:flex-start} .lane-box>.lane-title{top:0}
 .lane-box{display:grid;gap:var(--s2);justify-items:start;min-width:0;padding:var(--s3);border-radius:var(--r2);background:var(--group)} .lane-box[data-over]{background:var(--act-soft)} .lane-box>:is(h2,p){padding-inline:var(--s1)} .lane-box h2{font-size:var(--f3)}
 /* 空着时只留一条窄的，用来放回卡片；手指不能拖，就不显示 */ .waiting[data-empty]{display:flex;flex-wrap:wrap;align-items:baseline;padding-block:var(--s2);background:none;outline:1px dashed var(--strong);outline-offset:-1px} .waiting[data-empty][data-over]{background:var(--act-soft)} @media (hover:none){.waiting[data-empty]{display:none}}
 /* 判断不出进度的计划，横着排在各栏上方 */ .waiting .tickets{grid-template-columns:repeat(auto-fill,minmax(min(17rem,100%),1fr))}

@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { api } from '../api/client';
-import type { Backup, Branch, Project, Stash, Status } from '../api/types';
+import { api, toApiError } from '../api/client';
+import type { Backup, Branch, Comparison, Project, Stash, Status } from '../api/types';
 import { useI18n } from '../i18n';
 import { useChanged } from '../lib/changed';
 import { useResource } from '../lib/useResource';
 import { branchQuestion, useSwitchBranch } from './branches.preview';
+import { movesBranch, partialRestore, restoreQuestion } from './restore';
 import { useRehearsed } from './rehearsed';
 import { useAction, useShell } from './shell';
 
@@ -172,7 +173,8 @@ export function switchFirst(backup: BackupView, current: string | null) {
 
 export function useBackups(project: Project, status: Status, refresh: () => Promise<void>) {
   const { t, dateTime } = useI18n();
-  const { confirm, notify } = useShell();
+  const { notify } = useShell();
+  const rehearse = useRehearsed(project);
   const { busy, run } = useAction();
   const change = useSwitchBranch(project, status);
   const base = `/projects/${project.id}/backups`;
@@ -185,11 +187,13 @@ export function useBackups(project: Project, status: Status, refresh: () => Prom
     const branch = backupBranch(one) || (['discard', 'stash'].includes(one.action) ? t('switcher.unconfirmed') : '');
     return [t(`backup.before_${one.action}`), branch].filter(Boolean).join(' ');
   };
-  const brief = ({ files }: BackupView) => {
+  const compareFrom = (backup: BackupView) => movesBranch(backup, status);
+  const brief = ({ files, action }: BackupView) => {
     if (!files) return t('backup.unknown');
     if (!files.length) return t('history.no_files');
     const names = files.slice(0, 2).map((file) => file.path).join(', ');
-    return files.length > 2 ? `${names} … · ${t('archive.files', { count: files.length })}` : names;
+    const list = files.length > 2 ? `${names} … · ${t('archive.files', { count: files.length })}` : names;
+    return ['discard', 'stash'].includes(action) ? list : `${t('backup.saved_commit')} · ${list}`;
   };
   const describe = (backup: BackupView) => {
     const { branch, action, subject } = backup;
@@ -209,18 +213,48 @@ export function useBackups(project: Project, status: Status, refresh: () => Prom
       });
       return;
     }
-    const agreed = await confirm({
-      title: t('backup.restore_title'),
-      lines: [title(backup), dateTime(backup.time), brief(backup), describe(backup)],
-      items: [backup.commit.slice(0, 8)],
-      confirm: t('backup.restore'),
-    });
-    if (!agreed) return;
     await run({ name: backup.id, project, operation: t('backup.action_restore') }, async () => {
-      await api.post(`${base}/${backup.id}/restore`);
-      await refresh();
-      notify({ tone: 'ok', title: t('backup.restored') });
+      let writing = false;
+      try {
+        const done = await rehearse({
+          plan: { does: 'restore', backup: backup.id },
+          question: async (forecast) => {
+            const { rehearsal } = forecast;
+            const compare = compareFrom(backup) && (!rehearsal || rehearsal.unknown);
+            const fallback = compare
+              ? (await api.get<Comparison>(`/projects/${project.id}/compare`, { from: 'HEAD', to: backup.commit, direct: true })).files
+              : brief(backup);
+            const lines = [title(backup), dateTime(backup.time), describe(backup)];
+            return restoreQuestion(t, forecast, backup, lines, fallback);
+          },
+          act: (headers) => {
+            writing = true;
+            return api.post(`${base}/${backup.id}/restore`, {}, headers);
+          },
+        });
+        if (done) notify({ tone: 'ok', title: t('backup.restored') });
+      } catch (reason) {
+        const error = toApiError(reason);
+        if (writing && error.code !== 'git_state_changed') {
+          const now = await api.get<Status>(`/projects/${project.id}/status`).catch(() => null);
+          if (now && (now.conflicts.length || error.code !== 'git_would_overwrite')) {
+            const detail = partialRestore(t, status, now);
+            if (detail) {
+              notify({ tone: 'problem', title: t('backup.partial'), detail, open: true });
+              return;
+            }
+          }
+        }
+        if (error.code !== 'git_would_overwrite') throw reason;
+        notify({
+          tone: 'attention', title: t('changes.undo_blocked'), text: t('backup.conflict_help'),
+          detail: error.detail, open: true, stays: true,
+          action: { label: t('common.try_again'), retry: true, run: () => void restore(backup) },
+        });
+      } finally {
+        if (writing) await refresh();
+      }
     });
   };
-  return { backups, shown, chosen, selected, select, title, brief, describe, label, needsSwitch, restore, busy };
+  return { backups, compareFrom, shown, chosen, selected, select, title, brief, describe, label, needsSwitch, restore, busy };
 }

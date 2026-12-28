@@ -4,6 +4,7 @@ import type { Commit, Rehearsal } from '../src/api/types';
 import type { Translate } from '../src/i18n';
 import { backupBranch, switchFirst, type BackupView } from '../src/logic/branches';
 import { branchQuestion, commitQuestion } from '../src/logic/branches.preview';
+import { afterAbort, changedPaths, movesBranch, partialRestore, restoreQuestion } from '../src/logic/restore';
 
 vi.mock('../src/logic/trees', () => ({}));
 
@@ -59,5 +60,58 @@ describe('restoring the selected backup', () => {
     for (const action of ['delete', 'switch', 'discard', 'stash', 'push']) {
       expect(switchFirst({ ...saved, action }, 'main')).toBe(false);
     }
+  });
+});
+
+describe('restoration effects', () => {
+  const backup = { id: '1', time: '', commit: 'abc', action: 'merge', subject: 'base', branch: 'main' };
+  const status = { branch: 'main', head: 'def' };
+  const file = { path: 'a', old_path: null, kind: 'modified' as const };
+  const changed = { staged: [file], unstaged: [file], conflicts: [] };
+
+  it('only compares with the current head when restoring moves that branch', () => {
+    expect(movesBranch(backup, status)).toBe('def');
+    expect(movesBranch(backup, { ...status, branch: 'other' })).toBeNull();
+    for (const action of ['delete', 'switch', 'discard', 'stash', 'push']) {
+      expect(movesBranch({ ...backup, action }, status)).toBeNull();
+    }
+  });
+
+  it('lists the actual additions, edits and removals from the trial, apart from the saved commit', () => {
+    const preview = forecast({
+      files: [{ path: 'new', kind: 'A' }, { path: 'menu', kind: 'M' }, { path: 'old', kind: 'D' }],
+      files_total: 3,
+    });
+    const answer = restoreQuestion(t, preview, backup, ['description'], 'unrelated');
+    expect(answer.lines).toEqual(['description']);
+    expect(answer.groups).toEqual([
+      { title: 'backup.added', items: ['new'] },
+      { title: 'backup.modified', items: ['menu'] },
+      { title: 'branch.leave_folder', items: ['old'] },
+    ]);
+  });
+
+  it('uses the direct comparison without a trial and distinguishes partial writes from conflicts', () => {
+    const fallback = [{ ...file, kind: 'deleted' as const }];
+    expect(restoreQuestion(t, forecast(), backup, [], fallback).groups).toEqual([
+      { title: 'branch.leave_folder', items: ['a'] },
+    ]);
+    const result = partialRestore(t, changed, {
+      staged: [file, { ...file, path: 'b' }],
+      unstaged: [],
+      conflicts: [{ path: 'c', kind: 'both_modified' }],
+    });
+    expect(result).toBe('backup.written · b\ntab.conflicts · c');
+  });
+
+  it('flags uncertain residual edits and deduplicates partially staged files', () => {
+    expect(changedPaths(changed)).toEqual(['a']);
+    expect(afterAbort(t, forecast(), changed)).toEqual([{ title: 'operation.abort_may_keep', items: ['a'] }]);
+    const preview = forecast({ after: {
+      dots: [], pointers: [], head: 'def', branch: 'main',
+      unstaged: [{ path: 'kept', kind: 'M' }], staged: [], unstaged_total: 1, staged_total: 0,
+    } });
+    expect(afterAbort(t, preview, changed)).toEqual([{ title: 'operation.abort_kept', items: ['kept'] }]);
+    expect(afterAbort(t, forecast({ unknown: 'too_large' }), changed)).toEqual(afterAbort(t, forecast(), changed));
   });
 });

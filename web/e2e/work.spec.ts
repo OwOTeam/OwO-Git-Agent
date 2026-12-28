@@ -257,8 +257,14 @@ test('reviews the exact lines, both part counts and a safe undo', async ({ page,
   const dialog = page.getByRole('dialog').last();
   const part = page.getByRole('button', { name: 'Stage this part' });
   await part.last().click();
-  await expect(dialog).toContainText('− 27 tea27');
-  await expect(dialog).toContainText('+ 27 price');
+  const pair = async (n: number, added: string) => {
+    const rows = dialog.locator('.diff tr');
+    await expect(rows.first().locator('td')).toHaveText([String(n), '', '-tea' + n]);
+    await expect(rows.last().locator('td')).toHaveText(['', String(n), '+' + added]);
+    expect(await colourOf(rows.first())).toBe('red');
+    expect(await colourOf(rows.last())).toBe('green');
+  };
+  await pair(27, 'price');
   await expect(dialog).not.toContainText('tea23');
   await agree(page, 'Cancel');
   for (const count of [2, 1]) {
@@ -266,18 +272,21 @@ test('reviews the exact lines, both part counts and a safe undo', async ({ page,
     await agree(page, 'Stage');
     await expect(part).toHaveCount(count);
   }
-  await expect(page.getByText('Partially staged · 1 part', { exact: true })).toBeVisible();
+  const partial = page.getByText('Partially staged · 1 part', { exact: true });
+  await expect(partial).toBeVisible();
   await expect(page.getByText('Partially staged · 2 parts', { exact: true })).toBeVisible();
   await page.getByRole('list', { name: 'Staged', exact: true }).getByText(/a-component-with/).first().click();
   await page.getByRole('button', { name: 'Unstage this part' }).last().click();
-  await expect(dialog).toContainText('− 14 tea14');
-  await expect(dialog).toContainText('+ 14 fourteen');
+  await pair(14, 'fourteen');
   await agree(page, 'Cancel');
   await page.setViewportSize({ width: 860, height: 720 });
   if (ui === 'glass') await page.getByRole('button', { name: 'Back', exact: true }).click();
   const folder = page.getByRole('list', { name: 'Not staged' }).getByText('src/new/', { exact: true });
   await expect(folder).toBeVisible();
   expect(await folder.evaluate((item) => item.clientWidth >= item.scrollWidth)).toBe(true);
+  const note = (await partial.boundingBox())!;
+  const place = (await folder.boundingBox())!;
+  expect(note.y).toBeLessThan(place.y + place.height);
   await check(page, `partial-long-path-${ui}`);
   await page.getByLabel('Commit message').fill('feat: two teas');
   await page.getByRole('button', { name: 'Commit 1 file' }).click();
@@ -292,7 +301,7 @@ test('reviews the exact lines, both part counts and a safe undo', async ({ page,
   await expect.poll(() => colourOf(discard)).toBe('red');
   await discard.click();
   await expect(dialog).toContainText('Discard 1 part, keep 2 parts staged');
-  await expect(dialog).toContainText('+ 27 price');
+  await pair(27, 'price');
   await expect(dialog).not.toContainText('owo-trash');
   await agree(page, 'Discard changes');
   await page.getByRole('button', { name: 'Undo discard' }).click();
@@ -372,7 +381,7 @@ test('branches, tags and saved work use the same delete action', async ({ page, 
   if (ui === 'glass') {
     await page.getByRole('list', { name: 'On this computer' }).getByRole('button', { name: /extra/ }).click();
   }
-  expect(await colourOf(button(ui === 'classic' ? 'Delete extra' : 'Delete'))).toBe('red');
+  expect(await colourOf(button(ui === 'classic' ? 'Delete extra' : 'Delete branch'))).toBe('red');
   if (ui === 'glass') await button('Tags').click();
   expect(await colourOf(button('Delete v1.0'))).toBe('red');
   if (ui === 'classic') {

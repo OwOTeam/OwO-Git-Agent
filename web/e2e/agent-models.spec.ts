@@ -217,6 +217,7 @@ test('shows the plan and the credits beside it', async ({ page, world, ui }) => 
 });
 
 test('says why Claude Code shows no limits when only the desktop app is signed in', async ({ page, world, ui }) => {
+  await page.setViewportSize({ width: 860, height: 720 });
   await start(page, world);
   await page.route(/\/api\/v1\/plans(\?|$)/, async (route) => {
     const response = await route.fetch();
@@ -233,11 +234,23 @@ test('says why Claude Code shows no limits when only the desktop app is signed i
   const begin = page.getByRole('button', { name: 'Start task' });
   await expect(page.getByText('Not installed on this computer.')).toBeVisible();
   await expect(begin).toBeDisabled();
+  const services = page.locator('.new-task').getByRole('button', { name: 'AI services' });
+  const accounts = page.getByRole('list', { name: 'Subscriptions' }).getByRole('listitem');
+  await services.click();
+  const codex = accounts.filter({ has: page.getByText('Codex', { exact: true }) });
+  await expect(codex).toBeFocused();
+  await expect(codex).toBeInViewport({ ratio: 1 });
+  await expect(codex).toHaveClass(/settings-target/);
+  await expect(codex).toContainText('Not installed on this computer.');
+  await page.keyboard.press('Escape');
+  await expect(accounts).toHaveCount(0);
   await page.getByRole('group', { name: 'Agent' }).getByRole('button', { name: 'Claude Code' }).click();
   await expect(page.getByText('Signed out', { exact: true })).toBeVisible();
   await expect(begin).toBeDisabled();
-  await page.locator('.new-task').getByRole('button', { name: 'AI services' }).click();
-  const row = page.getByRole('list', { name: 'Subscriptions' }).getByRole('listitem').filter({ hasText: 'Claude Code' });
+  await services.click();
+  const row = accounts.filter({ hasText: 'Claude Code' });
+  await expect(row).toBeFocused();
+  await expect(row).toBeInViewport({ ratio: 1 });
   await expect(row).toContainText('signing in to the desktop app does not count for it');
   await check(page, `${ui}-plan-signed-out`);
   await row.getByRole('button', { name: 'Set up' }).click();

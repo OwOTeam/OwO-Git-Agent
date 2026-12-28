@@ -97,6 +97,11 @@ test('the name, count and add button stay in sight down a long lane', async ({ p
   await settled(page);
   expect((await planned.boundingBox())!.y).toBeLessThan(0);
   await expect(planned.getByRole('heading', { name: 'Planned 15' })).toBeInViewport({ ratio: 1 });
+  const gap = await planned.locator('.lane-title').evaluate((heading) => {
+    const pane = heading.closest('.pane, .content')!;
+    return heading.getBoundingClientRect().top - pane.getBoundingClientRect().top;
+  });
+  expect(Math.abs(gap)).toBeLessThanOrEqual(1);
   const add = planned.getByRole('button', { name: 'Add to “Planned”' });
   await expect(add).toBeInViewport({ ratio: 1 });
   await add.click();

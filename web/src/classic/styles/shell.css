@@ -63,6 +63,13 @@ button.group:hover { color: var(--color-text-primary); }
 .tabs--main[data-before] { --from: transparent; }
 .tabs--main[data-after] { --to: transparent; }
 .tabs--main > .tab-set { flex: none; margin-inline: auto; }
+/* Beside Ask AI the available space also has to hold the open file's tab. */
+@media (min-width: 650px) {
+  .project--assistant .tabs--main { flex: none; }
+  .project--assistant .tabs--main > .tab-set { display: block; max-width: 100%; text-align: center; text-wrap: balance; }
+  .project--assistant .tabs--main .tab-set > button { vertical-align: middle; white-space: nowrap; }
+  .project--assistant .tabs--main .tab-set > button + button { margin-inline-start: var(--space-xs); }
+}
 .content { flex: 1; min-height: 0; overflow: auto; }
 
 .operation { display: flex; flex-wrap: wrap; gap: var(--space-sm) var(--space-sm); align-items: center; padding: var(--space-sm) var(--space-md); border-bottom: 1px solid var(--color-border); background: var(--color-warning-soft); }

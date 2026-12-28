@@ -20,7 +20,12 @@ const hunk: Hunk = {
 };
 
 test('a hunk question names the old and new lines without the heading or surrounding lines', () => {
-  expect(changedLines(hunk)).toEqual(['− 28  tea27 = 31.5', '+ 29  tea27 = 27.5']);
+  const diff = changedLines('menu.ts', hunk);
+  expect(diff.path).toBe('menu.ts');
+  expect(diff.hunks).toEqual([{ ...hunk, header: '', lines: [
+    { kind: 'removed', old_no: 28, new_no: null, text: 'tea27 = 31.5' },
+    { kind: 'added', old_no: null, new_no: 29, text: 'tea27 = 27.5' },
+  ] }]);
 });
 
 test('both lists and the commit and discard questions count only the same path', () => {

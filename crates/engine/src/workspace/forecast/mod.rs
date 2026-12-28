@@ -135,6 +135,11 @@ impl Workspace {
             }
         }
         let trial = try_out(&git, plan, &folder, look).await?;
+        if let Plan::Restore { backup } = plan
+            && trial.rehearsal.as_ref().is_none_or(|r| r.unknown.is_some())
+        {
+            git.check_restore(backup).await?;
+        }
         let to = match trial.nothing {
             true => Vec::new(),
             false => self.beyond(&git, plan, trial.sends).await,
@@ -326,6 +331,9 @@ async fn in_copy(
             .replace(&stage.path(), &git.path().to_string_lossy());
         EngineError::new(error.code, detail)
     };
+    if let Plan::Restore { backup } = plan {
+        git.copy_backup(backup, &stage.git).await?;
+    }
     plan.carry_out(&stage.git, folder).await.map_err(here)?;
     let mut after = stage.git.moment().await?;
     if publishes {

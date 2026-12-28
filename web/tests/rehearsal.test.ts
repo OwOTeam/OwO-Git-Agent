@@ -37,6 +37,10 @@ test('a reset leaves commits without a branch', () => {
 test('a stash that is brought back is not a lost commit', () => {
   const before = picture([['s'], ['a']], { 'refs/heads/topic': 'a', 'refs/stash': 's' });
   expect(outcome(rehearsal(before, picture([['a']], { 'refs/heads/topic': 'a' })))).toEqual({ added: [], moved: [], gone: [], unstashed: true });
+  const pushed = picture([['next'], ['a']], { 'refs/heads/topic': 'a', 'refs/stash': 'next' });
+  expect(outcome(rehearsal(before, pushed)).unstashed).toBe(false);
+  expect(outcome(rehearsal(before, pushed), 'stash').unstashed).toBe(false);
+  expect(outcome(rehearsal(pushed, before), 'unstash').unstashed).toBe(true);
   expect(outcome(rehearsal(before, before)).unstashed).toBe(false);
 });
 

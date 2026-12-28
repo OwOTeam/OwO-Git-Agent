@@ -5,6 +5,7 @@ import { useTopWindow } from './windows';
 
 export interface Notice {
   id: number;
+  shownAt?: number;
   /**
    * `ok`: what was asked for is done. `info`: nothing was done, or it has only begun.
    * `attention`: something has to be decided. The colours are in `parts/results.ts`.
@@ -49,16 +50,20 @@ export function timeFor({ tone, stays, action, text }: Notice): number | null {
 /** Replacement keeps its old row, so the newest message need not be the last one. */
 export const latestNotice = (all: Notice[]) => Math.max(0, ...all.map(({ id }) => id));
 
+/** Take the cutoff once when the window opens, including replacements in older rows. */
+export function noticeCutoff(all: Notice[], now = performance.now()) {
+  return latestNotice(all.filter(({ shownAt }) => shownAt === undefined || now - shownAt > 1000));
+}
+
 /** Hide older messages until the window closes. A nested window has its own starting point. */
 export function useWindowNotices(all: Notice[]): Notice[] {
   const top = useTopWindow();
   const cutoffs = useRef(new WeakMap<HTMLDialogElement, number>());
   useLayoutEffect(() => {
-    if (top && !cutoffs.current.has(top)) cutoffs.current.set(top, latestNotice(all));
+    if (top && !cutoffs.current.has(top)) cutoffs.current.set(top, noticeCutoff(all));
   }, [all, top]);
   if (!top) return all;
-  // On first render the whole current list belongs to the window underneath.
-  const after = cutoffs.current.get(top) ?? Infinity;
+  const after = cutoffs.current.get(top) ?? noticeCutoff(all);
   return all.filter(({ id }) => id > after);
 }
 

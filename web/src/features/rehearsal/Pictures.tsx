@@ -18,6 +18,7 @@ export const hasPictures = (rehearsal?: Rehearsal | null): boolean =>
   Boolean(rehearsal && !rehearsal.unknown && !isStill(rehearsal));
 
 interface FactsProps {
+  stashAction?: 'stash' | 'unstash';
   rehearsal: Rehearsal;
   /** Leaves out that nothing changes, because not everything can be drawn. */
   quiet?: boolean;
@@ -28,11 +29,11 @@ interface FactsProps {
 }
 
 /** What it means in words. */
-export function Facts({ rehearsal, project, quiet = false, fetches = false }: FactsProps) {
+export function Facts({ rehearsal, project, stashAction, quiet = false, fetches = false }: FactsProps) {
   const { t } = useI18n();
   const { Note, names } = useKit();
   const { conflicts, fails, unknown, files, tags, after, submodules, unpushed } = rehearsal;
-  const { gone, unstashed } = useMemo(() => outcome(rehearsal), [rehearsal]);
+  const { gone, unstashed } = useMemo(() => outcome(rehearsal, stashAction), [rehearsal, stashAction]);
   const count = total(rehearsal.files_total, files);
   const deleted = total(rehearsal.deleted_total, files.filter((file) => file.kind === 'D'));
   const there = fetches ? onlyRemote(rehearsal, gone).length : 0;
@@ -45,6 +46,7 @@ export function Facts({ rehearsal, project, quiet = false, fetches = false }: Fa
     deleted > 0 && t('rehearse.deleted', { count: deleted }),
     here > 0 && t('rehearse.gone', { count: here }),
     there > 0 && t('rehearse.gone_there', { count: there }),
+    stashAction === 'stash' && !fails && !unknown && t('rehearse.stash_added'),
     unstashed && t('rehearse.stash_gone'),
     sent.length > 0 && t('rehearse.tags', some(sent)),
     taken.length > 0 && t('rehearse.tags_deleted', some(taken)),

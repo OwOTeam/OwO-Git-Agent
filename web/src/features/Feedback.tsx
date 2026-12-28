@@ -3,7 +3,6 @@ import { useEffect, useId, useRef, useState, type ChangeEvent } from 'react';
 import { ApiError } from '../api/client';
 import type { FeedbackField, FeedbackImpact, FeedbackKind } from '../api/types';
 import { useI18n } from '../i18n';
-import { useTopWindow } from '../lib/windows';
 import { DEVELOPER } from '../logic/about';
 import { useCopy } from '../logic/copy';
 import {
@@ -23,41 +22,27 @@ type State = ReturnType<typeof useFeedback>;
 
 export function Feedback() {
   const { t } = useI18n();
-  const { Button, Card, Loading, Problem, Window, names } = useKit();
+  const { Button, Loading, Problem, Window } = useKit();
   const state = useFeedback();
-  const panel = useRef<HTMLDivElement>(null);
-  const top = useTopWindow();
-  const [prompt, setPrompt] = useState<'pending' | 'open' | 'dismissed'>('pending');
-  const canPrompt = !top || top.contains(panel.current);
-  useEffect(() => {
-    if (state.signedOut && prompt === 'pending' && canPrompt) setPrompt('open');
-  }, [state.signedOut, prompt, canPrompt]);
   const signIn = (
     <Button kind="primary" icon={LogIn} onClick={state.signIn}>{t('feedback.sign_in')}</Button>
   );
   return (
-    <div ref={panel} className={names.stack}>
-      {state.signedOut ? (
-        <Card title={t('feedback.sign_in_title')}>
-          <Email />
-          <div className={names.row}>{signIn}</div>
-        </Card>
-      ) : state.login ? (
-        <Card>
-          <FeedbackForm state={state} />
-        </Card>
+    <>
+      {state.signedOut || state.login ? (
+        <FeedbackForm state={state} />
       ) : state.githubError ? (
         <Problem error={new ApiError(state.githubError)} onRetry={state.github.reload} />
       ) : (
         <Loading />
       )}
-      {state.signedOut && prompt === 'open' && (
-        <Window title={t('feedback.sign_in_title')} stays onClose={() => setPrompt('dismissed')} footer={signIn}>
+      {state.signedOut && state.prompt && (
+        <Window title={t('feedback.sign_in_title')} stays onClose={state.closePrompt} footer={signIn}>
           <Email />
         </Window>
       )}
       {state.preview && <PublicPreview state={state} />}
-    </div>
+    </>
   );
 }
 
@@ -76,7 +61,7 @@ function Email() {
 
 function FeedbackForm({ state }: { state: State }) {
   const { t } = useI18n();
-  const { Button, Field, Loading, Note, Problem, names } = useKit();
+  const { Button, Card, Field, Loading, Note, Problem, names } = useKit();
   const { draft, busy, change, attachment, platform, problem, result } = state;
   const bring = useBrings(draft.kind);
   const fields = FEEDBACK_FIELDS[draft.kind];
@@ -91,79 +76,94 @@ function FeedbackForm({ state }: { state: State }) {
   return (
     <form
       ref={form}
-      className={names.stack}
+      className="feedback-form"
+      noValidate={state.signedOut}
       onSubmit={(event) => {
         event.preventDefault();
-        if (!tooLong) state.showPreview();
+        if (state.signedOut || !tooLong) state.showPreview();
       }}
     >
-      <Note><span data-copyable>{t('feedback.destination', { login: state.login!, repo: FEEDBACK_REPO })}</span></Note>
-      <Field label={t('feedback.type')}>
-        <select
-          className={names.input}
-          value={draft.kind}
-          disabled={Boolean(busy)}
-          onChange={(event) => {
-            bring({ currentTarget: event.currentTarget.form! });
-            change({ kind: event.target.value as FeedbackKind });
-          }}
-        >
-          {FEEDBACK_KINDS.map((kind) => <option key={kind} value={kind}>{t(`feedback.kind_${kind}`)}</option>)}
-        </select>
-      </Field>
-      <TextField name="title" value={draft.title} readOnly={Boolean(busy)} error={forField('title')} onChange={(title) => change({ title })} />
-      {fields.map(({ name, optional }) => (
-        <TextField
-          key={name}
-          name={name}
-          value={draft.fields[name] ?? ''}
-          optional={optional}
-          readOnly={Boolean(busy)}
-          error={forField(name)}
-          onChange={(value) => change({ fields: { ...draft.fields, [name]: value } })}
-        />
-      ))}
-      {draft.kind === 'bug' && (
-        <Field label={`${t('feedback.impact')} *`}>
-          <select
-            required
-            aria-label={t('feedback.impact')}
-            aria-invalid={Boolean(forField('impact'))}
-            className={names.input}
-            value={draft.impact}
-            disabled={Boolean(busy)}
-            onChange={(event) => change({ impact: event.target.value as FeedbackImpact | '' })}
-          >
-            <option value="">{t('feedback.impact_choose')}</option>
-            {FEEDBACK_IMPACTS.map((impact) => <option key={impact} value={impact}>{t(`feedback.impact_${impact}`)}</option>)}
-          </select>
-          {forField('impact') && <span className="feedback-error" role="alert">{error}</span>}
-        </Field>
-      )}
-      <p className={names.muted}>{t('feedback.required')}</p>
-      <label className={names.check}>
-        <Tick type="checkbox" checked={draft.attach} busy={Boolean(busy)} onChange={(event) => change({ attach: event.target.checked })} />
-        {t('feedback.environment')}
-      </label>
-      {attachment ? (
-        <p className={names.muted}><code className={names.mono}>{attachment}</code></p>
-      ) : platform.error ? (
-        <Problem error={platform.error} onRetry={platform.reload} />
-      ) : (
-        <Loading />
-      )}
-      {problem && (!problem.field || problem.field === 'environment') && (
-        <Note>
-          <span role="alert">{error}</span>{' '}
-          {problem.uncertain && <OutLink href={FEEDBACK_ISSUES}>{t('feedback.check_issues')}</OutLink>}
-        </Note>
-      )}
-      <div className={names.row}>
-        <Button kind="primary" type="submit" busy={Boolean(busy)} disabled={tooLong || (draft.attach && !attachment)}>
+      <div className="feedback-fields">
+        <Card>
+          {state.signedOut ? (
+            <>
+              <strong>{t('feedback.sign_in_title')}</strong>
+              <Email />
+              <div className={names.row}>
+                <Button icon={LogIn} onClick={state.signIn}>{t('feedback.sign_in')}</Button>
+              </div>
+            </>
+          ) : (
+            <Note><span data-copyable>{t('feedback.destination', { login: state.login!, repo: FEEDBACK_REPO })}</span></Note>
+          )}
+          <Field label={t('feedback.type')}>
+            <select
+              className={names.input}
+              value={draft.kind}
+              disabled={Boolean(busy)}
+              onChange={(event) => {
+                bring({ currentTarget: event.currentTarget.form! });
+                change({ kind: event.target.value as FeedbackKind });
+              }}
+            >
+              {FEEDBACK_KINDS.map((kind) => <option key={kind} value={kind}>{t(`feedback.kind_${kind}`)}</option>)}
+            </select>
+          </Field>
+          <TextField name="title" value={draft.title} readOnly={Boolean(busy)} error={forField('title')} onChange={(title) => change({ title })} />
+          {fields.map(({ name, optional }) => (
+            <TextField
+              key={name}
+              name={name}
+              value={draft.fields[name] ?? ''}
+              optional={optional}
+              readOnly={Boolean(busy)}
+              error={forField(name)}
+              onChange={(value) => change({ fields: { ...draft.fields, [name]: value } })}
+            />
+          ))}
+          {draft.kind === 'bug' && (
+            <Field label={`${t('feedback.impact')} *`}>
+              <select
+                required
+                aria-label={t('feedback.impact')}
+                aria-invalid={Boolean(forField('impact'))}
+                className={names.input}
+                value={draft.impact}
+                disabled={Boolean(busy)}
+                onChange={(event) => change({ impact: event.target.value as FeedbackImpact | '' })}
+              >
+                <option value="">{t('feedback.impact_choose')}</option>
+                {FEEDBACK_IMPACTS.map((impact) => <option key={impact} value={impact}>{t(`feedback.impact_${impact}`)}</option>)}
+              </select>
+              {forField('impact') && <span className="feedback-error" role="alert">{error}</span>}
+            </Field>
+          )}
+          <p className={names.muted}>{t('feedback.required')}</p>
+          {!state.signedOut && (attachment ? (
+            <p className={names.muted}><code className={names.mono}>{attachment}</code></p>
+          ) : platform.error ? (
+            <Problem error={platform.error} onRetry={platform.reload} />
+          ) : (
+            <Loading />
+          ))}
+        </Card>
+      </div>
+      <footer className="feedback-actions">
+        <label className={names.check}>
+          <Tick type="checkbox" checked={draft.attach} busy={Boolean(busy)} onChange={(event) => change({ attach: event.target.checked })} />
+          {t('feedback.environment')}
+        </label>
+        {problem && (!problem.field || problem.field === 'environment') && (
+          <Note>
+            <span role="alert">{error}</span>{' '}
+            {problem.uncertain && <OutLink href={FEEDBACK_ISSUES}>{t('feedback.check_issues')}</OutLink>}
+          </Note>
+        )}
+        <Button kind="primary" type="submit" busy={Boolean(busy)} disabled={!state.signedOut && (tooLong || (draft.attach && !attachment))}>
           {t('feedback.review')}
         </Button>
         {result && <OutLink href={result.url}>{t('feedback.view')}</OutLink>}
-      </div>
+      </footer>
     </form>
   );
 }

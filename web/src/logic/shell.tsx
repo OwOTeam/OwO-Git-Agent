@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useMemo, useRef, useState, type
 import { api, follow, toApiError, type ApiError } from '../api/client';
 import type { Forecast } from '../api/forecast';
 import type { Tree } from '../api/trees';
-import type { AssistEvent, Project, Settings } from '../api/types';
+import type { AssistEvent, FileDiff, Project, Settings } from '../api/types';
 import { useI18n } from '../i18n';
 import { timeFor, withNew, without, type Notice } from '../lib/notices';
 import { inTurn } from '../lib/inTurn';
@@ -23,7 +23,9 @@ export interface Question {
   items?: string[];
   /** What would happen, in several lists. */
   groups?: { title: string; items: string[] }[];
+  diff?: FileDiff;
   /** What it will do, tried out beforehand, and in which project. */
+  stashAction?: 'stash' | 'unstash';
   forecast?: Forecast;
   project?: Project;
   /** What helps instead if the branch only takes pull requests. Offered next to that rule. */
@@ -192,7 +194,7 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
 
   const notify = useCallback(
     (said: Omit<Notice, 'id'>) => {
-      const notice = { ...said, id: ++counter.current };
+      const notice = { ...said, id: ++counter.current, shownAt: performance.now() };
       if (settings.notify_done && !notice.reserve) tellOutside(notice.title);
       setNotices((all) => withNew(all, notice));
       startClock(notice);

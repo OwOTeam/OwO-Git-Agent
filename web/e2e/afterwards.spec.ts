@@ -44,7 +44,7 @@ test('a revert that stops says so, and not that the next commit stops', async ({
   const row = page.getByRole('list', { name: 'History' }).getByRole('listitem').filter({ hasText: 'feat: two' });
   await row.click({ button: 'right' });
   await page.getByRole('menu').getByRole('menuitem', { name: /revert/ }).click();
-  await agree(page, 'Undo with a new commit (revert)');
+  await agree(page, 'Start reverting and resolve conflicts');
   const said = page.locator('.on-top');
   await expect(said).toContainText('There are conflicts to resolve');
   await expect(said).not.toContainText('The next commit');

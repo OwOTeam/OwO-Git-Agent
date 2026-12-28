@@ -153,7 +153,7 @@ export function Backups({ project, status, refresh, head }: PartProps) {
           <>
             <h2 className="name" data-copyable>{state.title(chosen)}</h2>
             <p className="muted">{dateTime(chosen.time)}</p>
-            <BackupFiles key={chosen.id} project={project} backup={chosen} />
+            <BackupFiles key={chosen.id} project={project} backup={chosen} from={state.compareFrom(chosen)} />
             {!state.needsSwitch(chosen) && <p className="muted">{state.describe(chosen)}</p>}
           </>
         ) : null

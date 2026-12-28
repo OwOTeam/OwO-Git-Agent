@@ -21,6 +21,13 @@
 .path-rows > button { justify-self: start; }
 .path-rows :is(.tree-row, li) { content-visibility: auto; contain-intrinsic-block-size: auto var(--v-tree-row); }
 .path-rows .tree-row { padding-inline-start: min(calc(var(--depth, 0) * 12px + 4px), 34%); }
+.flat-path__text { display: flex; flex: 1; flex-wrap: wrap; align-items: baseline; gap: 0 var(--p-gap); min-width: 0; }
+.flat-path__main .flat-path__text > span { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+.flat-path__text > span:empty { display: none; }
+.flat-path__text:has(+ .change-part__partial) { min-width: 56px; }
+.change-part .change-part__partial { min-width: 0; max-width: 58%; line-height: 1.25; text-wrap: balance; }
+/* Repeated destructive icons stay neutral until the action or its row is chosen. */
+:is(.provider-keys__actions, .change-part__discard) > :is(.button--remove, .icon-btn.remove):not(:hover, :focus, :disabled, [aria-disabled=true], .tree-row[aria-selected=true] *, li:has(> [aria-current=true]) *) { color: var(--p-muted); }
 .path-rows .flat-path__main:focus-visible { outline-offset: -3px; }
 .path-rows .tree-row[data-path-file=''] { cursor: auto; }
 .files-view { display: flex; gap: 4px; align-items: center; margin-inline-start: auto; }

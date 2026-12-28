@@ -11,18 +11,19 @@ import { Facts, hasPictures, Pictures } from './Pictures';
 interface Props {
   forecast: Forecast;
   project?: Project;
+  stashAction?: Question['stashAction'];
   detour?: Question['detour'];
 }
 
 /** What the user's own operation will do, as part of the question about it. */
-export function ForecastView({ forecast, project, detour }: Props) {
+export function ForecastView({ forecast, project, detour, stashAction }: Props) {
   const { rehearsal, to } = forecast;
   return (
     <div className="rehearsal">
       {to.map((target) => (
         <Goal key={target.url} to={target} detour={detour} />
       ))}
-      {rehearsal && <Facts rehearsal={rehearsal} project={project} quiet />}
+      {rehearsal && <Facts rehearsal={rehearsal} project={project} stashAction={stashAction} quiet />}
       {hasPictures(rehearsal) && <Pictures rehearsal={rehearsal!} live />}
     </div>
   );

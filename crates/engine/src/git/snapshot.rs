@@ -112,14 +112,40 @@ impl Git {
         let files = run(&["write-tree"]).await?;
         let staged = staged.unwrap_or_else(|| files.clone());
         let Some(head) = head else {
-            return self.nameless_commit(&files, &[]).await;
+            return self.nameless_commit(&files, &[], "Before a task").await;
         };
-        let staged = self.nameless_commit(&staged, &[&head]).await?;
-        self.nameless_commit(&files, &[&head, &staged]).await
+        let staged = self
+            .nameless_commit(&staged, &[&head], "Before a task")
+            .await?;
+        self.nameless_commit(&files, &[&head, &staged], "Before a task")
+            .await
+    }
+
+    /// One parent, the index at discard time. Its difference to the new tree
+    /// contains precisely the selected working changes, even for staged files.
+    pub(super) async fn save_discard(&self, paths: &[String]) -> Result<String> {
+        let folder = tempfile::tempdir()?;
+        let index = folder.path().join("index");
+        let own = self.line(&["rev-parse", "--git-path", "index"]).await?;
+        copy_index(&self.path().join(own), &index)?;
+        let copy = self.clone().with_index(Some(index));
+        let staged = copy.line(&["write-tree"]).await?;
+        copy.on_paths(&["add", "--update", "--"], paths).await?;
+        let files = copy.line(&["write-tree"]).await?;
+        let head = self.head().await;
+        let parents = head.as_deref().into_iter().collect::<Vec<_>>();
+        let base = self
+            .nameless_commit(&staged, &parents, "Before discarding")
+            .await?;
+        let commit = self
+            .nameless_commit(&files, &[&base], "Discarded changes")
+            .await?;
+        self.store_backup("discard", "", &commit).await?;
+        Ok(commit)
     }
 
     /// Works without a name and an address in the settings of the user.
-    async fn nameless_commit(&self, tree: &str, parents: &[&str]) -> Result<String> {
+    async fn nameless_commit(&self, tree: &str, parents: &[&str], subject: &str) -> Result<String> {
         const NAME: &str = "OwO! Git Agent";
         const MAIL: &str = "none@localhost";
         let env = [
@@ -128,7 +154,7 @@ impl Git {
             ("GIT_COMMITTER_NAME", NAME),
             ("GIT_COMMITTER_EMAIL", MAIL),
         ];
-        let mut args = vec!["commit-tree", tree, "-m", "Before a task"];
+        let mut args = vec!["commit-tree", tree, "-m", subject];
         for parent in parents {
             args.extend(["-p", parent]);
         }

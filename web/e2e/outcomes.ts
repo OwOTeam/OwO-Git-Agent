@@ -20,7 +20,7 @@ export const ROWS = [
   { id: 'stopped', title: 'Sort the drawers', label: 'Was stopped', colour: 'grey' },
   { id: 'limit', title: 'Check the sums', label: 'Failed', colour: 'red', why: 'The quota is used up' },
   { id: 'cut', title: 'Fold the paper', label: 'Not clear if it is done', colour: 'grey' },
-  { id: 'closed', title: 'Order the ink', label: 'Waits for your answer', colour: 'grey', why: 'Asked at the end: Black or blue?' },
+  { id: 'closed', title: 'Order the ink', label: 'Waits for your answer · Unconfirmed', colour: 'grey', why: 'Asked at the end: Black or blue?' },
   { id: 'old', title: 'Pack the boxes', label: 'Stopped with 2 steps left', colour: 'grey' },
   { id: 'permits', title: 'Empty the tray', label: 'Waits for your permission', colour: 'orange' },
   { id: 'runs', title: 'Test the printer', label: 'Working', colour: 'blue' },

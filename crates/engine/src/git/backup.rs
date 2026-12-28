@@ -186,14 +186,38 @@ impl Git {
         Ok(())
     }
 
-    /// Goes back to a backup. The state before going back is itself saved.
-    pub async fn restore_backup(&self, id: &str) -> Result<()> {
-        let backup = self
-            .backups()
+    /// The trial borrows commits, but has no backup references of its own.
+    pub(crate) async fn copy_backup(&self, id: &str, copy: &Git) -> Result<()> {
+        let backup = self.backup_by_id(id).await?;
+        copy.run(&["update-ref", &backup.reference(), &backup.commit])
+            .await?;
+        Ok(())
+    }
+
+    async fn backup_by_id(&self, id: &str) -> Result<Backup> {
+        self.backups()
             .await?
             .into_iter()
             .find(|backup| backup.id == id)
-            .ok_or_else(|| EngineError::code("backup_missing"))?;
+            .ok_or_else(|| EngineError::code("backup_missing"))
+    }
+
+    /// The overlap check is necessary even when previews are disabled or a
+    /// working copy is too large to rehearse.
+    pub(crate) async fn check_restore(&self, id: &str) -> Result<()> {
+        let backup = self.backup_by_id(id).await?;
+        if self.operation().await?.is_some() {
+            return Err(EngineError::code("operation_running"));
+        }
+        if backup.action == "discard" {
+            self.restore_discard(&backup.commit, false).await?;
+        }
+        Ok(())
+    }
+
+    /// Goes back to a backup. The state before going back is itself saved.
+    pub async fn restore_backup(&self, id: &str) -> Result<()> {
+        let backup = self.backup_by_id(id).await?;
         if self.operation().await?.is_some() {
             return Err(EngineError::code("operation_running"));
         }
@@ -201,7 +225,17 @@ impl Git {
             "discard" | "stash" => {
                 let kept = [backup.commit.clone()];
                 self.spare(&[Writes::Commits(&kept)]).await?;
-                self.run(&["stash", "apply", &backup.commit]).await?;
+                if backup.action == "discard" && self.restore_discard(&backup.commit, true).await? {
+                    return Ok(());
+                }
+                if let Err(error) = self.run(&["stash", "apply", &backup.commit]).await {
+                    let conflicts = self.status().await?.conflicts;
+                    if conflicts.is_empty() {
+                        return Err(error);
+                    }
+                    let paths: Vec<_> = conflicts.into_iter().map(|one| one.path).collect();
+                    return Err(EngineError::new("git_would_overwrite", paths.join("\n")));
+                }
             }
             "delete" => self.branch_for(backup.branch, &backup.commit).await?,
             // The branch here has its own commits, which must not move.

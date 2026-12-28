@@ -41,6 +41,9 @@ pub enum Plan {
     Unstash {
         index: u32,
     },
+    Restore {
+        backup: String,
+    },
     /// Of a merge or rebase that waits for the user.
     Step {
         step: OperationStep,
@@ -133,6 +136,7 @@ impl Plan {
             Plan::Branch { .. } | Plan::DeleteBranch { .. } => Operation::Branch,
             Plan::Prune { .. } | Plan::FetchTags { .. } => Operation::Fetch,
             Plan::Stash { .. } | Plan::Unstash { .. } => Operation::Stash,
+            Plan::Restore { .. } => Operation::Restore,
             Plan::Pick { .. } => Operation::Pick,
             Plan::Revert { .. } => Operation::Revert,
             Plan::Reset { .. } => Operation::Reset,
@@ -158,6 +162,7 @@ impl Plan {
             Plan::DeleteBranch { name } => git.delete_branch(name, true).await?,
             Plan::Stash { message } => git.stash(message).await?,
             Plan::Unstash { index } => drop(git.unstash(*index).await?),
+            Plan::Restore { backup } => git.restore_backup(backup).await?,
             Plan::Step {
                 step,
                 message,

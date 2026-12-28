@@ -160,7 +160,8 @@ export function useChanges(project: Project, status: Status, refresh: () => Prom
     const agreed = await agree({
       title: t(`changes.${name}_hunk_title`),
       lines: [t(`changes.${name}_text`)],
-      groups: [{ title: path, items: changedLines(hunk) }],
+      items: [path],
+      diff: changedLines(path, hunk),
       confirm: t(`changes.${name}`),
     });
     if (!agreed) return;

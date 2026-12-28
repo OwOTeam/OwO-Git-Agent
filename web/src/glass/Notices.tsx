@@ -3,7 +3,7 @@ import { NoticeAction } from '../features/NoticeAction';
 import { ReserveNotice } from '../features/Reserve';
 import { useWithCard } from '../features/transfer/TransferCard';
 import { useI18n } from '../i18n';
-import { latestNotice, useWindowNotices } from '../lib/notices';
+import { noticeCutoff, useWindowNotices } from '../lib/notices';
 import { openPanel } from '../lib/windows';
 import { useShell, type Notice } from '../logic/shell';
 import { CloseButton } from '../parts/CloseButton';
@@ -20,7 +20,7 @@ export function Notices() {
   const [sheet, setSheet] = useState<number | null>(null);
   useLayoutEffect(() => {
     const shown = Boolean(openPanel());
-    if (shown !== (sheet !== null)) setSheet(shown ? latestNotice(notices) : null);
+    if (shown !== (sheet !== null)) setSheet(shown ? noticeCutoff(notices) : null);
   });
   const visible = useWindowNotices(notices);
   const draw = (notice: Notice) => {

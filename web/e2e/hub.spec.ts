@@ -99,7 +99,7 @@ test('begins with the README, if there is one', async ({ page, world, outside, u
     `${'A paragraph that needs some room.\n\n'.repeat(30)}## The end\n\nThanks.\n<script>document.title='x'</script>\n`;
   await shop(page, world);
   const home = page.getByRole('region', { name: 'README.md' });
-  await expect(home.getByRole('heading', { name: 'Shop' })).toBeVisible();
+  await expect(home.getByRole('heading', { name: 'Shop', exact: true })).toBeVisible();
   // Pictures come from the repository, never from elsewhere.
   const picture = home.getByAltText('Plan');
   await expect(picture).toHaveJSProperty('naturalWidth', 120);

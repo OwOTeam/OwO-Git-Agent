@@ -9,9 +9,10 @@ import { useGoToCommit } from './goto';
 import { useHandover } from './handover';
 import { wantsAssistant } from './openAssistant';
 import { useOnlyDesksOf, useOpenDesks, wantsDesks } from './openDesks';
-import { useOpenTab } from './openTab';
+import { openTab, useOpenTab } from './openTab';
 import { useFetchOf, usePullOf } from './pull';
 import { usePush } from './push';
+import { afterAbort, changedPaths } from './restore';
 import { useSecretCheck } from './secrets';
 import { useTurnCheck } from './submodules';
 import { clearDraft, draftOf, draftText, useWriter } from './writer';
@@ -224,11 +225,14 @@ export function useOperation(project: Project, status: Status, refresh: () => Pr
           if (!decision) return null;
           continue;
         }
-        const lines = [decision ? t(decision.stage ? 'operation.included' : 'operation.excluded') : t(`operation.${name}_text`)];
+        const groups = name === 'abort' ? afterAbort(t, forecast, status) : undefined;
+        const notice = decision ? t(decision.stage ? 'operation.included' : 'operation.excluded') : t(`operation.${name}_text`);
+        const lines = [groups ? t('operation.abort_warning') : notice];
         if (message) lines.push(message);
         const agreed = await confirm({
-          title: t(`operation.${name}_title`),
+          title: groups ? t('operation.abort') : t(`operation.${name}_title`),
           lines,
+          groups,
           items: decision?.pending.paths,
           confirm: decision ? t(decision.stage ? 'operation.stage_finish' : 'operation.staged_only') : continuing ? finish : t(`operation.${name}`),
           easy: continuing && !decision,
@@ -264,6 +268,21 @@ export function useOperation(project: Project, status: Status, refresh: () => Pr
         const done = await perform(name);
         if (!done) return;
         if (operation.kind === 'merge') clearDraft(key);
+        if (name === 'abort') {
+          const current = await api.get<Status>(`${base}/status`).catch(() => null);
+          const paths = current ? changedPaths(current) : [];
+          if (!current || current.operation || paths.length) {
+            notify({
+              tone: 'attention',
+              title: t(!current || current.operation ? 'operation.abort_unknown' : 'operation.abort_check'),
+              detail: paths.join('\n'),
+              open: paths.length > 0,
+              stays: true,
+              action: { label: t('storing.pending_show'), run: () => openTab(project, 'changes') },
+            });
+            return;
+          }
+        }
         const stopped = done.result === 'conflicts';
         notify({
           tone: stopped ? 'attention' : 'ok',

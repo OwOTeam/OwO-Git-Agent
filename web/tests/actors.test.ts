@@ -120,6 +120,17 @@ test('what can be seen already does not move', () => {
   expect(wayTo(area, box(0, 20))).toEqual({ left: -380, top: -290 });
 });
 
+test('opening a tree reveals the neighbouring title without pushing the lead out of view', () => {
+  const area = { left: 0, right: 800, top: 382, bottom: 846 };
+  const lead = { left: 210, right: 450, top: 1114, bottom: 1314 };
+  const first = { left: 520, right: 760, top: 964, bottom: 1140 };
+  const { top } = wayTo(area, lead, [first]);
+  expect(first.top - top).toBeGreaterThan(area.top);
+  expect(lead.bottom - top).toBeLessThan(area.bottom);
+  const tall = { ...first, top: 820 };
+  expect(wayTo(area, lead, [tall])).toEqual(wayTo(area, lead));
+});
+
 test('the middle is that of the part in the window', () => {
   const area = { left: 100, right: 900, top: 500, bottom: 1100 };
   expect(seenOf(area, 1400, 160)).toEqual(area);

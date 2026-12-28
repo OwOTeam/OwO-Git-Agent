@@ -34,7 +34,8 @@ export function useSheet(picture: string, first: () => string[]) {
     const place = box.getBoundingClientRect();
     // The area can reach further down than the window.
     const seen = seenOf(area.current!.getBoundingClientRect(), innerHeight, 2 * place.height);
-    area.current!.scrollBy({ ...wayTo(seen, place), behavior: 'instant' });
+    const neighbours = picture === 'tree' ? [...boxes.values()].map((node) => node.getBoundingClientRect()) : [];
+    area.current!.scrollBy({ ...wayTo(seen, place, neighbours), behavior: 'instant' });
   }, [picture]);
 
   useEffect(() => {

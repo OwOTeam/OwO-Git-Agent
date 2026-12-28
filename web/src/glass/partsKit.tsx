@@ -72,9 +72,12 @@ export const kit: Kit = {
   Loading,
   Problem,
   Views: Seg,
-  Panes: ({ head, left, right, rightKey, rightLabel }) => (
-    <Columns head={head} left={<div className="stack hub">{left}</div>} right={right ?? <span />} rightKey={rightKey} rightLabel={rightLabel} />
-  ),
+  Panes: ({ head, left, right, rightKey, rightLabel }) => {
+    const { asking } = useFrame();
+    return (
+      <Columns head={head} left={<div className="stack hub">{left}</div>} right={right ?? (asking ? null : <span />)} rightKey={rightKey} rightLabel={rightLabel} />
+    );
+  },
   Page: Whole,
   useShowRight: () => useFrame().showRight,
   Rows: ({ label, children }) => (

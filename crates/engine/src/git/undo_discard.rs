@@ -64,6 +64,58 @@ impl Git {
         result
     }
 
+    /// A selected discard has a single parent (the index). Older snapshots
+    /// and those taken before a reset are full stashes with two parents.
+    async fn discard_base(&self, commit: &str) -> Result<Option<String>> {
+        let parents = self.line(&["show", "-s", "--format=%P", commit]).await?;
+        Ok((parents.split_whitespace().count() == 1).then_some(parents))
+    }
+
+    /// Older backups contain a whole stash. If the index differs from both
+    /// sides, applying it can leave some files restored and others in conflict.
+    async fn check_snapshot(&self, commit: &str) -> Result<()> {
+        let base = format!("{commit}^1");
+        let files = self.different_paths(&[&base, commit]).await?;
+        let moved = self.different_paths(&["--cached", &base]).await?;
+        let differs = self.different_paths(&["--cached", commit]).await?;
+        let edited = self.status().await?.unstaged;
+        let edited: HashSet<_> = edited.into_iter().map(|one| one.path).collect();
+        let mut blocked: Vec<_> = files
+            .into_iter()
+            .filter(|path| {
+                edited.contains(path) || (moved.contains(path) && differs.contains(path))
+            })
+            .collect();
+        if !blocked.is_empty() {
+            blocked.sort();
+            return Err(EngineError::new("git_would_overwrite", blocked.join("\n")));
+        }
+        Ok(())
+    }
+
+    pub(super) async fn restore_discard(&self, commit: &str, apply: bool) -> Result<bool> {
+        let Some(base) = self.discard_base(commit).await? else {
+            self.check_snapshot(commit).await?;
+            return Ok(false);
+        };
+        let mut paths: Vec<_> = self
+            .different_paths(&[&base, commit])
+            .await?
+            .into_iter()
+            .collect();
+        paths.sort();
+        let undo = UndoDiscard {
+            backup: Some(commit.to_owned()),
+            trash: None,
+            apply,
+        };
+        let blocked = self.undo_discard(&paths, &[], &undo).await?;
+        if !blocked.is_empty() {
+            return Err(EngineError::new("git_would_overwrite", blocked.join("\n")));
+        }
+        Ok(true)
+    }
+
     /// Returns all overlaps before writing anything. A second check under
     /// the same lock as the write protects edits made during confirmation.
     pub async fn undo_discard(
@@ -82,9 +134,11 @@ impl Git {
             {
                 return Err(EngineError::code("backup_missing"));
             }
-            // Stash parent two is the exact index against which the user
-            // discarded these hunks. Check both versions against that one.
-            let index = format!("{commit}^2");
+            // Check both versions against the index at discard time.
+            let index = self
+                .discard_base(commit)
+                .await?
+                .unwrap_or_else(|| format!("{commit}^2"));
             let changed = self.different_paths(&[&index, commit]).await?;
             let staged = self.different_paths(&["--cached", &index]).await?;
             let working = self.different_paths(&[]).await?;

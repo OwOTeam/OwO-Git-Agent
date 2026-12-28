@@ -256,7 +256,7 @@ function Block({ path, block, total, ours, theirs, text, suggestion, onText }: B
           <p>{suggestion.reason}</p>
         </Statement>
       )}
-      <div className="row" role="group" aria-label={t('conflict.choose')}>
+      <div className="row conflict-choices" role="group" aria-label={t('conflict.choose')}>
         {choicesFor(block, t).map((choice) => (
           <Btn
             key={choice.id}

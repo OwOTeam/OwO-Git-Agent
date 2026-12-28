@@ -14,7 +14,7 @@ const sameResult = (a: Forecast, b: Forecast) =>
 interface Wish<T> {
   plan: Plan;
   /** Can depend on what will happen. */
-  question: Question | ((forecast: Forecast) => Question);
+  question: Question | ((forecast: Forecast) => Question | Promise<Question>);
   /** Said instead of asking if there is nothing to do. */
   nothing?: string;
   /** Carries it out. The headers name the state in which the user agreed. */
@@ -40,9 +40,10 @@ export function useRehearse() {
       }
       // What was agreed to has not become something else.
       if (!shown || !sameResult(shown, forecast)) {
-        const { lines, ...rest } = typeof question === 'function' ? question(forecast) : question;
+        const { lines, ...rest } = typeof question === 'function' ? await question(forecast) : question;
         const again = shown ? [t('rehearse.changed')] : [];
-        if (!(await confirm({ ...rest, lines: [...again, ...lines], forecast, project }))) return null;
+        const stashAction = plan.does === 'stash' || plan.does === 'unstash' ? plan.does : undefined;
+        if (!(await confirm({ ...rest, stashAction, lines: [...again, ...lines], forecast, project }))) return null;
       }
       try {
         return { result: await act(rehearsed(forecast.seen)) };

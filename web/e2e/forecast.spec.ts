@@ -69,14 +69,31 @@ test('a pull and a push show what comes and where it goes', async ({ page, world
   await expect.poll(published).toBe(repo.git('rev-parse', 'HEAD'));
 });
 
-test('a pull counts unpushed commits after fetching', async ({ page, world, ui }) => {
+test('a second stash keeps the one already put aside', async ({ page, world, ui }) => {
   const { repo } = shared(world);
+  repo.write('a.txt', 'first');
+  repo.git('stash', 'push', '-m', 'first');
+  repo.write('a.txt', 'second');
+  await open(page, world, [repo]);
+  await openView(page, 'Branches and backups');
+  if (ui === 'glass') await page.getByRole('button', { name: 'Put aside', exact: true }).click();
+  await page.getByLabel('Note (optional)').fill('second');
+  await page.locator('form').getByRole('button', { name: 'Put aside', exact: true }).click();
+  await expect(dialog(page)).toContainText('A new stash is added and existing stashes are kept');
+  await expect(dialog(page)).not.toContainText('The changes put aside leave the list');
+  await agree(page, 'Put aside');
+  await expect.poll(() => repo.git('stash', 'list', '--format=%s')).toBe('On main: second\nOn main: first');
+});
+
+test('a pull counts unpushed commits after fetching', async ({ page, world, ui }) => {
+  const { repo, other } = shared(world);
   repo.write('b.txt', '1\n');
   repo.commit('feat: shared');
   repo.write('c.txt', '2\n');
   repo.commit('feat: local');
-  // Publishing by path leaves origin/main one commit behind the actual remote.
-  repo.git('push', '-q', `${world.folder}/shop.git`, 'HEAD~1:refs/heads/main');
+  // A second checkout publishes the first commit without updating this one's tracking ref.
+  other.git('fetch', '-q', repo.path, 'main');
+  other.git('push', '-q', 'origin', 'FETCH_HEAD~1:refs/heads/main');
   expect(repo.git('rev-list', '--count', 'origin/main..HEAD')).toBe('2');
   await open(page, world, [repo]);
   await sync(page, ui, 'Pull');

@@ -1,6 +1,6 @@
 import { Copy, RefreshCw, Settings } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import type { Plan, Program } from '../../api/types';
+import type { Agent, Plan, Program } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { lacksName } from '../../lib/agentModels';
 import { toClipboard } from '../../lib/clipboard';
@@ -11,12 +11,13 @@ import { useKit } from '../../parts/kit';
 import { Tick } from '../../parts/Tick';
 import { ReserveSettings } from './ReserveSettings';
 import { ModelFields } from '../tasks/ModelFields';
+import { revealSetting } from '../guide/SettingsTarget';
 import '../tasks/tasks.css';
 import { AccountMark } from '../usage/AccountMark';
 import { ChatGptAccount } from './ChatGptAccount';
 
 /** The accounts with a subscription, and what is left of each. */
-export function Subscriptions({ onAccount }: { onAccount: () => Promise<unknown> }) {
+export function Subscriptions({ onAccount, target }: { onAccount: () => Promise<unknown>; target?: Agent }) {
   const { t } = useI18n();
   const { Button, Card, IconButton, Loading, Problem, Tag, names } = useKit();
   const plans = usePlans();
@@ -47,7 +48,7 @@ export function Subscriptions({ onAccount }: { onAccount: () => Promise<unknown>
           const kind = !busy && kindOf(plan);
           const left = missing ? [t(why)] : leftOf(plan);
           return (
-            <li key={plan.agent}>
+            <li key={plan.agent} {...(target === plan.agent && { ref: revealSetting, tabIndex: -1 })}>
               <AccountMark of={plan.agent} name={plan.name} />
               <span className="usage-list__text">
                 <span className="usage-list__name">

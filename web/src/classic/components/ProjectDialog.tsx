@@ -41,8 +41,8 @@ export function ProjectDialog({ project, groups, onClose, onChanged }: Props) {
         </>
       }
     >
+      <Address text={project.path} label={t('project.copy_path')} />
       <div className="path-line">
-        <Address text={project.path} label={t('project.copy_path')} />
         <Button icon={FolderOpen} onClick={openFolder}>
           {t('project.open_folder')}
         </Button>

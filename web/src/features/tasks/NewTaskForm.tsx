@@ -50,7 +50,7 @@ export function NewTaskForm({ state }: { state: TasksState }) {
             onChange={(id) => change({ agent: id as Agent })}
           />
           {state.missing && (
-            <div className={names.row}>
+            <div className={names.row} data-task-agent={choice.agent}>
               <span role="status">{t(state.missing)}</span>
               <Button icon={Settings} onClick={() => openSettings('models')}>{t('settings.models')}</Button>
             </div>

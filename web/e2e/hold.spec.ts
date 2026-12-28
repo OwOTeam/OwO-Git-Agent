@@ -40,17 +40,18 @@ test('says what waiting means before anybody has to wait', async ({ page, world,
   const claude = list.getByRole('listitem').filter({ hasText: 'Claude Code' });
   await expect(claude).toContainText('Does not ask');
   await expect(page.getByText('Git commands inside scripts are not held.').first()).toBeVisible();
+  await expect(warnings(page)).toHaveCount(2);
+  await page.waitForTimeout(1100); // Let the two warnings become older than the next window.
   await claude.getByRole('button', { name: 'Connect Claude Code for questions…' }).click();
   const asked = page.getByRole('dialog', { name: 'Let Claude Code ask you first' });
   await expect(asked).toContainText(settingsOf(world));
   await expect(asked.getByRole('region', { name: 'What is added' })).toContainText('agent-hold claude');
-  await expect(warnings(page)).toHaveCount(2);
+  await expect(warnings(page)).toHaveCount(0);
   await settled(page);
   if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/${ui}-hold-warnings.png` });
-  // If the path of the program is short, they lie on the button, so it has to be possible to close them in the window.
-  await closeWarnings(page);
   await asked.getByRole('button', { name: 'Write it and connect' }).click();
   await expect(asked).toBeHidden();
+  await closeWarnings(page);
   await expect(claude).toContainText('Asks you first');
   // The other hook has a switch of its own.
   expect(readFileSync(settingsOf(world), 'utf8')).not.toContain('agent-step');

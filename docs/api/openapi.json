@@ -3001,6 +3001,9 @@
       }
      },
      {
+      "$ref": "#/components/parameters/Rehearsed"
+     },
+     {
       "$ref": "#/components/parameters/IdempotencyKey"
      }
     ],
@@ -28661,6 +28664,25 @@
        "index": {
         "type": "integer",
         "minimum": 0
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "does",
+       "backup"
+      ],
+      "properties": {
+       "does": {
+        "type": "string",
+        "enum": [
+         "restore"
+        ]
+       },
+       "backup": {
+        "type": "string"
        }
       }
      },

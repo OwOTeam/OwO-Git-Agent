@@ -12,7 +12,7 @@ export interface Outcome {
   unstashed: boolean;
 }
 
-export function outcome({ before, after }: Rehearsal): Outcome {
+export function outcome({ before, after }: Rehearsal, stashAction?: 'stash' | 'unstash'): Outcome {
   const old = new Set(before.dots.map((dot) => dot.id));
   const now = new Set(after.dots.map((dot) => dot.id));
   const stash = before.pointers.find(({ name }) => name === 'refs/stash')?.commit;
@@ -25,7 +25,9 @@ export function outcome({ before, after }: Rehearsal): Outcome {
     gone: before.dots
       .filter((dot) => !now.has(dot.id) && !versions.includes(dot.id) && dot.id !== stash)
       .map((dot) => dot.id),
-    unstashed: stash !== undefined && !now.has(stash),
+    // The picture only shows the newest stash. Pushing hides the previous tip, popping can expose it again.
+    unstashed: stash !== undefined && !now.has(stash) &&
+      (stashAction === 'unstash' || (!stashAction && !after.pointers.some(({ name }) => name === 'refs/stash'))),
   };
 }
 

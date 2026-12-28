@@ -134,7 +134,7 @@
 | `GET`、`POST /stashes` | 列表；收起 `{ message }`，包含未跟踪文件 |
 | `POST /stashes/{index}/apply` | 取回 → `{ result }` |
 | `DELETE /stashes/{index}` | 删除，保留备份 |
-| `GET /backups`、`POST /backups/{backup}/restore` | 列表附带本地分支是否存在 `branch_exists` 和最近 20 份的文件 `files`（未确认时为 `null`），按文件的 `commit`、`path` 读取差异 |
+| `GET /backups`、`POST /backups/{backup}/restore` | 列表附带本地分支是否存在 `branch_exists` 和最近 20 份的文件 `files`（未确认时为 `null`），按文件的 `commit`、`path` 读取备份内容。恢复前用 `/forecast` 演练 `{ does: "restore", backup: id }`，执行时带上 `X-Rehearsed`。放弃的文件有重叠改动时返回 `git_would_overwrite` 和文件名 |
 
 **继续操作**
 

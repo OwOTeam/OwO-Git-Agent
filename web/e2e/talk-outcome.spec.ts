@@ -169,6 +169,7 @@ test('the details explain it in words, and the labels there stand on their line'
     ['Export the invoices', 'The last thing you asked for is done'],
     ['Sort the drawers', 'It was stopped and has not gone on since.'],
     ['Print both sides', 'Asks you: Shall I print on both sides?'],
+    ['Order the ink', 'Waits for your answer · Unconfirmed'],
   ] as const) {
     await named(page, name).click();
     await expect(details(page, name)).toContainText(why);

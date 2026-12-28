@@ -35,7 +35,7 @@ function talks(world: World, repo: Repo) {
 
 async function openBoard(page: Page, name = 'Board') {
   await openView(page, name);
-  await expect(page.locator('.board')).toBeVisible();
+  await expect(page.locator('[data-tour=board-lanes]')).toBeVisible();
 }
 
 test('conversations become a board that remembers what the user decides', async ({ page, world }) => {
@@ -139,6 +139,8 @@ test('without conversations it explains itself', async ({ page, world, ui }) => 
   await open(page, world, [shop(world)]);
   await openBoard(page);
   await expect(page.getByText('The board is empty')).toBeVisible();
+  await expect(page.locator('.lane-preview > span')).toHaveText(['Ideas', 'Planned', 'In progress', 'To review', 'Done']);
+  await expect(page.locator('.lane-title')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Tidy up with AI' })).toBeDisabled();
   await check(page, `${ui}-board-empty`);
 });
@@ -222,7 +224,7 @@ test('asks once for all projects before it reads conversations', async ({ page, 
   // The answer holds everywhere.
   await page.getByRole('button', { name: /^other/ }).first().click();
   await openBoard(page);
-  await expect(page.getByRole('heading', { name: /^Done/ })).toBeVisible();
+  await expect(page.locator('.lane-preview').getByText('Done', { exact: true })).toBeVisible();
   await expect(question).toHaveCount(0);
 });
 
@@ -325,6 +327,10 @@ test('explains the marks, and cards go straight into a column', async ({ page, w
   await page.getByLabel('Column').selectOption({ label: 'Planned' });
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(card(page, 'Planned', 'Write the manual')).toBeVisible();
+  await expect(page.locator('.lane-preview')).toHaveCount(0);
+  for (const stage of ['Ideas', 'Planned', 'In progress', 'To review', 'Done']) {
+    await expect(lane(page, stage).getByRole('heading', { level: 2, name: new RegExp('^' + stage) })).toBeVisible();
+  }
   await lane(page, 'In progress').getByRole('button', { name: 'Add to “In progress”' }).click();
   await expect(field).toBeFocused();
   await page.keyboard.type('Translate it');

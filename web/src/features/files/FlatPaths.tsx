@@ -64,8 +64,10 @@ export function FlatPaths<File extends PathFile>({ files, selected, onSelect, no
               >
                 {file.kind && <Kind of={file.kind} />}
                 <FileIcon path={file.path} />
-                <span className={look.name} data-copyable={!onSelect || undefined}>{row.name}</span>
-                <span className={look.folder} data-copyable={!onSelect || undefined}>{file.path.slice(0, -row.name.length)}</span>
+                <span className="flat-path__text">
+                  <span className={look.name} data-copyable={!onSelect || undefined}>{row.name}</span>
+                  <span className={look.folder} data-copyable={!onSelect || undefined}>{file.path.slice(0, -row.name.length)}</span>
+                </span>
                 {note?.(file)}
               </Main>
               {actions?.(file, tabIndex)}

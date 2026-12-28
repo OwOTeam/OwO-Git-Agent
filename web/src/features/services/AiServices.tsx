@@ -37,6 +37,8 @@ export function AiServices() {
   // Capture the opener before the window takes focus and the provider list loads.
   const [destination] = useState(() => {
     const opener = document.activeElement;
+    const agent = opener?.closest<HTMLElement>('[data-task-agent]')?.dataset.taskAgent;
+    if (agent) return agent;
     if (opener?.closest('[data-from-mcp]')) return 'servers';
     const label = opener?.closest('.desks__follow')?.querySelector('[role=switch]')?.getAttribute('aria-label');
     if (label === t('follow.project')) return 'follow';
@@ -79,7 +81,7 @@ export function AiServices() {
         </div>
       </Card>
       <Rehearsing />
-      <Subscriptions onAccount={providers.reload} />
+      <Subscriptions onAccount={providers.reload} target={destination === 'claude' || destination === 'codex' ? destination : undefined} />
       <Keys all={keyed} shown={ready.filter((item) => !item.plan && (item.key_place || !item.needs_key || isUsed(item)))} state={state} />
       <SettingsTarget label={t('servers.title')} from={() => destination === 'servers'}>
         <ServersLine />

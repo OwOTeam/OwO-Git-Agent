@@ -12,7 +12,7 @@
 .disclose>summary{min-height:var(--ctl-s);color:var(--act-ink);font-weight:500} .disclose>.unfold>.stack{padding-top:var(--s2)} .disclose>.unfold>:not(.stack)>*{margin-top:var(--s2)}
 
 /* 工具栏标题：项目名加分支 */
-.title{flex:1;display:grid;grid-template-columns:minmax(0,1fr);min-width:0;padding-inline:var(--s2);container:title/inline-size} .title h1{overflow:hidden;font-size:var(--f3);line-height:1.3;text-overflow:ellipsis;white-space:nowrap} .title .branch{display:flex;gap:var(--s1);align-items:center;min-width:0;max-width:100%;padding:0;border:0;background:none;color:var(--muted);font-size:var(--f2);line-height:1.3;text-align:left} .title .branch>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .title-line{display:flex;gap:var(--s2);align-items:center;min-width:0} .title-line h1{min-width:0} .title .standing{flex:none} .title>.standing-words{display:none} /* 窄的时候，公开或私有、谁的项目，移到第三行，写成小字，不能只剩图标 */ @container title (max-width:19rem){.title-line .standing{display:none} .title>.standing-words{display:flex}} /* 手机上名字优先，图标让出两边的空 */ @container title (max-width:8rem){.title-line{gap:0} .title-line>.icon-btn{width:1.75rem}} /* 再窄就只留名字，入口在项目的右键菜单里 */ @container title (max-width:3.75rem){.title-line>.icon-btn{display:none}} .title .branch:hover{color:var(--act-ink)} .title .branch .i{width:.875rem;height:.875rem}
+.title{flex:1;display:grid;grid-template-columns:minmax(0,1fr);min-width:0;padding-inline:var(--s2);container:title/inline-size} .title h1{overflow:hidden;font-size:var(--f3);line-height:1.3;text-overflow:ellipsis;white-space:nowrap} .title .branch{display:flex;min-height:24px;gap:var(--s1);align-items:center;min-width:0;max-width:100%;padding:0;border:0;background:none;color:var(--muted);font-size:var(--f2);line-height:1.3;text-align:left} .title .branch>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .title-line{display:flex;gap:var(--s2);align-items:center;min-width:0} .title-line h1{min-width:0} .title .standing{flex:none} .title>.standing-words{display:none} /* 窄的时候，公开或私有、谁的项目，移到第三行，写成小字，不能只剩图标 */ @container title (max-width:19rem){.title-line .standing{display:none} .title>.standing-words{display:flex}} /* 手机上名字优先，图标让出两边的空 */ @container title (max-width:8rem){.title-line{gap:0} .title-line>.icon-btn{width:1.75rem}} /* 再窄就只留名字，入口在项目的右键菜单里 */ @container title (max-width:3.75rem){.title-line>.icon-btn{display:none}} .title .branch:hover{color:var(--act-ink)} .title .branch .i{width:.875rem;height:.875rem}
 .top button{pointer-events:auto} .joined{display:inline-flex;align-items:center;border-radius:var(--pill)} .joined .btn,.joined .icon-btn{background:none} .joined .btn:hover:not(:disabled,[aria-disabled=true]),.joined .icon-btn:hover{background:var(--hover)} .joined .btn:is(:disabled,[aria-disabled=true]){box-shadow:none} .joined>button:focus-visible{position:relative;z-index:1;outline-offset:-3px} .joined>.icon-btn{border-inline-start:1px solid var(--line);border-radius:0 var(--pill) var(--pill) 0} .anchor{position:relative} .anchor .menu{width:max-content;min-width:200px} .menu button{display:flex;gap:var(--s2);align-items:center} .menu button:is(:disabled,[aria-disabled=true]){color:var(--muted);background:none} .menu .small{margin-inline-start:auto;padding-inline-start:var(--s4)}
 
 .seg:not(.glass){max-width:100%;flex-wrap:wrap;border-radius:var(--r2)}
@@ -97,14 +97,10 @@
 .seg:has(>button:nth-child(5))>button{flex:none;padding-inline:var(--s2);min-height:var(--ctl);border-radius:var(--rt) var(--rt) 0 0}
 .seg:has(>button:nth-child(5))>button:focus-visible{outline-offset:-3px}
 .seg:has(>button:nth-child(5))>:is([aria-selected=true],[aria-pressed=true])::before{inset:auto var(--s2) 0;height:2px;border-radius:var(--pill);background:var(--focus);box-shadow:none}
-/* Changes: keep the folder and the part count readable below a long name. */
-.pane.stack:has(>.changes-empty){align-content:center;text-align:center}
-.change-part .pickrow.flat-path__main{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:0 var(--s2)}
-.change-part .flat-path__main :is(.name,.place,.change-part__partial){grid-column:3}
-.change-part .place:empty{display:none}
+/* Changes: leave room for the name, folder and part count. */
+.pane.stack:has(>.changes-empty){align-content:safe center;text-align:center}
 .change-part__partial{color:var(--muted);font-size:var(--f2);font-weight:400;overflow-wrap:anywhere}
-.change-part .tree-row:has(.change-part__partial){flex-wrap:wrap;row-gap:0}
-.change-part .tree-row .change-part__partial{order:1;flex-basis:100%;padding-inline-start:var(--s5)}
+.change-part .pickrow.flat-path__main{gap:var(--s2)}
 .change-part__discard{display:flex;flex:none;margin-inline-end:var(--s1);padding-inline-end:var(--s1);border-inline-end:1px solid var(--line)}
 .change-part__discard .icon-btn:is(:hover,:focus){color:var(--danger-ink);background:var(--danger-soft)}
 .change-part .change-part__head>.btn{margin-inline-end:0}
@@ -112,3 +108,6 @@
   .changes-diff .part-h>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;flex-basis:100%;white-space:normal;overflow-wrap:anywhere}
   .changes-diff .part-do{flex-wrap:wrap;max-width:100%;margin-inline-start:auto}
 }
+
+/* Short rows stay compact. On narrow panes each wrapped line fills its width. */
+@container right (max-width:46rem){.right :is(.conflict-choices,.run-actions):has(>.btn:nth-child(2))>.btn{flex:1 1 auto}}

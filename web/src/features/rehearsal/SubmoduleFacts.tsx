@@ -23,7 +23,9 @@ export function MovedSubmodules({ steps }: { steps: Step[] }) {
   };
   return (
     <div className="rehearsal__submodules">
-      <p>{t('rehearse.submodules', { count: steps.length })}</p>
+      <p>{steps.every(({ from, to }) => from && to)
+        ? t('rehearse.submodules', { count: steps.length })
+        : t('rehearse.submodule_changes')}</p>
       <Lines items={steps.map(say)} />
       {steps.some((step) => step.to) && <p className={names.muted}>{t('rehearse.submodules_later')}</p>}
     </div>

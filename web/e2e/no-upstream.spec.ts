@@ -128,7 +128,7 @@ test('a deleted upstream is named and can be recreated by pushing', async ({ pag
   await expect(page.getByRole('dialog')).toContainText('Goes to the branch topic at');
   await agree(page, 'Push');
   await expect.poll(() => repo.git('ls-remote', 'origin', 'refs/heads/topic')).toContain(repo.git('rev-parse', 'HEAD'));
-  if (ui === 'glass') await expect(page.locator('.title .branch')).toContainText('main → origin/main');
+  if (ui === 'glass') await expect(page.locator('.title .branch')).toContainText('topic → origin/topic');
   const [, readyToPull] = await actions(page, ui);
   await expect(readyToPull).toBeEnabled();
 });

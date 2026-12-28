@@ -1,3 +1,10 @@
 .feedback-content { min-width: 0; overflow-wrap: anywhere; }
 .feedback-content > pre[data-feedback-body] { max-height: none; overflow: visible; white-space: pre-wrap; }
 .feedback-error { color: var(--p-alarm); }
+
+/* The host keeps its tabs. Only the fields scroll between them and the preview action. */
+.sheet-b:has(> #settings-panel > .feedback-form), .dialog__body > .settings:has(> .feedback-form) { mask-image: none; border-bottom: 0; }
+.feedback-form { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.feedback-fields { overflow: auto; mask-image: linear-gradient(to top, transparent, currentColor 16px); scroll-padding-bottom: 20px; min-height: 0; padding: 4px var(--p-gap) 16px; margin-inline: calc(-1 * var(--p-gap)); }
+.feedback-actions { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: var(--p-gap); padding-top: 12px; border-top: 1px solid var(--p-line); }
+.feedback-actions > label { margin-inline-end: auto; }

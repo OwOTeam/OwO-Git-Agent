@@ -86,6 +86,16 @@ test('a narrow tree shows the names and states at the ends at full size on openi
   await expect(ends).toHaveCount(4);
   await expect(page.locator('.talk-map__scale')).toHaveText('100%');
   await settled(page);
+  const cut = await map.evaluate((frame) => {
+    const { top, bottom } = frame.getBoundingClientRect();
+    const lead = frame.querySelector('[data-box]')!.getBoundingClientRect();
+    return [...frame.querySelectorAll('[data-box]')].filter((node) => {
+      const box = node.getBoundingClientRect();
+      const fits = Math.max(box.bottom, lead.bottom) - box.top + 16 <= Math.min(innerHeight, bottom) - top;
+      return fits && box.top < top && box.bottom > top;
+    }).map((node) => node.textContent);
+  });
+  expect(cut).toEqual([]);
   const area = (await map.boundingBox())!;
   for (const end of await ends.all()) {
     await expect(end.locator('.tag, .badge').first()).toBeVisible();
@@ -229,6 +239,12 @@ test('before one in the morning there are minute marks, and All opens on the las
   const area = (await times.boundingBox())!;
   expect(last.x).toBeGreaterThan(who.x + who.width);
   expect(last.x + last.width).toBeLessThan(area.x + area.width);
+  const edge = await times.locator('.timeline__ticks').evaluate((ticks) => {
+    const text = document.createRange();
+    text.selectNodeContents(ticks.lastElementChild!);
+    return text.getBoundingClientRect().right - ticks.getBoundingClientRect().right;
+  });
+  expect(edge).toBeLessThanOrEqual(0);
 });
 
 test('the timeline shows who was at work when, and who was in the way', async ({ page, world }) => {

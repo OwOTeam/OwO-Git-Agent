@@ -2,7 +2,7 @@ import { check, colourOf, inItsPlace, settled } from './checks';
 import { drop } from './drop';
 import { onPhone } from './phones';
 import { codexTalk } from './talks';
-import { diverged, expect, open, openView, plan, test } from './world';
+import { agree, diverged, expect, open, openView, plan, test } from './world';
 
 const SHOTS = process.env.SCREENSHOTS;
 
@@ -101,6 +101,7 @@ test('a message stays in place but waits behind a window', async ({ page, world,
   const place = await inItsPlace(page, /./);
   await openView(page, 'History');
   expect(await inItsPlace(page, /code · Stage/)).toBe(place);
+  await page.waitForTimeout(1100); // Already visible for more than a second when settings opens.
   await page.getByRole('button', { name: 'Settings' }).first().click();
   for (const tab of ['General', 'About']) {
     await page.getByRole('tab', { name: tab }).click();
@@ -130,6 +131,7 @@ test('previous errors cannot intercept the buttons of a new question', async ({ 
     await page.getByRole('button', { name: 'Stage all' }).press('Enter');
     await expect(messages).toHaveCount(at + 1);
   }
+  await page.waitForTimeout(1100); // Both errors now belong to the previous view.
   await page.getByRole('button', { name: 'Discard changes in a.txt' }).press('Enter');
   const question = page.getByRole('dialog');
   await expect(question).toBeVisible();
@@ -213,12 +215,33 @@ test('a new message comes below the others, and none of them moves', async ({ pa
   expect(await inItsPlace(page, 'Copied')).toBe(place);
 });
 
+test('undo discard leaves the commit actions within reach', async ({ page, world }) => {
+  await page.setViewportSize({ width: 860, height: 720 });
+  const repo = world.repo('shop');
+  repo.write('a.txt', 'old');
+  repo.commit('feat: initial prices');
+  repo.write('a.txt', 'new');
+  await open(page, world, [repo]);
+  await page.getByRole('button', { name: 'Discard changes in a.txt' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Discard changes' }).click();
+  const undo = page.getByRole('button', { name: 'Undo discard' });
+  await expect(undo).toBeVisible();
+  await openView(page, 'History');
+  await page.getByRole('list', { name: 'History' }).getByRole('button', { name: /initial prices/ }).first().click();
+  await page.getByRole('button', { name: 'New branch here' }).click({ trial: true, timeout: 3000 });
+  await expect(undo).toBeInViewport({ ratio: 1 });
+  await undo.click();
+  await agree(page, 'Restore');
+  await expect.poll(() => repo.read('a.txt')).toBe('new');
+});
+
 test('a message waits while its details are read', async ({ page, world }) => {
   await open(page, world, [world.repo('both/first'), world.repo('both/second')]);
   await drop(page, `${world.projects}/both`);
   const message = page.locator('.toast, .notice').filter({ hasText: 'These 2 are on the list already' });
   await message.getByText('Details').click();
   await expect(message.getByText('first, second')).toBeVisible();
+  await page.waitForTimeout(1100); // Keep the expanded message open past the initial grace period.
   // The message waits behind the window and stays expanded.
   await page.getByRole('button', { name: /^Settings/ }).first().click();
   await expect(message).toHaveCount(0);

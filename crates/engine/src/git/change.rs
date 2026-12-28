@@ -119,7 +119,7 @@ impl Git {
         }
         let mut backup = None;
         if !tracked.is_empty() {
-            backup = self.backup_changes().await?;
+            backup = Some(self.save_discard(tracked).await?);
             self.on_paths(&["restore", "--worktree", "--"], tracked)
                 .await?;
         }

@@ -133,10 +133,12 @@ for (const height of [860, 480]) {
       await expect(top).toBeHidden();
     };
     await page.keyboard.press('Control+,');
-    for (const name of await page.getByRole('dialog').getByRole('tab').allTextContents()) {
-      await page.getByRole('dialog').getByRole('tab', { name, exact: true }).click();
+    const settings = page.getByRole('dialog', { name: 'Settings', exact: true });
+    for (const name of await settings.getByRole('tab').allTextContents()) {
+      await settings.getByRole('tab', { name, exact: true }).click();
       await settled(page);
-      const box = (await page.getByRole('dialog').boundingBox())!;
+      await expect(page.getByRole('dialog')).toHaveCount(1);
+      const box = (await settings.boundingBox())!;
       expect(box.y, name).toBeGreaterThanOrEqual(strip);
       expect(box.y + box.height, name).toBeLessThanOrEqual(height);
     }

@@ -171,9 +171,11 @@ async fn backups(State(app): State<App>, Path(id): Path<String>) -> Reply<Vec<Ba
 
 async fn restore_backup(
     State(app): State<App>,
+    seen: Seen,
     Path((id, backup)): Path<(String, String)>,
 ) -> Done {
     let (git, _guard) = app.workspace.git_exclusive(&id).await?;
+    git.is_still(seen.state()).await?;
     git.restore_backup(&backup).await?;
     DONE
 }

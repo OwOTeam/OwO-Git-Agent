@@ -38,9 +38,11 @@ export function ChangesPane({ project, status, refresh, banner }: PaneProps & { 
         left={
           <>
             {banner}
-            <Empty icon={changes.empty.left ? TriangleAlert : CheckCheck} title={changes.empty.title}>
-              <p className="muted">{changes.empty.hint}</p>
-            </Empty>
+            <div className="changes-empty">
+              <Empty icon={changes.empty.left ? TriangleAlert : CheckCheck} title={changes.empty.title}>
+                <p className="muted">{changes.empty.hint}</p>
+              </Empty>
+            </div>
           </>
         }
         dock={status.operation?.kind === 'merge' && composer}

@@ -36,6 +36,7 @@ export type Plan =
   | { does: 'delete_branch' | 'delete_remote_branch' | 'prune' | 'sign_tag'; name: string }
   | { does: 'stash'; message: string }
   | { does: 'unstash'; index: number }
+  | { does: 'restore'; backup: string }
   | ({ does: 'step' } & Step)
   | { does: 'pick' | 'revert'; commit: string }
   | { does: 'reset'; commit: string; mode: string }

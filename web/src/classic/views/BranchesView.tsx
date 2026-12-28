@@ -359,7 +359,7 @@ function Backups({ project, status, refresh }: PartProps) {
                 else if (selected === backup.id) select(null);
               }}>
               <summary>{t('common.details')}</summary>
-              {selected === backup.id && <BackupFiles project={project} backup={backup} />}
+              {selected === backup.id && <BackupFiles project={project} backup={backup} from={state.compareFrom(backup)} />}
             </Details>
           </li>
         ))}

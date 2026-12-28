@@ -54,7 +54,7 @@ export default function TalkTimeline({ project, state, onOpen }: Props) {
         <>
           <div className="timeline__area" ref={area} role="region" aria-label={t('talks.way_time')} tabIndex={0}>
             <div className="timeline__sheet" style={{ '--timeline-width': `${Math.round(width)}px` } as CSSProperties}>
-              <div className="timeline__ticks" ref={scale} data-today={range === 'today' || undefined} aria-hidden>
+              <div className="timeline__ticks" ref={scale} aria-hidden>
                 {ticks.map(({ at, isDay }) => (
                   <span key={at} style={left(at)} data-day={isDay || undefined}>
                     {(isDay ? day : hour).format(at)}

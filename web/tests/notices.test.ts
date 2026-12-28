@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { LANGUAGES, translate } from '../src/i18n';
-import { latestNotice, timeFor, withNew, without, type Notice } from '../src/lib/notices';
+import { latestNotice, noticeCutoff, timeFor, withNew, without, type Notice } from '../src/lib/notices';
 
 const notice = (id: number, more: Partial<Notice> = {}): Notice => ({ id, tone: 'ok', title: `message ${id}`, ...more });
 const all = (...ids: number[]) => ids.reduce<Notice[]>((list, id) => withNew(list, notice(id)), []);
@@ -28,6 +28,15 @@ test('the same message again stays where it is', () => {
   expect(rows(list)).toBe('3 2');
   expect(latestNotice(list)).toBe(3);
   expect(latestNotice([])).toBe(0);
+});
+
+test('opening a window hides only older notices and keeps a fresh replacement in its original row', () => {
+  const before = [notice(1, { shownAt: 200 }), notice(2, { shownAt: 499 }), notice(3, { shownAt: 500 })];
+  const list = withNew(before, notice(4, { title: 'message 1', shownAt: 1500 }));
+  const after = noticeCutoff(list, 1500);
+  expect(rows(list.filter(({ id }) => id > after))).toBe('4 3');
+  expect(noticeCutoff(list, 2501)).toBe(4);
+  expect(noticeCutoff([notice(1, { shownAt: 100 })], 100)).toBe(0);
 });
 
 test('what needs a decision has more time, and a problem all of it', () => {

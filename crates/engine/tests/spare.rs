@@ -30,6 +30,7 @@ async fn carry_out(git: &Git, plan: &Plan) -> Result<(), &'static str> {
         Plan::Branch { name, start } => git.create_branch(name, start.as_deref()).await,
         Plan::Stash { message } => git.stash(message).await,
         Plan::Unstash { index } => git.unstash(*index).await.map(drop),
+        Plan::Restore { backup } => git.restore_backup(backup).await,
         Plan::Step { step, .. } => git.step_operation(*step).await.map(drop),
         Plan::Pick { commit } => git.pick(commit).await.map(drop),
         Plan::Revert { commit } => git.revert(commit).await.map(drop),
