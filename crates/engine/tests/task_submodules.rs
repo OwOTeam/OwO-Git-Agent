@@ -154,6 +154,41 @@ async fn ignored_files_of_a_submodule_are_named_before_they_go() {
 }
 
 #[tokio::test]
+async fn only_a_tag_keeps_a_detached_commit_after_the_folder_is_gone() {
+    let all = fixture().await;
+    let library = TestRepo::new();
+    library.git(&["tag", "published"]);
+    let task = all.ready(true).await;
+    let folder = folder_of(&task);
+    git(
+        &folder,
+        &["submodule", "add", library.path.to_str().unwrap(), "lib"],
+    );
+    let inside = folder.join("lib");
+    let losses = async || {
+        all.workspace
+            .task_submodules(&all.id, &task.id)
+            .await
+            .unwrap()
+    };
+    git(&inside, &["switch", "--detach", "published"]);
+    assert!(losses().await.is_empty());
+    git(&inside, &["commit", "--allow-empty", "-m", "private"]);
+    git(&inside, &["tag", "local"]);
+    git(&inside, &["switch", "--detach", "published"]);
+    let shown = losses().await;
+    assert_eq!(shown[0].commits, 1);
+    git(&inside, &["tag", "another", "local"]);
+    let now = losses().await;
+    assert_eq!(now[0].commits, 1);
+    assert_ne!(shown[0].state, now[0].state);
+
+    std::fs::remove_dir_all(&folder).unwrap();
+    assert_eq!(losses().await[0].commits, 1);
+    assert_eq!(all.discard(&task, &[]).await.unwrap_err().code, UNPUSHED);
+}
+
+#[tokio::test]
 async fn removing_the_task_folder_does_not_consent_to_losing_submodule_history() {
     let all = fixture().await;
     let library = TestRepo::new();

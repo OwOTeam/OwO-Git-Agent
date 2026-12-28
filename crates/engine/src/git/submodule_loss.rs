@@ -16,7 +16,7 @@ use crate::true_path::true_path;
 
 /// Where work can be that has never been pushed. `*`, `?` or `[` make it a
 /// pattern, which may lead to nothing.
-const OWN_WORK: [&str; 2] = ["--branches", "--glob=refs/stas[h]"];
+const OWN_WORK: [&str; 3] = ["--branches", "--tags", "--glob=refs/stas[h]"];
 const BACKUPS: &str = "refs/owo-backup";
 /// Names of ignored files that are given for each submodule.
 const MOST_NAMES: usize = 20;
@@ -119,7 +119,7 @@ async fn loss_of(
     let commits = own.own_commits(&known).await?;
     let backups = own.own_backups(&known).await?;
     let mut refs = vec!["for-each-ref", "--format=%(objectname) %(refname)"];
-    refs.extend(["refs/heads", "refs/stash", BACKUPS]);
+    refs.extend(["refs/heads", "refs/tags", "refs/stash", BACKUPS]);
     let mut seen = vec![
         own.run(&refs).await?,
         own.head().await.unwrap_or_default().into_bytes(),
