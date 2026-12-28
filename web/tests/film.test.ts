@@ -62,17 +62,28 @@ describe('the clock of the guide', () => {
 describe('the chapters', () => {
   it.each(LANGUAGES)('are said in %s, and the basic ones take no longer than 90 seconds', (language) => {
     const t = say(language);
-    for (const { id, steps } of [...BASIC, ...EXTRA]) {
+    for (const chapter of [...BASIC, ...EXTRA]) {
+      const { id, steps } = chapter;
       expect(t(`film.${id}`), id).toBeTruthy();
-      steps.forEach((_, at) => expect(t(sentenceOf(id, at)), sentenceOf(id, at)).toBeTruthy());
+      steps.forEach((_, at) => expect(t(sentenceOf(chapter, at)), sentenceOf(chapter, at)).toBeTruthy());
       // A sentence that nobody sees
-      expect(t(sentenceOf(id, steps.length)), id).toBeUndefined();
+      expect(t(sentenceOf(chapter, steps.length)), id).toBeUndefined();
     }
     for (const { id } of EXTRA) expect(t(`film.${id}_text`), id).toBeTruthy();
     expect(total(lengthsOf(BASIC, language, t))).toBeLessThan(90_000);
     for (const [at, steps] of lengthsOf(EXTRA, language, t).entries()) {
       expect(total([steps]), EXTRA[at]!.id).toBeLessThan(25_000);
     }
+  });
+
+  it('uses the displayed caption to time an updated step and keeps other step keys', () => {
+    const [projects] = BASIC;
+    const key = 'film.find_and_add';
+    const caption = 'Choose a folder. '.repeat(8);
+    const t = (id: string) => id === key ? caption : '';
+    expect(sentenceOf(projects, 0)).toBe(key);
+    expect(sentenceOf(projects, 1)).toBe('film.projects_2');
+    expect(lengthsOf([projects], 'en', t)[0]![0]).toBe(stepLength(projects.steps[0], caption, 'en'));
   });
 
   it('are found by their names, in their own order', () => {

@@ -1,13 +1,14 @@
-import { ArchiveRestore, Check } from 'lucide-react';
+import { Check, History } from 'lucide-react';
 import { useI18n } from '../../../../i18n';
 import { useKit } from '../../../../parts/kit';
 import { Stage } from '../../../rehearsal/Stage';
 import { Asked, dot, Frame, Moving, picture, Told, type SceneProps } from '../parts';
 
 /** Takes a merge back with the backup from before it, after a question. */
-export function UndoScene({ beat }: SceneProps) {
+export function UndoScene({ beat: moment, still }: SceneProps) {
   const { t } = useI18n();
   const { Button, Card, names } = useKit();
+  const beat = still ? 3 : moment;
   const isAsked = beat === 2 || beat === 3;
   const isBack = beat > 3;
   const base = dot('a1', t('film.made_price'));
@@ -22,25 +23,27 @@ export function UndoScene({ beat }: SceneProps) {
         <div className="film-detail">
           <Card title={t('backup.title')}>
             <div className="film-backup">
-              <ArchiveRestore size={20} aria-hidden />
               <p>
                 {t('backup.before_merge')} main
-                <small className={names.muted}>{t('film.made_minutes')}</small>
+                <small className={names.muted}>{t('film.made_minutes')} · src/search.ts</small>
               </p>
               <span data-at="restore">
-                <Button disabled={isBack}>{t('backup.restore')}</Button>
+                <Button icon={History} disabled={isBack}>{t('backup.restore')}</Button>
               </span>
             </div>
           </Card>
-          {isBack && <Told icon={Check}>{t('backup.restored')}</Told>}
         </div>
       </div>
+      {isBack && <Told icon={Check}>{t('backup.restored')}</Told>}
       {isAsked && (
         <Asked
           title={t('backup.restore_title')}
-          line={t('backup.restore_text', { branch: 'main', subject: t('film.made_dark') })}
+          line={t('backup.move', { branch: 'main', subject: t('film.made_dark') })}
           confirm={t('backup.restore')}
-        />
+        >
+          <p className={names.muted}>{t('branch.leave_folder')}</p>
+          <p className={names.mono}>src/search.ts</p>
+        </Asked>
       )}
     </Frame>
   );

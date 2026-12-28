@@ -46,7 +46,7 @@ function Content() {
   );
   return (
     <>
-      <Card title={t('board_help.from')}>{list(['from_talks', 'from_files', 'from_own', 'from_trash'])}</Card>
+      <Card title={t('board_help.from')}>{list(['talks_with_permission', 'from_files', 'from_own', 'from_trash'])}</Card>
       <Card title={t('board_help.move')}>{list(['move_drag', 'move_open', 'move_review', 'move_order', 'move_find', 'move_unsorted'])}</Card>
       <Card title={t('board_help.marks')}>
         <p>{t('board_help.marks_text')}</p>
@@ -77,7 +77,7 @@ function Content() {
       <Card title={t('board_help.files')}>
         <p>{t('board_help.files_text')}</p>
         <pre className={names.raw}>{t('board_help.files_example')}</pre>
-        {list(['files_plan', 'files_tick', 'files_store'])}
+        {list(['files_plan', 'finish_file_card', 'files_store'])}
       </Card>
       <Card title={t('board_help.without')}>
         {list(['without_answered', 'without_steps', 'without_resting', 'without_left'])}

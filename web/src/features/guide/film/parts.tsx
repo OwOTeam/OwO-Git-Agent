@@ -1,10 +1,11 @@
-import { FolderGit2, GitBranch, MousePointer2, type LucideIcon } from 'lucide-react';
+import { Bot, FileDiff, FolderGit2, GitBranch, History, MousePointer2, SquareKanban, TriangleAlert, type LucideIcon } from 'lucide-react';
 import { Component, createRef, useLayoutEffect, useRef, type ReactNode } from 'react';
 import type { HistoryPicture } from '../../../api/taskTypes';
 import { useI18n } from '../../../i18n';
 import type { Step } from '../../../lib/film';
 import { places, play, type Places } from '../../../lib/flip';
 import type { Tab } from '../../../logic/project';
+import { useShell } from '../../../logic/shell';
 import { useKit } from '../../../parts/kit';
 import '../../rehearsal/rehearsal.css';
 import { PROJECT } from './sample';
@@ -76,13 +77,40 @@ export class Moving extends Component<MovingProps> {
 }
 
 const VIEWS: readonly Tab[] = ['changes', 'history', 'branches'];
+const ICONS: Partial<Record<Tab, LucideIcon>> = {
+  changes: FileDiff,
+  history: History,
+  branches: GitBranch,
+  conflicts: TriangleAlert,
+  board: SquareKanban,
+  tasks: Bot,
+};
 
 /** A small window of the program with an invented project. */
 export function Frame({ view, branch = 'main', tools, children }: { view: Tab; branch?: string; tools?: ReactNode; children: ReactNode }) {
   const { t } = useI18n();
   const { Views, names } = useKit();
+  const { settings } = useShell();
+  const glass = settings.interface === 'glass';
   // Conflicts come first, as in the program. The rest would only take room.
   const views = VIEWS.includes(view) ? VIEWS : view === 'conflicts' ? [view, ...VIEWS] : [...VIEWS, view];
+  const nav = (
+    <div className="film-window__views">
+      <Views
+        label={t('common.views')}
+        value={view}
+        options={views.map((id) => {
+          const Icon = ICONS[id];
+          const key = glass && id === 'branches' ? 'branch.title' : `tab.${id}`;
+          return {
+            id,
+            label: <>{Icon && <Icon size={16} aria-hidden />}<span>{t(key)}</span></>,
+          };
+        })}
+        onChange={() => {}}
+      />
+    </div>
+  );
   return (
     <div className="film-window">
       <header>
@@ -93,12 +121,11 @@ export function Frame({ view, branch = 'main', tools, children }: { view: Tab; b
             <GitBranch size={13} aria-hidden /> {branch}
           </span>
         </div>
-        <div className="film-window__views">
-          <Views label="" value={view} options={views.map((id) => ({ id, label: t(`tab.${id}`) }))} onChange={() => {}} />
-        </div>
         <div className="film-window__tools">{tools}</div>
       </header>
+      {!glass && nav}
       <div className="film-window__body">{children}</div>
+      {glass && nav}
     </div>
   );
 }

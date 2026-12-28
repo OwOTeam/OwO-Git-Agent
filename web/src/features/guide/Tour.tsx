@@ -7,33 +7,35 @@ import type { Tab } from '../../logic/project';
 import { useKit } from '../../parts/kit';
 
 interface Stop {
-  /** Texts are `tour.<id>` and `tour.<id>_text`. */
+  /** Texts default to `tour.<id>` and `tour.<id>_text`. */
   id: string;
+  title?: string;
   text?: string;
   /** Value of `data-tour`. The first one that is visible is lit up. */
   target: string;
   /** A place inside of the view. Until something is there, `target` is lit up. */
   inside?: string;
   /** View that has to be open. */
-  view?: string;
+  view?: Tab;
 }
 
 const STOPS: Stop[] = [
-  { id: 'projects', target: 'projects' },
+  { id: 'projects', target: 'projects', text: 'tour.project_lamps' },
   { id: 'find', target: 'find' },
-  { id: 'changes', target: 'view-changes', view: 'changes' },
+  { id: 'changes', target: 'view-changes', view: 'changes', text: 'tour.stage_changes' },
   { id: 'history', target: 'view-history', view: 'history' },
   { id: 'branches', target: 'view-branches', view: 'branches' },
   { id: 'board', target: 'view-board', view: 'board' },
   { id: 'lanes', target: 'view-board', inside: 'board-lanes', view: 'board' },
-  { id: 'marks', target: 'view-board', inside: 'board-help', view: 'board' },
-  { id: 'talks', target: 'view-board', inside: 'board-parts', view: 'board' },
-  { id: 'github', target: 'view-github', view: 'github' },
-  { id: 'files', target: 'files' },
+  { id: 'marks', target: 'view-board', inside: 'board-help', view: 'board', text: 'tour.board_marks' },
+  { id: 'talks', target: 'view-board', inside: 'board-parts', view: 'board', text: 'tour.board_parts' },
+  { id: 'github', target: 'view-github', view: 'github', text: 'tour.github_work' },
+  { id: 'tasks', title: 'tab.tasks', target: 'view-tasks', view: 'tasks', text: 'tour.agent_permissions' },
+  { id: 'files', target: 'files', text: 'tour.project_files' },
   { id: 'sync', target: 'sync' },
   { id: 'menus', target: 'project' },
   { id: 'terminal', target: 'terminal' },
-  { id: 'ask', target: 'ask', text: 'permissions.tour' },
+  { id: 'ask', title: 'assistant.short', target: 'ask', text: 'permissions.tour' },
   { id: 'settings', target: 'settings', text: 'guide.preferences' },
 ];
 
@@ -151,9 +153,8 @@ export function Tour({ projects, onLeave }: { projects: Project[]; onLeave: () =
         />
       )}
       <div ref={card} className="tour__card" style={place} aria-live="polite">
-        <h2>{t(`tour.${stop.id}`)}</h2>
+        <h2>{t(stop.title ?? `tour.${stop.id}`)}</h2>
         <p>{t(stop.text ?? `tour.${stop.id}_text`)}</p>
-        {stop.id === 'talks' && <p>{t('board_help.sharing_settings')}</p>}
         <div ref={next} className="tour__foot">
           <span className={names.muted}>{t('guide.place', { at: at + 1, of: route.stops.length })}</span>
           <Button kind="quiet" onClick={leave}>

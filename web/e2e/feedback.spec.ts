@@ -90,7 +90,7 @@ test('the first start leads through everything and is over afterwards', async ({
   await expect(dialog(page)).toContainText('Welcome to OwO! Git Agent');
   await check(page, `${ui}-guide-1`);
   await dialog(page).getByRole('button', { name: 'Watch it, about' }).click();
-  await expect(dialog(page)).toContainText('Choose a folder.');
+  await expect(dialog(page)).toContainText('Choose a folder, use “Find projects”');
   await dialog(page).getByRole('button', { name: 'Skip', exact: true }).click();
 
   await expect(dialog(page)).toContainText('1 of 2');
@@ -110,10 +110,14 @@ test('the first start leads through everything and is over afterwards', async ({
   await dialog(page).getByRole('button', { name: 'Show me around' }).click();
   const tour = page.getByRole('dialog', { name: 'Tour' });
   await expect(tour).toContainText('Your projects');
-  await expect(tour).toContainText('1 of 16');
+  await expect(tour).toContainText('1 of 17');
   await check(page, `${ui}-guide-3`);
-  for (let at = 0; at < 15; at++) await tour.getByRole('button', { name: 'Next' }).click();
-  await expect(tour).toContainText('16 of 16');
+  const next = tour.getByRole('button', { name: 'Next' });
+  for (let at = 0; at < 10; at++) await next.click();
+  await expect(tour.getByRole('heading', { name: 'Tasks' })).toBeVisible();
+  await expect(tour).toContainText('By default, you’re asked before agents can read project code.');
+  for (let at = 0; at < 6; at++) await next.click();
+  await expect(tour).toContainText('17 of 17');
   await tour.getByRole('button', { name: 'Done' }).click();
   await expect(dialog(page)).toContainText('Almost ready');
   await expect(dialog(page)).toContainText('Ann <ann@example.com>');

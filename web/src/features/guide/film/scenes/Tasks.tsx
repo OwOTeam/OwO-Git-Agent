@@ -1,7 +1,8 @@
-import { Check, Play, Undo2 } from 'lucide-react';
+import { Check, Undo2 } from 'lucide-react';
 import { useI18n } from '../../../../i18n';
 import { AGENT_NAMES } from '../../../../logic/agents';
 import { useKit } from '../../../../parts/kit';
+import { Tick } from '../../../../parts/Tick';
 import { Command } from '../../../code';
 import { TaskMark } from '../../../tasks/TasksView';
 import '../../../tasks/tasks.css';
@@ -12,9 +13,10 @@ import { DIFF, FILES } from '../sample';
 const BRANCH = 'task/cart-amounts';
 
 /** Says what to do, watches the agent, looks at the result and accepts it. */
-export function TasksScene({ step, beat }: SceneProps) {
+export function TasksScene({ step, beat: moment, still }: SceneProps) {
   const { t } = useI18n();
   const { Button, Diff, Field, Files, Loading, names } = useKit();
+  const beat = still ? (step === 0 ? 1 : 3) : moment;
   const isBegun = step > 0 || beat > 1;
   const isReady = step > 0;
   const isAsked = isReady && (beat === 2 || beat === 3);
@@ -27,13 +29,13 @@ export function TasksScene({ step, beat }: SceneProps) {
           <p className="film-wish">{t('film.task_words')}</p>
           <p className={names.muted}>{AGENT_NAMES.claude}</p>
           <label className={names.check}>
-            <input type="checkbox" checked readOnly tabIndex={-1} />
+            <Tick type="checkbox" checked readOnly />
             <span>{t('task.tree')}</span>
           </label>
           <div className={names.row}>
             <span data-at="begin">
-              <Button kind="primary" icon={Play}>
-                {t('task.begin')}
+              <Button kind="primary">
+                {t('task.start_task')}
               </Button>
             </span>
           </div>
@@ -57,20 +59,15 @@ export function TasksScene({ step, beat }: SceneProps) {
           <p className={names.muted}>
             {AGENT_NAMES.claude} · {BRANCH}
           </p>
-          {/* Once it is accepted, there is nothing left to decide. */}
-          {isAccepted ? (
-            <Told icon={Check}>{t('task.accepted_branch', { branch: BRANCH })}</Told>
-          ) : (
-            isReady && (
-              <div className={names.row}>
-                <span data-at="accept">
-                  <Button kind="primary" icon={Check}>
-                    {t('task.accept')}
-                  </Button>
-                </span>
-                <Button icon={Undo2}>{t('task.discard')}</Button>
-              </div>
-            )
+          {isReady && !isAccepted && (
+            <div className={names.row}>
+              <span data-at="accept">
+                <Button kind="primary" icon={Check}>
+                  {t('task.accept_result')}
+                </Button>
+              </span>
+              <Button kind="remove" icon={Undo2}>{t('task.discard')}</Button>
+            </div>
           )}
           {course.map(({ name, about }) => (
             <p key={about} className="task__tool film-in">
@@ -95,12 +92,13 @@ export function TasksScene({ step, beat }: SceneProps) {
         </div>
       </div>
       {isAsked && (
-        <Asked title={t('task.accept_title')} line={t('task.accept_text', { branch: BRANCH })} confirm={t('task.accept')}>
+        <Asked title={t('task.accept_title')} line={t('task.accept_text', { branch: BRANCH })} confirm={t('task.accept_result')}>
           <Field label={t('task.message')}>
             <input className={names.input} readOnly value={t('film.made_amount')} tabIndex={-1} />
           </Field>
         </Asked>
       )}
+      {isAccepted && <Told icon={Check}>{t('task.accepted_branch', { branch: BRANCH })}</Told>}
     </Frame>
   );
 }

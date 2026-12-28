@@ -307,8 +307,8 @@ test('without motion, nothing in a finished picture keeps turning', async ({ pag
   await open(page, world, [small(world)]);
   await page.keyboard.press('Control+,');
   await page.getByRole('button', { name: 'Watch only “Tasks for agents”' }).click();
-  // The agent is at work in this picture.
   await expect(scene(page)).toHaveAttribute('data-beat', endOf('tasks', 0));
+  await expect(scene(page).locator('[data-at=begin] button')).toHaveText('Start task');
   const turning = () =>
     scene(page).evaluate(
       (picture) =>
@@ -317,6 +317,10 @@ test('without motion, nothing in a finished picture keeps turning', async ({ pag
           .filter((one) => one.playState === 'running' && one.effect?.getTiming().iterations === Infinity).length,
     );
   await expect.poll(turning).toBe(0);
+  await main(page).click();
+  await expect(scene(page)).toHaveAttribute('data-beat', endOf('tasks', 1));
+  await expect(scene(page).locator('[data-at=agree] button')).toHaveText('Accept result');
+  await expect(scene(page).locator('button').filter({ hasText: 'Take back' })).toBeVisible();
 });
 
 test('on a phone the tour goes back to a view behind "More"', async ({ page, world }) => {

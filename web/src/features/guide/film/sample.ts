@@ -2,6 +2,7 @@ import type { ChangeKind, FileChange, FileDiff } from '../../../api/types';
 
 /** The invented project of the guide. Code looks the same in every language. */
 export const PROJECT = 'book-shop';
+export const DEMO_FOLDER = '~/projects';
 
 export const change = (path: string, kind: ChangeKind = 'modified'): FileChange => ({ path, old_path: null, kind });
 

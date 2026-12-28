@@ -1,10 +1,11 @@
-import { Check, FolderGit2, FolderSearch } from 'lucide-react';
+import { FolderGit2, FolderSearch, RefreshCw } from 'lucide-react';
 import type { Summary } from '../../../../api/types';
 import { useI18n } from '../../../../i18n';
 import { useKit } from '../../../../parts/kit';
 import { ProjectStates } from '../../../../parts/ProjectStates';
+import { Tick } from '../../../../parts/Tick';
 import { Moving, type SceneProps } from '../parts';
-import { PROJECT } from '../sample';
+import { DEMO_FOLDER, PROJECT } from '../sample';
 
 const summary = (id: string, more: Partial<Summary> = {}): Summary => ({
   id,
@@ -40,40 +41,43 @@ const PROJECTS = [
 /** Looks for projects in a folder, and then the list says what waits in each. */
 export function ProjectsScene({ step, beat, still }: SceneProps) {
   const { t } = useI18n();
-  const { Button, Field, names } = useKit();
+  const { Button, Field, IconButton, names } = useKit();
   const isFound = step > 0 || beat > 1;
   const isListed = step > 0 && (beat > 0 || still);
   return (
     <Moving moment={`${isFound}${isListed}`} className="film-middle">
       {!isListed ? (
         <div className="film-card film-find">
-          <h3 data-key="title">{t('add.title')}</h3>
+          <h3 data-key="title">{t('guide.projects')}</h3>
           <div className="film-find__form">
             <Field label={t('add.folder')}>
-              <input className={names.input} readOnly value="~/projects" tabIndex={-1} />
+              <input className={names.input} readOnly value={DEMO_FOLDER} tabIndex={-1} />
             </Field>
-            <span data-at="search">
-              <Button icon={FolderSearch} kind={isFound ? undefined : 'primary'}>{t('guide.search_projects')}</Button>
-            </span>
+            {isFound && <IconButton icon={RefreshCw} label={t('guide.search_projects')} onClick={() => {}} />}
           </div>
-          <ul className="film-found">
-            {isFound &&
-              PROJECTS.map(({ id }) => (
-                <li key={id} data-key={`project ${id}`}>
-                  <FolderGit2 size={18} aria-hidden />
-                  <strong>{id}</strong>
-                  <Check size={16} aria-hidden />
-                </li>
-              ))}
-          </ul>
+          {isFound && (
+            <div className={names.stack}>
+              <div className={names.row}>
+                <strong>{t('add.selection', { selected: PROJECTS.length, total: PROJECTS.length })}</strong>
+                <Button kind="quiet" disabled>{t('add.select_all')}</Button>
+                <Button kind="quiet">{t('add.clear')}</Button>
+              </div>
+              <span className={names.mono}>{DEMO_FOLDER}</span>
+              <ul className="film-found">
+                {PROJECTS.map(({ id }) => (
+                  <li key={id} data-key={`project ${id}`}>
+                    <label className={names.check}><Tick type="checkbox" checked readOnly /> <strong>{id}</strong></label>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <div className="film-find__end">
-            {isFound && (
-              <>
-                <p>{t('add.selection', { selected: PROJECTS.length, total: PROJECTS.length })}</p>
-                <span data-at="add">
-                  <Button kind="primary">{t('add.confirm', { count: PROJECTS.length })}</Button>
-                </span>
-              </>
+            <Button>{t('guide.not_now')}</Button>
+            {isFound ? (
+              <span data-at="add"><Button kind="primary">{t('guide.add', { count: PROJECTS.length })}</Button></span>
+            ) : (
+              <span data-at="search"><Button kind="primary" icon={FolderSearch}>{t('guide.search_projects')}</Button></span>
             )}
           </div>
         </div>

@@ -1,13 +1,19 @@
-import { ArrowDown, ArrowUp, Check } from 'lucide-react';
+import { ArrowDownToLine, ArrowUpFromLine, Check, ChevronDown, RefreshCw } from 'lucide-react';
 import { useI18n } from '../../../../i18n';
+import { useShell } from '../../../../logic/shell';
 import { useKit } from '../../../../parts/kit';
 import { Stage } from '../../../rehearsal/Stage';
 import { dot, Frame, Moving, picture, Told, type SceneProps } from '../parts';
 
+const SYNC_ICONS = { fetch: RefreshCw, pull: ArrowDownToLine, push: ArrowUpFromLine } as const;
+const SYNC_ACTIONS = ['fetch', 'pull', 'push'] as const;
+
 /** A pull and a push. Both show what they would do, and wait for an answer. */
 export function SyncScene({ step, beat, still }: SceneProps) {
   const { t } = useI18n();
-  const { Button, Tag, names } = useKit();
+  const { Button, IconButton, Tag, names } = useKit();
+  const { settings } = useShell();
+  const glass = settings.interface === 'glass';
   const isPush = step > 0;
   const isAsked = beat > 1 && (beat < 5 || still);
   const isTried = beat > 2;
@@ -15,23 +21,32 @@ export function SyncScene({ step, beat, still }: SceneProps) {
   const old = [dot('a1', t('film.made_cart'), 'a0'), dot('a0', t('film.made_first'))];
   const there = [dot('a3', t('film.made_amount'), 'a2'), dot('a2', t('film.made_price'), 'a1'), ...old];
   const mine = [dot('a4', t('film.made_dark'), 'a3'), ...there];
-  const before = isPush ? picture('main', mine, { main: 'a4', 'origin/main': 'a3' }) : picture('main', old, { main: 'a1', 'origin/main': 'a1' });
+  const before = picture('main', isPush ? mine : there, {
+    main: isPush ? 'a4' : 'a1',
+    'origin/main': 'a3',
+  });
   const after = isPush ? picture('main', mine, { main: 'a4', 'origin/main': 'a4' }) : picture('main', there, { main: 'a3', 'origin/main': 'a3' });
   const name = isPush ? 'push' : 'pull';
   const fresh = new Set(isPush ? ['a4'] : ['a2', 'a3']);
   // After the pull, what is there now is the start of the push.
   const settled = isDone ? after : before;
   const count = (isPush ? 1 : 2) * (isDone ? 0 : 1);
+  const visible = isDone && glass ? 'fetch' : name;
+  const actions = glass ? [visible] as const : SYNC_ACTIONS;
   return (
     <Frame
       view="history"
       tools={
-        <span data-at={name}>
-          <Button icon={isPush ? ArrowUp : ArrowDown} disabled={isDone}>
-            {t(`sync.${name}`)}
-            {count > 0 && ` ${count}`}
-          </Button>
-        </span>
+        <div className={names.row}>
+          {actions.map((action) => (
+            <span key={action} data-film-sync={action === visible ? 'shown' : 'beside'} data-at={action}>
+              <Button icon={SYNC_ICONS[action]} disabled={action !== 'fetch' && (isDone || action !== name)}>
+                {t(`sync.${action}`)}{action === name && count > 0 && ` ${count}`}
+              </Button>
+            </span>
+          ))}
+          {glass && <IconButton icon={ChevronDown} label={t('sync.more')} onClick={() => {}} />}
+        </div>
       }
     >
       {isAsked ? (
@@ -39,7 +54,7 @@ export function SyncScene({ step, beat, still }: SceneProps) {
           <h3>
             {t(`sync.${name}_title`, { branch: 'main' })}
             {/* Like the rehearsals of the program: which of the two pictures this is */}
-            {!still && <Tag tone={isTried ? 'active' : 'plain'}>{t(isTried ? 'rehearse.after' : 'rehearse.before')}</Tag>}
+            {!still && <Tag>{t(isTried ? 'rehearse.after' : 'rehearse.before')}</Tag>}
           </h3>
           {still ? (
             <div className="film-both">

@@ -10,6 +10,7 @@ export type Step = readonly Beat[];
 export interface Chapter {
   id: string;
   steps: readonly Step[];
+  captions?: readonly (string | undefined)[];
 }
 export type Film = readonly Chapter[];
 export interface Place {
@@ -29,14 +30,15 @@ const REST = 600;
 const sum = (numbers: readonly number[]) => numbers.reduce((all, one) => all + one, 0);
 
 /** The key of the sentence of a step, counted from 0. */
-export const sentenceOf = (chapter: string, step: number) => `film.${chapter}_${step + 1}`;
+export const sentenceOf = (chapter: Chapter, step: number) =>
+  chapter.captions?.[step] ?? `film.${chapter.id}_${step + 1}`;
 
 /** At least as long as the picture moves, and as long as one needs to read. */
 export const stepLength = (step: Step, sentence: string, language: Language) =>
   Math.max(sum(step.map(({ ms }) => ms)) + REST, (sentence.length / PACE[language]) * 1000 + AROUND);
 
 export const lengthsOf = (film: Film, language: Language, t: (key: string) => string): Lengths =>
-  film.map(({ id, steps }) => steps.map((step, at) => stepLength(step, t(sentenceOf(id, at)), language)));
+  film.map((chapter) => chapter.steps.map((step, at) => stepLength(step, t(sentenceOf(chapter, at)), language)));
 
 export const total = (lengths: Lengths) => sum(lengths.map(sum));
 

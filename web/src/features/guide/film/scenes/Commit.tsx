@@ -20,7 +20,7 @@ export function CommitScene({ step, beat: moment, still }: SceneProps) {
       files={FILES}
       selected={isOpen ? DIFF.path : null}
       onSelect={() => {}}
-      actions={isStaged ? undefined : (file) => <IconButton icon={Plus} label={file.path} onClick={() => {}} />}
+      actions={isStaged ? undefined : () => <IconButton icon={Plus} label={t('changes.stage')} onClick={() => {}} />}
     />
   );
   const isReady = isStaged && !isDone;
@@ -64,10 +64,14 @@ export function CommitScene({ step, beat: moment, still }: SceneProps) {
         </div>
       </div>
       {step > 0 && (beat === 2 || beat === 3) && (
-        <Asked title={t('changes.stage_title', { count })} line={t('changes.stage_text')} confirm={t('changes.stage')} />
+        <Asked title={t('changes.stage_title', { count })} line={t('changes.stage_text')} confirm={t('changes.stage')}>
+          <ul className={names.mono}>{FILES.map(({ path }) => <li key={path}>{path}</li>)}</ul>
+        </Asked>
       )}
       {step > 0 && (beat === 6 || beat === 7) && (
-        <Asked title={t('commit.title', { branch: 'main' })} line={t('film.made_amount')} confirm={t('commit.confirm')} />
+        <Asked title={t('commit.title', { branch: 'main' })} line={t('film.made_amount')} confirm={t('commit.confirm')}>
+          <ul className={names.mono}>{FILES.map(({ path }) => <li key={path}>{path}</li>)}</ul>
+        </Asked>
       )}
       {isDone && <Told icon={Check}>{t('commit.done')}</Told>}
     </Frame>

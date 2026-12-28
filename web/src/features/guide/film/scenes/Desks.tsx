@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react';
+import { Check, Eye } from 'lucide-react';
 import { useMemo } from 'react';
 import type { Desk, DeskEvent, DeskNeed, DeskSpell } from '../../../../api/desks';
 import { useI18n } from '../../../../i18n';
@@ -67,7 +67,7 @@ export function DesksScene({ step, beat, still }: SceneProps) {
                 <b>{words.nameOf('index')}</b> <span>{t('film.desk_question')}</span>
               </p>
               <span data-at="answer">
-                <Button kind="primary">{t('desks.look')}</Button>
+                <Button icon={Eye}>{t('desks.look')}</Button>
               </span>
             </li>
           </ol>

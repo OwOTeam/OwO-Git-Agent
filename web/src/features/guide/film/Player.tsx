@@ -114,7 +114,7 @@ export function Player({ showing, onSkip }: Props) {
         <p className="film-words" aria-live="polite">
           {speaks && (
             <span key={`${chapter.id} ${place.step}`} className="film-in">
-              {t(sentenceOf(chapter.id, place.step))}
+              {t(sentenceOf(chapter, place.step))}
             </span>
           )}
         </p>
