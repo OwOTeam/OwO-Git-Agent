@@ -528,7 +528,7 @@ Claude Code 或 Codex 到达保留线后，本程序会拦住新任务和续做�
 
 默认不允许推送，勾选后才行。项目设为“只允许本地模型”时不能派任务。
 
-智能体做任务时能使用本程序：看项目状态、预演合并、看板和 CI 日志，查某几行是谁改的、为什么，查项目占多少空间、哪些能重新生成，以及查各家订阅还剩多少和你留给自己的份额（`quotas`，在任何文件夹里都能查，其他的只给列表里允许云端模型的项目）。查到的作者只有名字，没有邮箱。你在终端里自己开的 Claude Code、Codex 和 Antigravity 也可以：装技能包时勾选“也让它能用本程序”，或者以后在“设置 → Skills”或“设置 → MCP”里接上。
+智能体做任务时能使用本程序：看项目状态、预演合并、看板和 CI 日志，查某几行是谁改的、为什么，查项目占多少空间、哪些能重新生成，以及查各家订阅还剩多少和你留给自己的份额（`quotas`，在任何文件夹里都能查，其他的只给列表里允许云端模型的项目）。查到的作者只有名字，没有邮箱。你在终端里自己开的 Claude Code、Codex 和 Antigravity 也可以：装技能包时勾选“也让它能用本程序”，或者以后在“设置 → 技能包”或“设置 → MCP”里接上。
 
 它们在用的时候，项目列表下面会写明，例如“Claude Code · 正在看 shop 的看板”，停下约一分钟后消失。点开是清单：谁、哪个项目、看了什么、什么时候、有没有被拒绝。名字是智能体自己报的，没法核实；清单只有它通过本程序做的事，看不到它在自己的终端里直接做了什么，关掉程序就清空。不想让它们用时，打开清单上方的“暂停外部智能体”，马上生效，重启后也一样。提示可以在“设置 → AI 服务 → 别处的智能体”里关掉。
 
@@ -549,7 +549,7 @@ Claude Code 或 Codex 到达保留线后，本程序会拦住新任务和续做�
 | 不同意，别再问 | 它在这个项目里不能再申请，直到你在清单里点“让它再申请” |
 | 关掉弹窗 | 不算决定，它继续等。从项目列表下面的提示能再打开 |
 
-申请最多等待 10 分钟，过时作废，并会给智能体工具的超时留 10 秒。默认时限下 Codex 可等 50 秒，Antigravity 可等 170 秒。可在“设置 → Skills”或“设置 → MCP”里延长，设置后 Codex 的工具时限为 600 秒（可回答 590 秒），Claude Code 和 Antigravity 为 30 分钟（可回答 600 秒）。
+申请最多等待 10 分钟，过时作废，并会给智能体工具的超时留 10 秒。默认时限下 Codex 可等 50 秒，Antigravity 可等 170 秒。可在“设置 → 技能包”或“设置 → MCP”里延长，设置后 Codex 的工具时限为 600 秒（可回答 590 秒），Claude Code 和 Antigravity 为 30 分钟（可回答 600 秒）。
 
 **外部的智能体用 Git 之前先问我**：默认关。在“设置 → AI 服务”里接上 Claude Code 或 Codex，再选项目；看板的“工位”里也有同一个开关。之后它在自己的终端里要用 Git 改东西时先停下来，你看到完整的一行、预演和影响，同意了它才接着运行，不同意可以写一句理由。只是查看的命令直接运行。
 
@@ -614,7 +614,7 @@ owo-git-agent queue -- cargo test
 
 ## Skills
 
-“设置 → Skills”列出本机 Claude Code、Codex、GitHub Copilot CLI、Gemini CLI、Antigravity、Grok、Cursor、OpenCode 的 skills，说明开发者、用途、用法和触发方式。在最上面选“所有项目”或某一个项目，再逐个 agent 开关；开关只改对应设置文件里的那一处，保留原有排版和换行，agent 没有提供对应开关时会写明原因。Antigravity 的全局开关写进 `~/.gemini/config/skills.json`，按项目开关会写进 `.agents/skills.json`（该文件会进入 Git）。
+“设置 → 技能包”列出本机 Claude Code、Codex、GitHub Copilot CLI、Gemini CLI、Antigravity、Grok、Cursor、OpenCode 的 skills，说明开发者、用途、用法和触发方式。在最上面选“所有项目”或某一个项目，再逐个 agent 开关；开关只改对应设置文件里的那一处，保留原有排版和换行，agent 没有提供对应开关时会写明原因。Antigravity 的全局开关写进 `~/.gemini/config/skills.json`，按项目开关会写进 `.agents/skills.json`（该文件会进入 Git）。
 
 “搜索市场”使用公开目录 [skills.sh](https://skills.sh)，搜索词会发送给它。skill 会指挥 agent 做事，安装前请先看内容和扫描结论。
 
@@ -635,7 +635,7 @@ owo-git-agent queue -- cargo test
 
 安装前可以看全部内容。它内置在程序里，不联网。真正的内容只有一份，在本程序的数据文件夹里，各处都是指向它的软链接，所以程序更新后全部项目一起更新；你改过的不会被覆盖。不能建立链接时放的是副本，例如 Windows 没有打开开发者模式，打开项目时再更新。
 
-“设置 → Skills”里有一个“用于这台电脑上的所有项目”的开关，也可以给单个项目安装和移除，让 Claude Code、Codex 和 Antigravity 接上或断开本程序也在这里（和“设置 → MCP”最上面是同一个开关）。用命令行自己建的 worktree 里没有项目的链接，想在里面也能用，就打开这个开关；在程序里新建的会带上。源文件在 [skills/work-with-owo-git-agent](skills/work-with-owo-git-agent/SKILL.md)。
+“设置 → 技能包”里有一个“用于这台电脑上的所有项目”的开关，也可以给单个项目安装和移除，让 Claude Code、Codex 和 Antigravity 接上或断开本程序也在这里（和“设置 → MCP”最上面是同一个开关）。用命令行自己建的 worktree 里没有项目的链接，想在里面也能用，就打开这个开关；在程序里新建的会带上。源文件在 [skills/work-with-owo-git-agent](skills/work-with-owo-git-agent/SKILL.md)。
 
 ## 看板
 
