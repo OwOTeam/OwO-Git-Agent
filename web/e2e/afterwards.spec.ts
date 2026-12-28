@@ -196,7 +196,7 @@ test('commits without a branch are in the backups after leaving them', async ({ 
   if (ui === 'glass') await main.getByRole('button').first().click();
   await page.getByRole('button', { name: /^Switch/ }).last().click();
   await expect(page.getByRole('dialog')).toContainText('1 commit is no longer on any branch, a backup is kept');
-  await agree(page, 'Switch');
+  await agree(page, 'Switch to main');
   await restore(page, ui, 'Commits without a branch');
   const question = page.getByRole('dialog');
   await expect(question).toContainText('These commits come back as a new branch called “recovered”, with a number');

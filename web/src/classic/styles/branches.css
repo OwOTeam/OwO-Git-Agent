@@ -1,0 +1,4 @@
+.branch-page > .panel:nth-child(n+3) { grid-column: 1 / -1; }
+.branch-page time { white-space: nowrap; }
+.branch-page .backup-details { flex: 1 0 100%; min-width: 0; }
+.branch-page .backup-details > summary { cursor: pointer; color: var(--color-primary-ink); }

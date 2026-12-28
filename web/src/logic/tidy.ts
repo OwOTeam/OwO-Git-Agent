@@ -15,6 +15,14 @@ export interface Row {
   message: string | null;
 }
 
+/** A join needs a kept commit below it, even after reordering or dropping rows. */
+export function joinRules(rows: Pick<Row, 'action'>[]) {
+  const last = rows.findLastIndex((row) => row.action === 'keep');
+  const canJoin = (at: number) => at < last;
+  const nothingToJoin = rows.some((row, at) => row.action === 'join' && !canJoin(at));
+  return { canJoin, nothingToJoin };
+}
+
 /** Commits that were not pushed yet: put in order, join, reword or drop. */
 export function useTidy(project: Project, onDone: () => void) {
   const { t } = useI18n();
@@ -40,21 +48,20 @@ export function useTidy(project: Project, onDone: () => void) {
       title: t('tidy.reword_title'),
       lines: [],
       input: { label: t('commit.message'), value: row.message ?? (await messageOf(row.commit)), lines: 8 },
-      confirm: t('common.save'),
+      confirm: t('tidy.save_message'),
       easy: true,
     });
     if (answer) change(row.commit, { message: answer.text, subject: answer.text.split('\n')[0]! });
   };
 
-  // The oldest one that stays has nothing before it to join.
-  const kept = rows.filter((row) => row.action !== 'drop');
-  const nothingToJoin = kept.at(-1)?.action === 'join';
+  const { canJoin, nothingToJoin } = joinRules(rows);
   const original = [...(list.data?.commits ?? [])].reverse();
   const changed = rows.some(
     (row, at) => row.commit !== original[at]?.id || row.action !== 'keep' || row.message !== null,
   );
   const dropped = rows.filter((row) => row.action === 'drop');
   const save = async () => {
+    if (!changed || nothingToJoin) return;
     const steps: TidyStep[] = rows.map(({ commit, action, message }) => ({ commit, action, message })).reverse();
     const body = { head: list.data!.head, steps };
     const saved = await git.carry(
@@ -63,7 +70,7 @@ export function useTidy(project: Project, onDone: () => void) {
         title: t('tidy.save_title'),
         lines: [t('tidy.save_text'), t('tidy.save_aside')],
         items: dropped.length ? dropped.map((row) => `${t('tidy.drop')}: ${row.subject}`) : undefined,
-        confirm: t('tidy.save'),
+        confirm: t('tidy.apply'),
         danger: dropped.length > 0,
         easy: dropped.length === 0,
       },
@@ -74,6 +81,7 @@ export function useTidy(project: Project, onDone: () => void) {
   return {
     list,
     rows,
+    canJoin,
     move: (from: number, to: number) => setRows((all) => moveItem(all, from, to)),
     setAction: (row: Row, action: Row['action']) => change(row.commit, { action }),
     reword,

@@ -40,7 +40,7 @@ test('a push says which rule will stop it, and offers a new branch', async ({ pa
   await expect(dialog(page)).toContainText('Starts at the current commit');
   await dialog(page).getByRole('textbox').fill('feat/price');
   await agree(page, 'Next');
-  await agree(page, 'Create');
+  await agree(page, 'Create and switch to feat/price');
   await expect.poll(() => repo.git('branch', '--show-current')).toBe('feat/price');
   expect(bare.git('log', '-1', '--format=%s', 'main')).toBe('feat: a menu');
 });
@@ -204,7 +204,7 @@ test('a merge says when GitHub is still asked, and when that failed', async ({ p
   await plan(page, ui, 'idea', 'main');
   await expect(page.getByText('Asking GitHub for its branch rules')).toBeVisible();
   // Nobody has to wait for it.
-  await expect(page.getByRole('button', { name: 'Merge', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Merge idea', exact: true })).toBeEnabled();
   answer();
   await expect(page.getByText('Whether they stop a push of main will only show then.')).toBeVisible();
   await expect(page.getByText('Asking GitHub for its branch rules')).toHaveCount(0);

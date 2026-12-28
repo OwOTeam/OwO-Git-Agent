@@ -1,13 +1,14 @@
-import { Archive, ArchiveRestore, History, Rewind, ShieldCheck, Trash2 } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowRightLeft, History, Rewind, ShieldCheck, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useI18n } from '../../i18n';
+import { BackupFiles } from '../../features/tools/BackupFiles';
 import { useBackups, useStashes } from '../../logic/branches';
 import { useMenu } from '../../logic/menu';
 import { useStashMenu } from '../../logic/menus';
 import { useTools } from '../../logic/tools';
 import { Columns } from '../Columns';
 import { useFrame } from '../frame';
-import { Btn, Empty, Problem } from '../kit';
+import { Btn, Empty, Loading, Problem } from '../kit';
 import { Gliding } from '../../parts/Gliding';
 import type { PartProps } from './BranchesPane';
 
@@ -42,7 +43,7 @@ export function Stashes({ project, status, refresh, head }: PartProps) {
               aria-label={t('stash.placeholder')}
               onChange={(event) => setMessage(event.target.value)}
             />
-            <Btn type="submit" busy={busy === 'push'} disabled={!canPush}>
+            <Btn type="submit" icon={Archive} busy={busy === 'push'} disabled={!canPush}>
               {t('stash.push')}
             </Btn>
           </form>
@@ -78,7 +79,7 @@ export function Stashes({ project, status, refresh, head }: PartProps) {
             <h2 data-copyable>{chosen.message}</h2>
             <p className="muted">{ago(chosen.date)}</p>
             <div className="row">
-              <Btn kind="primary" icon={ArchiveRestore} busy={busy === 'pop'} onClick={() => pop(chosen)}>
+              <Btn icon={ArchiveRestore} busy={busy === 'pop'} onClick={() => pop(chosen)}>
                 {t('stash.pop')}
               </Btn>
               <Btn kind="remove" icon={Trash2} onClick={() => drop(chosen)}>
@@ -99,21 +100,25 @@ export function Stashes({ project, status, refresh, head }: PartProps) {
 export function Backups({ project, status, refresh, head }: PartProps) {
   const { t, ago, dateTime } = useI18n();
   const { showRight } = useFrame();
-  const { backups, shown, describe, restore, busy } = useBackups(project, status, refresh);
+  const state = useBackups(project, status, refresh);
+  const { backups, shown, chosen, restore, busy } = state;
   const tools = useTools();
-  const [id, setId] = useState<string | null>(null);
-  const chosen = shown.find((backup) => backup.id === id) ?? shown[0];
+  const steps = (
+    <Btn kind="quiet" icon={Rewind} onClick={() => tools.open({ kind: 'steps', project })}>
+      {t('steps.title')}
+    </Btn>
+  );
   return (
     <Columns
       left={
         <>
           {head}
-          <p className="muted">{t('backup.hint')}</p>
-          <div className="row">
-            <Btn icon={Rewind} onClick={() => tools.open({ kind: 'steps', project })}>
-              {t('steps.title')}
-            </Btn>
-          </div>
+          {backups.loading && <Loading />}
+          {!backups.error && backups.data?.length === 0 && (
+            <Empty icon={ShieldCheck} title={t('backup.empty')}>{steps}</Empty>
+          )}
+          {!!shown.length && <p className="muted">{t('backup.hint')}</p>}
+          {!!shown.length && <div className="row">{steps}</div>}
           {backups.error && <Problem error={backups.error} onRetry={backups.reload} />}
           <Gliding className="rows" aria-label={t('backup.title')} hidden={!shown.length}>
             {shown.map((backup) => (
@@ -123,16 +128,16 @@ export function Backups({ project, status, refresh, head }: PartProps) {
                   className="pickrow"
                   aria-current={backup === chosen || undefined}
                   onClick={() => {
-                    setId(backup.id);
+                    state.select(backup.id);
                     showRight();
                   }}
                 >
                   <span className="two">
                     <span className="name">
-                      {t(`backup.before_${backup.action}`)} {backup.branch}
+                      {state.title(backup)}
                     </span>
                     <span className="small muted">
-                      {ago(backup.time)} · {backup.subject}
+                      {ago(backup.time)} · {state.brief(backup)}
                     </span>
                   </span>
                 </button>
@@ -146,26 +151,19 @@ export function Backups({ project, status, refresh, head }: PartProps) {
       right={
         chosen ? (
           <>
-            <h2>
-              {t(`backup.before_${chosen.action}`)} {chosen.branch}
-            </h2>
+            <h2 className="name" data-copyable>{state.title(chosen)}</h2>
             <p className="muted">{dateTime(chosen.time)}</p>
-            <div className="card stack">
-              <p>{describe(chosen)}</p>
-              <p className="mono prose muted">{chosen.commit}</p>
-            </div>
-            <div className="row">
-              <Btn kind="primary" icon={History} busy={busy === 'restore'} onClick={() => restore(chosen)}>
-                {t('backup.restore')}
-              </Btn>
-            </div>
+            <BackupFiles key={chosen.id} project={project} backup={chosen} />
+            {!state.needsSwitch(chosen) && <p className="muted">{state.describe(chosen)}</p>}
           </>
-        ) : (
-          <Empty icon={ShieldCheck} title={t('backup.empty')}>
-            <p className="muted">{t('backup.hint')}</p>
-          </Empty>
-        )
+        ) : null
       }
+      foot={chosen && (
+        <Btn icon={state.needsSwitch(chosen) ? ArrowRightLeft : History}
+          busy={busy === chosen.id} onClick={() => restore(chosen)}>
+          {state.label(chosen)}
+        </Btn>
+      )}
     />
   );
 }

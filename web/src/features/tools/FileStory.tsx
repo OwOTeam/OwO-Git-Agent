@@ -1,10 +1,11 @@
 import { FileClock } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 import { api } from '../../api/client';
-import type { Blame, CommitDetail, CommitPage, FileDiff, Project } from '../../api/types';
+import type { Blame, CommitDetail, FileDiff, Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { useResource } from '../../lib/useResource';
 import { useFindable } from '../../logic/find';
+import { useFileHistory } from '../../logic/history';
 import { useKit } from '../../parts/kit';
 import { Pieces, PlainNote, useCodeLines } from '../code';
 import { FindBar, FindLoading } from '../find/FindBar';
@@ -15,15 +16,19 @@ interface Props {
   path: string;
   commit?: string;
   view: 'history' | 'lines';
+  onClose: () => void;
 }
 
 /** The past of one file: all its commits, or the origin of every line. */
-export function FileStory({ project, path, commit, view: start }: Props) {
+export function FileStory({ project, path, commit, view: start, onClose }: Props) {
   const { t } = useI18n();
-  const { Views, names } = useKit();
-  const [view, setView] = useState<string>(start);
+  const { Views, Window, names } = useKit();
+  const history = useFileHistory(project, path, commit, start);
+  const { view, current } = history;
+  const name = path.split('/').at(-1)!;
+  const revision = current?.slice(0, 8) ?? (view === 'lines' ? t('storage.way') : null);
   return (
-    <>
+    <Window title={revision ? `${name} @ ${revision}` : name} wide onClose={onClose}>
       <p className={`${names.mono} break-anywhere`}>{path}</p>
       <Views
         label={t('file.views')}
@@ -32,34 +37,36 @@ export function FileStory({ project, path, commit, view: start }: Props) {
           { id: 'history', label: t('file.history') },
           { id: 'lines', label: t('file.lines') },
         ]}
-        onChange={setView}
+        onChange={history.setView}
       />
       <FindBar slot="file-story" sticky />
       {view === 'history' ? (
-        <Past project={project} path={path} />
+        <Past project={project} path={path} history={history} />
       ) : (
-        <Lines project={project} path={path} commit={commit} />
+        <Lines project={project} path={path} commit={current} />
       )}
-    </>
+    </Window>
   );
 }
 
-function Past({ project, path }: { project: Project; path: string }) {
+function Past({ project, path, history }: { project: Project; path: string; history: ReturnType<typeof useFileHistory> }) {
   const { t, ago, dateTime } = useI18n();
   const { Empty, Problem, names } = useKit();
-  const [chosen, setChosen] = useState<string | null>(null);
-  const page = useResource(`${project.id}:${path}`, () => api.get<CommitPage>(`/projects/${project.id}/commits`, { path, limit: 200 }));
-  const commits = page.data?.commits;
-  const current = commits?.find((commit) => commit.id === chosen) ?? commits?.[0];
+  const { current, page, chosen, select } = history;
+  const commits = page.data;
+  const selected = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    selected.current?.scrollIntoView({ block: 'nearest' });
+  }, [commits, current]);
   const area = useRef<HTMLDivElement>(null);
   const waiting = useFindable(area, {
     slot: 'file-story',
-    fileKey: `${current?.id ?? ''}:${path}`,
+    fileKey: `${current ?? ''}:${path}`,
     requestKey: `${project.id}:${path}:${chosen ?? ''}`,
   });
-  const diff = useResource(current ? `${project.id}:${current.id}:${path}` : null, async () => {
+  const diff = useResource(current && commits ? `${project.id}:${current}:${path}` : null, async () => {
     // The file can have had another name in this commit.
-    const base = `/projects/${project.id}/commits/${current!.id}`;
+    const base = `/projects/${project.id}/commits/${current}`;
     const detail = await api.get<CommitDetail>(base);
     const file = detail.files.find((item) => item.path === path);
     return api.get<FileDiff>(`${base}/diff`, { path, old_path: file?.old_path });
@@ -69,10 +76,15 @@ function Past({ project, path }: { project: Project; path: string }) {
   if (!current) return <Empty icon={FileClock} title={t('file.no_history')} />;
   return (
     <>
-      <ul className="plain-list plain-list--pick" aria-label={t('file.history')}>
+      <ul className="plain-list plain-list--pick file-revisions" aria-label={t('file.history')}>
         {commits.map((commit) => (
           <li key={commit.id}>
-            <button type="button" aria-current={commit === current || undefined} onClick={() => setChosen(commit.id)}>
+            <button
+              type="button"
+              ref={commit.id === current ? selected : undefined}
+              aria-current={commit.id === current || undefined}
+              onClick={() => select(commit.id)}
+            >
               <span className="plain-list__text">{commit.subject}</span>
               <span className={names.muted}>
                 {commit.author} · <time title={dateTime(commit.date)}>{ago(commit.date)}</time> ·{' '}
@@ -116,12 +128,14 @@ function Lines({ project, path, commit }: { project: Project; path: string; comm
           {found.data.blocks.map((block) => (
             <tr key={block.first}>
               <th scope="row" title={block.commit ? `${dateTime(block.date)}\n${block.commit}` : undefined}>
-                <span className="origins-table__subject">{block.commit ? block.subject : t('file.not_committed')}</span>
-                {block.commit && (
-                  <span className={names.muted}>
-                    {block.author} · {ago(block.date)}
-                  </span>
-                )}
+                <div className="origins-table__group">
+                  <span className="origins-table__subject">{block.commit ? block.subject : t('file.not_committed')}</span>
+                  {block.commit && (
+                    <span className={names.muted}>
+                      {block.author} · <span className={names.mono}>{block.commit.slice(0, 8)}</span> · {ago(block.date)}
+                    </span>
+                  )}
+                </div>
               </th>
               <td className="origins-table__numbers">
                 {block.lines.map((_, at) => (

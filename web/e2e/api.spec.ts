@@ -20,7 +20,6 @@ import { useTransfers } from './api-transfers';
 import { Client, contract, type Method } from './client';
 import { test, type Outside } from './outside';
 import { diverged, expect } from './world';
-
 // The service is the same for both interfaces, so once is enough.
 test.skip(({ ui }) => ui !== 'classic', 'does not depend on the interface');
 
@@ -131,6 +130,7 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   await on('post', '/backups/{backup}/restore', { backup: backups.data.find((item: { action: string }) => item.action === 'delete').id });
 
   await on('get', '/integrate', { source: 'main' });
+  await on('get', '/integrate/diff', { source: 'main', path: 'greeting.txt' });
   await on('post', '/assist/integration', {}, { source: 'main', language: 'en' });
   await on('post', '/integrate', {}, { source: 'main', strategy: 'merge' });
   await on('get', '/conflicts');

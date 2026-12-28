@@ -164,7 +164,7 @@ test('Enter in a form sends it once', async ({ page, world }) => {
   asking.letGo();
   await expect(page.getByRole('dialog')).toHaveCount(1);
   expect(asking.sent).toBe(1);
-  await agree(page, 'Create');
+  await agree(page, 'Create and switch to fix/prices');
   await expect.poll(() => repo.git('branch', '--list', 'fix/prices')).toContain('fix/prices');
   await expect(page.locator('button[aria-busy=true]')).toHaveCount(0);
   // One that was only late would have asked again by now.

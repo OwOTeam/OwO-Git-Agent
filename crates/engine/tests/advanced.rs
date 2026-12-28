@@ -289,11 +289,11 @@ async fn looks_back() {
     );
     assert!(steps[0].date.starts_with("20"));
 
-    let difference = git.compare("side", "main").await.unwrap();
+    let difference = git.compare("side", "main", false).await.unwrap();
     assert_eq!((difference.ahead, difference.behind), (1, 0));
     assert_eq!(difference.files[0].path, "three.txt");
     let diff = git
-        .compare_file("side", "main", "three.txt", None)
+        .compare_file("side", "main", "three.txt", None, false)
         .await
         .unwrap();
     assert_eq!(diff.hunks.len(), 1);

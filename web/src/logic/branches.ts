@@ -4,6 +4,7 @@ import type { Backup, Branch, Project, Stash, Status } from '../api/types';
 import { useI18n } from '../i18n';
 import { useChanged } from '../lib/changed';
 import { useResource } from '../lib/useResource';
+import { branchQuestion, useSwitchBranch } from './branches.preview';
 import { useRehearsed } from './rehearsed';
 import { useAction, useShell } from './shell';
 
@@ -36,31 +37,13 @@ export function useBranches(project: Project, status: Status, refresh: () => Pro
       const start = status.branch ?? status.head?.slice(0, 8) ?? '';
       const done = await rehearse({
         plan: { does: 'branch', name: wanted, start: null },
-        question: {
-          title: t('branch.create_title', { branch: wanted }),
-          lines: [t('git.branch_text', { start })],
-          confirm: t('branch.create'),
-          easy: true,
-        },
+        question: branchQuestion(t, wanted, [t('git.branch_text', { start })], true),
         act: (headers) => api.post(base, { name: wanted, start: null }, headers),
       });
       if (done) setName('');
     });
-  const switchTo = (branch: Branch) =>
-    act(branch.name, () => {
-      const { name, remote } = branch;
-      const open = status.staged.length + status.unstaged.length > 0;
-      return rehearse({
-        plan: { does: 'switch', name, remote },
-        question: {
-          title: t('branch.switch_title', { branch: name }),
-          lines: open ? [t('branch.switch_text')] : [],
-          confirm: t('branch.switch'),
-          easy: true,
-        },
-        act: (headers) => api.post(`${base}/switch`, { name, remote }, headers),
-      });
-    });
+  const change = useSwitchBranch(project, status);
+  const switchTo = (branch: Branch) => act(branch.name, () => change(branch));
   const remove = (branch: Branch) =>
     act('delete', async () => {
       const done = await rehearse({
@@ -161,36 +144,83 @@ export function useStashes(project: Project, status: Status, refresh: () => Prom
 
 const SHOWN_BACKUPS = 20;
 
+export interface SavedFile {
+  path: string;
+  commit: string;
+  added: number | null;
+  removed: number | null;
+}
+
+export interface BackupView extends Backup {
+  branch_exists: boolean;
+  files: SavedFile[] | null;
+}
+
+export function backupBranch(backup: Backup) {
+  // Older discard snapshots and Git stashes only say it in the subject.
+  if (backup.branch) return backup.branch;
+  if (!['discard', 'stash'].includes(backup.action)) return '';
+  const match = /^(?:On|WIP on) ([^:]+):/.exec(backup.subject);
+  return match?.[1] === '(no branch)' ? '' : match?.[1] ?? '';
+}
+
+/** Only moving an existing local branch requires switching to it first. */
+export function switchFirst(backup: BackupView, current: string | null) {
+  return backup.branch_exists && !!backup.branch && current !== backup.branch &&
+    !['switch', 'push', 'delete', 'discard', 'stash'].includes(backup.action);
+}
+
 export function useBackups(project: Project, status: Status, refresh: () => Promise<void>) {
-  const { t } = useI18n();
+  const { t, dateTime } = useI18n();
   const { confirm, notify } = useShell();
   const { busy, run } = useAction();
+  const change = useSwitchBranch(project, status);
   const base = `/projects/${project.id}/backups`;
-  const backups = useResource(`${project.id}:${status.head}`, () => api.get<Backup[]>(base), 15_000);
+  const backups = useResource(project.id, () => api.get<BackupView[]>(base), 15_000);
   useChanged(project.id, backups.reload);
-  const describe = (backup: Backup) => {
-    const changes = backup.action === 'discard' || backup.action === 'stash';
-    // Like the engine: without a branch of its own it gets a new one, unless there is none now either.
-    const loose = backup.action === 'switch' || (!backup.branch && status.branch);
-    const own = backup.action === 'push' || backup.action === 'delete';
-    const how = changes ? 'changes' : loose ? 'switch' : own ? backup.action : 'text';
-    return t(`backup.restore_${how}`, {
-      subject: backup.subject,
-      branch: backup.branch || 'HEAD',
-    });
+  const [selected, select] = useState<string | null>(null);
+  const shown = (backups.data ?? []).slice(0, SHOWN_BACKUPS);
+  const chosen = shown.find((one) => one.id === selected) ?? shown[0];
+  const title = (one: BackupView) => {
+    const branch = backupBranch(one) || (['discard', 'stash'].includes(one.action) ? t('switcher.unconfirmed') : '');
+    return [t(`backup.before_${one.action}`), branch].filter(Boolean).join(' ');
   };
-  const restore = async (backup: Backup) => {
+  const brief = ({ files }: BackupView) => {
+    if (!files) return t('backup.unknown');
+    if (!files.length) return t('history.no_files');
+    const names = files.slice(0, 2).map((file) => file.path).join(', ');
+    return files.length > 2 ? `${names} … · ${t('archive.files', { count: files.length })}` : names;
+  };
+  const describe = (backup: BackupView) => {
+    const { branch, action, subject } = backup;
+    if (action === 'discard' || action === 'stash') return t('backup.apply', { branch: status.branch ?? 'HEAD' });
+    if (action === 'switch' || (!branch && status.branch)) return t('backup.restore_switch');
+    if (action === 'push') return t('backup.restore_push', { branch });
+    if (action === 'delete' || (branch && !backup.branch_exists)) return t('backup.restore_delete', { branch });
+    return t('backup.move', { branch: branch || 'HEAD', subject });
+  };
+  const needsSwitch = (backup: BackupView) => switchFirst(backup, status.branch);
+  const label = (one: BackupView) => needsSwitch(one) ? t('backup.switch_first', { branch: one.branch }) : t('backup.restore');
+  const restore = async (backup: BackupView) => {
+    select(backup.id);
+    if (needsSwitch(backup)) {
+      await run(backup.id, async () => {
+        if (await change({ name: backup.branch, remote: false })) await refresh();
+      });
+      return;
+    }
     const agreed = await confirm({
       title: t('backup.restore_title'),
-      lines: [describe(backup)],
+      lines: [title(backup), dateTime(backup.time), brief(backup), describe(backup)],
+      items: [backup.commit.slice(0, 8)],
       confirm: t('backup.restore'),
     });
     if (!agreed) return;
-    await run('restore', async () => {
+    await run(backup.id, async () => {
       await api.post(`${base}/${backup.id}/restore`);
       await refresh();
       notify({ tone: 'ok', title: t('backup.restored') });
     });
   };
-  return { backups, shown: (backups.data ?? []).slice(0, SHOWN_BACKUPS), describe, restore, busy };
+  return { backups, shown, chosen, selected, select, title, brief, describe, label, needsSwitch, restore, busy };
 }

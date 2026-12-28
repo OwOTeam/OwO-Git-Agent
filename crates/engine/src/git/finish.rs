@@ -6,7 +6,7 @@ use std::io::ErrorKind;
 
 use serde::{Deserialize, Serialize};
 
-use super::{Git, OperationKind, OperationStep, stamp};
+use super::{Git, Integration, OperationKind, OperationStep, stamp};
 use crate::error::{EngineError, Result};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -146,5 +146,64 @@ impl Git {
             self.stage(&choice.pending.paths).await?;
         }
         Ok(())
+    }
+
+    /// Continues, skips a commit, or goes back to the state before.
+    pub async fn step_operation(&self, step: OperationStep) -> Result<Integration> {
+        self.prepare_step(step, None, None).await?;
+        self.advance_step(step, None, None).await
+    }
+
+    pub(crate) async fn advance_step(
+        &self,
+        step: OperationStep,
+        message: Option<&str>,
+        decision: Option<&Decision>,
+    ) -> Result<Integration> {
+        let operation = self
+            .operation()
+            .await?
+            .ok_or_else(|| EngineError::code("no_operation"))?;
+        let command = match operation.kind {
+            OperationKind::Merge => "merge",
+            OperationKind::Rebase => "rebase",
+            OperationKind::CherryPick => "cherry-pick",
+            OperationKind::Revert => "revert",
+        };
+        let flag = match step {
+            OperationStep::Continue => {
+                if !self.status().await?.conflicts.is_empty() {
+                    return Err(EngineError::code("conflicts_left"));
+                }
+                "--continue"
+            }
+            OperationStep::Skip if operation.kind == OperationKind::Merge => {
+                return Err(EngineError::code("bad_request"));
+            }
+            OperationStep::Skip => "--skip",
+            OperationStep::Abort => "--abort",
+        };
+        let keep = decision.filter(|d| !d.stage && operation.kind == OperationKind::Rebase);
+        let paths = keep.map_or(&[][..], |d| d.pending.paths.as_slice());
+        self.spare_stepping(operation.kind, step, paths).await?;
+        match (operation.kind, step) {
+            (OperationKind::Merge, _) => {}
+            // The commits that were moved so far, with the conflicts resolved in them.
+            (OperationKind::Rebase, OperationStep::Abort) => self.backup_loose(None).await?,
+            (OperationKind::Rebase, _) => self.backup_unmoved().await?,
+            (_, OperationStep::Abort) => self.backup_sequence().await?,
+            _ => {}
+        }
+        if let Some(text) = message {
+            if operation.kind != OperationKind::Merge || step != OperationStep::Continue {
+                return Err(EngineError::code("bad_request"));
+            }
+            self.commit(text, false).await?;
+            return Ok(Integration::Done);
+        }
+        if !paths.is_empty() {
+            return self.rebase_staged(paths).await;
+        }
+        self.advance(&[command, flag], &[]).await
     }
 }

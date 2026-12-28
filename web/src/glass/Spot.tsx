@@ -1,10 +1,11 @@
-import { Search, ShieldCheck } from 'lucide-react';
+import { Boxes, Search, ShieldCheck } from 'lucide-react';
 import type { Project } from '../api/types';
 import { ProjectLogo } from '../features/pictures';
 import { useI18n } from '../i18n';
-import { useSwitcher } from '../logic/switcher';
+import { useSidebarSwitch } from '../logic/sidebarMenus';
+import { Labels } from '../parts/Labels';
 import { useModal } from '../parts/useModal';
-import { Icon } from './kit';
+import { Icon, Loading, Problem } from './kit';
 
 interface Props {
   projects: Project[];
@@ -16,7 +17,7 @@ interface Props {
 export function Spot({ projects, onSelect, onClose }: Props) {
   const { t } = useI18n();
   const modal = useModal({ onClose });
-  const { hits, active, query, find, onKeyDown, choose } = useSwitcher(projects, onSelect, onClose);
+  const { hits, active, query, find, onKeyDown, choose, parts } = useSidebarSwitch(projects, onSelect, onClose);
   return (
     <dialog
       {...modal}
@@ -48,13 +49,19 @@ export function Spot({ projects, onSelect, onClose }: Props) {
               aria-selected={at === active}
               onClick={() => choose(hit)}
             >
-              {hit.project ? <ProjectLogo project={hit.project} /> : <ShieldCheck className="logo" size={24} aria-hidden />}
-              <strong>{hit.name}</strong>
-              <small>{hit.detail}</small>
+              {hit.unlisted ? <Boxes className="logo" size={24} aria-hidden /> :
+                hit.project ? <ProjectLogo project={hit.project} /> : <ShieldCheck className="logo" size={24} aria-hidden />}
+              <strong>
+                {hit.name}
+                {hit.branch && <Labels labels={[{ kind: 'branch', name: hit.branch, current: false }]} />}
+              </strong>
+              <small>{hit.info && <>{hit.info} · </>}{hit.detail}</small>
             </li>
           ))}
         </ul>
-        {hits.length === 0 && <p className="hint">{t('sidebar.no_hits', { query })}</p>}
+        {parts.error && <Problem error={parts.error} onRetry={parts.reload} />}
+        {parts.loading && !hits.length && <Loading />}
+        {!parts.loading && !parts.error && hits.length === 0 && <p className="hint">{t('sidebar.no_hits', { query })}</p>}
       </div>
     </dialog>
   );

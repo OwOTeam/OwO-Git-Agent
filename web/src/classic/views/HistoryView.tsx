@@ -3,7 +3,7 @@ import { useEffect, useRef, type MouseEvent } from 'react';
 import type { Commit, Label, Project, Status } from '../../api/types';
 import { useI18n } from '../../i18n';
 import type { GraphRow } from '../../lib/graph';
-import { useCommitDetail, useHistory } from '../../logic/history';
+import { ComparisonStart, useCommitDetail, useComparisonStart, useHistory } from '../../logic/history';
 import { useFindable } from '../../logic/find';
 import { useHistoryParts, type HistoryParts } from '../../logic/historyParts';
 import { useMenu } from '../../logic/menu';
@@ -29,11 +29,16 @@ interface Props {
 
 export function HistoryView(props: Props) {
   const parts = useHistoryParts(props.project, props.status);
-  if (parts.part === 'commits') return <Commits {...props} parts={parts} />;
+  const start = useComparisonStart(props.project);
+  if (parts.part === 'commits') return (
+    <ComparisonStart value={start}>
+      <Commits {...props} parts={parts} />
+    </ComparisonStart>
+  );
   return (
     <div className="page">
       <HistorySwitch parts={parts} />
-      <People found={parts.people} status={props.status} />
+      <People project={props.project} found={parts.people} status={props.status} />
     </div>
   );
 }
@@ -101,7 +106,7 @@ function Commits({ project, status, parts }: Props & { parts: HistoryParts }) {
           ))}
         </ol>
         {history.hasMore && (
-          <Button busy={history.busy === 'more'} onClick={history.loadMore}>
+          <Button tone="quiet" busy={history.busy === 'more'} onClick={history.loadMore}>
             {t('history.more')}
           </Button>
         )}

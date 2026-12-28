@@ -5,6 +5,7 @@
 
 mod arrival;
 mod backup;
+mod backup_files;
 mod branch;
 mod change;
 mod config;
@@ -25,6 +26,7 @@ mod keep;
 mod leaks;
 mod live;
 mod log;
+mod merge_files;
 mod outgoing;
 mod past;
 mod place;
@@ -55,6 +57,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 pub use backup::Backup;
+pub use backup_files::BackupView;
 pub use branch::check_revision;
 pub use config::ConfigScope;
 pub use conflict::{ConflictFile, ConflictOverview, Resolution, Side, SideRole, WholeFile};

@@ -144,7 +144,7 @@ export function ProjectFrame({ project, summary, standing, onChanged, covered, s
                   {data && (
                     <button type="button" className="branch" onClick={() => go('branches')}>
                       <Icon of={GitBranch} />
-                      <span>{state.branchName}</span>
+                      <span>{state.branchName}{data.upstream && ` → ${data.upstream}`}</span>
                     </button>
                   )}
                 </div>

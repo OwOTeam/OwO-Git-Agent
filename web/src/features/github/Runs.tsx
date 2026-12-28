@@ -13,6 +13,7 @@ import { Unfold } from '../../parts/Unfold';
 import { FindBar, FindLoading } from '../find/FindBar';
 import type { SectionProps } from './GitHubView';
 import { PagedList, StateTag, useDuration } from './parts';
+import './runs.css';
 
 export function Runs({ head, ...hub }: SectionProps) {
   const { t, ago } = useI18n();
@@ -96,7 +97,7 @@ function StartForm({ state }: { state: RunsState }) {
           </select>
         </Field>
         <div className={names.row}>
-          <Button type="submit" icon={Play} busy={state.busy === 'start'}>
+          <Button type="submit" kind="primary" icon={Play} busy={state.busy === 'start'}>
             {t('run.start')}
           </Button>
         </div>
@@ -119,7 +120,10 @@ export function RunView({ hub, id, onChanged }: { hub: HubProps; id: number; onC
       <div className={names.stack}>
         <div className="hub-line">
           <h2>{run.title}</h2>
-          <StateTag state={run.state} />
+          <span className="run-links">
+            <StateTag state={run.state} />
+            <GitHubLink href={run.url} label={t('hub.open_page')} />
+          </span>
         </div>
         <p className={names.muted}>
           {run.workflow} #{run.number}
@@ -149,7 +153,6 @@ export function RunView({ hub, id, onChanged }: { hub: HubProps; id: number; onC
               {t('run.cancel')}
             </Button>
           )}
-          <GitHubLink href={run.url} label={t('hub.open_page')} />
         </div>
         {run.state === 'approval' && <p className={names.muted}>{t('run.approval_hint')}</p>}
         {hub.repository.private && <p className={names.muted}>{t('run.minutes_hint')}</p>}

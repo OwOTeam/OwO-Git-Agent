@@ -1,10 +1,12 @@
-import { GitFork } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { GitFork, Plus } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import type { Project, Readme, Status } from '../../api/types';
 import { useI18n } from '../../i18n';
+import { useGit } from '../../logic/git';
 import { useHosting, usePublish, useSignIn, type HubProps, type HubSection } from '../../logic/hosting';
 import { useKit } from '../../parts/kit';
 import { Account } from '../SigningSettings';
+import { Remotes } from '../tools/Remotes';
 import { Home } from './Home';
 import { Issues } from './Issues';
 import { Pulls } from './Pulls';
@@ -36,7 +38,7 @@ export function GitHubView({ project, status, refresh }: { project: Project; sta
   const { repository, section } = state;
   if (!repository.data || state.waiting) {
     if (state.signedOut) return <SignIn onDone={repository.reload} />;
-    if (state.missing) return <Publish project={project} onDone={() => Promise.all([repository.reload(), refresh()]).then(() => {})} />;
+    if (state.missing) return <Publish project={project} hasRemotes={status.has_remotes} onDone={() => Promise.all([repository.reload(), refresh()]).then(() => {})} />;
     if (state.elsewhere) {
       return (
         <Panes
@@ -68,12 +70,13 @@ export function GitHubView({ project, status, refresh }: { project: Project; sta
   return <Shown key={section} {...{ project, status, refresh, head }} repository={data} readme={state.readme} />;
 }
 
-function SignIn({ onDone }: { onDone: () => Promise<void> }) {
+function SignIn({ onDone, head }: { head?: ReactNode; onDone: () => Promise<void> }) {
   const { t } = useI18n();
   const { Empty, Panes } = useKit();
   const signing = useSignIn(onDone);
   return (
     <Panes
+      head={head}
       left={<Account state={signing} />}
       right={
         <Empty icon={GitFork} title={t('hub.signed_out')}>
@@ -85,15 +88,35 @@ function SignIn({ onDone }: { onDone: () => Promise<void> }) {
 }
 
 /** For a project that is only on this computer. */
-function Publish({ project, onDone }: { project: Project; onDone: () => Promise<void> }) {
+function Publish({ project, hasRemotes, onDone }: { project: Project; hasRemotes: boolean; onDone: () => Promise<void> }) {
   const { t } = useI18n();
   const { Button, Empty, Field, Loading, Panes, Problem, Views, names } = useKit();
   const state = usePublish(project, onDone);
+  const git = useGit(project);
   const { owners, draft, change } = state;
   const signedOut = ['github_signed_out', 'github_token_rejected'].includes(owners.error?.code ?? '');
-  if (signedOut) return <SignIn onDone={owners.reload} />;
+  const [mode, setMode] = useState('create');
+  const head = (
+    <div className="hub-head">
+      <Views
+        label={t('hub.missing')}
+        value={mode}
+        options={[
+          { id: 'connect', label: t('hub.link_existing') },
+          { id: 'create', label: t('hub.new_repository') },
+        ]}
+        onChange={(next) => {
+          setMode(next);
+          if (next === 'connect' && !hasRemotes) void git.addRemote([]);
+        }}
+      />
+    </div>
+  );
+  if (mode === 'connect') return <Panes head={head} left={<Remotes project={project} />} right={null} />;
+  if (signedOut) return <SignIn head={head} onDone={owners.reload} />;
   return (
     <Panes
+      head={head}
       left={
         <>
           <h2>{t('hub.create_title')}</h2>
@@ -148,7 +171,7 @@ function Publish({ project, onDone }: { project: Project; onDone: () => Promise<
                 <Button type="submit" kind="primary" busy={state.busy === 'push'} disabled={!state.result || state.busy !== null}>
                   {t('hub.create')}
                 </Button>
-                <Button busy={state.busy === 'create'} disabled={!state.result || state.busy !== null} onClick={() => void state.create(false)}>
+                <Button icon={Plus} busy={state.busy === 'create'} disabled={!state.result || state.busy !== null} onClick={() => void state.create(false)}>
                   {t('hub.create_only')}
                 </Button>
               </div>
@@ -158,7 +181,7 @@ function Publish({ project, onDone }: { project: Project; onDone: () => Promise<
       }
       right={
         <Empty icon={GitFork} title={t('hub.missing')}>
-          <p>{t('hub.missing_text', { name: state.result || project.name })}</p>
+          <p>{t('hub.publish_hint', { name: state.result || project.name })}</p>
         </Empty>
       }
     />

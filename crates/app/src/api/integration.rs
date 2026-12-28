@@ -4,6 +4,7 @@ use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::routing::{get, post};
 use owo_git_domain::advice::Strategy;
+use owo_git_domain::diff::FileDiff;
 use owo_git_engine::EngineError;
 use owo_git_engine::git::{
     ConflictFile, ConflictOverview, Decision, Integration, IntegrationPreview, OperationStep,
@@ -19,6 +20,7 @@ use super::{App, DONE, Done, Json, Reply, reply};
 pub fn routes() -> Router<App> {
     Router::new()
         .route("/projects/{id}/integrate", get(preview).post(integrate))
+        .route("/projects/{id}/integrate/diff", get(merge_diff))
         .route("/projects/{id}/integrate/rules", get(rules))
         .route("/projects/{id}/operation", post(step))
         .route("/projects/{id}/conflicts", get(conflicts))
@@ -39,6 +41,28 @@ async fn preview(
     Query(query): Query<PreviewQuery>,
 ) -> Reply<IntegrationPreview> {
     reply(app.workspace.git(&id)?.preview(&query.source).await?)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MergeFile {
+    source: String,
+    path: String,
+    old_path: Option<String>,
+}
+
+async fn merge_diff(
+    State(app): State<App>,
+    seen: Seen,
+    Path(id): Path<String>,
+    Query(query): Query<MergeFile>,
+) -> Reply<FileDiff> {
+    let git = app.workspace.git(&id)?;
+    git.is_still(seen.state()).await?;
+    reply(
+        git.merge_diff(&query.source, &query.path, query.old_path.as_deref())
+            .await?,
+    )
 }
 
 /// Asks GitHub, so it can take longer than the preview.

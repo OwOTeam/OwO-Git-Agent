@@ -13,14 +13,16 @@ import {
   Pencil,
   Pin,
   PinOff,
+  Plus,
   RefreshCw,
   Settings2,
   SquareTerminal,
   Trash2,
   Unplug,
 } from 'lucide-react';
-import type { MouseEvent } from 'react';
-import { api } from '../api/client';
+import { useEffect, useRef, type MouseEvent } from 'react';
+import { api, toApiError, type ApiError } from '../api/client';
+import type { Submodule } from '../api/submodules';
 import type { SyncKind } from '../api/transfers';
 import type { Tree } from '../api/trees';
 import type { Project, Status, Summary } from '../api/types';
@@ -29,14 +31,18 @@ import { announce } from '../lib/changed';
 import { toClipboard } from '../lib/clipboard';
 import type { Group } from '../lib/filter';
 import type { MenuEntry } from '../lib/menu';
+import { useResource } from '../lib/useResource';
 import { useMenu } from './menu';
 import { useRemoveProject, type useClosedGroups } from './projects';
 import { useFetchEach, useFetchOf, usePullOf } from './pull';
 import { usePushOf } from './push';
 import { useAction, useShell } from './shell';
+import { switchPlaces, type Parts } from './sidebarMenus.places';
+import { at, useVisitModule } from './submodules';
+import { useSwitcher } from './switcher';
 import { fetchableProjects, syncAvailability, syncSummary } from './syncAvailability';
 import { useTools } from './tools';
-import type { Ways } from './transfers';
+import { useTransfers, type Ways } from './transfers';
 import { useTransferWords } from './transferWords';
 import { useFamily, useTreeActions } from './trees';
 
@@ -189,7 +195,7 @@ function useProjectMenu({ onEdit, onSelect, onChanged, summaries }: ProjectMenuP
     manage(project),
     summaries.get(project.id)?.submodules
       ? { label: t('submodules.title'), icon: Boxes, run: () => tools.open({ kind: 'submodules', project }) }
-      : { label: t('submodules.add'), icon: Boxes, run: () => tools.open({ kind: 'new_submodule', project }) },
+      : { label: t('submodules.add'), icon: Plus, run: () => tools.open({ kind: 'new_submodule', project }) },
     { label: t('storage.title'), icon: ChartPie, run: () => tools.open({ kind: 'storage', project }) },
     { label: t('packages.title'), icon: Package, run: () => tools.open({ kind: 'packages', project }) },
     { label: t('leaks.title'), icon: KeyRound, run: () => tools.open({ kind: 'leaks', project }) },
@@ -265,4 +271,78 @@ function useGroupMenu({ toggle, isClosed, setAll, summaries }: GroupMenuProps) {
       { label: t('group.rename'), icon: Pencil, run: () => void rename(name, projects) },
     ];
   };
+}
+
+interface ExtraPlace {
+  project: Project;
+  checkHead: boolean;
+}
+
+/** Read one repository at a time, only while the switcher is open. Keep the rest if one fails. */
+function useExtraPlaces(wanted: ExtraPlace[]) {
+  const key = wanted.length ? JSON.stringify(wanted.map(({ project, checkHead }) => [project.id, checkHead])) : null;
+  const current = useRef<AbortController | null>(null);
+  useEffect(() => {
+    return () => current.current?.abort();
+  }, [key]);
+  const list = useResource(key, async () => {
+    current.current?.abort();
+    const stop = new AbortController();
+    current.current = stop;
+    const result: Parts = [];
+    const checked = new Map<string, Pick<Status, 'branch' | 'head'>>();
+    let error: ApiError | undefined;
+    for (const { project: parent, checkHead } of wanted) {
+      try {
+        // A missing branch in the quick list can also mean Git keeps its names in another format.
+        if (checkHead) {
+          const state = await api.get<Status>(`/projects/${parent.id}/status`, {}, {}, stop.signal);
+          checked.set(parent.id, { branch: state.branch, head: state.head });
+          if (!state.submodules) continue;
+        }
+        const modules = await api.get<Submodule[]>(at(parent), {}, {}, stop.signal);
+        result.push({ parent, modules });
+      } catch (reason) {
+        if (stop.signal.aborted) break;
+        error ??= toApiError(reason);
+      }
+    }
+    return { result, checked, error };
+  });
+  return { ...list, error: list.error ?? list.data?.error };
+}
+
+/** Ctrl+K also reaches the folders below each project, even with its sidebar closed. */
+export function useSidebarSwitch(projects: Project[], onSelect: (id: string) => void, onClose: () => void) {
+  const { t } = useI18n();
+  const family = useFamily();
+  const { summaryOf } = useTransfers();
+  const { visit } = useVisitModule(onSelect);
+  const wanted: ExtraPlace[] = [];
+  for (const project of projects) {
+    const modules = summaryOf(project.id)?.submodules;
+    if (modules) wanted.push({ project, checkHead: false });
+    for (const tree of family.of(project)) {
+      // A linked worktree may declare modules that the main branch does not have.
+      wanted.push({ project: tree.project, checkHead: !tree.branch });
+    }
+  }
+  const parts = useExtraPlaces(wanted);
+  const places = switchPlaces(projects, family, summaryOf, parts.data?.result ?? [], parts.data?.checked);
+  const select = (id: string) => {
+    const place = places.get(id);
+    if (place?.add && place.parent) void visit(place.parent, place.add);
+    else onSelect(id);
+  };
+  const state = useSwitcher(Array.from(places.values(), (place) => place.project), select, onClose);
+  const hits = state.hits.map((hit) => {
+    const place = places.get(hit.id);
+    const branch = place?.branch;
+    const owner = place?.kind && place.parent && t(`switcher.${place.kind}`, { project: place.parent.name });
+    const detached = branch === null && t('branch.detached');
+    const unknown = place && branch === undefined && t('switcher.unconfirmed');
+    const info = [owner, detached, detached && place?.head?.slice(0, 8), unknown].filter(Boolean).join(' · ');
+    return { ...hit, branch, info, unlisted: Boolean(place?.add) };
+  });
+  return { ...state, hits, parts };
 }

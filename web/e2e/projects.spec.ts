@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { expect, open, test } from './world';
+import { agree, expect, open, test } from './world';
 
 test('takes over the project list of Sublime Merge', async ({ page, world }) => {
   const repos = [world.repo('alpha'), world.repo('beta')];
@@ -79,4 +79,19 @@ test('a link works once and a stranger gets nothing', async ({ page, browser, wo
   await stranger.goto(link);
   await expect(stranger.getByText('This window is not signed in')).toBeVisible();
   await stranger.close();
+});
+
+test('moving a pinned project leaves its group visible on the row', async ({ page, world }) => {
+  await open(page, world, [world.repo('shop')]);
+  const nav = page.getByRole('navigation', { name: 'Projects' });
+  const row = nav.getByRole('button', { name: /^shop/ }).first();
+  await row.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Pin to the top' }).click();
+  await expect(row).toContainText('No group');
+  await row.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Move to a group' }).click();
+  await page.getByRole('dialog').getByLabel('Group').fill('Checkout');
+  await agree(page, 'Move to a group');
+  await expect(row).toContainText('Checkout');
+  await expect(nav.getByRole('heading', { name: 'Pinned' })).toBeVisible();
 });

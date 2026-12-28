@@ -1,14 +1,18 @@
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { api, toApiError } from '../api/client';
 import type { Step, Submodule, Turn, Updated, Walk } from '../api/submodules';
 import type { Project, Status } from '../api/types';
 import { useI18n } from '../i18n';
 import { announce, useChanged } from '../lib/changed';
-import { asSeen, hasWork, hurdleOf, isBehind } from '../lib/submodules';
+import { asSeen, canOpen, hasWork, hurdleOf, isBehind } from '../lib/submodules';
 import { sameContent, useResource } from '../lib/useResource';
+import { addFrom } from './adding';
+import type { FilesState } from './files';
 import { useAction, useShell } from './shell';
+import { moduleRows } from './submodules.tree';
 import { useTools } from './tools';
-import { useWatched } from './transfers';
+import { useTransfers, useWatched } from './transfers';
+import { useFamily } from './trees';
 
 /** While something has to be done. It can also be done in a terminal. */
 const EVERY = 15_000;
@@ -19,8 +23,8 @@ const load = (project: Project) => () => api.get<Submodule[]>(at(project));
 /** Enough of the number of a commit to recognise it. */
 export const shortened = (commit: string | null) => commit?.slice(0, 8) ?? '—';
 
-export function useSubmodules(project: Project) {
-  const list = useResource(at(project), load(project), 0, sameContent);
+export function useSubmodules(project: Project, enabled = true, interval = 0) {
+  const list = useResource(enabled ? at(project) : null, load(project), interval, sameContent);
   useChanged(project.id, list.reload);
   return list;
 }
@@ -184,4 +188,43 @@ export function useTurnCheck() {
     open({ kind: 'update_submodules', project, paths });
     return null;
   };
+}
+
+/** Open a downloaded module from the sidebar or Ctrl+K, respecting the usual first-use permissions. */
+export function useVisitModule(onSelect: (id: string) => void) {
+  const { t } = useI18n();
+  const family = useFamily();
+  const { reloadProjects, notify } = useShell();
+  const { busy, run } = useAction();
+  const visit = (project: Project, path: string) => run(path, async () => {
+    const made = await addFrom(`${at(project)}/open`, { path }, family.has);
+    if (!family.has(made.id)) {
+      await reloadProjects();
+      const parent = family.home(project).name;
+      notify({ tone: 'ok', title: t('submodules.opened', { name: made.name, project: parent }), detail: t('submodules.opened_text') });
+    }
+    onSelect(made.id);
+  });
+  return { busy, visit };
+}
+
+/** A gitlink is not a regular file. It must not be sent to the file editor or its context menu. */
+export function useFileModules(project: Project, files: FilesState, onSelect: (id: string) => void) {
+  const { summaryOf } = useTransfers();
+  const { visit, busy } = useVisitModule(onSelect);
+  const tools = useTools();
+  const declared = useMemo(() => files.list.data?.files.includes('.gitmodules'), [files.list.data]);
+  const possible = Boolean(declared || summaryOf(project.id)?.submodules);
+  const list = useSubmodules(project, possible, possible ? EVERY : 0);
+  const { rows, modules } = useMemo(
+    () => moduleRows(files.rows, list.data ?? [], files.query),
+    [files.rows, list.data, files.query],
+  );
+  const open = (path: string) => {
+    const one = modules.get(path);
+    if (!one || busy !== null) return;
+    if (canOpen(one)) void visit(project, path);
+    else tools.open({ kind: 'submodules', project });
+  };
+  return { list, rows, modules, open, busy };
 }

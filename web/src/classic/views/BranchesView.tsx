@@ -1,3 +1,4 @@
+import '../styles/branches.css';
 import type { ProjectState } from '../../logic/project';
 import {
   Archive,
@@ -6,7 +7,11 @@ import {
   Cloud,
   Ellipsis,
   FolderInput,
-  GitBranchPlus,
+  Plus,
+  ArrowRightLeft,
+  ShieldCheck,
+  ArchiveRestore,
+  Tag,
   GitMerge,
   History,
   Rewind,
@@ -23,12 +28,15 @@ import { useBranchMenu, useStashMenu, useTagMenu } from '../../logic/menus';
 import { useTags } from '../../logic/tags';
 import { useTools } from '../../logic/tools';
 import { useElsewhere } from '../../logic/trees';
+import { BackupFiles } from '../../features/tools/BackupFiles';
+import { Details } from '../../parts/Unfold';
+import { useGit } from '../../logic/git';
 import { Gliding } from '../../parts/Gliding';
 import { Labels } from '../../parts/Labels';
 import { SignatureMark } from '../../features/SignatureMark';
 import { TagActions, TagForm } from '../../features/TagParts';
 import { TagDifference, TagStateLabel, TagSummary } from '../../features/TagSync';
-import { Badge, Button, IconButton, Loading, Problem } from '../components/ui';
+import { Badge, Button, IconButton, Empty, Loading, Problem } from '../components/ui';
 
 interface PartProps {
   project: Project;
@@ -42,6 +50,7 @@ export function BranchesView({ onIntegrate, sync, ...part }: PartProps & {
 }) {
   const { t } = useI18n();
   const { project, status, refresh } = part;
+  const git = useGit(project);
   const state = useBranches(project, status, refresh);
   const { branches, busy } = state;
   const guard = useProtectedBranches(project);
@@ -75,7 +84,7 @@ export function BranchesView({ onIntegrate, sync, ...part }: PartProps & {
     />
   );
   return (
-    <div className="columns">
+    <div className="columns branch-page">
       <section className="panel">
         <h2>{t('branch.title')}</h2>
         <form
@@ -93,7 +102,7 @@ export function BranchesView({ onIntegrate, sync, ...part }: PartProps & {
             aria-label={t('branch.new_label', { branch: status.branch ?? 'HEAD' })}
             onChange={(event) => state.setName(event.target.value)}
           />
-          <Button type="submit" icon={GitBranchPlus} disabled={!state.name.trim()} busy={busy === 'create'}>
+          <Button type="submit" icon={Plus} disabled={!state.name.trim()} busy={busy === 'create'}>
             {t('branch.create')}
           </Button>
         </form>
@@ -124,15 +133,17 @@ export function BranchesView({ onIntegrate, sync, ...part }: PartProps & {
           {state.remote.length > 0 ? (
             <Gliding className="branches">{state.remote.map(row)}</Gliding>
           ) : (
-            branches.data && <p className="hint">{t(state.filter ? 'branch.no_hits' : 'branch.no_remote')}</p>
+            branches.data && (!status.has_remotes ? (
+              <Empty icon={Cloud} title={t('remote.none')}>
+                <Button icon={Plus} onClick={() => git.addRemote([])}>{t('remote.add')}</Button>
+              </Empty>
+            ) : <p className="hint">{t(state.filter ? 'branch.no_hits' : 'branch.no_remote')}</p>)
           )}
         </div>
       </section>
-      <div className="stack">
-        <Tags {...part} />
-        <Stashes {...part} />
-        <Backups {...part} />
-      </div>
+      <Tags {...part} />
+      <Stashes {...part} />
+      <Backups {...part} />
     </div>
   );
 }
@@ -181,7 +192,7 @@ function BranchRow(props: RowProps) {
           )}
         </span>
         <span className="muted">
-          {branch.subject} · {ago(branch.date)}
+          {branch.subject} · <time>{ago(branch.date)}</time>
         </span>
         {isSame && <span className="muted">{t('branch.same_commit')}</span>}
         {elsewhere?.missing && <span className="muted">{other!.text}</span>}
@@ -194,7 +205,7 @@ function BranchRow(props: RowProps) {
                 {other.label}
               </Button>
             ) : (
-              <Button busy={busy} onClick={onSwitch}>
+              <Button icon={ArrowRightLeft} busy={busy} onClick={onSwitch}>
                 {t('branch.switch')}
               </Button>
             )}
@@ -208,7 +219,9 @@ function BranchRow(props: RowProps) {
               </Button>
             )}
             {!branch.remote && !elsewhere && (
-              <IconButton icon={Trash2} label={t('branch.delete_label', { branch: branch.name })} onClick={onDelete} />
+              <Button tone="remove" icon={Trash2} aria-label={t('branch.delete_label', { branch: branch.name })} onClick={onDelete}>
+                {t('branch.delete')}
+              </Button>
             )}
           </>
         )}
@@ -227,10 +240,10 @@ function Tags({ project, status, refresh }: PartProps) {
   return (
     <section className="panel">
       <h2>{t('tag.title')}</h2>
-      <TagForm state={state} />
       {tags.error && <Problem error={tags.error} onRetry={tags.reload} />}
       {tags.loading && <Loading />}
-      {tags.data && !rows.length && <p className="hint">{t('tag.empty')}</p>}
+      {tags.data && !rows.length && <Empty icon={Tag} title={t('tag.empty')} />}
+      <TagForm state={state} />
       <TagSummary state={state} />
       <Gliding className="branches" aria-label={t('tag.title')} hidden={!shown.length}>
         {shown.map((row) => (
@@ -242,7 +255,7 @@ function Tags({ project, status, refresh }: PartProps) {
                 {row.here && <SignatureMark checked={state.signatures.get(row.here.id)} />}
               </span>
               <span className="muted">
-                {row.here ? `${row.here.subject} · ${ago(row.here.date)}` : (row.there?.subject ?? t('tag.not_here'))}
+                {row.here ? <>{row.here.subject} · <time>{ago(row.here.date)}</time></> : (row.there?.subject ?? t('tag.not_here'))}
               </span>
               <TagDifference state={state} row={row} />
             </div>
@@ -290,13 +303,13 @@ function Stashes({ project, status, refresh }: PartProps) {
           <li key={stashes.data!.length - stash.index} onContextMenu={(event) => menu.open(event, stash.message, entries(stash))}>
             <div className="branches__text">
               <span>{stash.message}</span>
-              <span className="muted">{ago(stash.date)}</span>
+              <time className="muted">{ago(stash.date)}</time>
             </div>
             <div className="branches__actions">
-              <Button busy={busy === 'pop'} onClick={() => pop(stash)}>
+              <Button icon={ArchiveRestore} busy={busy === 'pop'} onClick={() => pop(stash)}>
                 {t('stash.pop')}
               </Button>
-              <IconButton icon={Trash2} label={t('stash.drop')} onClick={() => drop(stash)} />
+              <Button tone="remove" icon={Trash2} onClick={() => drop(stash)}>{t('stash.drop')}</Button>
             </div>
           </li>
         ))}
@@ -306,34 +319,48 @@ function Stashes({ project, status, refresh }: PartProps) {
 }
 
 function Backups({ project, status, refresh }: PartProps) {
-  const { t, ago } = useI18n();
-  const { backups, shown, restore } = useBackups(project, status, refresh);
+  const { t, ago, dateTime } = useI18n();
+  const state = useBackups(project, status, refresh);
+  const { backups, shown, restore, busy, selected, select } = state;
   const tools = useTools();
+  const steps = (
+    <Button icon={Rewind} tone="quiet" onClick={() => tools.open({ kind: 'steps', project })}>
+      {t('steps.title')}
+    </Button>
+  );
   return (
     <section className="panel">
       <div className="part-head">
         <h2>{t('backup.title')}</h2>
-        <Button icon={Rewind} tone="quiet" onClick={() => tools.open({ kind: 'steps', project })}>
-          {t('steps.title')}
-        </Button>
+        {!!shown.length && steps}
       </div>
-      <p className="muted">{t('backup.hint')}</p>
+      {backups.loading && <Loading />}
       {backups.error && <Problem error={backups.error} onRetry={backups.reload} />}
-      {backups.data?.length === 0 && <p className="hint">{t('backup.empty')}</p>}
-      <Gliding className="branches" hidden={!shown.length}>
+      {!backups.error && backups.data?.length === 0 && (
+        <Empty icon={ShieldCheck} title={t('backup.empty')}>{steps}</Empty>
+      )}
+      {!!shown.length && <p className="muted">{t('backup.hint')}</p>}
+      <Gliding className="branches" hidden={!shown.length} aria-label={t('backup.title')}>
         {shown.map((backup) => (
           <li key={backup.id}>
             <div className="branches__text">
-              <span>
-                {t(`backup.before_${backup.action}`)} {backup.branch && <span className="mono">{backup.branch}</span>}
-              </span>
-              <span className="muted">
-                {ago(backup.time)} · <span className="mono">{backup.commit.slice(0, 8)}</span> {backup.subject}
+              <strong data-copyable>{state.title(backup)}</strong>
+              <span className="muted" data-copyable>
+                <time title={dateTime(backup.time)}>{ago(backup.time)}</time> · {state.brief(backup)}
               </span>
             </div>
-            <Button icon={History} onClick={() => restore(backup)}>
-              {t('backup.restore')}
+            <Button icon={state.needsSwitch(backup) ? ArrowRightLeft : History}
+              busy={busy === backup.id} onClick={() => restore(backup)}>
+              {state.label(backup)}
             </Button>
+            <Details className="backup-details" open={selected === backup.id}
+              onToggle={(open) => {
+                if (open) select(backup.id);
+                else if (selected === backup.id) select(null);
+              }}>
+              <summary>{t('common.details')}</summary>
+              {selected === backup.id && <BackupFiles project={project} backup={backup} />}
+            </Details>
           </li>
         ))}
       </Gliding>

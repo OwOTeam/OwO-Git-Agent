@@ -1,11 +1,12 @@
 import type { ProjectState } from '../../logic/project';
-import { Cloud, Ellipsis, FolderInput, GitBranch, Search, Trash2 } from 'lucide-react';
+import { ArrowRightLeft, Cloud, Ellipsis, Plus, FolderInput, GitBranch, Search, Trash2 } from 'lucide-react';
 import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
 import type { Branch } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { ProtectedMark } from '../../features/github/ProtectedMark';
 import { useBranches } from '../../logic/branches';
 import { useProtectedBranches } from '../../logic/branchRules';
+import { useGit } from '../../logic/git';
 import { useMenu } from '../../logic/menu';
 import { useBranchMenu } from '../../logic/menus';
 import { useTools } from '../../logic/tools';
@@ -73,6 +74,7 @@ function Branches({ project, status, refresh, sync, source, onSource, head }: Pa
   const tools = useTools();
   const place = useElsewhere(project);
   const menu = useMenu();
+  const git = useGit(project);
   const { entries } = useBranchMenu({
     project,
     status,
@@ -113,7 +115,11 @@ function Branches({ project, status, refresh, sync, source, onSource, head }: Pa
             ))}
           </Gliding>
         ) : (
-          branches.data && <p className="missing">{t(state.filter ? 'branch.no_hits' : 'branch.no_remote')}</p>
+          branches.data && (!status.has_remotes ? (
+            <Empty icon={Cloud} title={t('remote.none')}>
+              <Btn icon={Plus} onClick={() => git.addRemote([])}>{t('remote.add')}</Btn>
+            </Empty>
+          ) : <p className="missing">{t(state.filter ? 'branch.no_hits' : 'branch.no_remote')}</p>)
         )}
       </section>
     );
@@ -137,7 +143,7 @@ function Branches({ project, status, refresh, sync, source, onSource, head }: Pa
               aria-label={t('branch.new_label', { branch: status.branch ?? 'HEAD' })}
               onChange={(event) => state.setName(event.target.value)}
             />
-            <Btn type="submit" disabled={!state.name.trim()} busy={busy === 'create'}>
+            <Btn type="submit" icon={Plus} disabled={!state.name.trim()} busy={busy === 'create'}>
               {t('branch.create')}
             </Btn>
           </form>
@@ -188,7 +194,7 @@ function Branches({ project, status, refresh, sync, source, onSource, head }: Pa
             )}
             {!chosen.current && !chosen.elsewhere && (
               <div className="row">
-                <Btn busy={busy === chosen.name} onClick={() => state.switchTo(chosen)}>
+                <Btn icon={ArrowRightLeft} busy={busy === chosen.name} onClick={() => state.switchTo(chosen)}>
                   {t('branch.switch')}
                 </Btn>
                 {!chosen.remote && (

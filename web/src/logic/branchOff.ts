@@ -2,6 +2,7 @@ import { api } from '../api/client';
 import type { Project } from '../api/types';
 import { useI18n } from '../i18n';
 import { announce } from '../lib/changed';
+import { branchQuestion } from './branches.preview';
 import { useRehearse } from './rehearsed';
 import { useAction, useShell } from './shell';
 
@@ -27,7 +28,7 @@ export function useBranchOff() {
       try {
         const done = await rehearse(project, {
           plan: { does: 'branch', ...body },
-          question: { title: t('branch.create_title', { branch: name }), lines, confirm: t('branch.create'), easy: true },
+          question: branchQuestion(t, name, lines, true),
           act: (headers) => api.post(`/projects/${project.id}/branches`, body, headers),
         });
         if (done) notify({ tone: 'ok', title: t('git.branched', { branch: name }) });

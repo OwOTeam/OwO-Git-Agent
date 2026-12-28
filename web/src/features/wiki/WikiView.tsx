@@ -18,9 +18,11 @@ interface Props {
 /** Reading and writing a wiki, up to the commit and the way to GitHub. */
 export function WikiView({ project, status, refresh, onChanged }: Props) {
   const { t } = useI18n();
-  const { Button, Empty, Loading, Panes, Problem, names } = useKit();
+  const { Button, Empty, Loading, Panes, Problem, names, useShowRight } = useKit();
+  const showRight = useShowRight();
   const state = useWiki(project, status, refresh, onChanged);
   const { data, error } = state.wiki;
+  const empty = data && !state.page && state.creating === null;
   const right = () => {
     if (!data) return null;
     if (state.creating !== null) return <NewPage state={state} />;
@@ -28,7 +30,6 @@ export function WikiView({ project, status, refresh, onChanged }: Props) {
     if (!data.here) {
       return (
         <Empty icon={BookOpen} title={t('wiki.not_here')}>
-          <p className={names.muted}>{t('wiki.not_here_text')}</p>
           <Button kind="primary" icon={CloudDownload} busy={state.busy === 'sync'} onClick={() => void state.sync()}>
             {t('wiki.get')}
           </Button>
@@ -37,8 +38,7 @@ export function WikiView({ project, status, refresh, onChanged }: Props) {
     }
     return (
       <Empty icon={BookOpen} title={t('wiki.empty')}>
-        <p className={names.muted}>{t('wiki.empty_text', { folder: data.folder || project.name })}</p>
-        <Button kind="primary" icon={FilePlus2} busy={state.busy === 'create'} onClick={() => void state.create('Home')}>
+        <Button kind="primary" icon={FilePlus2} busy={state.busy === 'create'} onClick={() => void state.create('Home').then((ok) => { if (ok) showRight(); })}>
           {t('wiki.create_home')}
         </Button>
       </Empty>
@@ -57,12 +57,13 @@ export function WikiView({ project, status, refresh, onChanged }: Props) {
           {data && (
             <>
               <Commit state={state} />
-              {data.here && <Contents key={`${project.id}:${state.place}`} project={project} state={state} />}
+              {empty && right()}
+              {data.here && (!empty || data.pages.length > 0) && <Contents key={`${project.id}:${state.place}`} project={project} state={state} />}
             </>
           )}
         </>
       }
-      right={right()}
+      right={empty ? null : right()}
     />
   );
 }

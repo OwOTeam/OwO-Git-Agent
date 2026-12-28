@@ -5,10 +5,11 @@ use std::path::Path;
 
 use owo_git_domain::advice::{Advice, Situation, Strategy, is_main_line, recommend};
 use owo_git_domain::history::Commit;
+use owo_git_domain::status::FileChange;
 use owo_git_domain::submodule::Step;
 use serde::{Deserialize, Serialize};
 
-use super::inspect::{CommitRef, OperationKind};
+use super::inspect::CommitRef;
 use super::run::{Network, failure};
 use super::{Git, check_revision};
 use crate::error::{EngineError, Result};
@@ -36,6 +37,7 @@ pub struct IntegrationPreview {
     pub behind: u32,
     /// Commits a rebase would rewrite although a remote already has them.
     pub published: u32,
+    pub merge_files: Vec<FileChange>,
     pub merge_conflicts: Vec<String>,
     /// Commits a rebase would apply again.
     pub rebase_steps: usize,
@@ -111,8 +113,13 @@ impl Git {
         }
         let scratch = self.scratch().await?;
         let diverged = ahead > 0 && behind > 0;
-        let merge_conflicts = if diverged && base.is_some() {
-            self.rehearse(&scratch, &ours, &theirs, None).await?.1
+        let (tree, merge_conflicts) = if diverged && base.is_some() {
+            self.rehearse(&scratch, &ours, &theirs, None).await?
+        } else {
+            (theirs.clone(), Vec::new())
+        };
+        let merge_files = if behind > 0 && base.is_some() {
+            self.merge_files(&scratch, &ours, &tree).await?
         } else {
             Vec::new()
         };
@@ -156,6 +163,7 @@ impl Git {
             ahead,
             behind,
             published,
+            merge_files,
             merge_conflicts,
             rebase_steps: commits.len(),
             rebase_stop,
@@ -310,65 +318,6 @@ impl Git {
         }
         args.push(source);
         self.advance(&args, &[]).await
-    }
-
-    /// Continues, skips a commit, or goes back to the state before.
-    pub async fn step_operation(&self, step: OperationStep) -> Result<Integration> {
-        self.prepare_step(step, None, None).await?;
-        self.advance_step(step, None, None).await
-    }
-
-    pub(crate) async fn advance_step(
-        &self,
-        step: OperationStep,
-        message: Option<&str>,
-        decision: Option<&super::Decision>,
-    ) -> Result<Integration> {
-        let operation = self
-            .operation()
-            .await?
-            .ok_or_else(|| EngineError::code("no_operation"))?;
-        let command = match operation.kind {
-            OperationKind::Merge => "merge",
-            OperationKind::Rebase => "rebase",
-            OperationKind::CherryPick => "cherry-pick",
-            OperationKind::Revert => "revert",
-        };
-        let flag = match step {
-            OperationStep::Continue => {
-                if !self.status().await?.conflicts.is_empty() {
-                    return Err(EngineError::code("conflicts_left"));
-                }
-                "--continue"
-            }
-            OperationStep::Skip if operation.kind == OperationKind::Merge => {
-                return Err(EngineError::code("bad_request"));
-            }
-            OperationStep::Skip => "--skip",
-            OperationStep::Abort => "--abort",
-        };
-        let keep = decision.filter(|d| !d.stage && operation.kind == OperationKind::Rebase);
-        let paths = keep.map_or(&[][..], |d| d.pending.paths.as_slice());
-        self.spare_stepping(operation.kind, step, paths).await?;
-        match (operation.kind, step) {
-            (OperationKind::Merge, _) => {}
-            // The commits that were moved so far, with the conflicts resolved in them.
-            (OperationKind::Rebase, OperationStep::Abort) => self.backup_loose(None).await?,
-            (OperationKind::Rebase, _) => self.backup_unmoved().await?,
-            (_, OperationStep::Abort) => self.backup_sequence().await?,
-            _ => {}
-        }
-        if let Some(text) = message {
-            if operation.kind != OperationKind::Merge || step != OperationStep::Continue {
-                return Err(EngineError::code("bad_request"));
-            }
-            self.commit(text, false).await?;
-            return Ok(Integration::Done);
-        }
-        if !paths.is_empty() {
-            return self.rebase_staged(paths).await;
-        }
-        self.advance(&[command, flag], &[]).await
     }
 
     /// Runs a command that may stop with conflicts, which is not a failure.

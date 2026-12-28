@@ -45,7 +45,7 @@ test('a commit says how far a submodule goes', async ({ page, world, ui }) => {
   await check(page, `steps-history-${ui}`);
   await page.getByText('feat: use the icons').first().click();
   // It has `.gitmodules` as well.
-  await page.getByText('图 标').first().click();
+  await page.getByRole('list', { name: 'Files in this commit' }).getByText('图 标').click();
   await expect(step).toContainText(`A new submodule, at commit ${short(versions[0]!)}`);
 
   // What is staged goes back again. Changes inside do not belong to the project.
@@ -84,7 +84,7 @@ test('a rehearsal names the submodules that have to follow', async ({ page, worl
   await expect(dialog(page)).toContainText('Their folders stay as they are for now');
   await expect(page.locator('.flip-ghost')).toHaveCount(0);
   await check(page, `steps-switch-${ui}`);
-  await agree(page, 'Switch');
+  await agree(page, 'Switch to newer');
   await expect.poll(() => repo.git('branch', '--show-current')).toBe('newer');
   expect(inside.git('rev-parse', 'HEAD')).toBe(versions[0]);
   await expect(page.locator('.submodule-bar')).toContainText('1 submodule has to be updated as well.');
@@ -214,7 +214,7 @@ for (const look of [
     await open(page, world, [repo]);
     await speak(page, look.language);
     await openView(page, words.changes);
-    await page.getByText('图 标').first().click();
+    await page.locator('.change-part').getByText('图 标').first().click();
     await expect(page.locator('.submodule-step li').first()).toBeVisible();
     await check(page, `steps-${look.name}-apart-${ui}`);
     note(repo, PLACE, versions[2]!);

@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, HashMap};
 use serde::Serialize;
 
 use crate::time::rfc3339;
+use crate::zone::Zone;
 
 /// Names follow the `.mailmap` of the project, if it has one.
 pub const CONTRIBUTORS_FORMAT: &str = "--format=%x1e%aN%x1f%aE%x1f%at";
@@ -63,6 +64,11 @@ struct Entry {
 
 /// `output` starts with the newest commit.
 pub fn gather(output: &[u8]) -> Contributors {
+    gather_in(output, &Zone::default())
+}
+
+/// Use the calendar date where the history is being read.
+pub fn gather_in(output: &[u8], zone: &Zone) -> Contributors {
     let text = String::from_utf8_lossy(output);
     let entries: Vec<Entry> = text.split('\x1e').filter_map(read).collect();
     let mut groups = Groups::default();
@@ -84,7 +90,7 @@ pub fn gather(output: &[u8]) -> Contributors {
         person.commits += 1;
         person.added += entry.added;
         person.removed += entry.removed;
-        let monday = monday(entry.time);
+        let monday = monday(zone.midnight(entry.time));
         let week = weeks.entry(monday).or_default();
         week.start = rfc3339(monday)[..10].to_owned();
         week.commits += 1;
@@ -201,6 +207,22 @@ mod tests {
             .map(|(name, email, time, files)| format!("\x1e{name}\x1f{email}\x1f{time}\n\n{files}"))
             .collect();
         gather(text.as_bytes())
+    }
+
+    #[test]
+    fn sunday_and_monday_depend_on_the_viewers_clock() {
+        let start = MONDAY - 12 * 3600;
+        let raw = format!(
+            "\x1eAnn\x1fa@x\x1f{}\n\n3\t1\ta\n\x1eAnn\x1fa@x\x1f{}\n\n1\t2\tb\n",
+            start - 1,
+            start - 3601
+        );
+        let east = gather_in(raw.as_bytes(), &Zone::fixed(60));
+        let west = gather_in(raw.as_bytes(), &Zone::fixed(-60));
+        assert_eq!(east.people[0].weeks[0].start, "2026-12-14");
+        assert_eq!(east.people[0].weeks[1].start, "2026-12-21");
+        assert_eq!(east.people[0].weeks[1].added, 3);
+        assert_eq!(west.people[0].weeks[0].commits, 2);
     }
 
     #[test]

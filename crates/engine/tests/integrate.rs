@@ -310,3 +310,26 @@ async fn a_long_history_and_unrelated_branches_do_not_break_the_preview() {
         "git_unknown_revision"
     );
 }
+
+#[tokio::test]
+async fn preview_only_lists_what_will_change_in_this_folder() {
+    let repo = TestRepo::new();
+    let git = repo.engine();
+    repo.git(&["branch", "topic"]);
+    repo.write("from-main.txt", "incoming\n");
+    repo.commit("incoming");
+    repo.git(&["switch", "topic"]);
+    for diverged in [false, true] {
+        if diverged {
+            repo.write("local.txt", "mine\n");
+            repo.commit("local");
+        }
+        let objects = object_count(&repo);
+        let plan = git.preview("main").await.unwrap();
+        assert_eq!(plan.merge_files.len(), 1);
+        assert_eq!(plan.merge_files[0].path, "from-main.txt");
+        let diff = git.merge_diff("main", "from-main.txt", None).await.unwrap();
+        assert_eq!(diff.hunks[0].lines[0].text, "incoming");
+        assert_eq!(object_count(&repo), objects);
+    }
+}

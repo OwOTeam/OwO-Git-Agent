@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api/client';
 import type { Owner, Project, Published, Readme, Repository, Status } from '../api/types';
 import { useI18n } from '../i18n';
-import { announce, announceHosting } from '../lib/changed';
+import { announce, announceHosting, useChanged } from '../lib/changed';
 import { mimeOf } from '../lib/formats';
 import { sameContent, useResource } from '../lib/useResource';
 import { useSecretCheck } from './secrets';
@@ -58,6 +58,9 @@ export function useHosting(project: Project) {
   const last = sections.find((name) => name === localStorage.getItem(SECTION_KEY)) ?? 'runs';
   const wanted = chosen ?? (first ? 'home' : last);
   const { error } = repository;
+  useChanged(project.id, () => {
+    if (error?.code === 'not_on_github') return repository.reload();
+  });
   return {
     repository,
     missing: !repository.data && error?.code === 'not_on_github' && !error.detail,

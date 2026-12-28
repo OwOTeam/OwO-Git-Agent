@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, createRef, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { api, toApiError } from '../api/client';
-import type { CommitDetail, CommitPage, FileDiff, Project, Remote, Status } from '../api/types';
+import type { Commit, CommitDetail, CommitPage, FileDiff, Project, Remote, Status } from '../api/types';
 import { layoutGraph } from '../lib/graph';
 import { useChanged } from '../lib/changed';
 import { sameContent, useResource } from '../lib/useResource';
@@ -9,6 +9,39 @@ import { takeCommit, useGoToCommit } from './goto';
 import type { HistoryParts } from './historyParts';
 import { useAction } from './shell';
 import { useFamily } from './trees';
+
+/** Shared by the list's context menu and the menu on the commit itself. */
+export const ComparisonStart = createContext<RefObject<string | null> | null>(null);
+
+export const useComparisonStart = (project: Project) => useMemo(() => createRef<string>(), [project.id]);
+
+/** These two points are the ends of the diff, even when the first is newer. */
+export function compareCommits(project: Project, from: string, to: string) {
+  return { kind: 'compare' as const, project, from, to, direct: true };
+}
+
+/** A commit from another branch or beyond the first page must still be selectable. */
+export async function withSource(commits: Commit[], source: string | undefined, read: (id: string) => Promise<Commit>) {
+  if (!source || commits.some((row) => row.id === source)) return commits;
+  return [await read(source), ...commits];
+}
+
+/** When opened from the folder, blame still shows the working file until a commit is chosen. */
+export function useFileHistory(project: Project, path: string, source: string | undefined, start: 'history' | 'lines') {
+  const [view, setView] = useState<string>(start);
+  const [chosen, select] = useState(source);
+  const base = `/projects/${project.id}/commits`;
+  const page = useResource(view === 'history' ? `${base}:${path}:${source}` : null, async () => {
+    const { commits } = await api.get<CommitPage>(base, { path, limit: 200 });
+    return withSource(commits, source, (id) => api.get<CommitDetail>(`${base}/${id}`));
+  });
+  const current = chosen ?? page.data?.[0]?.id;
+  const changeView = (next: string) => {
+    if (view === 'history' && current) select(current);
+    setView(next);
+  };
+  return { view, setView: changeView, current, page, chosen, select };
+}
 
 /** Commits page by page, with search and the lines of the graph. */
 export function useHistory(project: Project, status: Status, { all, setAll }: HistoryParts) {

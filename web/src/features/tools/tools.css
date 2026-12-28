@@ -9,6 +9,7 @@
 .plain-list--pick button { display: grid; width: 100%; padding: 8px 12px; border: 0; border-radius: var(--p-radius); background: none; color: inherit; text-align: start; }
 .plain-list--pick button:hover { background: var(--p-hover); }
 .plain-list--pick button[aria-current] { background: var(--p-pick); font-weight: 600; }
+.file-revisions { max-height: min(30vh, 16rem); overflow: auto; grid-auto-rows: max-content; }
 
 /* Who wrote each line: the commit in a column that keeps its width, however long the code is */
 .origins-table { max-height: 65vh; overflow: auto; border: 1px solid var(--p-line); border-radius: var(--p-radius); font-size: var(--p-small); line-height: 1.6; }
@@ -16,7 +17,8 @@
 .origins-table :is(th, td) { padding: 4px 8px; border-top: 1px solid var(--p-line); vertical-align: top; }
 .origins-table tr:first-child > * { border-top: 0; }
 .origins-table th { --wide: min(16rem, 40vw); width: var(--wide); min-width: var(--wide); max-width: var(--wide); padding-inline-start: 12px; font-weight: 400; text-align: start; }
-.origins-table th > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.origins-table__group { position: sticky; top: 0; }
+.origins-table__group > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .origins-table__subject { font-weight: 500; }
 .origins-table .origins-table__numbers { width: 1%; border-inline-start: 1px solid var(--p-line); color: var(--p-muted); font-family: var(--p-mono); text-align: end; user-select: none; }
 .origins-table__numbers > span { display: block; }

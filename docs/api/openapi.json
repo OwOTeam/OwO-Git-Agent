@@ -2309,6 +2309,61 @@
     }
    }
   },
+  "/projects/{id}/integrate/diff": {
+   "get": {
+    "summary": "One file in the rehearsed merge",
+    "operationId": "getProjectsIdIntegrateDiff",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "source",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "path",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "old_path",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FileDiff"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/projects/{id}/integrate/rules": {
    "get": {
     "summary": "Whether GitHub would stop the push after a merge or rebase. Null if the branch is not there",
@@ -8661,6 +8716,22 @@
       "schema": {
        "type": "string"
       }
+     },
+     {
+      "name": "zone",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      }
      }
     ],
     "responses": {
@@ -10073,6 +10144,14 @@
       "schema": {
        "type": "string"
       }
+     },
+     {
+      "name": "direct",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean"
+      }
      }
     ],
     "responses": {
@@ -10135,6 +10214,14 @@
       "required": false,
       "schema": {
        "type": "string"
+      }
+     },
+     {
+      "name": "direct",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean"
       }
      }
     ],
@@ -18738,7 +18825,9 @@
      "action",
      "branch",
      "commit",
-     "subject"
+     "subject",
+     "branch_exists",
+     "files"
     ],
     "properties": {
      "id": {
@@ -18759,6 +18848,59 @@
      },
      "subject": {
       "type": "string"
+     },
+     "branch_exists": {
+      "type": "boolean"
+     },
+     "files": {
+      "anyOf": [
+       {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "path",
+          "commit",
+          "added",
+          "removed"
+         ],
+         "properties": {
+          "path": {
+           "type": "string"
+          },
+          "commit": {
+           "type": "string"
+          },
+          "added": {
+           "anyOf": [
+            {
+             "type": "integer",
+             "minimum": 0
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "removed": {
+           "anyOf": [
+            {
+             "type": "integer",
+             "minimum": 0
+            },
+            {
+             "type": "null"
+            }
+           ]
+          }
+         }
+        }
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     }
    },
@@ -18806,7 +18948,8 @@
      "dirty",
      "incoming",
      "local",
-     "advice"
+     "advice",
+     "merge_files"
     ],
     "properties": {
      "seen": {
@@ -18924,6 +19067,12 @@
        "reason": {
         "type": "string"
        }
+      }
+     },
+     "merge_files": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/FileChange"
       }
      }
     }

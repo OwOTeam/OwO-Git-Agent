@@ -234,6 +234,7 @@ test('shows why CI failed and runs it again', async ({ page, world, outside }) =
       return row!.top >= frame!.top && row!.bottom <= frame!.bottom + 1;
     });
   await expect.poll(inSight).toBe(true);
+  await expect(page.locator('.run-links a')).toBeVisible();
   await expect(log).toContainText('expected 1, received 2');
   await expect(log).not.toContainText('[31m');
   // Both cost time again, so they are orange.

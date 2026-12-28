@@ -1,8 +1,83 @@
 import { check, settled, movedMeanwhile } from './checks';
-import { expect, open, test } from './world';
+import { expect, open, openView, test } from './world';
 
 const OLD = 'export const one = 1;\n// the end\n';
 const NEW = 'export const one = 2;\nexport const two = "zwei";\n// the end\n';
+
+test('compares two older commits in either direction without including HEAD', async ({ page, world, ui }) => {
+  const repo = world.repo('versions');
+  repo.write('app.ts', OLD);
+  repo.commit('old prices');
+  const from = repo.git('rev-parse', 'HEAD').slice(0, 8);
+  repo.write('app.ts', NEW);
+  repo.commit('new prices');
+  const to = repo.git('rev-parse', 'HEAD').slice(0, 8);
+  repo.write('later.txt', 'later\n');
+  repo.commit('unrelated work');
+  await open(page, world, [repo]);
+  await openView(page, 'History');
+  const list = page.getByRole('list', { name: 'History' });
+  const row = (title: string) => list.getByRole('listitem').filter({ hasText: title });
+  await expect(row('old prices')).toContainText(from);
+  await expect(row('new prices')).toContainText(to);
+  await row('old prices').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Set as comparison start' }).click();
+  await row('new prices').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: `Compare with ${from}` }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText(`${from} → ${to}`);
+  await expect(dialog.locator('.diff')).toContainText('+export const two');
+  await expect(dialog).not.toContainText('later.txt');
+  await check(page, `${ui}-history-compare`);
+  await dialog.getByRole('button', { name: 'Swap sides' }).click();
+  await expect(dialog).toContainText(`${to} → ${from}`);
+  await expect(dialog.locator('.diff')).toContainText('-export const two');
+  await expect(dialog).not.toContainText('later.txt');
+});
+
+test('file history, the title and the pinned authors all refer to the chosen version', async ({ page, world, ui }) => {
+  const repo = world.repo('authors');
+  repo.write('app.ts', OLD.repeat(80));
+  repo.commit('original lines');
+  const old = repo.git('rev-parse', 'HEAD').slice(0, 8);
+  repo.write('app.ts', NEW);
+  repo.commit('later lines');
+  const latest = repo.git('rev-parse', 'HEAD').slice(0, 8);
+  await open(page, world, [repo]);
+  await openView(page, 'History');
+  await page.getByRole('list', { name: 'History' }).getByRole('button', { name: /original lines/ }).click();
+  await expect(page.locator('.commit-head')).toContainText('original lines');
+  const files = page.getByRole('list', { name: 'Files in this commit' });
+  await files.getByRole('listitem').first().click({ button: 'right' });
+  await page.getByRole('menuitem', { name: /Who wrote each line/ }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toHaveAccessibleName(`app.ts @ ${old}`);
+  const lines = dialog.getByRole('region', { name: /Who wrote each line/ });
+  await expect(lines).toContainText('original lines');
+  await settled(page);
+  await lines.evaluate((area) => { area.scrollTop = 650; });
+  await expect(lines.locator('.origins-table__subject').first()).toBeInViewport();
+  await expect(lines.getByText(old, { exact: true }).first()).toBeInViewport();
+  await check(page, `${ui}-authors-scrolled`);
+  await dialog.getByRole('button', { name: 'History of this file' }).click();
+  await expect(dialog.locator('.file-revisions [aria-current]')).toContainText(old);
+  await dialog.getByRole('button', { name: /later lines/ }).click();
+  await expect(dialog).toHaveAccessibleName(`app.ts @ ${latest}`);
+  await dialog.getByRole('button', { name: /Who wrote each line/ }).click();
+  await expect(lines).toContainText('zwei');
+  await expect(dialog).toHaveAccessibleName(`app.ts @ ${latest}`);
+});
+
+test('tidying an empty history explains that there is nothing to tidy', async ({ page, world }) => {
+  const repo = world.repo('published');
+  repo.write('app.ts', OLD);
+  repo.commit('already on the remote');
+  repo.git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  await open(page, world, [repo]);
+  await openView(page, 'History');
+  await page.getByRole('button', { name: 'Tidy up commits that were not pushed' }).click();
+  await expect(page.getByRole('dialog')).toContainText('No commits to tidy up.');
+});
 
 test('differences and the lines of a file have the colours of their language', async ({ page, world, ui }) => {
   const repo = world.repo('shop');

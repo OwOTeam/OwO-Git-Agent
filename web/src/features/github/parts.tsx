@@ -54,7 +54,7 @@ export function PagedList({ list, label, empty, children }: ListProps) {
     <>
       <Rows label={label}>{children}</Rows>
       {list.hasMore && (
-        <Button busy={list.loadingMore} onClick={() => void list.more()}>
+        <Button kind="quiet" busy={list.loadingMore} onClick={() => void list.more()}>
           {t('history.more')}
         </Button>
       )}
@@ -143,7 +143,7 @@ export function Talk({
           <WritingField className={names.input} rows={3} value={comment.words} onChange={(event) => comment.change(event.target.value)} />
         </Field>
         <div className={names.row}>
-          <Button type="submit" icon={MessageSquare} busy={comment.busy} disabled={!comment.words.trim()}>
+          <Button type="submit" kind="primary" icon={MessageSquare} busy={comment.busy} disabled={!comment.words.trim()}>
             {t('hub.send_comment')}
           </Button>
         </div>

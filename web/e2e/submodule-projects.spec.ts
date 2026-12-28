@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { check } from './checks';
-import { parted, PLACE, unpushed, used } from './samples-submodules';
+import { parted, PLACE, shop, unpushed, used } from './samples-submodules';
 import { agree, call, expect, open, openView, speak, sync, test, type Repo } from './world';
 
 // A submodule as a project of its own, and conflicts about which commit it belongs at.
@@ -89,7 +89,7 @@ test('changes inside a submodule lead to the submodule', async ({ page, world })
   inside.write('icon.txt', 'mine\n');
   await open(page, world, [repo]);
   await openView(page, 'Changes');
-  await page.getByText('图 标').first().click();
+  await page.getByRole('list', { name: 'Not staged' }).getByText('图 标').click();
   await expect(page.locator('.submodule-step')).toContainText('Files inside have changed');
   await page.getByRole('button', { name: `Open ${PLACE}` }).click();
   await expect(title(page)).toContainText('图 标');
@@ -172,3 +172,33 @@ for (const look of [
     await check(page, `parts-${look.name}-list-${ui}`);
   });
 }
+
+test('Ctrl+K opens downloaded modules and lists each only once', async ({ page, world, ui }) => {
+  const { repo, inside } = used(world);
+  inside.git('switch', '-q', '-c', 'icons/design');
+  await open(page, world, [repo, world.repo('other')]);
+  await list(page).getByRole('button', { name: /^other/ }).first().click();
+  await page.keyboard.press('Control+k');
+  const search = dialog(page).getByRole('combobox');
+  const hits = dialog(page).getByRole('option');
+  await search.fill('shop 图 标');
+  await expect(hits).toHaveCount(1);
+  await expect(hits).toContainText('Submodule of shop');
+  await expect(hits).toContainText('icons/design');
+  await check(page, `parts-switcher-${ui}`);
+  await search.press('Enter');
+  await expect(title(page)).toHaveText('图 标');
+  await page.keyboard.press('Control+k');
+  await search.fill('icons/design');
+  await expect(hits).toHaveCount(1);
+  await expect(hits.locator('.labels')).toHaveText('icons/design');
+});
+
+test('a missing module in the file tree leads to its details without downloading', async ({ page, world }) => {
+  const { repo, inside } = shop(world);
+  await open(page, world, [repo]);
+  await page.getByRole('treeitem', { name: /Submodule of shop.*Not downloaded/ }).click();
+  await expect(dialog(page)).toContainText(PLACE);
+  await expect(dialog(page)).toContainText('Not downloaded');
+  expect(existsSync(join(inside.path, 'icon.txt'))).toBe(false);
+});

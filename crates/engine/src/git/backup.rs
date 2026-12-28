@@ -136,6 +136,18 @@ impl Git {
         branch: &str,
         commit: &str,
     ) -> Result<()> {
+        // Stashes can be dropped on a different branch. Only a snapshot
+        // made right here is known to belong to the current branch.
+        let current;
+        let branch = if action == "discard" && branch.is_empty() {
+            current = self
+                .line(&["symbolic-ref", "--quiet", "--short", "HEAD"])
+                .await
+                .unwrap_or_default();
+            &current
+        } else {
+            branch
+        };
         // A detached HEAD has no branch name; `@` cannot be one.
         let branch = if branch.is_empty() { "@/none" } else { branch };
         let mut time = timestamp();

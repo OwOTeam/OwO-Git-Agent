@@ -30,13 +30,13 @@ export function Tidy({ project, onClose }: { project: Project; onClose: () => vo
             </Button>
             <Button onClick={onClose}>{t('common.cancel')}</Button>
             <Button kind="primary" busy={tidy.busy !== null} disabled={!tidy.canSave} onClick={() => void tidy.save()}>
-              {t('tidy.save')}
+              {t('tidy.apply')}
             </Button>
           </>
         )
       }
     >
-      {none && <Empty icon={ListChecks} title={t('tidy.none')} />}
+      {none && <Empty icon={ListChecks} title={t('tidy.empty')} />}
       {list.error && !none && <Problem error={list.error} onRetry={list.reload} />}
       {list.loading && <Loading />}
       {rows.length > 0 && (
@@ -93,7 +93,7 @@ export function Tidy({ project, onClose }: { project: Project; onClose: () => vo
                   onChange={(event) => tidy.setAction(row, event.target.value as TidyStep['action'])}
                 >
                   {ACTIONS.map((action) => (
-                    <option key={action} value={action}>
+                    <option key={action} value={action} disabled={action === 'join' && !tidy.canJoin(at)}>
                       {t(`tidy.${action}`)}
                     </option>
                   ))}

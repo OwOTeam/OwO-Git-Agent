@@ -4,7 +4,7 @@ use axum::Router;
 use axum::extract::{Path, State};
 use axum::routing::{delete, get, post};
 use owo_git_domain::history::Stash;
-use owo_git_engine::git::{Backup, PushMode};
+use owo_git_engine::git::{BackupView, PushMode};
 use owo_git_engine::workspace::BranchView;
 use serde::Deserialize;
 use serde_json::Value;
@@ -165,8 +165,8 @@ async fn drop_stash(State(app): State<App>, Path((id, index)): Path<(String, u32
     DONE
 }
 
-async fn backups(State(app): State<App>, Path(id): Path<String>) -> Reply<Vec<Backup>> {
-    reply(app.workspace.git(&id)?.backups().await?)
+async fn backups(State(app): State<App>, Path(id): Path<String>) -> Reply<Vec<BackupView>> {
+    reply(app.workspace.git(&id)?.backup_list().await?)
 }
 
 async fn restore_backup(

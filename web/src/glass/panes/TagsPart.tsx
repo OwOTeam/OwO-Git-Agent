@@ -28,6 +28,7 @@ export function Tags({ project, status, refresh, head }: PartProps) {
       left={
         <>
           {head}
+          {tags.data && !state.rows.length && <Empty icon={TagIcon} title={t('tag.empty')} />}
           <TagForm state={state} />
           {tags.error && <Problem error={tags.error} onRetry={tags.reload} />}
           {tags.loading && <Loading />}
@@ -89,11 +90,7 @@ export function Tags({ project, status, refresh, head }: PartProps) {
             </div>
             <TagActions state={state} row={chosen} />
           </>
-        ) : (
-          <Empty icon={TagIcon} title={t('tag.empty')}>
-            <p className="muted">{t('tag.empty_hint')}</p>
-          </Empty>
-        )
+        ) : null
       }
     />
   );

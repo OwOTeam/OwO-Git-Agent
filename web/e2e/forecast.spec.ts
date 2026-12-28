@@ -143,6 +143,9 @@ test('replacing the remote branch shows what is lost there and keeps it', async 
 
 test('asks once more if the project changed while the question was open', async ({ page, world, ui }) => {
   const repo = diverged(world);
+  repo.write('only here.txt', 'x');
+  repo.write('nested/also.txt', 'y');
+  repo.commit('feat: two files');
   await open(page, world, [repo]);
   await openView(page, 'Branches and backups');
   const main = page.getByRole('list', { name: 'On this computer' }).getByRole('listitem').filter({ hasText: 'main' });
@@ -152,11 +155,14 @@ test('asks once more if the project changed while the question was open', async 
   };
   await change();
   await expect(dialog(page)).toContainText('Switch to main?');
+  const removed = dialog(page).getByRole('list', { name: 'Removed only from this folder' });
+  await expect(removed).toContainText('only here.txt');
+  await expect(removed).toContainText('nested/also.txt');
   repo.write('late.txt', '1\n');
-  await agree(page, 'Switch');
+  await agree(page, 'Switch to main');
   await expect(dialog(page)).toContainText('The project just changed. This is how it looks now.');
   expect(repo.git('branch', '--show-current')).toBe('topic');
-  await agree(page, 'Switch');
+  await agree(page, 'Switch to main');
   await expect.poll(() => repo.git('branch', '--show-current')).toBe('main');
 });
 
@@ -196,7 +202,7 @@ test('without previews there is still a question', async ({ page, world, ui }) =
   await expect(dialog(page)).toContainText('Create the branch feat/x?');
   await expect(dialog(page).locator('.stage-frame')).toHaveCount(0);
   await check(page, `forecast-plain-${ui}`);
-  await agree(page, 'Create');
+  await agree(page, 'Create and switch to feat/x');
   await expect.poll(() => repo.git('branch', '--show-current')).toBe('feat/x');
 });
 
@@ -268,4 +274,42 @@ test('finishing a merge asks about the unstaged resolution and uses the reviewed
   repo.write('new.txt', 'new');
   await page.reload();
   await expect(page.getByLabel('Commit message')).toHaveValue('');
+});
+
+test('copying a conflicting commit says what needs resolving before starting', async ({ page, world }) => {
+  const repo = diverged(world);
+  await open(page, world, [repo]);
+  await openView(page, 'History');
+  await page.getByRole('list', { name: 'History' }).getByRole('listitem')
+    .filter({ hasText: 'feat: greet from main' }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: /cherry-pick/ }).click();
+  await expect(dialog(page)).toContainText('Resolve the conflict in 1 file before committing.');
+  await expect(dialog(page).getByRole('button', { name: 'Start copying and resolve conflicts' })).toBeVisible();
+  await agree(page, 'Cancel');
+  expect(repo.git('status', '--porcelain')).toBe('');
+});
+
+test('a different branch is opened before restoring the selected backup', async ({ page, world, ui }) => {
+  const repo = diverged(world);
+  const old = repo.git('rev-parse', 'main~1');
+  const current = repo.git('rev-parse', 'main');
+  repo.git('update-ref', 'refs/owo-backup/1798000000000/reset/main', old);
+  repo.git('update-ref', 'refs/owo-backup/1798000000001/reset/topic', current);
+  await open(page, world, [repo]);
+  await openView(page, 'Branches and backups');
+  if (ui === 'glass') {
+    await page.getByRole('button', { name: 'Backups', exact: true }).click();
+    await page.getByRole('list', { name: 'Backups' }).getByRole('button', { name: /Before moving back main/ }).click();
+  }
+  await page.getByRole('button', { name: 'Switch to main first' }).click();
+  await agree(page, 'Switch to main');
+  await expect.poll(() => repo.git('branch', '--show-current')).toBe('main');
+  expect(repo.git('rev-parse', 'HEAD')).toBe(current);
+  const opened = ui === 'glass' ? page.getByRole('region', { name: 'Backups' }) : page.locator('.backup-details[open]');
+  await expect(opened).toContainText(old);
+  const area = ui === 'glass' ? page : page.locator('.branches > li').filter({ has: opened });
+  await area.getByRole('button', { name: 'Restore', exact: true }).click();
+  await expect(dialog(page)).toContainText(old.slice(0, 8));
+  await agree(page, 'Restore');
+  await expect.poll(() => repo.git('rev-parse', 'HEAD')).toBe(old);
 });

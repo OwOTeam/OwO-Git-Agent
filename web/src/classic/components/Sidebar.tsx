@@ -1,11 +1,11 @@
 import {
   ChevronDown,
   ChevronRight,
-  FolderPlus,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
   Pin,
+  Plus,
   Search,
   Settings2,
   SlidersHorizontal,
@@ -124,7 +124,7 @@ export function Sidebar({
             <strong>
               {NAME} <small>({EDITION})</small>
             </strong>
-            <IconButton icon={FolderPlus} label={t('sidebar.add')} onClick={onAdd} />
+            <IconButton icon={Plus} label={t('sidebar.add')} onClick={onAdd} />
             {settings}
           </>
         )}
@@ -137,7 +137,7 @@ export function Sidebar({
         />
         {folded && (
           <>
-            <IconButton icon={FolderPlus} label={t('sidebar.add')} onClick={onAdd} />
+            <IconButton icon={Plus} label={t('sidebar.add')} onClick={onAdd} />
             {settings}
           </>
         )}
@@ -211,7 +211,7 @@ export function Sidebar({
               <span>{t('tree.title', { project: project.name })}</span>
             </button>
           </h2>
-          <Unfold fills>{tree.open && <FileTree key={project.id} project={project} opened={file} onOpen={onOpenFile} />}</Unfold>
+          <Unfold fills>{tree.open && <FileTree key={project.id} project={project} opened={file} onOpen={onOpenFile} onSelect={onSelect} />}</Unfold>
         </section>
       )}
       <VisitNotice small={folded} />
@@ -271,6 +271,7 @@ function Row({
 }: RowProps) {
   const { t } = useI18n();
   const state = describeRow(summary, around, t);
+  const group = !around && project.pinned && (project.group || t('sidebar.no_group'));
   const main = {
     type: 'button' as const,
     'aria-current': current || undefined,
@@ -285,7 +286,7 @@ function Row({
         data-tour={inUse ? 'project' : undefined}
         onContextMenu={onMenu}
       >
-        <button {...main} className="row__initials" title={`${project.name}\n${state}`} aria-label={project.name}>
+        <button {...main} className="row__initials" title={[project.name, state, group].filter(Boolean).join('\n')} aria-label={project.name}>
           <ProjectLogo project={project} />
           {attention && <TriangleAlert size={12} aria-hidden />}
         </button>
@@ -310,6 +311,7 @@ function Row({
         <LampLine project={project}>
           <span className="row__branch">{state}</span>
         </LampLine>
+        {group && <small className="row__branch">{t('project.group')} · {group}</small>}
         {summary && <ProjectStates summary={summary} />}
       </button>
       <Lamp project={project} onOpen={onDesks} />

@@ -1,4 +1,4 @@
-import { ChartPie, FolderOpen, Trash2 } from 'lucide-react';
+import { ChartPie, FolderOpen, Package, Trash2 } from 'lucide-react';
 import type { Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { useLogo } from '../../logic/logo';
@@ -48,6 +48,9 @@ export function ProjectDialog({ project, groups, onClose, onChanged }: Props) {
         </Button>
         <Button icon={ChartPie} onClick={() => tools.open({ kind: 'storage', project })}>
           {t('storage.title')}
+        </Button>
+        <Button icon={Package} onClick={() => tools.open({ kind: 'packages', project })}>
+          {t('packages.title')}
         </Button>
       </div>
       <Field label={t('project.name')}>

@@ -352,3 +352,11 @@ for (const { language, scheme, width, menu, all, more } of LOOKS) {
     expect(await window.locator('.package').count()).toBeGreaterThan(before);
   });
 }
+
+test('packages can be opened beside storage in project settings', async ({ page, world, ui }) => {
+  await open(page, world, [project(world)]);
+  await page.getByRole('button', { name: 'Settings for shop' }).click();
+  await check(page, `packages-settings-${ui}`);
+  await page.getByRole('button', { name: 'Packages', exact: true }).click();
+  await expect(dialog(page).getByRole('list', { name: 'web (npm): used directly' })).toBeVisible();
+});

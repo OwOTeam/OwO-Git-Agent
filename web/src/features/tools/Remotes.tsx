@@ -22,7 +22,6 @@ export function Remotes({ project }: { project: Project }) {
   const add = (
     <Button
       icon={Plus}
-      kind={remotes.data.length ? undefined : 'primary'}
       onClick={() => void git.addRemote(remotes.data!)}
     >
       {t('remote.add')}
@@ -31,7 +30,6 @@ export function Remotes({ project }: { project: Project }) {
   if (!remotes.data.length) {
     return (
       <Empty icon={Cloud} title={t('remote.none')}>
-        <p className={names.muted}>{t('remote.none_text')}</p>
         {add}
       </Empty>
     );

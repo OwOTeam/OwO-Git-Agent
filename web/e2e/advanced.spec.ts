@@ -137,7 +137,7 @@ test('commits have a menu: branch, copy, undo, move back', async ({ page, world 
   await choose(page, commit(page, 'feat: two'), 'New branch here');
   await dialog(page).getByLabel('Name').fill('from-two');
   await agree(page, 'Next');
-  await agree(page, 'Create');
+  await agree(page, 'Create and switch to from-two');
   await expect(commit(page, 'feat: two')).toContainText('from-two');
   await expect.poll(() => repo.git('branch', '--show-current')).toBe('from-two');
   repo.git('switch', '-q', 'main');
@@ -182,16 +182,19 @@ test('tidies up commits before the first push', async ({ page, world }) => {
   const rows = dialog(page).getByRole('listitem');
   // The commit that was pushed is not offered.
   await expect(rows).toHaveCount(3);
+  await expect(rows.last().locator('option[value="join"]')).toBeDisabled();
   await dialog(page).getByLabel('What happens with “oops”').selectOption({ label: 'Join with the one below' });
   await dialog(page).getByRole('button', { name: 'Move “feat: two” up' }).click();
   await expect(rows.nth(1)).toContainText('feat: two');
+  await expect(rows.nth(1).locator('option[value="join"]')).toBeEnabled();
+  await expect(rows.last().locator('option[value="join"]')).toBeDisabled();
   await check(page, `${test.info().project.name}-tidy`);
   await dialog(page).getByRole('button', { name: 'Change the message of “feat: two”' }).click();
   await dialog(page).last().getByLabel('Commit message').fill('feat: two and four');
-  await agree(page, 'Save');
-  await dialog(page).getByRole('button', { name: 'Apply' }).click();
+  await agree(page, 'Save commit message');
+  await dialog(page).getByRole('button', { name: 'Tidy up commits' }).click();
   await expect(dialog(page)).toHaveCount(2);
-  await agree(page, 'Apply');
+  await agree(page, 'Tidy up commits');
   await expect.poll(() => subjects(repo)).toEqual(['feat: two and four', 'feat: three', 'feat: one']);
   expect(repo.git('show', '--name-only', '--format=', 'HEAD').split('\n')).toEqual(['four.txt', 'two.txt']);
 });

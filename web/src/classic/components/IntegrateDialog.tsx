@@ -4,6 +4,7 @@ import type { Preview, Project, Strategy } from '../../api/types';
 import { LaterPush } from '../../features/rehearsal/LaterPush';
 import { useI18n } from '../../i18n';
 import { MovedSubmodules } from '../../features/rehearsal/SubmoduleFacts';
+import { MergeFiles } from '../../features/tools/MergeFiles';
 import { WriteWithAi } from '../../features/WriteWithAi';
 import { stopText, useIntegration } from '../../logic/integration';
 import { useKit } from '../../parts/kit';
@@ -45,9 +46,11 @@ export function IntegrateDialog({ project, source, onClose, onDone }: Props) {
               </label>
             </div>
           )}
+          <MergeFiles key={data.seen} project={project} data={data} />
           {!plan.diverged && (
             <div className="callout">
               <p>{plan.reason}</p>
+              {data.advice.strategy === 'fast_forward' && <p>{t('integrate.no_commit')}</p>}
               {data.advice.strategy === 'fast_forward' && (
                 <Button
                   tone="primary"
@@ -55,7 +58,7 @@ export function IntegrateDialog({ project, source, onClose, onDone }: Props) {
                   busy={busy === 'fast_forward'}
                   onClick={() => start('fast_forward')}
                 >
-                  {t('integrate.fast_forward')}
+                  {t('integrate.into', { source })}
                 </Button>
               )}
             </div>
@@ -72,8 +75,8 @@ export function IntegrateDialog({ project, source, onClose, onDone }: Props) {
                   busy={busy === 'merge'}
                   onStart={() => start('merge')}
                 >
-                  <li>{t('integrate.merge_what', { source, target })}</li>
                   <Outcome files={data.merge_conflicts} />
+                  <li>{t('integrate.merge_what', { source, target })}</li>
                   <Stopped lines={plan.later.merge} />
                 </Option>
                 <Option
@@ -85,12 +88,12 @@ export function IntegrateDialog({ project, source, onClose, onDone }: Props) {
                   busy={busy === 'rebase'}
                   onStart={() => start('rebase')}
                 >
-                  <li>{t('integrate.rebase_what', { source, target, count: data.rebase_steps })}</li>
                   {data.rebase_unknown ? (
                     <li>{t('integrate.rebase_unknown')}</li>
                   ) : (
                     <Outcome files={data.rebase_stop?.files ?? []} stop={stopText(data, t)} />
                   )}
+                  <li>{t('integrate.rebase_what', { source, target, count: data.rebase_steps })}</li>
                   {data.published > 0 && (
                     <li className="warning-text">{t('integrate.published', { count: data.published })}</li>
                   )}
@@ -158,13 +161,15 @@ interface OptionProps {
 
 function Option({ name, data, reason, icon, disabled, busy, onStart, children }: OptionProps) {
   const { t } = useI18n();
+  const { source } = data;
+  const conflicts = name === 'merge' ? data.merge_conflicts.length > 0 : !!data.rebase_stop;
   const recommended = data.advice.strategy === name;
   return (
     <section className={`option ${recommended ? 'option--recommended' : ''}`}>
       <h3>
         {icon} {t(`strategy.${name}`)}
         {recommended && (
-          <Badge tone="primary">
+          <Badge>
             <ThumbsUp size={12} aria-hidden /> {t('integrate.recommended')}
           </Badge>
         )}
@@ -172,7 +177,7 @@ function Option({ name, data, reason, icon, disabled, busy, onStart, children }:
       {recommended && <p className="option__reason">{reason}</p>}
       <ul className="bullets">{children}</ul>
       <Button tone={recommended ? 'primary' : 'plain'} disabled={disabled} busy={busy} onClick={onStart}>
-        {t(`integrate.start_${name}`)}
+        {t(conflicts ? `integrate.${name}_resolve` : name === 'merge' ? 'integrate.into' : 'integrate.onto', { source })}
       </Button>
     </section>
   );

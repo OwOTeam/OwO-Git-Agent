@@ -1,4 +1,4 @@
-import { Pencil, Power, RotateCcw, Shield, ShieldPlus, Trash2 } from 'lucide-react';
+import { Pencil, Power, RotateCcw, Shield, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import type { BranchRules, KeptRules, RestingRuleSet, RuleSet } from '../../api/branchRules';
 import { useI18n } from '../../i18n';
@@ -99,7 +99,7 @@ function RulesOfBranch({ rules, isDefault, onJob }: OfBranch) {
             <p>{t(isDefault ? 'branch_rule.free_default' : 'branch_rule.free', { branch })}</p>
             <p>
               {manages ? (
-                <Button kind="primary" icon={ShieldPlus} onClick={() => onJob({ does: 'create' })}>
+                <Button icon={Plus} onClick={() => onJob({ does: 'create' })}>
                   {t('rule_change.protect')}
                 </Button>
               ) : (
@@ -120,7 +120,7 @@ function RulesOfBranch({ rules, isDefault, onJob }: OfBranch) {
       {older.set && <Group set={older.set} manages={manages} part={older.sight === 'part'} repeated={repeated.map((demand) => ruleWords(t, demand).text)} onJob={onJob} />}
       {!isFree(rules) && manages && (
         <p>
-          <Button icon={ShieldPlus} onClick={() => onJob({ does: 'create' })}>
+          <Button icon={Plus} onClick={() => onJob({ does: 'create' })}>
             {t('rule_change.protect_more')}
           </Button>
         </p>

@@ -122,7 +122,8 @@
 | `POST /push` | `{ mode: "normal" \| "force_with_lease" }` |
 | `POST /forecast` | `{ does, … }` → `{ seen, nothing, rehearsal, to }`：演练一个操作，不改动仓库。`nothing` 表示什么都不会发生；`rehearsal` 为 `null` 表示用户关掉了这种演练；`to` 是推送的目标，一个地址一项：`{ remote, url, branches, github, public, rules }`，不推送时为空；`public` 为 `null` 表示查不到。`rules` 是 GitHub 的规则会怎样，每个分支一项：`{ branch, told, obstacles }`，标签的 `branch` 为空。每一条的 `verdict` 为 `blocked`、`maybe` 或 `excepted`；`told` 为 `nothing` 表示 4 秒内没有查到，`part` 表示这个账号看不全。只是提醒，不影响执行。演练里的 `submodules` 是之后会换提交的子模块，`unpushed` 是别人还下载不到的子模块提交；后者在关掉推送的演练时也会给 |
 | `GET /readers` | 谁看得到从这个项目推送的内容：`local`（没有远程）、`private`、`unknown`（查不到）或 `public` |
-| `GET /integrate?source` | 预演 merge 和 rebase，也返回 `seen` |
+| `GET /integrate?source` | 预演 merge 和 rebase，返回 `seen` 和合入后的文件改动 `merge_files` |
+| `GET /integrate/diff?source&path&old_path` | 相对当前提交的合入差异，重命名时带原路径，可用 `X-Rehearsed` 核对预演状态 |
 | `GET /integrate/rules?source` | 之后推送时，GitHub 的分支规则会不会挡：`{ branch, told, merge, rebase }`，后两项各是一份 `obstacles`，和 `/forecast` 的相同；快进看 `merge`。推送不去 GitHub 时为 `null`。要问 GitHub，所以和预演分开 |
 | `POST /integrate` | `{ source, strategy, autostash }` → `{ result: "done" \| "conflicts" }` |
 | `POST /operation` | `{ step: "continue" \| "skip" \| "abort" }` → 同上 |
@@ -133,7 +134,7 @@
 | `GET`、`POST /stashes` | 列表；收起 `{ message }`，包含未跟踪文件 |
 | `POST /stashes/{index}/apply` | 取回 → `{ result }` |
 | `DELETE /stashes/{index}` | 删除，保留备份 |
-| `GET /backups`、`POST /backups/{backup}/restore` | 列表、恢复 |
+| `GET /backups`、`POST /backups/{backup}/restore` | 列表附带本地分支是否存在 `branch_exists` 和最近 20 份的文件 `files`（未确认时为 `null`），按文件的 `commit`、`path` 读取差异 |
 
 ### 回看和改写（前缀 `/projects/{id}`）
 
@@ -142,7 +143,7 @@
 | `GET /commits/{commit}/branches` | 历史里包含这个提交的分支，最多 200 个 |
 | `GET /blame?path&commit` | 逐行作者 `{ blocks, cut }`；不写 `commit` 时是文件夹里的内容 |
 | `GET /reflog` | 这台电脑上的操作记录，最多 200 条 |
-| `GET /contributors` | `{ people, others, commits }`，每个人带每周的数字，最多 100 人 |
+| `GET /contributors?zone&offset` | `{ people, others, commits }`，按时区名或偏移分钟数分周，默认 UTC，最多 100 人 |
 | `GET /storage` | 重新统计占用的空间：总量、按 Git 的四种身份、所在磁盘、最大的 50 个文件、同一仓库的其他工作树、第一层文件夹 |
 | `GET /storage/folder?path=` | 上次统计时某个文件夹里的内容，最多 40 项，其余合计 |
 | `GET /packages` | 项目用到的依赖包，只读项目里的文件，不联网：每个锁文件一组，写明名称、版本、许可、直接用还是带进来的、是不是只在开发时用、安装时会不会运行脚本；`null` 表示文件里没有写。读不了的文件在 `troubles`，还不支持的在 `others`；最多 200 组，没列出的组数在 `left_out`。6 秒内没读完就回答错误码 973 |
@@ -167,8 +168,8 @@
 | `POST /submodules/advance` | `{ path, from, to }` → `{ kept }`：换到 `to` 并暂存。`from` 是用户看到的现在的提交 |
 | `GET /submodules/farewell?path` | 移除以后会失去什么：`{ seen, changes, ignored, more_ignored, unpushed }`。文件夹里还有备份不了的内容时返回 `submodule_holds_repositories` |
 | `POST /submodules/remove` | `{ path }`，带 `X-Rehearsed`：删除文件夹并暂存。改动先进子模块自己的备份，历史留在 `.git/modules`。它或里面的文件夹还在项目列表里时，这个接口和 `farewell` 都返回 `tree_listed` |
-| `GET /compare?from&to` | `{ ahead, behind, commits, files }`，从 `from` 的角度看 `to` 多了什么 |
-| `GET /compare/diff?from&to&path&old_path` | 其中一个文件的差异 |
+| `GET /compare?from&to&direct` | `{ ahead, behind, commits, files }`，文件默认从共同祖先算起，`direct=true` 时直接比较两端 |
+| `GET /compare/diff?from&to&path&old_path&direct` | 其中一个文件的差异 |
 | `POST /pick`、`POST /revert` | `{ commit }` → `{ result }` |
 | `POST /reset` | `{ commit, mode: "soft" \| "mixed" \| "hard" }` |
 | `GET /tidy` | 还没推送、可以整理的提交 `{ head, commits, more }`，旧的在前 |

@@ -51,8 +51,20 @@ async fn blame(
     reply(git.blame(&query.path, query.commit.as_deref()).await?)
 }
 
-async fn contributors(State(app): State<App>, Path(id): Path<String>) -> Reply<Contributors> {
-    reply(app.workspace.contributors(&id).await?)
+#[derive(Deserialize)]
+struct Calendar {
+    #[serde(default)]
+    offset: i64,
+    zone: Option<String>,
+}
+
+async fn contributors(
+    State(app): State<App>,
+    Path(id): Path<String>,
+    Query(clock): Query<Calendar>,
+) -> Reply<Contributors> {
+    let zone = owo_git_engine::zone::zone(clock.zone.as_deref(), clock.offset)?;
+    reply(app.workspace.contributors_in(&id, zone).await?)
 }
 
 async fn storage(State(app): State<App>, Path(id): Path<String>) -> Reply<StorageView> {
@@ -82,6 +94,8 @@ async fn reflog(State(app): State<App>, Path(id): Path<String>) -> Reply<Vec<Ste
 struct Sides {
     from: String,
     to: String,
+    #[serde(default)]
+    direct: bool,
 }
 
 async fn compare(
@@ -90,7 +104,7 @@ async fn compare(
     Query(sides): Query<Sides>,
 ) -> Reply<Comparison> {
     let git = app.workspace.git(&id)?;
-    reply(git.compare(&sides.from, &sides.to).await?)
+    reply(git.compare(&sides.from, &sides.to, sides.direct).await?)
 }
 
 #[derive(Deserialize)]
@@ -98,6 +112,8 @@ async fn compare(
 struct FileOfSides {
     from: String,
     to: String,
+    #[serde(default)]
+    direct: bool,
     path: String,
     old_path: Option<String>,
 }
@@ -110,7 +126,7 @@ async fn compare_file(
     let git = app.workspace.git(&id)?;
     let old = query.old_path.as_deref();
     reply(
-        git.compare_file(&query.from, &query.to, &query.path, old)
+        git.compare_file(&query.from, &query.to, &query.path, old, query.direct)
             .await?,
     )
 }

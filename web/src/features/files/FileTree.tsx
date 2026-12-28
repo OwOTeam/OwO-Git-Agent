@@ -1,10 +1,12 @@
-import { ChevronsDownUp, Eye, EyeOff } from 'lucide-react';
+import { Boxes, ChevronsDownUp, Eye, EyeOff } from 'lucide-react';
 import { useEffect } from 'react';
 import type { Project } from '../../api/types';
 import { useI18n } from '../../i18n';
+import { rowId } from '../../lib/tree';
 import { useFiles } from '../../logic/files';
 import { useMenu } from '../../logic/menu';
 import { useTreeMenu } from '../../logic/menus';
+import { shortened, useFileModules } from '../../logic/submodules';
 import { Gliding } from '../../parts/Gliding';
 import { useKit } from '../../parts/kit';
 import { LETTERS } from '../../parts/letters';
@@ -15,18 +17,25 @@ interface Props {
   project: Project;
   opened: string | undefined;
   onOpen: (path: string) => void;
+  onSelect: (id: string) => void;
 }
 
 /** The files of a project, with the marks that Git gives them. */
-export function FileTree({ project, opened, onOpen }: Props) {
+export function FileTree({ project, opened, onOpen, onSelect }: Props) {
   const { t } = useI18n();
   const { Button, IconButton, Loading, Problem, names } = useKit();
   const state = useFiles(project, opened);
   const menu = useMenu();
   const entries = useTreeMenu(project, onOpen);
   const { list, searching, ignored } = state;
-  const { first: rows, left, more } = useFirst(state.rows, state.rows.findIndex((row) => row.path === opened) + 1);
-  const { box, active, setAt, go, press, onKeyDown } = useTreeWalk({ rows, selected: opened, toggle: state.toggle, onOpen });
+  const parts = useFileModules(project, state, onSelect);
+  const { first: rows, left, more } = useFirst(parts.rows, parts.rows.findIndex((row) => row.path === opened) + 1);
+  const { box, active, setAt, go, press, onKeyDown } = useTreeWalk({
+    rows,
+    selected: opened,
+    toggle: state.toggle,
+    onOpen: (path) => parts.modules.has(path) ? parts.open(path) : onOpen(path),
+  });
   useEffect(() => {
     box.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' });
   }, [box, opened]);
@@ -62,8 +71,9 @@ export function FileTree({ project, opened, onOpen }: Props) {
       </div>
       {list.error && !list.data && <Problem error={list.error} onRetry={list.reload} />}
       {ignored.error && <Problem error={ignored.error} onRetry={ignored.reload} />}
-      {list.loading && <Loading />}
-      {list.data && rows.length === 0 && (
+      {parts.list.error && <Problem error={parts.list.error} onRetry={parts.list.reload} />}
+      {(list.loading || (parts.list.loading && !rows.length)) && <Loading />}
+      {list.data && !parts.list.loading && !parts.list.error && rows.length === 0 && (
         <p className={names.muted}>{t(searching ? 'tree.no_hits' : 'tree.empty')}</p>
       )}
       <Gliding as="div"
@@ -77,9 +87,38 @@ export function FileTree({ project, opened, onOpen }: Props) {
       >
         {rows.map((row) => {
           const kind = state.marks.kinds.get(row.path);
+          const part = !row.folder && parts.modules.get(row.path);
+          if (part) {
+            const target = part.noted ? t('submodules.noted', { commit: shortened(part.noted) }) : t('submodules.is_conflict');
+            const missing = part.standing.is === 'missing' && t('submodules.is_missing');
+            const unknown = part.standing.is === 'unknown' && t('switcher.unconfirmed');
+            const label = [part.path, t('switcher.module', { project: project.name }), target, missing, unknown].filter(Boolean).join(' · ');
+            return (
+              <div
+                key={part.path}
+                className="tree-row"
+                role="treeitem"
+                aria-level={1}
+                aria-selected={false}
+                aria-label={label}
+                title={label}
+                aria-busy={parts.busy === part.path}
+                tabIndex={row === active ? 0 : -1}
+                data-row={part.path}
+                data-path={part.path}
+                data-kind-of={kind}
+                onClick={() => press(row)}
+              >
+                <Boxes className="file-icon" size={16} aria-hidden />
+                <span className="tree-row__name">{part.path}</span>
+                <span className="tree-row__count">{shortened(part.noted)}</span>
+                {kind && <abbr className="tree-row__mark" title={t(`change.${kind}`)}>{LETTERS[kind]}</abbr>}
+              </div>
+            );
+          }
           return (
             <TreeLine
-              key={row.path}
+              key={rowId(row)}
               row={row}
               selected={row.path === opened}
               reachable={row === active}
@@ -108,7 +147,7 @@ export function FileTree({ project, opened, onOpen }: Props) {
           );
         })}
       </Gliding>
-      {left > 0 && <Button onClick={more}>{t('files.more', { count: left })}</Button>}
+      {left > 0 && <Button kind="quiet" onClick={more}>{t('files.more', { count: left })}</Button>}
       {ignored.more && <p className={names.muted}>{t('tree.ignored_more')}</p>}
       {list.data?.truncated && <p className={names.muted}>{t('tree.truncated')}</p>}
     </div>

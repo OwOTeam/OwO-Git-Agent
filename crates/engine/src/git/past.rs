@@ -4,13 +4,14 @@
 use std::collections::{BTreeSet, HashMap};
 
 use owo_git_domain::blame::{Blame, parse_blame};
-use owo_git_domain::contributors::{CONTRIBUTORS_FORMAT, Contributors, gather};
+use owo_git_domain::contributors::{CONTRIBUTORS_FORMAT, Contributors, gather_in};
 use owo_git_domain::diff::{FileDiff, parse_diff};
 use owo_git_domain::history::Commit;
 use owo_git_domain::labels::{LABEL_FORMAT, Label, parse_labels};
 use owo_git_domain::reflog::{REFLOG_FORMAT, Step, parse_reflog};
 use owo_git_domain::status::FileChange;
 use owo_git_domain::time::seconds;
+use owo_git_domain::zone::Zone;
 use serde::Serialize;
 
 use super::Git;
@@ -43,7 +44,7 @@ pub struct Comparison {
     pub behind: u32,
     /// Those of `to`, newest first. At most 200.
     pub commits: Vec<Commit>,
-    /// Files changed since both went separate ways.
+    /// Files changed since both went separate ways, or between two chosen revisions.
     pub files: Vec<FileChange>,
 }
 
@@ -112,7 +113,7 @@ impl Git {
 
     /// Everybody who worked on the current branch. Merges are left out: their
     /// lines were already counted in the commits they bring together.
-    pub async fn contributors(&self) -> Result<Contributors> {
+    pub async fn contributors(&self, zone: Zone) -> Result<Contributors> {
         if self.head().await.is_none() {
             return Ok(Contributors::default());
         }
@@ -125,7 +126,7 @@ impl Git {
         ];
         let output = self.run(&args).await?;
         // A long history takes a moment, and other requests go on meanwhile.
-        let counted = tokio::task::spawn_blocking(move || gather(&output)).await;
+        let counted = tokio::task::spawn_blocking(move || gather_in(&output, &zone)).await;
         counted.map_err(|error| EngineError::broken("io_failed", &error))
     }
 
@@ -238,7 +239,9 @@ impl Git {
         Ok(parse_reflog(&self.run(&args).await?))
     }
 
-    pub async fn compare(&self, from: &str, to: &str) -> Result<Comparison> {
+    /// A comparison from the history uses the two commits themselves. A branch
+    /// comparison starts at their common ancestor and shows what came in on `to`.
+    pub async fn compare(&self, from: &str, to: &str, direct: bool) -> Result<Comparison> {
         let (from, to) = (self.resolve(from).await?, self.resolve(to).await?);
         let both = format!("{from}...{to}");
         let counts = self
@@ -248,15 +251,21 @@ impl Git {
         let mut count = || counts.next().and_then(std::result::Result::ok).unwrap_or(0);
         let (behind, ahead) = (count(), count());
         let range = format!("{from}..{to}");
+        let sides = if direct { &range } else { &both };
         let names = self
-            .run(&["diff", "--name-status", "--find-renames", "-z", &both])
+            .run(&["diff", "--name-status", "--find-renames", "-z", sides])
             .await;
+        let files = match names {
+            Ok(names) => parse_name_status(&names),
+            Err(error) if direct => return Err(error),
+            // Without a common beginning there is nothing to compare with.
+            Err(_) => Vec::new(),
+        };
         Ok(Comparison {
             ahead,
             behind,
             commits: self.range(&range, "", MAX_COMMITS).await?,
-            // Without a common beginning there is nothing to compare with.
-            files: names.map_or_else(|_| Vec::new(), |names| parse_name_status(&names)),
+            files,
         })
     }
 
@@ -266,9 +275,11 @@ impl Git {
         to: &str,
         path: &str,
         old_path: Option<&str>,
+        direct: bool,
     ) -> Result<FileDiff> {
+        let dots = if direct { ".." } else { "..." };
         let both = format!(
-            "{}...{}",
+            "{}{dots}{}",
             self.resolve(from).await?,
             self.resolve(to).await?
         );

@@ -50,15 +50,11 @@ export function Tools() {
     case 'compare':
       return (
         <Window title={t('compare.title')} wide onClose={close}>
-          <Compare project={project} from={tool.from} to={tool.to} />
+          <Compare {...tool} />
         </Window>
       );
     case 'file':
-      return (
-        <Window title={tool.path.split('/').at(-1)!} wide onClose={close}>
-          <FileStory project={project} path={tool.path} commit={tool.commit} view={tool.view} />
-        </Window>
-      );
+      return <FileStory {...tool} onClose={close} />;
     case 'model':
       return <ModelWindow project={project} onClose={close} />;
     case 'pack':

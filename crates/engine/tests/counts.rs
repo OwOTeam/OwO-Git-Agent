@@ -4,6 +4,7 @@
 mod common;
 
 use common::TestRepo;
+use owo_git_domain::zone::Zone;
 use owo_git_engine::git::LogQuery;
 use owo_git_engine::store::Home;
 use owo_git_engine::workspace::{CommitCount, Workspace};
@@ -116,4 +117,28 @@ async fn a_shallow_clone_says_so_until_the_rest_arrives() {
     let count = workspace.commit_count(&id, true).await.unwrap();
     assert_eq!(count, exactly(3));
     assert_eq!(workspace.contributors(&id).await.unwrap().people.len(), 2);
+}
+
+#[tokio::test]
+async fn changing_the_calendar_changes_the_week_without_moving_the_branch() {
+    let repo = TestRepo::new();
+    repo.git(&[
+        "commit",
+        "--amend",
+        "--no-edit",
+        "--date=2026-12-20T23:30:00Z",
+    ]);
+    let (workspace, id) = setup(&repo).await;
+    for (offset, start) in [
+        (0, "2026-12-14"),
+        (60, "2026-12-21"),
+        (-60, "2026-12-14"),
+        (0, "2026-12-14"),
+    ] {
+        let data = workspace
+            .contributors_in(&id, Zone::fixed(offset))
+            .await
+            .unwrap();
+        assert_eq!(data.people[0].weeks[0].start, start);
+    }
 }

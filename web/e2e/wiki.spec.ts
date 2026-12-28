@@ -24,6 +24,7 @@ test('writes a wiki in the project and commits nothing else', async ({ page, wor
   await page.setViewportSize({ width: 1800, height: 900 });
   await open(page, world, [repo]);
   await openView(page, 'Wiki');
+  await expect(page.getByText('No pages yet', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Create the first page' }).click();
   await expect(page.getByRole('heading', { name: 'Home' }).first()).toBeVisible();
   await page.getByRole('button', { name: 'Edit', exact: true }).click();

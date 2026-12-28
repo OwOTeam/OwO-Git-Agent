@@ -33,7 +33,7 @@ export function Talk({ project, source, toWords, ofHelper }: { project: Project;
         )}
       </div>
       {before > 0 && (
-        <Button icon={ChevronUp} busy={talk.busy} onClick={() => void talk.loadEarlier()}>
+        <Button kind="quiet" icon={ChevronUp} busy={talk.busy} onClick={() => void talk.loadEarlier()}>
           {t('talk.earlier', { count: before })}
         </Button>
       )}

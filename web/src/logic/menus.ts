@@ -13,6 +13,7 @@ import {
   FolderTree,
   GitBranchPlus,
   GitCompare,
+  GitCommitHorizontal,
   GitMerge,
   ListOrdered,
   ListTree,
@@ -29,6 +30,7 @@ import {
   Upload,
   Waypoints,
 } from 'lucide-react';
+import { useContext } from 'react';
 import type { SyncKind } from '../api/transfers';
 import type { Branch, ChangeKind, Commit, FileChange, Project, Stash, Status, Tag } from '../api/types';
 import { useI18n } from '../i18n';
@@ -38,7 +40,10 @@ import { canStage } from '../lib/submodules';
 import type { TreeRow } from '../lib/tree';
 import { showRules } from './branchRules';
 import { canIntegrate, type useStashes } from './branches';
+import { useApplyCommit } from './branches.preview';
 import { useGit } from './git';
+import { compareCommits, ComparisonStart } from './history';
+import { useShell } from './shell';
 import { syncAvailability } from './syncAvailability';
 import type { SyncButton } from './syncButtons';
 import type { Tags } from './tags';
@@ -49,10 +54,14 @@ import { useFamily } from './trees';
 export function useCommitMenu(project: Project, status: Status) {
   const { t } = useI18n();
   const git = useGit(project);
+  const applyCommit = useApplyCommit(project);
+  const start = useContext(ComparisonStart);
+  const { notify } = useShell();
   const tools = useTools();
   const ready = !status.operation;
   const entries = (commit: Commit): MenuEntry[] => {
     const here = commit.id === status.head;
+    const from = start?.current;
     return [
       {
         label: t('git.copy_id'),
@@ -79,9 +88,23 @@ export function useCommitMenu(project: Project, status: Status) {
         disabled: here || !status.head,
         run: () => tools.open({ kind: 'compare', project, from: status.branch ?? 'HEAD', to: commit.id }),
       },
+      ...(from && from !== commit.id ? [{
+        label: t('git.compare_branch', { branch: from.slice(0, 8) }),
+        icon: GitCompare,
+        run: () => tools.open(compareCommits(project, from, commit.id)),
+      }] : []),
+      ...(start ? [{
+        label: t('compare.start'),
+        icon: GitCommitHorizontal,
+        disabled: from === commit.id,
+        run: () => {
+          start.current = commit.id;
+          notify({ tone: 'info', title: t('compare.chosen', { id: commit.id.slice(0, 8) }) });
+        },
+      }] : []),
       null,
-      { label: t('git.pick'), icon: Cherry, disabled: !ready || here, run: () => void git.pick(commit) },
-      { label: t('git.revert'), icon: Undo2, disabled: !ready, run: () => void git.revert(commit) },
+      { label: t('git.pick'), icon: Cherry, disabled: !ready || here, run: () => void applyCommit('pick', commit) },
+      { label: t('git.revert'), icon: Undo2, disabled: !ready, run: () => void applyCommit('revert', commit) },
       { label: t('git.tidy'), icon: ListOrdered, disabled: !ready, run: () => tools.open({ kind: 'tidy', project }) },
       null,
       {

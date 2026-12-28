@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use owo_git_domain::contributors::Contributors;
+use owo_git_domain::zone::Zone;
 use serde::Serialize;
 
 use super::locks::Named;
@@ -27,8 +28,9 @@ type Times = Arc<Vec<i64>>;
 pub(super) struct Counts {
     /// By project, and whether all branches were counted.
     commits: Mutex<HashMap<(String, bool), (String, CommitCount)>>,
-    /// By project.
-    people: Mutex<HashMap<String, (String, Contributors)>>,
+    /// Keep the default count and the last local calendar separately. Opening
+    /// the chart should not displace the count used above the history.
+    people: Mutex<HashMap<(String, bool), (String, Zone, Contributors)>>,
     /// Whoever asks for the same people meanwhile waits for the first answer
     /// instead of counting them again.
     people_locks: Named,
@@ -62,16 +64,25 @@ impl Workspace {
     }
 
     pub async fn contributors(&self, id: &str) -> Result<Contributors> {
+        self.contributors_in(id, Zone::default()).await
+    }
+
+    pub async fn contributors_in(&self, id: &str, zone: Zone) -> Result<Contributors> {
         let git = self.git(id)?;
         let _guard = self.counts.people_locks.wait(id).await;
         let (state, _) = state(&git, false).await?;
-        if let Some((counted, people)) = lock(&self.counts.people).get(id)
+        let place = (
+            id.to_owned(),
+            zone == Zone::fixed(0) || zone == Zone::default(),
+        );
+        if let Some((counted, clock, people)) = lock(&self.counts.people).get(&place)
             && *counted == state
+            && *clock == zone
         {
             return Ok(people.clone());
         }
-        let people = git.contributors().await?;
-        lock(&self.counts.people).insert(id.to_owned(), (state, people.clone()));
+        let people = git.contributors(zone.clone()).await?;
+        lock(&self.counts.people).insert(place, (state, zone, people.clone()));
         Ok(people)
     }
 

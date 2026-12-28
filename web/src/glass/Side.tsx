@@ -1,8 +1,8 @@
 import {
   ChevronDown,
   ChevronRight,
-  FolderPlus,
   Pin,
+  Plus,
   Search,
   Settings2,
   SlidersHorizontal,
@@ -100,7 +100,7 @@ export function Side({
     <nav className="side glass thick" aria-label={t('sidebar.label')} inert={inert}>
       <div className="side-top">
         <strong>{t('sidebar.label')}</strong>
-        <IconBtn icon={FolderPlus} label={t('sidebar.add')} onClick={onAdd} />
+        <IconBtn icon={Plus} label={t('sidebar.add')} onClick={onAdd} />
         <IconBtn
           icon={Settings2}
           label={fresh ? t('update.settings', { version: fresh }) : t('settings.title')}
@@ -170,7 +170,7 @@ export function Side({
               <span>{t('tree.title', { project: project.name })}</span>
             </button>
           </h2>
-          <Unfold fills>{tree.open && <FileTree key={project.id} project={project} opened={file} onOpen={onOpenFile} />}</Unfold>
+          <Unfold fills>{tree.open && <FileTree key={project.id} project={project} opened={file} onOpen={onOpenFile} onSelect={onSelect} />}</Unfold>
         </section>
       )}
       <VisitNotice />
@@ -220,6 +220,7 @@ function Row({ project, summary, around, depth, standing, current, inUse, onSele
           <LampLine project={project}>
             <small className={summary?.error ? '' : 'cut'}>{describeRow(summary, around, t)}</small>
           </LampLine>
+          {!around && project.pinned && <small className="cut">{t('project.group')} · {project.group || t('sidebar.no_group')}</small>}
           {summary && <ProjectStates summary={summary} />}
         </span>
         {summary?.error && (

@@ -34,7 +34,16 @@ test('discards only after a question and restores from the backup', async ({ pag
   await expect(page.getByText('Nothing to commit')).toBeVisible();
   expect(repo.read('a.txt')).toBe('old\n');
 
-  await restore(page, ui, 'Discarded changes');
+  await restore(page, ui, 'Discarded changes main');
+  const question = page.getByRole('dialog');
+  await expect(question).toContainText('Discarded changes main');
+  await expect(question).toContainText('a.txt');
+  await question.getByRole('button', { name: 'Cancel' }).click();
+  const file = page.locator('.path-list').filter({ hasText: 'a.txt' });
+  await expect(file).toContainText('+1 −1');
+  await file.getByText('a.txt', { exact: true }).click();
+  await expect(page.locator('.diff').filter({ hasText: 'precious' })).toBeVisible();
+  await page.getByRole('button', { name: 'Restore', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Restore' }).click();
   await expect(page.getByText('Backup restored')).toBeVisible();
   expect(repo.read('a.txt')).toBe('precious\n');
@@ -72,6 +81,10 @@ test('previews merge and rebase, then resolves the conflict by hand', async ({ p
   await open(page, world, [repo]);
   const dialog = await plan(page, ui, 'main', 'topic');
   await expect(dialog.getByText('Conflicts in 1 file')).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Merge main and resolve conflicts' })).toBeEnabled();
+  await dialog.getByText('Show 1 changed file', { exact: true }).click();
+  await dialog.locator('.path-list').getByText('greeting.txt', { exact: true }).click();
+  await expect(dialog).toContainText('hello from main');
   await expect(dialog.getByText('Stops at commit 1 of 1, “feat: greet from topic”')).toBeVisible();
   await expect(dialog.getByText('In a merge you resolve them once')).toBeVisible();
   expect(repo.git('status', '--porcelain')).toBe('');
@@ -309,4 +322,70 @@ test('the empty changes pane is centered', async ({ page, world, ui }) => {
   await open(page, world, [repo]);
   await expect(page.getByText('Nothing to commit')).toBeVisible();
   await check(page, `clean-changes-${ui}`);
+});
+
+test('a fast-forward shows the incoming changes without making a merge commit', async ({ page, world, ui }) => {
+  const repo = world.repo('books');
+  repo.write('file.txt', 'one\n');
+  repo.commit('start');
+  repo.git('branch', 'previous');
+  repo.write('file.txt', 'two\n');
+  repo.commit('next');
+  repo.git('switch', '-q', 'previous');
+  await open(page, world, [repo]);
+  const area = await plan(page, ui, 'main', 'previous');
+  await expect(area).toContainText('Fast-forward without a merge commit.');
+  await area.getByText('Show 1 changed file', { exact: true }).click();
+  await area.locator('.path-list').getByText('file.txt', { exact: true }).click();
+  await expect(area).toContainText('two');
+  await area.getByRole('button', { name: 'Merge main', exact: true }).click();
+  await expect.poll(() => repo.git('rev-parse', 'HEAD')).toBe(repo.git('rev-parse', 'main'));
+});
+
+test('empty sections offer a way to get started', async ({ page, world, ui }) => {
+  const repo = world.repo('new');
+  repo.write('a', 'one');
+  repo.commit('first');
+  await open(page, world, [repo]);
+  await page.getByRole('tab', { name: 'Branches and backups' }).click();
+  await expect(page.getByText('No remote yet', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add a remote' })).toBeVisible();
+  if (ui === 'glass') await page.getByRole('button', { name: 'Tags', exact: true }).click();
+  await expect(page.getByText('No tags yet', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Create (signed )?tag$/ })).toBeVisible();
+  if (ui === 'glass') await page.getByRole('button', { name: 'Backups', exact: true }).click();
+  await expect(page.getByText('No backups yet', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'What was done here' })).toBeVisible();
+});
+
+test('branches, tags and saved work use the same delete action', async ({ page, world, ui }) => {
+  const repo = world.repo('branches');
+  repo.write('file.txt', 'one');
+  repo.commit('first');
+  repo.git('branch', 'extra');
+  repo.git('tag', 'v1.0');
+  repo.write('file.txt', 'changed');
+  await page.setViewportSize({ width: 1700, height: 900 });
+  await open(page, world, [repo]);
+  await page.getByRole('tab', { name: 'Branches and backups' }).click();
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  if (ui === 'glass') {
+    await page.getByRole('list', { name: 'On this computer' }).getByRole('button', { name: /extra/ }).click();
+  }
+  expect(await colourOf(button(ui === 'classic' ? 'Delete extra' : 'Delete'))).toBe('red');
+  if (ui === 'glass') await button('Tags').click();
+  expect(await colourOf(button('Delete v1.0'))).toBe('red');
+  if (ui === 'classic') {
+    const panels = page.locator('.branch-page > .panel');
+    const widths = await panels.evaluateAll((all) => all.map((one) => one.clientWidth));
+    expect(widths[2]).toBeGreaterThan(widths[0]!);
+    expect(widths[3]).toBe(widths[2]);
+    expect(await panels.nth(1).locator('time').evaluate((time) => getComputedStyle(time).whiteSpace)).toBe('nowrap');
+  } else {
+    await button('Put aside').click();
+  }
+  await page.getByLabel('Note (optional)').fill('saved work');
+  await page.locator('form').getByRole('button', { name: 'Put aside', exact: true }).click();
+  await agree(page, 'Put aside');
+  expect(await colourOf(button('Delete'))).toBe('red');
 });

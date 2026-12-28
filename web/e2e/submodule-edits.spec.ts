@@ -55,6 +55,19 @@ test('adds a submodule after showing where the address leads', async ({ page, wo
   expect(repo.read(`${PLACE}/icon.txt`)).toBe('version 3\n');
   expect(staged(repo)).toBe(`A  .gitmodules\nA  "${PLACE}"`);
   expect(repo.read('.gitmodules')).toContain('url = ../icons.git');
+
+  // A staged module has a row of its own. Searching never opens it as an ordinary file.
+  await page.keyboard.press('Escape');
+  const search = page.getByRole('searchbox', { name: 'Find a file' });
+  const part = page.getByRole('treeitem', { name: /Submodule of plain/ });
+  await expect(part).toContainText(PLACE);
+  await search.fill('libs');
+  await expect(part).toContainText(repo.git('rev-parse', `:${PLACE}`).slice(0, 8));
+  await search.fill('图 标');
+  await expect(part).toBeVisible();
+  await check(page, `submodule-file-tree-${ui}`);
+  await search.press('Enter');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('图 标');
 });
 
 test('goes to the newest commit after showing what is new', async ({ page, world, ui }) => {

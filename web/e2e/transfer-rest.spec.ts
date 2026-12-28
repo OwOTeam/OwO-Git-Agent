@@ -28,6 +28,10 @@ test('shows the first push while publishing a repository on GitHub', async ({ pa
   commitLarge(repo, 'catalogue.bin', 6 * MEGABYTE);
   await open(page, world, [repo]);
   await openView(page, 'GitHub');
+  await page.getByRole('button', { name: 'Link existing repository' }).click();
+  await expect(page.getByRole('dialog')).toContainText('Address of origin');
+  await agree(page, 'Cancel');
+  await page.getByRole('button', { name: 'New repository', exact: true }).click();
   await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('my-shop');
   await page.getByRole('button', { name: 'SSH', exact: true }).click();
   await page.getByRole('button', { name: 'Create and push' }).click();
@@ -169,4 +173,21 @@ test('shows which submodule is being updated in the confirmation window', async 
   await expect(card(page)).toBeHidden();
   expect(repo.git('-C', 'libs/first', 'rev-parse', 'HEAD')).toBe(one);
   expect(repo.git('-C', 'libs/second', 'rev-parse', 'HEAD')).toBe(two);
+});
+
+test('linking an existing GitHub repository does not publish or push', async ({ page, world, outside }) => {
+  signedIn(world);
+  const remote = hosted(world, 'shop');
+  const repo = world.repo('local');
+  repo.write('local.txt', 'mine');
+  repo.commit('local work');
+  await open(page, world, [repo]);
+  await openView(page, 'GitHub');
+  await page.getByRole('button', { name: 'Link existing repository' }).click();
+  await page.getByRole('dialog').getByLabel('Address').fill('git@github.com:ann/shop.git');
+  await agree(page, 'Add a remote');
+  await expect(page.getByRole('group', { name: 'Parts of GitHub' })).toBeVisible();
+  expect(repo.git('remote', 'get-url', 'origin')).toBe('git@github.com:ann/shop.git');
+  expect(outside.hub.created).toBeNull();
+  expect(remote.git('branch', '--list')).toBe('');
 });

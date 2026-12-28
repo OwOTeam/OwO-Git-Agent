@@ -217,6 +217,10 @@ test('a commit can be looked at in a folder without a branch', async ({ page, wo
   await dialog(page).getByRole('button', { name: 'Create' }).click();
   await expect(title(page)).toHaveText('look');
   expect(readFileSync(join(path, 'menu.txt'), 'utf8')).toBe('soup\n');
+  await page.keyboard.press('Control+k');
+  await dialog(page).getByRole('combobox').fill('shop look');
+  await expect(dialog(page).getByRole('option')).toContainText('no branch (detached HEAD)');
+  await expect(dialog(page).getByRole('option')).toContainText(repo.git('rev-parse', 'HEAD~1').slice(0, 8));
 });
 
 for (const look of [
@@ -249,3 +253,21 @@ for (const look of [
     await check(page, name('new'));
   });
 }
+
+test('Ctrl+K finds other worktrees by parent and branch', async ({ page, world, ui }) => {
+  const repo = shop(world);
+  beside(repo, 'prices', 'fix/prices');
+  await open(page, world, [world.repo('other'), repo]);
+  await page.keyboard.press('Control+k');
+  const search = dialog(page).getByRole('combobox');
+  await search.fill('shop');
+  const options = dialog(page).getByRole('option');
+  await expect(options.locator('.labels').filter({ hasText: 'main' })).toHaveCount(1);
+  await expect(options.filter({ hasText: 'Worktree of shop' })).toContainText('fix/prices');
+  await check(page, `trees-switcher-${ui}`);
+  await search.fill('shop fix/prices');
+  await expect(options).toHaveCount(1);
+  await search.press('Enter');
+  await expect(title(page)).toHaveText('prices');
+  await expect(sidebar(page).getByRole('button', { name: 'fix/prices' })).toHaveAttribute('aria-current', 'true');
+});

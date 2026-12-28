@@ -4,6 +4,7 @@ import type { Project } from '../../api/types';
 import { LaterPush } from '../../features/rehearsal/LaterPush';
 import { useI18n } from '../../i18n';
 import { MovedSubmodules } from '../../features/rehearsal/SubmoduleFacts';
+import { MergeFiles } from '../../features/tools/MergeFiles';
 import { WriteWithAi } from '../../features/WriteWithAi';
 import { stopText, useIntegration } from '../../logic/integration';
 import { Btn, Disclose, Icon, Loading, Problem, Statement } from '../kit';
@@ -46,6 +47,8 @@ export function Plan({ project, source, onDone }: Props) {
           </div>
         </div>
       )}
+      <MergeFiles key={data.seen} project={project} data={data} />
+      {recommended === 'fast_forward' && <p className="muted">{t('integrate.no_commit')}</p>}
       {recommended === 'fast_forward' && (
         <div className="row">
           <Btn
@@ -54,7 +57,7 @@ export function Plan({ project, source, onDone }: Props) {
             busy={busy === 'fast_forward'}
             onClick={() => plan.start('fast_forward')}
           >
-            {t('integrate.fast_forward')}
+            {t('integrate.into', { source })}
           </Btn>
         </div>
       )}
@@ -62,29 +65,33 @@ export function Plan({ project, source, onDone }: Props) {
         <>
           <div className="pair">
             <Way
+              source={source}
+              conflicts={data.merge_conflicts.length > 0}
               name="merge"
               best={recommended === 'merge'}
               disabled={blocked}
               busy={busy === 'merge'}
               onStart={() => plan.start('merge')}
             >
-              <Point>{t('integrate.merge_what', { source, target })}</Point>
               <Outcome files={data.merge_conflicts} />
+              <Point>{t('integrate.merge_what', { source, target })}</Point>
               <Stopped lines={plan.later.merge} />
             </Way>
             <Way
+              source={source}
+              conflicts={!!data.rebase_stop}
               name="rebase"
               best={recommended === 'rebase'}
               disabled={blocked}
               busy={busy === 'rebase'}
               onStart={() => plan.start('rebase')}
             >
-              <Point>{t('integrate.rebase_what', { source, target, count: data.rebase_steps })}</Point>
               {data.rebase_unknown ? (
                 <Point>{t('integrate.rebase_unknown')}</Point>
               ) : (
                 <Outcome files={data.rebase_stop?.files ?? []} stop={stopText(data, t)} />
               )}
+              <Point>{t('integrate.rebase_what', { source, target, count: data.rebase_steps })}</Point>
               {data.published > 0 && (
                 <li className="bad">
                   <Icon of={TriangleAlert} />
@@ -142,6 +149,8 @@ export function Plan({ project, source, onDone }: Props) {
 }
 
 interface WayProps {
+  conflicts: boolean;
+  source: string;
   name: 'merge' | 'rebase';
   best: boolean;
   disabled: boolean;
@@ -150,7 +159,7 @@ interface WayProps {
   children: ReactNode;
 }
 
-function Way({ name, best, disabled, busy, onStart, children }: WayProps) {
+function Way({ conflicts, source, name, best, disabled, busy, onStart, children }: WayProps) {
   const { t } = useI18n();
   return (
     <section className="card way" aria-label={t(`strategy.${name}`)}>
@@ -158,7 +167,7 @@ function Way({ name, best, disabled, busy, onStart, children }: WayProps) {
         <Icon of={name === 'merge' ? GitMerge : GitPullRequestArrow} />
         {t(`strategy.${name}`)}
         {best && (
-          <span className="tag ok">
+          <span className="tag">
             <Icon of={Check} />
             {t('integrate.recommended')}
           </span>
@@ -166,7 +175,7 @@ function Way({ name, best, disabled, busy, onStart, children }: WayProps) {
       </h3>
       <ul className="outcome">{children}</ul>
       <Btn kind={best ? 'primary' : undefined} disabled={disabled} busy={busy} onClick={onStart}>
-        {t(`integrate.start_${name}`)}
+        {t(conflicts ? `integrate.${name}_resolve` : name === 'merge' ? 'integrate.into' : 'integrate.onto', { source })}
       </Btn>
     </section>
   );

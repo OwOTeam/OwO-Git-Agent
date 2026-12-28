@@ -1,15 +1,17 @@
 import { Users } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import type { Contributors, Status } from '../../api/types';
+import type { Contributors, Project, Status } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { arrange, MEASURES, RANGES, type Measure, type Range, type Share } from '../../lib/contributions';
 import type { Resource } from '../../lib/useResource';
+import { chartDay, useLocalWeeks } from '../../logic/history.calendar';
 import { useKit } from '../../parts/kit';
 import { Bars } from './Bars';
 import './people.css';
 
 /** Who worked on the project, how much, and when. Counted from its history. */
-export function People({ found, status }: { found: Resource<Contributors>; status: Status }) {
+export function People({ found: counted, status, project }: { found: Resource<Contributors>; status: Status; project: Project }) {
+  const found = useLocalWeeks(project, status, counted);
   const { t } = useI18n();
   const { Empty, Loading, Problem } = useKit();
   if (found.error) return <Problem error={found.error} onRetry={found.reload} />;
@@ -23,7 +25,8 @@ function Charts({ data, branch }: { data: Contributors; branch: string | null })
   const { Card, Views, names } = useKit();
   const [range, setRange] = useState<Range>('all');
   const [measure, setMeasure] = useState<Measure>('commits');
-  const { all, shares } = useMemo(() => arrange(data, range, Date.now()), [data, range]);
+  const now = chartDay();
+  const { all, shares } = useMemo(() => arrange(data, range, now), [data, range, now]);
   const sorted = [...shares].sort((a, b) => b[measure] - a[measure] || b.commits - a.commits);
   const highest = (bars: Share['bars']) => Math.max(...bars.map((bar) => bar[measure]));
   const highestOfOne = Math.max(1, ...shares.map((share) => highest(share.bars)));

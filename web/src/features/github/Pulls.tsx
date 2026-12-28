@@ -1,4 +1,4 @@
-import { CircleX, GitMerge, GitPullRequest, GitPullRequestDraft, Plus, RotateCcw } from 'lucide-react';
+import { Check, CircleX, GitMerge, GitPullRequest, GitPullRequestDraft, Plus, RotateCcw } from 'lucide-react';
 import { WritingField } from '../WritingField';
 import type { MergeMethod, Pull, PullDetail } from '../../api/types';
 import { useI18n } from '../../i18n';
@@ -151,7 +151,7 @@ function PullView({ hub, number, onChanged }: { hub: HubProps; number: number; o
         <div className={names.row}>
           {pull.review && <ReviewTag review={pull.review} />}
           {pull.state === 'open' && pull.draft && can_write && (
-            <Button busy={busy === 'ready'} onClick={() => void state.ready()}>
+            <Button icon={Check} busy={busy === 'ready'} onClick={() => void state.ready()}>
               {t('pull.ready')}
             </Button>
           )}
