@@ -1,4 +1,3 @@
-import { X } from 'lucide-react';
 import type { ToolServer } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { usePrivateProjects } from '../../logic/mcpMarket';
