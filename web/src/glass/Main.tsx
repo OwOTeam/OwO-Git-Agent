@@ -2,6 +2,7 @@ import { FolderGit2, Plus } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useI18n } from '../i18n';
 import { useTrayCover } from '../lib/trayLeave';
+import { useMedia } from '../lib/useMedia';
 import type { Workspace } from '../logic/Root';
 import { useGuide } from '../logic/guide';
 import { useLogoQuestion } from '../logic/logo';
@@ -35,25 +36,15 @@ import { SideToggle, Toolbar } from './Toolbar';
 
 const SIDE_KEY = 'owo-side';
 /** Below this only one side fits, and the sidebar covers the content. */
-const NARROW = matchMedia('(max-width: 1023px)');
+const NARROW = '(max-width: 1023px)';
 const WIDE = matchMedia('(min-width: 1180px)');
-
-function useNarrow() {
-  const [narrow, setNarrow] = useState(NARROW.matches);
-  useEffect(() => {
-    const change = () => setNarrow(NARROW.matches);
-    NARROW.addEventListener('change', change);
-    return () => NARROW.removeEventListener('change', change);
-  }, []);
-  return narrow;
-}
 
 export function Main({ workspace }: { workspace: Workspace }) {
   const { t } = useI18n();
   const { section, openSettings } = useShell();
   const guide = useGuide();
   const takeover = useTakeover();
-  const narrow = useNarrow();
+  const narrow = useMedia(NARROW);
   const [side, setSide] = useState(WIDE.matches && localStorage.getItem(SIDE_KEY) !== 'off');
   const toggle = useRef<HTMLButtonElement>(null);
   const { projects, project, summaries, dialog, setDialog, edited, edit } = workspace;

@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { check, settled } from './checks';
 import { test } from './outside';
 import { widths } from './phones';
-import { call, expect, open, speak } from './world';
+import { call, expect, open, openView, speak } from './world';
 
 /** The room before the first tab, and between the last one and “More”. */
 const gaps = (page: Page) =>
@@ -224,4 +224,25 @@ test.describe('glass, narrow: the top and bottom bars stay inside the window', (
     }
     expect(wrong).toEqual([]);
   });
+});
+
+test('a window that gets narrow while the page is starting keeps its sidebar out of the way', async ({ page, world }) => {
+  const repo = world.repo('shop');
+  repo.write('a.txt', '1\n');
+  repo.commit('feat: start');
+  await open(page, world, [repo]);
+  // Its first picture is made for a wide window. That is what happens if somebody drags the edge just then.
+  await page.addInitScript(() => {
+    const really = Object.getOwnPropertyDescriptor(MediaQueryList.prototype, 'matches')!;
+    Object.defineProperty(MediaQueryList.prototype, 'matches', {
+      get(this: MediaQueryList) {
+        const isDrawn = document.querySelector('#main') !== null;
+        return isDrawn || !/width/.test(this.media) ? really.get!.call(this) : /min-width/.test(this.media);
+      },
+    });
+  });
+  await page.setViewportSize({ width: 860, height: 700 });
+  await page.reload();
+  await openView(page, 'History');
+  await expect(page.getByRole('tab', { name: 'History' })).toHaveAttribute('aria-selected', 'true');
 });
