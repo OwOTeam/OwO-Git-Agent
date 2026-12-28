@@ -361,6 +361,8 @@ test('only the two agents appear until a provider is added through settings', as
   await expect(form).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(services).toHaveCount(0);
+  // A message stays at the top right until it is closed, also over a button.
+  await page.locator('.on-top').getByRole('button', { name: 'Dismiss' }).first().click();
   await panel(page, 'Who does it');
   await expect(search).toBeFocused();
   await expect(groups).toHaveCount(3);
