@@ -50,7 +50,10 @@
 .task-box__under .chip { min-height: 32px; font-size: var(--p-small); font-weight: 400; }
 .task-box__under > p { min-width: 0; margin: 0; overflow-wrap: anywhere; }
 /* Below what was said, always in reach. The conversation runs on behind it */
-.task-say { position: sticky; z-index: 1; bottom: 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-gap); width: 100%; max-width: 49rem; margin-inline: auto; }
+.task-say { position: sticky; z-index: 1; bottom: 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-gap); pointer-events: none; }
+.task-say > * { box-sizing: border-box; width: 100%; max-width: 49rem; margin-inline: auto; pointer-events: auto; }
+/* The steps scroll away under the box. Without a ground they would run through the small words below it. */
+.task-say::before { content: ''; position: absolute; z-index: -1; inset: -12px 0; background: var(--p-ground); mask-image: linear-gradient(to top, #000 80%, transparent); }
 .task-say .task-box__ground textarea { min-height: 3.5rem; padding-top: 14px; }
 
 /* All models of both agents. On the left where they come from */

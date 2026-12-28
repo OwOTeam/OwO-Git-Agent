@@ -97,6 +97,7 @@
 /* 还没有任务时整页只有一个输入框，底下的环境光全部露出来 */ .app:has(.whole>.new-task){--page:transparent} .app:has(.whole>.new-task) .left::before{display:none}
 /* 任务的输入框是一块玻璃，对话从它后面滚过去。开关和里面的按钮不再加边 */
 .task-box__ground{--lens:var(--glass-fx);background:linear-gradient(var(--glass-tint) 0 0),var(--glass);backdrop-filter:var(--lens);box-shadow:var(--rim),var(--lift)}
+.task-say::before{background:color-mix(in srgb,var(--under-bar) 62%,transparent);backdrop-filter:blur(18px)} [data-glass=off] .task-say::before{background:var(--under-bar)}
 .chip:active{transform:scale(1.03)} .task-box__send:hover:not(:disabled,[aria-disabled=true],[data-stop]){background:var(--act-hover)}
 .model-panel .seg{flex-wrap:nowrap;max-width:100%;overflow:auto hidden;scrollbar-width:none;border-radius:var(--pill)} .model-panel .seg button{min-height:32px;padding-inline:var(--s3);font-size:var(--f2)}
 /* 窗口和下拉面板的关闭按钮 */
