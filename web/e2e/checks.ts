@@ -121,11 +121,12 @@ async function badlyPlaced(page: Page) {
         other !== item && other.matches(main + ', ' + destructive) && other.checkVisibility({ visibilityProperty: true }),
       );
     });
-    // Both the main glass tabs and the longer groups in GitHub have an underline.
+    // Longer groups, such as those in GitHub, have an underline. The views in the
+    // glass toolbar keep their round ground, as the owner wants it.
     const navigation = [...document.querySelectorAll('.seg > :is([aria-selected=true], [aria-pressed=true])')]
       .filter((chosen) => {
         if (!chosen.checkVisibility({ visibilityProperty: true })) return false;
-        const long = chosen.parentElement!.children.length > 4;
+        const long = chosen.parentElement!.children.length > 4 && !chosen.closest('.top > .views');
         const line = getComputedStyle(chosen).borderBottomWidth === '2px' ||
           getComputedStyle(chosen, '::before').height === '2px';
         return line !== long;
