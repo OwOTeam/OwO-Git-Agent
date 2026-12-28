@@ -9,7 +9,7 @@ use owo_git_domain::diff::FileDiff;
 use owo_git_domain::status::Status;
 use owo_git_engine::EngineError;
 use owo_git_engine::archive::Listing;
-use owo_git_engine::git::{Operation, Place};
+use owo_git_engine::git::{Operation, OperationKind, Place, UndoDiscard};
 use owo_git_engine::measure::Facts;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -38,6 +38,8 @@ struct RepositoryState {
     #[serde(flatten)]
     status: Status,
     operation: Option<Operation>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    merge_title: Option<String>,
     has_remotes: bool,
     /// The project names some. Whether they are there takes longer to find out.
     submodules: bool,
@@ -47,7 +49,12 @@ async fn status(State(app): State<App>, Path(id): Path<String>) -> Reply<Reposit
     let git = app.workspace.git(&id)?;
     let (status, operation, remotes) =
         tokio::try_join!(git.status(), git.operation(), git.remotes())?;
+    let merge_title = match operation.as_ref().map(|op| op.kind) {
+        Some(OperationKind::Merge) => git.merge_title().await?,
+        _ => None,
+    };
     reply(RepositoryState {
+        merge_title,
         submodules: git.declares_submodules(),
         has_remotes: !remotes.is_empty(),
         status,
@@ -283,6 +290,9 @@ async fn hunk(
 struct DiscardRequest {
     tracked: Vec<String>,
     untracked: Vec<String>,
+    #[serde(default)]
+    with_undo: bool,
+    undo: Option<UndoDiscard>,
 }
 
 async fn discard(
@@ -291,11 +301,27 @@ async fn discard(
     Json(body): Json<DiscardRequest>,
 ) -> Reply<Value> {
     let (git, _guard) = app.workspace.git_exclusive(&id).await?;
-    let folder = git.discard(&body.tracked, &body.untracked).await?;
+    if let Some(undo) = body.undo {
+        let blocked = git
+            .undo_discard(&body.tracked, &body.untracked, &undo)
+            .await?;
+        return reply(json!({ "blocked": blocked }));
+    }
+    let (folder, backup) = git
+        .discard_with_backup(&body.tracked, &body.untracked)
+        .await?;
+    let trash = folder
+        .as_ref()
+        .and_then(|path| path.file_name()?.to_str()?.parse::<u64>().ok());
     // Git leaves them as they are, and says nothing.
     let submodules = git.submodules_among(&body.tracked).await?;
     let submodules: Vec<String> = submodules.into_iter().map(|one| one.path).collect();
-    reply(json!({ "moved_to": folder, "submodules": submodules }))
+    let mut result = json!({ "moved_to": folder, "submodules": submodules });
+    if body.with_undo {
+        result["backup"] = json!(backup);
+        result["trash"] = json!(trash);
+    }
+    reply(result)
 }
 
 #[derive(Deserialize)]

@@ -103,18 +103,28 @@ impl Git {
         tracked: &[String],
         untracked: &[String],
     ) -> Result<Option<PathBuf>> {
+        Ok(self.discard_with_backup(tracked, untracked).await?.0)
+    }
+
+    /// The caller needs this exact backup, even if another discard follows.
+    pub async fn discard_with_backup(
+        &self,
+        tracked: &[String],
+        untracked: &[String],
+    ) -> Result<(Option<PathBuf>, Option<String>)> {
         // All of them before the first change, so that nothing is half done.
         for path in untracked {
             self.inside(path)?;
             self.real_folder(path).await?;
         }
+        let mut backup = None;
         if !tracked.is_empty() {
-            self.backup_changes().await?;
+            backup = self.backup_changes().await?;
             self.on_paths(&["restore", "--worktree", "--"], tracked)
                 .await?;
         }
         if untracked.is_empty() {
-            return Ok(None);
+            return Ok((None, backup));
         }
         let trash = self
             .git_dir()
@@ -129,7 +139,7 @@ impl Git {
             }
             tokio::fs::rename(&source, &target).await?;
         }
-        Ok(Some(trash))
+        Ok((Some(trash), backup))
     }
 
     /// Commits what is staged. Hooks and signing run as usual.
@@ -146,7 +156,7 @@ impl Git {
         self.resolve("HEAD").await
     }
 
-    async fn on_paths(&self, command: &[&str], paths: &[String]) -> Result<()> {
+    pub(super) async fn on_paths(&self, command: &[&str], paths: &[String]) -> Result<()> {
         if paths.is_empty() {
             return Ok(());
         }

@@ -97,3 +97,18 @@
 .seg:has(>button:nth-child(5))>button{flex:none;padding-inline:var(--s2);min-height:var(--ctl);border-radius:var(--rt) var(--rt) 0 0}
 .seg:has(>button:nth-child(5))>button:focus-visible{outline-offset:-3px}
 .seg:has(>button:nth-child(5))>:is([aria-selected=true],[aria-pressed=true])::before{inset:auto var(--s2) 0;height:2px;border-radius:var(--pill);background:var(--focus);box-shadow:none}
+/* Changes: keep the folder and the part count readable below a long name. */
+.pane.stack:has(>.changes-empty){align-content:center;text-align:center}
+.change-part .pickrow.flat-path__main{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:0 var(--s2)}
+.change-part .flat-path__main :is(.name,.place,.change-part__partial){grid-column:3}
+.change-part .place:empty{display:none}
+.change-part__partial{color:var(--muted);font-size:var(--f2);font-weight:400;overflow-wrap:anywhere}
+.change-part .tree-row:has(.change-part__partial){flex-wrap:wrap;row-gap:0}
+.change-part .tree-row .change-part__partial{order:1;flex-basis:100%;padding-inline-start:var(--s5)}
+.change-part__discard{display:flex;flex:none;margin-inline-end:var(--s1);padding-inline-end:var(--s1);border-inline-end:1px solid var(--line)}
+.change-part__discard .icon-btn:is(:hover,:focus){color:var(--danger-ink);background:var(--danger-soft)}
+.change-part .change-part__head>.btn{margin-inline-end:0}
+@container right (max-width:36rem){
+  .changes-diff .part-h>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;flex-basis:100%;white-space:normal;overflow-wrap:anywhere}
+  .changes-diff .part-do{flex-wrap:wrap;max-width:100%;margin-inline-start:auto}
+}

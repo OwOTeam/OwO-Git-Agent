@@ -48,6 +48,21 @@ test('the AI gives back the message it replaced', async ({ page, world, model })
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(message).toHaveValue('my own words');
 
+  await page.getByRole('button', { name: 'Write with AI' }).click();
+  await expect(message).toHaveValue('feat: add a');
+  await message.fill('my final words');
+  await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeHidden();
+  const review = page.getByRole('button', { name: 'View original' });
+  await review.click();
+  const dialog = page.getByRole('dialog').last();
+  await expect(dialog).toContainText('my own words');
+  await expect(dialog).toContainText('my final words');
+  await agree(page, 'Cancel');
+  await expect(message).toHaveValue('my final words');
+  await review.click();
+  await agree(page, 'Replace current message');
+  await expect(message).toHaveValue('my own words');
+
   // An answer that does not come leaves everything as it was.
   await call(page, 'PUT', '/providers/custom', { base_url: 'http://127.0.0.1:9', model: 'large', key: null });
   await page.getByRole('button', { name: 'Write with AI' }).click();
@@ -119,6 +134,13 @@ test('a message goes on being written while another project is open, and can be 
   await expect(commit).toBeEnabled();
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(message).toHaveValue('my own words');
+  await write.click();
+  await expect(message).toHaveValue('feat: add the first file');
+  await message.fill('my final words');
+  await expect(page.getByRole('button', { name: 'View original' })).toBeVisible();
+  await commit.click();
+  await expect(page.getByText('Committed', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'View original' })).toHaveCount(0);
   expect(shop.git('log', '--oneline', '--all')).not.toContain('first file');
 });
 

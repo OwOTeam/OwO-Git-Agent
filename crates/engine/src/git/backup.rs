@@ -121,12 +121,13 @@ impl Git {
     }
 
     /// Remembers uncommitted changes of tracked files.
-    pub(super) async fn backup_changes(&self) -> Result<()> {
+    pub(super) async fn backup_changes(&self) -> Result<Option<String>> {
         let id = self.line(&["stash", "create", "owo-git-agent"]).await?;
         if id.is_empty() {
-            return Ok(());
+            return Ok(None);
         }
-        self.store_backup("discard", "", &id).await
+        self.store_backup("discard", "", &id).await?;
+        Ok(Some(id))
     }
 
     pub(super) async fn store_backup(

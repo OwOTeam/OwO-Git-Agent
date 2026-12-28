@@ -1,4 +1,4 @@
-import { Check, CheckCircle2, EqualApproximately, FileWarning, Lightbulb } from 'lucide-react';
+import { Check, CheckCircle2, Circle, EqualApproximately, FileCheck, FileWarning, Lightbulb, Trash2 } from 'lucide-react';
 import type { BlockSuggestion, ConflictBlock, ConflictKind, Project, Side, Status } from '../../api/types';
 import { Code, CodeLimit } from '../../features/code';
 import { CodeField } from '../../features/CodeField';
@@ -7,10 +7,10 @@ import { WriteWithAi } from '../../features/WriteWithAi';
 import { useI18n } from '../../i18n';
 import {
   choicesFor,
-  keepEndings,
   missingSides,
   nearbyLines,
   sideTitle,
+  useConflictResult,
   useConflicts,
   useResolver,
   type WholeChoice,
@@ -159,7 +159,7 @@ function Resolver({ project, path, ours, theirs, refresh }: Sides & { project: P
           </pre>
         ) : (
           <Block
-            key={at}
+            key={`${file.data?.version}:${at}`}
             path={path}
             block={segment}
             total={blocks.length}
@@ -195,6 +195,7 @@ interface BlockProps extends Sides {
 function Block({ path, block, total, ours, theirs, text, suggestion, onText }: BlockProps) {
   const { t } = useI18n();
   const { Disclose } = useKit();
+  const { choose, input } = useConflictResult(block, text, onText);
   const decided = text !== undefined;
   const fromAi = suggestion !== undefined && text === suggestion.text;
   const name = t('conflict.number', { number: block.index + 1, total });
@@ -228,17 +229,22 @@ function Block({ path, block, total, ours, theirs, text, suggestion, onText }: B
       )}
       <div className="inline" role="group" aria-label={t('conflict.choose')}>
         {choicesFor(block, t).map((choice) => (
-          <Button key={choice.id} aria-pressed={text === choice.text} onClick={() => onText(choice.text)}>
+          <Button
+            key={choice.id}
+            icon={text === choice.text ? CheckCircle2 : Circle}
+            aria-pressed={text === choice.text}
+            onClick={() => choose(choice.text)}
+          >
             {choice.label}
           </Button>
         ))}
         {suggestion && !fromAi && (
-          <Button icon={EqualApproximately} onClick={() => onText(suggestion.text)}>
+          <Button icon={EqualApproximately} onClick={() => choose(suggestion.text)}>
             {t('conflict.use_ai')}
           </Button>
         )}
         {decided && (
-          <Button tone="quiet" onClick={() => onText(undefined)}>
+          <Button tone="quiet" onClick={() => choose(undefined)}>
             {t('conflict.reset')}
           </Button>
         )}
@@ -246,12 +252,7 @@ function Block({ path, block, total, ours, theirs, text, suggestion, onText }: B
       <label className="field">
         <span className="field__label">{t('conflict.result')}</span>
         <div className="code-field">
-          <CodeField
-            path={path}
-            value={text ?? ''}
-            placeholder={t('conflict.result_hint')}
-            onChange={(event) => onText(keepEndings(event.target.value, block))}
-          />
+          <CodeField path={path} placeholder={t('conflict.result_hint')} {...input} />
         </div>
       </label>
     </section>
@@ -289,14 +290,24 @@ function WholeFile({ busy, resolveWhole, ours, theirs, kind, edited }: WholeProp
     <div className="callout">
       <p>{t(missing.ours || missing.theirs ? 'conflict.deleted_hint' : 'conflict.whole_hint')}</p>
       <div className="stack">
-        <Button busy={busy === 'ours'} onClick={() => resolveWhole('ours', labels.ours)}>
+        <Button
+          tone={missing.ours ? 'remove' : undefined}
+          icon={missing.ours ? Trash2 : FileCheck}
+          busy={busy === 'ours'}
+          onClick={() => resolveWhole('ours', labels.ours)}
+        >
           {labels.ours}
         </Button>
-        <Button busy={busy === 'theirs'} onClick={() => resolveWhole('theirs', labels.theirs)}>
+        <Button
+          tone={missing.theirs ? 'remove' : undefined}
+          icon={missing.theirs ? Trash2 : FileCheck}
+          busy={busy === 'theirs'}
+          onClick={() => resolveWhole('theirs', labels.theirs)}
+        >
           {labels.theirs}
         </Button>
         {edited && (
-          <Button busy={busy === 'as_is'} onClick={() => resolveWhole('as_is', t('conflict.accept'))}>
+          <Button tone="primary" busy={busy === 'as_is'} onClick={() => resolveWhole('as_is', t('conflict.accept'))}>
             {t('conflict.accept')}
           </Button>
         )}

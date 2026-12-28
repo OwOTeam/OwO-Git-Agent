@@ -69,6 +69,23 @@ test('a pull and a push show what comes and where it goes', async ({ page, world
   await expect.poll(published).toBe(repo.git('rev-parse', 'HEAD'));
 });
 
+test('a pull counts unpushed commits after fetching', async ({ page, world, ui }) => {
+  const { repo } = shared(world);
+  repo.write('b.txt', '1\n');
+  repo.commit('feat: shared');
+  repo.write('c.txt', '2\n');
+  repo.commit('feat: local');
+  // Publishing by path leaves origin/main one commit behind the actual remote.
+  repo.git('push', '-q', `${world.folder}/shop.git`, 'HEAD~1:refs/heads/main');
+  expect(repo.git('rev-list', '--count', 'origin/main..HEAD')).toBe('2');
+  await open(page, world, [repo]);
+  await sync(page, ui, 'Pull');
+  await expect(page.getByText('No new remote commits, 1 commit left to push')).toBeVisible();
+  await expect(page.getByText('Up to date with the remote')).toHaveCount(0);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(repo.git('rev-list', '--count', 'origin/main..HEAD')).toBe('1');
+});
+
 test('the menu of a project in the list asks, too, and says which project it is', async ({ page, world }) => {
   const { repo, other } = shared(world);
   publish(other, 'b.txt', 'feat: theirs');
@@ -155,6 +172,7 @@ test('a whole version of a file is taken only after a question', async ({ page, 
   await open(page, world, [repo]);
   await page.getByRole('button', { name: /^Delete the file, as in/ }).click();
   await expect(dialog(page)).toContainText('everything the other side changed is lost');
+  await expect(dialog(page).getByRole('button', { name: 'Delete file', exact: true })).toBeVisible();
   await agree(page, 'Cancel');
   expect(repo.git('status', '--porcelain')).toBe('DU greeting.txt');
   await page.getByRole('button', { name: /^Keep the version from/ }).click();
@@ -213,3 +231,41 @@ for (const { language, scheme, width } of LOOKS) {
     await expect.poll(() => repo.git('status', '--porcelain')).toBe('');
   });
 }
+
+test('finishing a merge asks about the unstaged resolution and uses the reviewed message', async ({ page, world }) => {
+  const repo = diverged(world);
+  expect(() => repo.git('merge', 'main')).toThrow();
+  await open(page, world, [repo]);
+  await page.getByRole('button', { name: 'A, then B' }).click();
+  await page.getByRole('button', { name: 'Save and mark as resolved' }).click();
+  const message = page.getByLabel('Merge commit message');
+  await expect(message).toHaveValue(/^Merge /);
+  await message.fill('merge: keep both greetings');
+  await page.getByRole('button', { name: 'Unstage greeting.txt' }).click();
+  await expect(page.getByRole('button', { name: 'Stage greeting.txt', exact: true })).toBeVisible();
+  const finish = page.getByRole('button', { name: 'Finish the merge' });
+  await finish.click();
+  await expect(dialog(page)).toContainText('greeting.txt');
+  await expect(dialog(page).getByRole('radio', { name: 'Go back and review' })).toBeChecked();
+  await page.keyboard.press('Enter');
+  await expect(dialog(page)).toHaveCount(0);
+  expect(repo.git('rev-list', '--count', '--merges', 'HEAD')).toBe('0');
+  await finish.click();
+  await dialog(page).getByRole('radio', { name: /Finish with staged changes only/ }).check();
+  await agree(page, 'Next');
+  await expect(dialog(page).getByRole('button', { name: 'Finish with staged changes only' })).toBeVisible();
+  await expect(dialog(page)).toContainText('excludes unstaged edits');
+  await expect(dialog(page)).toContainText('greeting.txt');
+  await agree(page, 'Cancel');
+  await finish.click();
+  await dialog(page).getByRole('radio', { name: 'Stage these results and finish' }).check();
+  await agree(page, 'Next');
+  await expect(dialog(page)).toContainText('merge: keep both greetings');
+  await agree(page, 'Stage these results and finish');
+  await expect(page.getByText('Finished', { exact: true })).toBeVisible();
+  expect(repo.git('log', '-1', '--format=%s')).toBe('merge: keep both greetings');
+  expect(repo.git('show', 'HEAD:greeting.txt')).toContain('hello from main');
+  repo.write('new.txt', 'new');
+  await page.reload();
+  await expect(page.getByLabel('Commit message')).toHaveValue('');
+});

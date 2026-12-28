@@ -5,7 +5,7 @@ use owo_git_domain::tidy::TidyStep;
 use serde::Deserialize;
 
 use crate::error::{EngineError, Result};
-use crate::git::{Git, NewTag, OperationKind, OperationStep, PushMode, ResetMode};
+use crate::git::{Decision, Git, NewTag, OperationKind, OperationStep, PushMode, ResetMode};
 use crate::workspace::WikiPlace;
 
 /// What the user wants to do.
@@ -44,6 +44,8 @@ pub enum Plan {
     /// Of a merge or rebase that waits for the user.
     Step {
         step: OperationStep,
+        message: Option<String>,
+        decision: Option<Decision>,
     },
     Pick {
         commit: String,
@@ -156,7 +158,16 @@ impl Plan {
             Plan::DeleteBranch { name } => git.delete_branch(name, true).await?,
             Plan::Stash { message } => git.stash(message).await?,
             Plan::Unstash { index } => drop(git.unstash(*index).await?),
-            Plan::Step { step } => drop(git.step_operation(*step).await?),
+            Plan::Step {
+                step,
+                message,
+                decision,
+            } => {
+                git.prepare_step(*step, message.as_deref(), decision.as_ref())
+                    .await?;
+                git.advance_step(*step, message.as_deref(), decision.as_ref())
+                    .await?;
+            }
             Plan::Pick { commit } => drop(git.pick(commit).await?),
             Plan::Revert { commit } => drop(git.revert(commit).await?),
             Plan::Reset { commit, mode } => git.reset(commit, *mode).await?,
@@ -186,5 +197,39 @@ impl Plan {
             | Plan::Prune { .. } => return Err(EngineError::code("bad_request")),
         }
         Ok(())
+    }
+}
+
+impl super::Workspace {
+    /// A continuation may commit, including resolutions chosen in the question.
+    pub async fn step(
+        &self,
+        id: &str,
+        plan: &Plan,
+        seen: Option<&str>,
+        accepted: &[String],
+    ) -> Result<crate::git::Integration> {
+        let Plan::Step {
+            step,
+            message,
+            decision,
+        } = plan
+        else {
+            return Err(EngineError::code("bad_request"));
+        };
+        let (git, _guard) = self.git_exclusive(id).await?;
+        git.is_still(seen).await?;
+        git.prepare_step(*step, message.as_deref(), decision.as_ref())
+            .await?;
+        if message.is_some() || decision.as_ref().is_some_and(|choice| choice.stage) {
+            self.stop_turns(id, accepted).await?;
+            self.stop_secrets(id, &crate::workspace::Before::Commit, accepted)
+                .await?;
+        }
+        let done = git
+            .advance_step(*step, message.as_deref(), decision.as_ref())
+            .await?;
+        self.look_back(id, false);
+        Ok(done)
     }
 }

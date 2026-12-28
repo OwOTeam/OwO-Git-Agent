@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
 import { api } from '../api/client';
 import type {
   ConflictBlock,
@@ -12,6 +12,7 @@ import type {
 } from '../api/types';
 import { useI18n, type Translate } from '../i18n';
 import { useKept } from '../lib/kept';
+import { hasCommandKey } from '../lib/platform';
 import { sameContent, useResource } from '../lib/useResource';
 import { useAgree } from './agree';
 import { useAction, useShell } from './shell';
@@ -107,11 +108,13 @@ export function useResolver(project: Project, path: string, refresh: () => Promi
     },
     /** `label` is what the button said, such as "Keep the version from …". `about` is said instead of what holds for a file. */
     resolveWhole: async (whole: WholeChoice, label: string, about?: { text: string; confirm: string }) => {
+      const removes = !about && whole !== 'as_is' && missingSides(file.data?.kind)[whole];
       const agreed = await confirm({
         title: `${label}?`,
         lines: [about?.text ?? t(whole === 'as_is' ? 'conflict.as_is_text' : 'conflict.whole_text')],
         items: [path],
-        confirm: about?.confirm ?? t(whole === 'as_is' ? 'conflict.accept' : 'conflict.whole'),
+        confirm: about?.confirm ?? t(removes ? 'conflict.delete_file' : whole === 'as_is' ? 'conflict.accept' : 'conflict.whole'),
+        danger: removes,
         easy: whole === 'as_is',
       });
       if (agreed) await resolve(whole, { whole, version: file.data?.version || null });
@@ -124,6 +127,78 @@ export function useResolver(project: Project, path: string, refresh: () => Promi
     progress: writer.writing ? t(writer.text ? 'ai.writing' : 'ai.thinking') : null,
     busy,
   };
+}
+
+type Decision = string | undefined;
+
+/** One history per block. An empty result is a decision, unlike an open block. */
+export class ConflictHistory {
+  private readonly versions: Decision[];
+  private at = 0;
+  private typed?: number;
+
+  constructor(initial?: string) {
+    this.versions = [initial];
+  }
+
+  write(text: Decision, typed?: number) {
+    if (text === this.versions[this.at]) return;
+    // Keep a run of keystrokes together, but always give a button its own step.
+    if (typed === undefined || this.typed === undefined || typed - this.typed > 500) this.at++;
+    this.typed = typed;
+    this.versions.length = this.at;
+    this.versions.push(text);
+    // A block can contain the entire file. Always keep at least the last edit.
+    let size = 0;
+    for (let i = this.at; i >= 0; i--) {
+      size += this.versions[i]?.length ?? 0;
+      if (i < this.at - 1 && (size > 1_000_000 || this.at - i > 100)) {
+        this.versions.splice(0, i + 1);
+        this.at -= i + 1;
+        break;
+      }
+    }
+  }
+
+  move(direction: -1 | 1) {
+    this.typed = undefined;
+    this.at = Math.max(0, Math.min(this.versions.length - 1, this.at + direction));
+    return this.versions[this.at];
+  }
+}
+
+/** React replaces the value for a choice, outside the browser's typing history. */
+export function useConflictResult(block: ConflictBlock, text: Decision, onText: (text: Decision) => void) {
+  const field = useRef<HTMLTextAreaElement>(null);
+  const [history] = useState(() => new ConflictHistory(text));
+  // An AI suggestion may arrive while the block is still open.
+  useLayoutEffect(() => {
+    history.write(text);
+  }, [history, text]);
+  function choose(next: Decision) {
+    history.write(next);
+    onText(next);
+    field.current?.focus({ preventScroll: true });
+  }
+  function onChange(event: ChangeEvent<HTMLTextAreaElement>) {
+    const { inputType } = event.nativeEvent as InputEvent;
+    if (inputType === 'historyUndo' || inputType === 'historyRedo') {
+      onText(history.move(inputType === 'historyUndo' ? -1 : 1));
+      return;
+    }
+    const next = keepEndings(event.currentTarget.value, block);
+    const typing = inputType === 'insertText' || inputType === 'insertCompositionText';
+    history.write(next, typing ? event.timeStamp : undefined);
+    onText(next);
+  }
+  function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (!hasCommandKey(event) || event.altKey || event.nativeEvent.isComposing) return;
+    const key = event.key.toLowerCase();
+    if (key !== 'z' && key !== 'y') return;
+    event.preventDefault();
+    onText(history.move(key === 'y' || event.shiftKey ? 1 : -1));
+  }
+  return { choose, input: { field, value: text ?? '', onChange, onKeyDown } };
 }
 
 /** The versions offered for one conflict. */

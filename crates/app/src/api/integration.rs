@@ -6,10 +6,10 @@ use axum::routing::{get, post};
 use owo_git_domain::advice::Strategy;
 use owo_git_engine::EngineError;
 use owo_git_engine::git::{
-    ConflictFile, ConflictOverview, Integration, IntegrationPreview, OperationStep, Resolution,
-    WholeFile,
+    ConflictFile, ConflictOverview, Decision, Integration, IntegrationPreview, OperationStep,
+    Resolution, WholeFile,
 };
-use owo_git_engine::workspace::RulesAfter;
+use owo_git_engine::workspace::{Plan, RulesAfter};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -75,6 +75,10 @@ async fn integrate(
 #[serde(deny_unknown_fields)]
 struct StepRequest {
     step: OperationStep,
+    message: Option<String>,
+    decision: Option<Decision>,
+    #[serde(default)]
+    accepted: Vec<String>,
 }
 
 async fn step(
@@ -83,9 +87,16 @@ async fn step(
     Path(id): Path<String>,
     Json(body): Json<StepRequest>,
 ) -> Reply<Value> {
-    let (git, _guard) = app.workspace.git_exclusive(&id).await?;
-    git.is_still(seen.state()).await?;
-    result_reply(git.step_operation(body.step).await?)
+    let plan = Plan::Step {
+        step: body.step,
+        message: body.message,
+        decision: body.decision,
+    };
+    result_reply(
+        app.workspace
+            .step(&id, &plan, seen.state(), &body.accepted)
+            .await?,
+    )
 }
 
 pub fn result_reply(result: Integration) -> Reply<Value> {

@@ -61,7 +61,20 @@ test('both sides of a conflict and the result have colours', async ({ page, worl
   await open(page, world, [repo]);
   await expect(page.locator('.version .code-keyword')).toHaveText(['export', 'const', 'export', 'const']);
   const result = page.getByLabel('Result');
-  await result.fill('export const one = "both";\n');
+  const hand = 'export const one = "both";\n';
+  const choose = (name: string) => page.getByRole('button', { name, exact: true }).click();
+  await choose('A, then B');
+  await result.fill(hand);
+  for (const name of ['Use A', 'Use B', 'A, then B']) {
+    await choose(name);
+    await expect(result).not.toHaveValue(hand);
+    await result.press('ControlOrMeta+z');
+    await expect(result).toHaveValue(hand);
+  }
+  await result.press('ControlOrMeta+Shift+z');
+  await expect(result).toHaveValue('export const one = "main";\nexport const one = "topic";\n');
+  await result.press('ControlOrMeta+z');
+  await expect(result).toHaveValue(hand);
   await expect(page.locator('.code-field .code-string')).toHaveText('"both"');
   // The colours lie exactly below the letters that are typed.
   await settled(page);

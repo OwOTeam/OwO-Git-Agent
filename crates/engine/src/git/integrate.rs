@@ -314,6 +314,16 @@ impl Git {
 
     /// Continues, skips a commit, or goes back to the state before.
     pub async fn step_operation(&self, step: OperationStep) -> Result<Integration> {
+        self.prepare_step(step, None, None).await?;
+        self.advance_step(step, None, None).await
+    }
+
+    pub(crate) async fn advance_step(
+        &self,
+        step: OperationStep,
+        message: Option<&str>,
+        decision: Option<&super::Decision>,
+    ) -> Result<Integration> {
         let operation = self
             .operation()
             .await?
@@ -337,7 +347,9 @@ impl Git {
             OperationStep::Skip => "--skip",
             OperationStep::Abort => "--abort",
         };
-        self.spare_stepping(operation.kind, step).await?;
+        let keep = decision.filter(|d| !d.stage && operation.kind == OperationKind::Rebase);
+        let paths = keep.map_or(&[][..], |d| d.pending.paths.as_slice());
+        self.spare_stepping(operation.kind, step, paths).await?;
         match (operation.kind, step) {
             (OperationKind::Merge, _) => {}
             // The commits that were moved so far, with the conflicts resolved in them.
@@ -345,6 +357,16 @@ impl Git {
             (OperationKind::Rebase, _) => self.backup_unmoved().await?,
             (_, OperationStep::Abort) => self.backup_sequence().await?,
             _ => {}
+        }
+        if let Some(text) = message {
+            if operation.kind != OperationKind::Merge || step != OperationStep::Continue {
+                return Err(EngineError::code("bad_request"));
+            }
+            self.commit(text, false).await?;
+            return Ok(Integration::Done);
+        }
+        if !paths.is_empty() {
+            return self.rebase_staged(paths).await;
         }
         self.advance(&[command, flag], &[]).await
     }

@@ -1,6 +1,6 @@
 import { chmodSync, existsSync } from 'node:fs';
-import { colourOf } from './checks';
-import { agree, diverged, expect, open, plan, restore, sync, test, useModel } from './world';
+import { check, colourOf } from './checks';
+import { agree, call, diverged, expect, open, plan, restore, sync, test, useModel } from './world';
 
 test('stages one part, commits it, and shows it in the history', async ({ page, world }) => {
   const repo = world.repo('code');
@@ -95,6 +95,7 @@ test('previews merge and rebase, then resolves the conflict by hand', async ({ p
   await save.click();
 
   await expect(page.getByText('All conflicts are resolved')).toBeVisible();
+  await expect(page.getByLabel('Commit message')).toHaveCount(0);
   await page.getByRole('button', { name: 'Finish the rebase' }).click();
   await agree(page, 'Finish the rebase');
   await expect(page.getByText('Finished')).toBeVisible();
@@ -226,4 +227,86 @@ test('sets up a model and asks before code leaves the computer', async ({ page, 
   await page.getByRole('button', { name: 'Local models only' }).click();
   await page.getByRole('button', { name: 'Write with AI' }).click();
   await expect(page.getByText('This project allows only local models.')).toBeVisible();
+});
+
+test('reviews the exact lines, both part counts and a safe undo', async ({ page, world, ui }) => {
+  const repo = world.repo('code');
+  const path = 'src/new/a-component-with-a-very-long-name-that-needs-more-space.txt';
+  const lines = Array.from({ length: 42 }, (_, at) => `tea${at + 1}\n`).join('');
+  repo.write(path, lines);
+  repo.commit('feat: tea list');
+  repo.write(path, lines.replace('tea2\n', 'two\n').replace('tea14\n', 'fourteen\n').replace('tea27\n', 'price\n'));
+  await open(page, world, [repo]);
+  await call(page, 'PUT', '/settings', { ...await call(page, 'GET', '/settings'), confirm_changes: true });
+  await page.reload();
+  // Glass shows a single column below 1024px. Keep the diff open for staging.
+  await page.setViewportSize({ width: 1050, height: 720 });
+  const dialog = page.getByRole('dialog').last();
+  const part = page.getByRole('button', { name: 'Stage this part' });
+  await part.last().click();
+  await expect(dialog).toContainText('− 27 tea27');
+  await expect(dialog).toContainText('+ 27 price');
+  await expect(dialog).not.toContainText('tea23');
+  await agree(page, 'Cancel');
+  for (const count of [2, 1]) {
+    await part.first().click();
+    await agree(page, 'Stage');
+    await expect(part).toHaveCount(count);
+  }
+  await expect(page.getByText('Partially staged · 1 part', { exact: true })).toBeVisible();
+  await expect(page.getByText('Partially staged · 2 parts', { exact: true })).toBeVisible();
+  await page.getByRole('list', { name: 'Staged', exact: true }).getByText(/a-component-with/).first().click();
+  await page.getByRole('button', { name: 'Unstage this part' }).last().click();
+  await expect(dialog).toContainText('− 14 tea14');
+  await expect(dialog).toContainText('+ 14 fourteen');
+  await agree(page, 'Cancel');
+  await page.setViewportSize({ width: 860, height: 720 });
+  if (ui === 'glass') await page.getByRole('button', { name: 'Back', exact: true }).click();
+  const folder = page.getByRole('list', { name: 'Not staged' }).getByText('src/new/', { exact: true });
+  await expect(folder).toBeVisible();
+  expect(await folder.evaluate((item) => item.clientWidth >= item.scrollWidth)).toBe(true);
+  await check(page, `partial-long-path-${ui}`);
+  await page.getByLabel('Commit message').fill('feat: two teas');
+  await page.getByRole('button', { name: 'Commit 1 file' }).click();
+  await expect(dialog).toContainText('Partially staged · Commit 2 parts, leave 1 part out');
+  await agree(page, 'Cancel');
+  const discard = page.getByRole('button', { name: `Discard changes in ${path}` });
+  await expect(discard).toHaveAttribute('title', 'Discard changes');
+  await discard.hover();
+  await expect.poll(() => colourOf(discard)).toBe('red');
+  await discard.focus();
+  await page.mouse.move(0, 0);
+  await expect.poll(() => colourOf(discard)).toBe('red');
+  await discard.click();
+  await expect(dialog).toContainText('Discard 1 part, keep 2 parts staged');
+  await expect(dialog).toContainText('+ 27 price');
+  await expect(dialog).not.toContainText('owo-trash');
+  await agree(page, 'Discard changes');
+  await page.getByRole('button', { name: 'Undo discard' }).click();
+  await agree(page, 'Restore');
+  await expect.poll(() => repo.git('diff')).toContain('+price');
+  expect(repo.git('diff', '--cached')).toContain('+fourteen');
+});
+
+test('undo lists newer work before offering a restore', async ({ page, world }) => {
+  const repo = world.repo('code');
+  repo.write('note.txt', 'idea\n');
+  await open(page, world, [repo]);
+  await page.getByRole('button', { name: 'Discard changes in note.txt' }).click();
+  await expect(page.getByRole('dialog')).toContainText('owo-trash');
+  await agree(page, 'Discard changes');
+  await expect(page.getByText('Nothing to commit')).toBeVisible();
+  repo.write('note.txt', 'new\n');
+  await page.getByRole('button', { name: 'Undo discard' }).click();
+  await expect(page.getByText('Restoring would overwrite changes in these files')).toBeVisible();
+  await expect(page.getByText(/Move matching files aside/)).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(repo.read('note.txt')).toBe('new\n');
+});
+
+test('the empty changes pane is centered', async ({ page, world, ui }) => {
+  const repo = world.repo('clean');
+  await open(page, world, [repo]);
+  await expect(page.getByText('Nothing to commit')).toBeVisible();
+  await check(page, `clean-changes-${ui}`);
 });

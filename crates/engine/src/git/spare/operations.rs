@@ -3,7 +3,7 @@
 use owo_git_domain::advice::Strategy;
 
 use super::Writes;
-use crate::error::Result;
+use crate::error::{EngineError, Result};
 use crate::git::inspect::{OperationKind, read_line};
 use crate::git::{Git, OperationStep};
 
@@ -66,6 +66,7 @@ impl Git {
         &self,
         kind: OperationKind,
         step: OperationStep,
+        keep: &[String],
     ) -> Result<()> {
         let folder = self.git_dir().await?;
         let (began, todo) = match kind {
@@ -79,11 +80,20 @@ impl Git {
             return self.spare(&[Writes::All(&back)]).await;
         }
         let list = std::fs::read_to_string(folder.join(todo)).unwrap_or_default();
+        if !keep.is_empty()
+            && (folder.join("rebase-merge/autostash").exists()
+                || folder.join("rebase-apply").exists())
+        {
+            return Err(EngineError::code("git_dirty"));
+        }
         let (mut commits, mut backwards) = (Vec::new(), Vec::new());
         for line in list.lines() {
             // Such as `pick <commit> # <subject>`, or `fixup -C <commit>`.
             let mut words = line.split_whitespace();
             let what = words.next().unwrap_or_default();
+            if !keep.is_empty() && !what.is_empty() && !what.starts_with('#') && what != "pick" {
+                return Err(EngineError::code("git_dirty"));
+            }
             let Some(commit) = words.find(|word| !word.starts_with('-')) else {
                 continue;
             };
@@ -93,6 +103,28 @@ impl Git {
                     _ => &mut commits,
                 };
                 list.push(id);
+            } else if !keep.is_empty() && what == "pick" {
+                return Err(EngineError::code("git_dirty"));
+            }
+        }
+        // Never set aside work that a later pick may replace or delete.
+        if !keep.is_empty() && !commits.is_empty() {
+            let args = [
+                "diff-tree",
+                "--stdin",
+                "--root",
+                "--no-commit-id",
+                "-r",
+                "--no-renames",
+                "--name-only",
+                "-z",
+            ];
+            let ids = commits.join("\n") + "\n";
+            let changed = self.run_with_input(&args, ids.as_bytes()).await?;
+            for name in String::from_utf8_lossy(&changed).split_terminator('\0') {
+                if keep.iter().any(|path| path == name) {
+                    return Err(EngineError::new("git_dirty", name));
+                }
             }
         }
         let mut writes = vec![Writes::Commits(&commits), Writes::Backwards(&backwards)];

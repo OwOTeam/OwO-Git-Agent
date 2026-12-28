@@ -24,7 +24,7 @@ pub use rules::{RulesAfter, RulesAhead, Told};
 
 use super::{WikiPlace, Workspace};
 use crate::error::{EngineError, Result};
-use crate::git::{Git, Integration, PushMode};
+use crate::git::{Git, Integration, Pending, PushMode};
 use crate::transfer::Transfer;
 
 /// Nobody should wait longer to hear what GitHub knows about it.
@@ -41,6 +41,8 @@ pub struct Forecast {
     pub rehearsal: Option<Rehearsal>,
     /// Where something is sent. A remote can have several addresses.
     pub to: Vec<Target>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pending: Option<Pending>,
 }
 
 /// What came out of it.
@@ -119,6 +121,19 @@ impl Workspace {
             git.tell(Step::Rehearsing);
         }
         let look = self.settings().rehearse.wants(plan.operation(&git).await?);
+        let mut pending = None;
+        if let Plan::Step { step, decision, .. } = plan {
+            pending = git.check_step(*step, decision.as_ref()).await?;
+            if pending.is_some() && decision.is_none() {
+                return Ok(Forecast {
+                    seen: git.state().await?,
+                    nothing: false,
+                    rehearsal: None,
+                    to: Vec::new(),
+                    pending,
+                });
+            }
+        }
         let trial = try_out(&git, plan, &folder, look).await?;
         let to = match trial.nothing {
             true => Vec::new(),
@@ -126,6 +141,7 @@ impl Workspace {
         };
         Ok(Forecast {
             seen: git.state().await?,
+            pending,
             nothing: trial.nothing,
             rehearsal: trial.rehearsal,
             to,

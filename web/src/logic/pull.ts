@@ -1,8 +1,9 @@
-import { api, toApiError, type Headers } from '../api/client';
-import type { Project } from '../api/types';
-import { useI18n } from '../i18n';
-import { useRehearse } from './rehearsed';
-import type { Question } from './shell';
+import { api, toApiError } from '../api/client';
+import { rehearsed, type Forecast } from '../api/forecast';
+import type { Project, Status } from '../api/types';
+import { useI18n, type Translate } from '../i18n';
+import { sameContent } from '../lib/useResource';
+import { useShell, type Question } from './shell';
 import { useTransfers, useWatched, type Carried, type Ways } from './transfers';
 
 /** Asks the server for news of any project. */
@@ -32,10 +33,30 @@ interface Options extends Ways {
   about?: Partial<Question>;
 }
 
-/** Moves the branch in use forward. False if the user stopped it, or if nothing is new. */
+/** Only a verified match needs no qualification of the usual success message. */
+export function pullStatus(
+  t: Translate,
+  status: Pick<Status, 'branch' | 'upstream' | 'upstream_gone' | 'ahead' | 'behind'> | undefined,
+  branch: string,
+  upstream: string,
+): string | null {
+  if (!status || !branch || !upstream || status.branch !== branch || status.upstream !== upstream || status.upstream_gone) {
+    return t('sync.pull_unconfirmed');
+  }
+  const { ahead, behind } = status;
+  if (behind === 0 && ahead === 0) return null;
+  if (behind === 0 && ahead > 0) return t('sync.pull_ahead', { count: ahead });
+  if (behind > 0) {
+    const incoming = t('sidebar.behind', { count: behind });
+    return ahead > 0 ? `${incoming} · ${t('sidebar.ahead', { count: ahead })}` : incoming;
+  }
+  return t('sync.pull_unconfirmed');
+}
+
+/** Returns the transfer only when the caller should report a successful fast-forward. */
 export function usePullOf() {
   const { t } = useI18n();
-  const rehearse = useRehearse();
+  const { confirm, notify } = useShell();
   const watched = useWatched();
   return async (
     project: Project,
@@ -43,19 +64,42 @@ export function usePullOf() {
     upstream: string,
     { about, ...ways }: Options = {},
   ): Promise<Carried | false> => {
-    const pull = {
-      plan: { does: 'pull' as const },
-      question: {
-        title: t('sync.pull_title', { branch }),
-        lines: [t('sync.pull_text', { source: upstream })],
-        confirm: t('sync.pull'),
-        easy: true,
-        ...about,
-      },
-      nothing: t('sync.pulled'),
-      act: (headers: Headers) => api.post(`/projects/${project.id}/pull`, {}, headers),
+    const base = `/projects/${project.id}`;
+    // Unlike ordinary rehearsals, the forecast fetches first. Even a no-op changes
+    // what we know about the remote, so it needs a fresh result instead of a fixed title.
+    const pull = async () => {
+      let shown: Forecast | undefined;
+      for (let round = 1; ; round++) {
+        const forecast = await api.post<Forecast>(`${base}/forecast`, { does: 'pull' });
+        if (forecast.nothing) return 'nothing';
+        if (!shown?.rehearsal || !sameContent(shown.rehearsal, forecast.rehearsal)) {
+          const again = shown ? [t('rehearse.changed')] : [];
+          const yes = await confirm({
+            title: t('sync.pull_title', { branch }),
+            confirm: t('sync.pull'),
+            easy: true,
+            ...about,
+            lines: [...again, ...(about?.lines ?? [t('sync.pull_text', { source: upstream })])],
+            project,
+            forecast,
+          });
+          if (!yes) return 'cancelled';
+        }
+        try {
+          await api.post(`${base}/pull`, {}, rehearsed(forecast.seen));
+          return 'pulled';
+        } catch (reason) {
+          if (toApiError(reason).code !== 'git_state_changed' || round === 4) throw reason;
+          shown = forecast;
+        }
+      }
     };
-    const { result, last } = await watched(project, 'pull', () => rehearse(project, pull), ways);
-    return result !== null && { last };
+    const { result, last } = await watched(project, 'pull', pull, ways);
+    if (result === 'cancelled') return false;
+    const status = await api.get<Status>(`${base}/status`).catch(() => undefined);
+    const title = pullStatus(t, status, branch, upstream);
+    if (!title && result === 'pulled') return { last };
+    notify({ tone: 'info', title: title ?? t('sync.pulled'), note: project.name });
+    return false;
   };
 }

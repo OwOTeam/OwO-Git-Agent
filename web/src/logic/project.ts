@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, toApiError } from '../api/client';
-import type { OperationStep } from '../api/forecast';
+import { rehearsed, type OperationStep, type Forecast } from '../api/forecast';
 import type { Outcome, Project, Status, Summary } from '../api/types';
 import { useI18n } from '../i18n';
 import { announce, useChanged } from '../lib/changed';
@@ -12,7 +12,9 @@ import { useOnlyDesksOf, useOpenDesks, wantsDesks } from './openDesks';
 import { useOpenTab } from './openTab';
 import { useFetchOf, usePullOf } from './pull';
 import { usePush } from './push';
-import { useRehearsed } from './rehearsed';
+import { useSecretCheck } from './secrets';
+import { useTurnCheck } from './submodules';
+import { clearDraft, draftOf, draftText, useWriter } from './writer';
 import { useAction, useShell } from './shell';
 import { syncAvailability } from './syncAvailability';
 import { useSyncButtons } from './syncButtons';
@@ -170,33 +172,109 @@ export function useProject(
 
 export type ProjectState = ReturnType<typeof useProject>;
 
+interface Pending {
+  paths: string[];
+  version: string;
+}
+
+interface Decision {
+  pending: Pending;
+  stage: boolean;
+}
+
 /** A merge or rebase that waits for the user. */
 export function useOperation(project: Project, status: Status, refresh: () => Promise<void>) {
   const { t } = useI18n();
-  const { notify } = useShell();
-  const rehearse = useRehearsed(project);
+  const { notify, ask, confirm } = useShell();
+  const check = useSecretCheck();
+  const checkTurns = useTurnCheck();
+  const key = draftOf(project.id, status);
+  const writer = useWriter(key);
+  const base = `/projects/${project.id}`;
   const { busy, run } = useAction();
   const operation = status.operation!;
   const left = status.conflicts.length;
   const more = operation.kind === 'rebase' && operation.step !== null && operation.total !== null && operation.step < operation.total;
   /** What the button does: it saves a commit, and a rebase may have more of them. */
   const finish = t(more ? 'operation.next_commit' : `operation.finish_${operation.kind}`);
+  const review = async (pending: Pending): Promise<Decision | null> => {
+    const choice = await ask({
+      title: t('operation.unstaged'),
+      lines: [],
+      items: pending.paths,
+      options: [
+        { id: 'back', label: t('operation.review') },
+        { id: 'stage', label: t('operation.stage_finish') },
+        { id: 'staged', label: t('operation.staged_only'), hint: t('operation.excluded') },
+      ],
+      confirm: t('common.next'),
+    });
+    if (!choice || choice.option === 'back') return null;
+    return { pending, stage: choice.option === 'stage' };
+  };
+
+  const perform = async (name: OperationStep): Promise<Outcome | null> => {
+    const continuing = name === 'continue';
+    if (continuing && operation.kind === 'merge' && writer.writing) {
+      notify({ tone: 'info', title: t('commit.wait_writing') });
+      return null;
+    }
+    const message = continuing && operation.kind === 'merge' ? draftText(key, status) : undefined;
+    if (message !== undefined && !message.trim()) {
+      notify({ tone: 'attention', title: t('error.empty_message') });
+      return null;
+    }
+    let decision: Decision | null = null;
+    for (let round = 1; ; round++) {
+      const body = { step: name, message, decision };
+      try {
+        const forecast = await api.post<Forecast & { pending?: Pending }>(`${base}/forecast`, { does: 'step', ...body });
+        if (forecast.pending && !decision) {
+          decision = await review(forecast.pending);
+          if (!decision) return null;
+          continue;
+        }
+        const lines = [decision ? t(decision.stage ? 'operation.included' : 'operation.excluded') : t(`operation.${name}_text`)];
+        if (message) lines.push(message);
+        const agreed = await confirm({
+          title: t(`operation.${name}_title`),
+          lines,
+          items: decision?.pending.paths,
+          confirm: decision ? t(decision.stage ? 'operation.stage_finish' : 'operation.staged_only') : continuing ? finish : t(`operation.${name}`),
+          easy: continuing && !decision,
+          danger: !continuing,
+          forecast, project,
+        });
+        if (!agreed) return null;
+        const accepted: string[] = [];
+        if (message !== undefined || decision?.stage) {
+          const turns = await checkTurns(project, status);
+          const secrets = turns && await check(project, { before: 'commit' });
+          if (!turns || !secrets) return null;
+          accepted.push(...turns, ...secrets);
+          if (decision?.stage) {
+            for (const path of decision.pending.paths) {
+              const more = await check(project, { before: 'commit_file', path }, accepted);
+              if (!more) return null;
+              if (more !== accepted) accepted.push(...more);
+            }
+          }
+        }
+        return await api.post<Outcome>(`${base}/operation`, { ...body, accepted }, rehearsed(forecast.seen));
+      } catch (reason) {
+        if (toApiError(reason).code !== 'git_state_changed' || round >= 4) throw reason;
+        decision = null;
+        notify({ tone: 'info', title: t('rehearse.changed') });
+      }
+    }
+  };
   const step = (name: OperationStep) =>
     run(name, async () => {
       try {
-        const done = await rehearse({
-          plan: { does: 'step', step: name },
-          question: {
-            title: t(`operation.${name}_title`),
-            lines: [t(`operation.${name}_text`)],
-            confirm: name === 'continue' ? finish : t(`operation.${name}`),
-            easy: name === 'continue',
-            danger: name !== 'continue',
-          },
-          act: (headers) => api.post<Outcome>(`/projects/${project.id}/operation`, { step: name }, headers),
-        });
+        const done = await perform(name);
         if (!done) return;
-        const stopped = done.result.result === 'conflicts';
+        if (operation.kind === 'merge') clearDraft(key);
+        const stopped = done.result === 'conflicts';
         notify({
           tone: stopped ? 'attention' : 'ok',
           title: t(stopped ? 'operation.next_conflict' : `operation.${name}_done`),

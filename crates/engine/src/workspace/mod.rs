@@ -332,6 +332,10 @@ impl Workspace {
     ) -> Result<String> {
         let (git, _guard) = self.git_exclusive(id).await?;
         self.stop_turns(id, accepted).await?;
+        if git.operation().await?.is_some() {
+            git.prepare_step(crate::git::OperationStep::Continue, None, None)
+                .await?;
+        }
         let before = if amend { Before::Amend } else { Before::Commit };
         self.stop_secrets(id, &before, accepted).await?;
         let commit = git.commit(message, amend).await?;

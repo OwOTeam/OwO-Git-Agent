@@ -47,3 +47,41 @@ export function useWriter(key: string) {
   const stop = useCallback(() => jobs.get(key)?.stop(), [key]);
   return { writing: job !== undefined, text: job?.text ?? '', start, stop };
 }
+
+/** Merge messages belong to the pending merge, never to the next normal commit. */
+interface MessageContext {
+  operation: { kind: string } | null;
+  head: string | null;
+  merge_title?: string;
+}
+
+export const draftOf = (id: string, status: MessageContext) =>
+  status.operation?.kind === 'merge' ? `owo-merge-${id}-${status.head}` : `owo-draft-${id}`;
+
+export function draftText(key: string, status: MessageContext) {
+  return localStorage.getItem(key) ?? status.merge_title ?? '';
+}
+
+export interface Original {
+  before: string;
+  written: string;
+}
+
+export const needsReview = (original: Original, current: string) => current !== original.written;
+
+/** Survives switching views, just like the job. No old text goes into a notification callback. */
+const originals = new Map<string, Original>();
+export function rememberOriginal(key: string, original?: Original) {
+  if (original) originals.set(key, original);
+  else originals.delete(key);
+  tell();
+}
+
+export function useOriginal(key: string) {
+  return useSyncExternalStore(watch, () => originals.get(key));
+}
+
+export function clearDraft(key: string) {
+  localStorage.removeItem(key);
+  rememberOriginal(key);
+}

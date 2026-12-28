@@ -1,4 +1,4 @@
-import { ChevronRight, Minus, Plus, Undo2 } from 'lucide-react';
+import { ChevronRight, Minus, Plus, Trash2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import type { FileChange, Project, Status } from '../../api/types';
 import { useI18n } from '../../i18n';
@@ -78,6 +78,10 @@ function Part({ part, view, onSelect, all, searching }: PartProps) {
           <PathRows
             {...shared}
             flock="changes"
+            note={(file) => {
+              const label = part.note(file);
+              return label && <span className="change-part__partial">{label}</span>;
+            }}
             folderMenu={part.folderMenu}
             actions={(file, tabIndex) => (
               <Actions part={part} path={file.path} canMove={id === 'staged' || canStage(file)} file={file} tabIndex={tabIndex} />
@@ -125,7 +129,9 @@ function Actions({ part: { id, move, discard, movable, fixed }, path, file, canM
   return (
     <>
       {file && discard && (
-        <IconButton icon={Undo2} label={t('changes.discard_file', { path })} tabIndex={tabIndex} onClick={() => void discard(file)} />
+        <span className="change-part__discard">
+          <IconButton icon={Trash2} label={t('changes.discard_file', { path })} title={t('changes.discard')} tabIndex={tabIndex} onClick={() => void discard(file)} />
+        </span>
       )}
       {canMove && (
         <IconButton icon={id === 'staged' ? Minus : Plus} label={label} title={fixed ?? label} disabled={Boolean(fixed)} tabIndex={tabIndex} onClick={() => void move(file ? [file] : filesIn(path, movable))} />

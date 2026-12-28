@@ -7,6 +7,7 @@ import { shortcut } from '../lib/platform';
 import { canStage } from '../lib/submodules';
 import { useResource } from '../lib/useResource';
 import { someOf, useAgree } from './agree';
+import { changedLines, commitItems, discardDetails, usePartial } from './changeLists';
 import { changedFile } from './content';
 import { useEditing } from './editing';
 import { openTab } from './openTab';
@@ -14,7 +15,7 @@ import { useSecretCheck } from './secrets';
 import { useAction, useShell } from './shell';
 import { useTurnCheck } from './submodules';
 import { useTools } from './tools';
-import { useWriter } from './writer';
+import { clearDraft, draftOf, draftText, needsReview, rememberOriginal, useOriginal, useWriter } from './writer';
 
 interface Selection {
   path: string;
@@ -45,11 +46,12 @@ export function useChanges(project: Project, status: Status, refresh: () => Prom
   const agree = useAgree();
   const { open } = useTools();
   const { busy, run } = useAction();
-  const { writing } = useWriter(messageOf(project));
+  const { writing } = useWriter(draftOf(project.id, status));
   const [chosen, setChosen] = useState<Selection | null>(() => (wanted?.project === project.id ? wanted : null));
   useEffect(() => void (wanted = null), []);
   const base = `/projects/${project.id}`;
 
+  const partial = usePartial(base, project.id, status);
   const list = (staged: boolean) => (staged ? status.staged : status.unstaged);
   const exists = chosen && list(chosen.staged).some((file) => file.path === chosen.path);
   const first = status.unstaged[0] ?? status.staged[0];
@@ -99,28 +101,57 @@ export function useChanges(project: Project, status: Status, refresh: () => Prom
     const submodulesToo = () => submodules.length > 0 && open({ kind: 'update_submodules', project, paths: submodules });
     const files = all.filter((item) => !item.submodule);
     if (!files.length) return void submodulesToo();
-    const agreed = await confirm({
-      title: t('changes.discard_title', { count: files.length }),
-      lines: [t('changes.discard_text'), ...(submodules.length ? [t('changes.discard_submodules', { count: submodules.length })] : [])],
-      items: someOf(files.map((item) => item.path)),
-      confirm: t('changes.discard'),
-      danger: true,
-    });
-    if (!agreed) return;
     const paths = (wanted: boolean) =>
       files.filter((item) => (item.kind === 'untracked') === wanted).map((item) => item.path);
-    const done = await act('discard', async () => {
-      const { moved_to } = await api.post<{ moved_to: string | null }>(`${base}/discard`, {
-        tracked: paths(false),
-        untracked: paths(true),
+    const chosen = { tracked: paths(false), untracked: paths(true) };
+    const endpoint = `${base}/discard`;
+    const undo = (backup: string | null, trash: number | null) =>
+      run('undo-discard', async () => {
+        const request = (apply: boolean) => api.post<{ blocked: string[] }>(endpoint, { ...chosen, undo: { backup, trash, apply } });
+        let { blocked } = await request(false);
+        if (!blocked.length) {
+          const yes = await confirm({
+            title: t('changes.undo_title'),
+            lines: [t('changes.undo_keeps')],
+            items: files.map((item) => item.path),
+            confirm: t('backup.restore'),
+          });
+          if (!yes) return;
+          blocked = (await request(true)).blocked;
+        }
+        if (blocked.length) {
+          notify({
+            tone: 'attention', title: t('changes.undo_blocked'), text: t('changes.undo_solve'),
+            detail: blocked.join('\n'), open: true, stays: true,
+            action: { label: t('common.retry'), run: () => void undo(backup, trash) },
+          });
+          return;
+        }
+        await refresh();
+        notify({ tone: 'ok', title: t('backup.restored') });
       });
+    await run('discard', async () => {
+      const details = await discardDetails(t, base, files, status);
+      if (submodules.length) details.lines.push(t('changes.discard_submodules', { count: submodules.length }));
+      const agreed = await confirm({
+        title: t('changes.discard_title', { count: files.length }),
+        ...details,
+        confirm: t('changes.discard'),
+        danger: true,
+      });
+      if (!agreed) return;
+      const { moved_to, backup, trash } = await api.post<{
+        moved_to: string | null; backup: string | null; trash: number | null;
+      }>(endpoint, { ...chosen, with_undo: true });
       notify({
         tone: 'ok',
         title: t('changes.discarded'),
         detail: moved_to ? t('changes.moved_to', { folder: moved_to }) : undefined,
+        action: { label: t('changes.undo_discard'), run: () => void undo(backup, trash) },
       });
+      await refresh();
+      submodulesToo();
     });
-    if (done) submodulesToo();
   };
   const moveHunk = async (hunk: Hunk) => {
     if (writing) return;
@@ -129,7 +160,7 @@ export function useChanges(project: Project, status: Status, refresh: () => Prom
     const agreed = await agree({
       title: t(`changes.${name}_hunk_title`),
       lines: [t(`changes.${name}_text`)],
-      items: [`${path} ${hunk.header}`],
+      groups: [{ title: path, items: changedLines(hunk) }],
       confirm: t(`changes.${name}`),
     });
     if (!agreed) return;
@@ -159,6 +190,7 @@ export function useChanges(project: Project, status: Status, refresh: () => Prom
           title: left ? t('changes.in_conflict', { count: left }) : t('changes.clean'),
           hint: t(left ? 'changes.in_conflict_hint' : 'changes.clean_hint'),
         },
+    partial,
     selection,
     select: (path: string, staged: boolean) => setChosen({ path, staged }),
     diff: { ...diff, data: shown },
@@ -182,49 +214,47 @@ export function useChanges(project: Project, status: Status, refresh: () => Prom
   };
 }
 
-/** What a model writes for a project goes by this name. */
-const messageOf = (project: Project) => `commit:${project.id}`;
-const draftOf = (project: Project) => `owo-draft-${project.id}`;
-
 /** The fields with a message that are open now, by project. */
 const fields = new Map<string, (text: string) => void>();
 
 /** Puts a message into the field of a project, or keeps it until somebody opens that. */
-function putMessage(project: Project, text: string) {
-  const show = fields.get(project.id);
+function putMessage(key: string, text: string) {
+  const show = fields.get(key);
   if (show) show(text);
-  else if (text) localStorage.setItem(draftOf(project), text);
-  else localStorage.removeItem(draftOf(project));
+  else if (text) localStorage.setItem(key, text);
+  else localStorage.removeItem(key);
 }
 
 /** The message being written, kept per project until it is committed. */
 export function useCommit(project: Project, status: Status, refresh: () => Promise<void>) {
   const { t } = useI18n();
-  const { settings, assist, notify } = useShell();
+  const { settings, assist, notify, confirm } = useShell();
   const agree = useAgree();
   const check = useSecretCheck();
   const checkTurns = useTurnCheck();
   const { busy, run } = useAction();
-  const draftKey = draftOf(project);
-  const writer = useWriter(messageOf(project));
-  const [message, setMessage] = useState(() => localStorage.getItem(draftKey) ?? '');
+  const draftKey = draftOf(project.id, status);
+  const merging = status.operation?.kind === 'merge';
+  const original = useOriginal(draftKey);
+  const writer = useWriter(draftOf(project.id, status));
+  const [message, setMessage] = useState(() => draftText(draftKey, status));
   const [amend, setAmend] = useState(false);
   /** The message of the last commit, while it stands there to be changed. */
   const borrowed = useRef<string | null>(null);
   const amending = useRef(false);
 
   useEffect(() => {
-    fields.set(project.id, setMessage);
+    fields.set(draftKey, setMessage);
     return () => {
-      if (fields.get(project.id) === setMessage) fields.delete(project.id);
+      if (fields.get(draftKey) === setMessage) fields.delete(draftKey);
     };
-  }, [project.id]);
+  }, [draftKey]);
   // A half-written message survives switching projects and closing the window.
   // Half an answer does not: it is only shown, and until it is complete, this stays the old text.
   useEffect(() => {
-    if (message && message !== borrowed.current) localStorage.setItem(draftKey, message);
+    if (merging || (message && message !== borrowed.current)) localStorage.setItem(draftKey, message);
     else localStorage.removeItem(draftKey);
-  }, [draftKey, message]);
+  }, [draftKey, merging, message]);
 
   const changeAmend = (next: boolean) => {
     setAmend(next);
@@ -248,35 +278,53 @@ export function useCommit(project: Project, status: Status, refresh: () => Promi
       await writer.start(async (show, signal) => {
         const text = await assist<string>(project, 'commit-message', { language: settings.commit_language }, show, signal);
         if (!text) return;
-        const away = !fields.has(project.id);
-        putMessage(project, text);
+        const away = !fields.has(draftKey);
+        putMessage(draftKey, text);
         const replaced = before.trim() !== '' && before !== text;
+        rememberOriginal(draftKey, replaced ? { before, written: text } : undefined);
         if (!away && !replaced) return;
         notify({
           tone: 'ok',
           title: away ? t('commit.written', { name: project.name }) : t('commit.replaced'),
           detail: away && replaced ? t('commit.replaced') : undefined,
-          action: replaced ? { label: t('common.undo'), run: () => putMessage(project, before) } : undefined,
         });
       });
     });
+  const review = original && needsReview(original, message);
+  const restore = async () => {
+    if (!original || writer.writing) return;
+    if (review && !(await confirm({
+      title: t('commit.original'),
+      lines: [],
+      groups: [
+        { title: t('commit.original_text'), items: [original.before] },
+        { title: t('commit.current_text'), items: [message] },
+      ],
+      danger: true,
+      confirm: t('commit.replace_current'),
+    }))) return;
+    if (fields.get(draftKey) !== setMessage) return;
+    rememberOriginal(draftKey);
+    setMessage(original.before);
+  };
   // Git refuses any commit until then, also without an operation: a stash that was brought back stops like that.
   const blocked = status.conflicts.length > 0;
   const ready = message.trim() !== '' && (status.staged.length > 0 || amend) && !status.operation && !blocked && !writer.writing;
   const commit = async () => {
     if (!ready || busy) return;
-    const agreed = await agree({
-      title: t(amend ? 'commit.amend_title' : 'commit.title', { branch: status.branch ?? 'HEAD' }),
-      lines: [message.trim().split('\n')[0]!],
-      items: someOf(status.staged.map((file) => file.path)),
-      confirm: t(amend ? 'commit.button_amend' : 'commit.confirm'),
-    });
-    if (!agreed) return;
     await run('commit', async () => {
+      const agreed = await agree({
+        title: t(amend ? 'commit.amend_title' : 'commit.title', { branch: status.branch ?? 'HEAD' }),
+        lines: [message.trim().split('\n')[0]!],
+        items: await commitItems(t, `/projects/${project.id}`, status),
+        confirm: t(amend ? 'commit.button_amend' : 'commit.confirm'),
+      });
+      if (!agreed) return;
       const turns = await checkTurns(project, status);
       const accepted = turns && (await check(project, { before: amend ? 'amend' : 'commit' }));
       if (!accepted) return;
       await api.post(`/projects/${project.id}/commits`, { message, amend, accepted: [...turns, ...accepted] });
+      clearDraft(draftKey);
       setMessage('');
       setAmend(false);
       amending.current = false;
@@ -289,6 +337,8 @@ export function useCommit(project: Project, status: Status, refresh: () => Promi
   return {
     /** While a model writes, what it has so far. The old message comes back if it is stopped. */
     message: writer.text || message,
+    merging,
+    restore: original && !writer.writing ? { label: t(review ? 'commit.original' : 'common.undo'), run: restore } : null,
     setMessage,
     writing: writer.writing,
     stopWriting: writer.stop,

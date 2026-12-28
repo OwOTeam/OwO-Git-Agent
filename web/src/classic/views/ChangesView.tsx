@@ -29,11 +29,17 @@ export function ChangesView({ project, status, refresh }: Props) {
   const { selection, select, diff, busy } = changes;
   const diffArea = useRef<HTMLDivElement>(null);
   const waiting = useFindable(diffArea, { slot: 'changes', fileKey: selection ? `${selection.staged}:${selection.path}` : '' });
+  const composer = status.operation?.kind !== 'rebase' && status.operation?.kind !== 'cherry_pick' && (
+    <CommitBox key={status.operation?.kind === 'merge' ? status.head : 'normal'} project={project} status={status} refresh={refresh} />
+  );
   if (changes.empty) {
     return (
-      <Empty icon={changes.empty.left ? TriangleAlert : PartyPopper} title={changes.empty.title}>
-        <p className="muted">{changes.empty.hint}</p>
-      </Empty>
+      <div className="changes-empty">
+        <Empty icon={changes.empty.left ? TriangleAlert : PartyPopper} title={changes.empty.title}>
+          <p className="muted">{changes.empty.hint}</p>
+        </Empty>
+        {status.operation?.kind === 'merge' && composer}
+      </div>
     );
   }
   return (
@@ -54,7 +60,7 @@ export function ChangesView({ project, status, refresh }: Props) {
             )}
           />
         </div>
-        <CommitBox project={project} status={status} refresh={refresh} />
+        {composer}
       </div>
       <div className="split__detail">
         {selection && (
@@ -68,7 +74,7 @@ export function ChangesView({ project, status, refresh }: Props) {
         {diff.data && changes.file && (
           <>
             <FindBar slot="changes" sticky />
-            <div className="find-scope" ref={diffArea}>
+            <div className="find-scope changes-diff" ref={diffArea}>
               <FileContent project={project} file={changes.file} diff={diff.data}>
                 <DiffView
                   diff={diff.data}
@@ -106,7 +112,7 @@ function CommitBox({ project, status, refresh }: Props) {
       }}
     >
       <label className="field__label" htmlFor="commit-message">
-        {t('commit.message')}
+        {t(form.merging ? 'operation.message' : 'commit.message')}
       </label>
       <WritingField
         data-kept
@@ -122,15 +128,20 @@ function CommitBox({ project, status, refresh }: Props) {
           if (event.key === 'Enter' && hasCommandKey(event)) void form.commit();
         }}
       />
-      <label className="check">
-        <Tick
-          type="checkbox"
-          checked={form.amend}
-          disabled={!form.canAmend}
-          onChange={(event) => form.setAmend(event.target.checked)}
-        />
-        {t('commit.amend')}
-      </label>
+      <Unfold>
+        {form.restore && <Button tone="quiet" onClick={form.restore.run}>{form.restore.label}</Button>}
+      </Unfold>
+      {!form.merging && (
+        <label className="check">
+          <Tick
+            type="checkbox"
+            checked={form.amend}
+            disabled={!form.canAmend}
+            onChange={(event) => form.setAmend(event.target.checked)}
+          />
+          {t('commit.amend')}
+        </label>
+      )}
       <Unfold>{form.amendsPublished && <p className="warning-text">{t('commit.amend_published')}</p>}</Unfold>
       {form.blocked && <p className="warning-text">{form.blocked}</p>}
       <UnsignedHint project={project} />
@@ -144,17 +155,19 @@ function CommitBox({ project, status, refresh }: Props) {
           onStart={form.suggest}
           onStop={form.stopWriting}
         />
-        <Button
-          type="submit"
-          tone="primary"
-          icon={Check}
-          className="grow"
-          busy={form.busy === 'commit'}
-          disabled={!form.ready}
-          title={form.hint}
-        >
-          {form.label}
-        </Button>
+        {!form.merging && (
+          <Button
+            type="submit"
+            tone="primary"
+            icon={Check}
+            className="grow"
+            busy={form.busy === 'commit'}
+            disabled={!form.ready}
+            title={form.hint}
+          >
+            {form.label}
+          </Button>
+        )}
       </div>
     </form>
   );
