@@ -218,7 +218,7 @@ pub struct Workspace {
     holding: holding::Holding,
     requests: requests::Requests,
     asking: Mutex<Vec<asks::Active>>,
-    _service: Option<std::fs::File>,
+    _service: Option<locks::ServiceLock>,
     pictures: crate::pictures::OnlinePictures,
     keepsake: keepsake::Keepsake,
 }
@@ -229,7 +229,7 @@ impl Workspace {
         let guard = Self::lock_service(&home)?;
         let mut ws = Self::open(home)?;
         asks::recover(&ws.home, &lock(&ws.registry))?;
-        ws._service = Some(guard);
+        ws._service = Some(locks::ServiceLock(guard));
         Ok(ws)
     }
 

@@ -72,3 +72,14 @@ fn name_in(folder: &Path) -> String {
     let place = shared_storage(folder).unwrap_or_else(|| folder.to_owned());
     place.display().to_string()
 }
+
+/// Only one service works with the data folder.
+pub(super) struct ServiceLock(pub std::fs::File);
+
+impl Drop for ServiceLock {
+    fn drop(&mut self) {
+        // A child forked on another thread can still hold the descriptor until
+        // exec closes it. Release the lock without waiting for that child.
+        let _ = self.0.unlock();
+    }
+}
