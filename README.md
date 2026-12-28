@@ -1,5 +1,7 @@
 # <img src="web/public/icon.svg" alt="" width="40" align="center"> OwO! Git Agent (Community)
 
+**简体中文** · [English](README.en.md)
+
 **智能体在干什么，一眼看见；Git 要改什么，先演练再动手。**
 
 OwO! Git Agent 是在你自己电脑上运行的 Git 客户端。Claude Code、Codex 在哪个项目里、做到哪一步、是不是在等你，都摆在“工位”上。它们和你自己要做的提交、合并、变基、推送，会先在副本里走一遍，你看过结果，点了同意才执行。

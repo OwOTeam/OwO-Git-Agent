@@ -62,6 +62,7 @@ def main() -> int:
             r'^  version: "(\d+\.\d+\.\d+)"$', "skills/work-with-owo-git-agent/SKILL.md"
         ),
         "README.md": first(r"当前版本 (\d+\.\d+\.\d+)", "README.md"),
+        "README.en.md": first(r"Current version: (\d+\.\d+\.\d+)", "README.en.md"),
     }
     name = first(r'^pub const CODE_NAME: &str = "([^"]+)"', "crates/domain/src/release.rs")
     shown = json.loads(text("web/package.json"))["codename"]

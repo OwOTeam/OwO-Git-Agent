@@ -8,7 +8,7 @@ folder="$1" built="$2"
 cd "$(dirname "$0")/.."
 
 mkdir -p "$folder"
-cp README.md LICENSE NOTICE docs/CHANGELOG.md docs/THIRD_PARTY.md "$folder/"
+cp README.md README.en.md LICENSE NOTICE docs/CHANGELOG.md docs/THIRD_PARTY.md "$folder/"
 # By the real names: Bash on Windows also finds the `.exe` without its ending.
 # The one with `start` is only for Windows (`crates/app/src/bin`).
 find "$built" -maxdepth 1 \( -name owo-git-agent -o -name owo-git-agent.exe -o -name owo-git-agent-start.exe \) \
