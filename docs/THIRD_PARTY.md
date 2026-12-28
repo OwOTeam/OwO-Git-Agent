@@ -1,6 +1,6 @@
 # 第三方内容
 
-全部组件的名称、版本、许可和仓库地址在程序的“设置 → 关于”里，由 `scripts/third_party.py` 生成。这里是版权声明和需要另外说明的内容。
+程序的“设置 → 关于”列出服务和网页界面的直接、间接运行依赖，也列出随程序分发的文件图标和 Electron。清单由 `scripts/third_party.py` 生成，保存在 `web/src/lib/third-party.json`。Rust 依赖的版本以 `Cargo.lock` 为准，界面和窗口依赖分别以 `web/package-lock.json`、`desktop/package-lock.json` 为准。
 
 随程序分发的文件图标来自 [material-icon-theme](https://github.com/material-extensions/vscode-material-icon-theme) 5.41.0，许可如下：
 
@@ -31,6 +31,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 | [Temml](https://github.com/ronkok/Temml) | 0.14.1 | MIT，Copyright (c) 2020 Ron Kok，条款同上；由 KaTeX 改写，Copyright (c) 2013-2020 Khan Academy and other contributors |
 | [STIX Two Math](https://github.com/stipub/stixfonts)（`@fontsource/stix-two-math`） | 5.3.1 | 字体，SIL Open Font License 1.1，Copyright 2001-2021 The STIX Fonts Project Authors，全文见文末 |
 
+网页界面使用 [React](https://github.com/facebook/react) 和 React DOM（19.3.1，MIT）。按钮等部件的图标来自 [Lucide](https://github.com/lucide-icons/lucide)（`lucide-react` 1.96.0，ISC）。
+
 GitHub 标志的形状来自 [Octicons](https://github.com/primer/octicons)（MIT，Copyright (c) GitHub Inc.，条款同上），只用来指向 GitHub。标志本身是 GitHub 的商标。
 
 代码编辑器使用 [CodeMirror](https://codemirror.net) 6（`@codemirror/*`）及其语法解析器 Lezer（`@lezer/*`）、`style-mod`、`w3c-keyname`、`crelt`，都是 MIT 许可，Copyright (c) 2018-2021 Marijn Haverbeke 等，条款同上。各包的版本见 `web/package-lock.json`。
@@ -51,7 +53,7 @@ pnpm 和 Yarn 的锁文件、Dart 的清单由 `saphyr-parser`（MIT 或 Apache-
 
 Apache-2.0 全文：<https://www.apache.org/licenses/LICENSE-2.0>
 
-自己的窗口是 [Electron](https://github.com/electron/electron) 45.8.2（MIT，Copyright (c) Electron contributors、2013-2020 GitHub Inc.），其中包含 Chromium、Node.js 和 FFmpeg（LGPL-2.1，作为单独的动态库）。它们的许可全文随窗口一起安装：`LICENSE` 和 `LICENSES.chromium.html`。
+自带窗口使用 [Electron](https://github.com/electron/electron) 45.8.2（MIT，Copyright (c) Electron contributors、2013-2020 GitHub Inc.），其中包含 Chromium、Node.js 和 FFmpeg（LGPL-2.1，作为单独的动态库）。许可文件 `LICENSE` 和 `LICENSES.chromium.html` 随 Electron 分发。
 
 Mermaid 里照着别的项目写成的部分：[d3-sankey、d3-shape、d3-array](https://github.com/d3)（BSD-3-Clause）和 [d3-hierarchy、d3-format](https://github.com/d3)（ISC），Copyright 2010-2026 Mike Bostock；[venn.js](https://github.com/upsetjs/venn.js)（MIT，Copyright (c) 2013 Ben Frederickson、2021 Samuel Gratzl）和 [fmin](https://github.com/benfred/fmin)（BSD-3-Clause，Copyright 2016 Ben Frederickson）；[ZenUML Core](https://github.com/mermaid-js/zenuml-core)（MIT，Copyright (c) 2022 Peng Xiao）；[sanitize-url](https://github.com/braintree/sanitize-url)（MIT，Copyright (c) 2017 Braintree）；[mermaid-ascii](https://github.com/AlexanderGrooff/mermaid-ascii)（MIT，Copyright (c) 2023 Alexander Grooff）。MIT 的条款同上，另外两种的全文：
 

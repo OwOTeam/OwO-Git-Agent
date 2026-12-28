@@ -317,6 +317,9 @@
         "boards"
        ]
       }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
      }
     ],
     "responses": {
@@ -543,7 +546,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/Project"
+        "$ref": "#/components/schemas/ProjectInput"
        }
       }
      }
@@ -584,7 +587,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/Project"
+        "$ref": "#/components/schemas/ProjectInput"
        }
       }
      }
@@ -958,7 +961,8 @@
       "in": "query",
       "required": false,
       "schema": {
-       "type": "boolean"
+       "type": "boolean",
+       "default": false
       }
      },
      {
@@ -966,7 +970,8 @@
       "in": "query",
       "required": false,
       "schema": {
-       "type": "boolean"
+       "type": "boolean",
+       "default": false
       }
      }
     ],
@@ -1586,7 +1591,7 @@
            "object",
            "null"
           ],
-          "description": "Restore instead of discarding. Use the identifiers returned for the selected paths",
+          "description": "Restore instead of discarding. Pass the returned backup for tracked paths and the returned trash id for untracked paths. The field for an empty path list may be omitted or null.",
           "additionalProperties": false,
           "properties": {
            "backup": {
@@ -1718,7 +1723,8 @@
       "in": "query",
       "required": false,
       "schema": {
-       "type": "boolean"
+       "type": "boolean",
+       "default": false
       }
      },
      {
@@ -1804,7 +1810,8 @@
           "type": "string"
          },
          "amend": {
-          "type": "boolean"
+          "type": "boolean",
+          "default": false
          },
          "accepted": {
           "type": "array",
@@ -1861,7 +1868,8 @@
       "in": "query",
       "required": false,
       "schema": {
-       "type": "boolean"
+       "type": "boolean",
+       "default": false
       }
      }
     ],
@@ -2102,7 +2110,8 @@
           "type": "string"
          },
          "remote": {
-          "type": "boolean"
+          "type": "boolean",
+          "default": false
          }
         }
        }
@@ -2154,7 +2163,8 @@
           "type": "string"
          },
          "force": {
-          "type": "boolean"
+          "type": "boolean",
+          "default": false
          }
         }
        }
@@ -2363,7 +2373,8 @@
           "$ref": "#/components/schemas/Strategy"
          },
          "autostash": {
-          "type": "boolean"
+          "type": "boolean",
+          "default": false
          }
         }
        }
@@ -2423,6 +2434,9 @@
       "schema": {
        "type": "string"
       }
+     },
+     {
+      "$ref": "#/components/parameters/Rehearsed"
      }
     ],
     "responses": {
@@ -3129,6 +3143,9 @@
       "schema": {
        "type": "string"
       }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
      }
     ],
     "requestBody": {
@@ -3203,7 +3220,6 @@
         "additionalProperties": false,
         "required": [
          "alias",
-         "key",
          "used"
         ],
         "properties": {
@@ -3370,9 +3386,6 @@
       "schema": {
        "type": "string"
       }
-     },
-     {
-      "$ref": "#/components/parameters/IdempotencyKey"
      }
     ],
     "requestBody": {
@@ -3640,7 +3653,8 @@
       "in": "query",
       "required": false,
       "schema": {
-       "type": "boolean"
+       "type": "boolean",
+       "default": false
       },
       "description": "What the agents used, instead of the models"
      }
@@ -3700,7 +3714,8 @@
       "in": "query",
       "required": false,
       "schema": {
-       "type": "boolean"
+       "type": "boolean",
+       "default": false
       },
       "description": "What the agents used, instead of the models"
      }
@@ -3735,8 +3750,7 @@
         "additionalProperties": false,
         "required": [
          "provider",
-         "model",
-         "price"
+         "model"
         ],
         "properties": {
          "provider": {
@@ -5064,7 +5078,8 @@
           }
          },
          "allow_unsigned": {
-          "type": "boolean"
+          "type": "boolean",
+          "default": false
          },
          "accepted": {
           "type": "array",
@@ -5852,6 +5867,11 @@
    "post": {
     "summary": "Say that a star was given on the page of GitHub",
     "operationId": "postKeepsake",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
     "responses": {
      "200": {
       "description": "Done",
@@ -6204,7 +6224,8 @@
          },
          "replace": {
           "type": "boolean",
-          "description": "Also a copy that was changed"
+          "description": "Also a copy that was changed",
+          "default": false
          }
         }
        }
@@ -6240,6 +6261,9 @@
       "schema": {
        "type": "string"
       }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
      }
     ],
     "requestBody": {
@@ -6293,6 +6317,9 @@
       "schema": {
        "type": "string"
       }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
      }
     ],
     "responses": {
@@ -6355,6 +6382,9 @@
       "schema": {
        "type": "string"
       }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
      }
     ],
     "requestBody": {
@@ -6681,6 +6711,9 @@
       "schema": {
        "type": "string"
       }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
      }
     ],
     "requestBody": {
@@ -6735,6 +6768,9 @@
       "schema": {
        "type": "string"
       }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
      }
     ],
     "requestBody": {
@@ -6792,6 +6828,9 @@
       "schema": {
        "type": "string"
       }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
      }
     ],
     "requestBody": {
@@ -6936,6 +6975,9 @@
       "schema": {
        "type": "string"
       }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
      }
     ],
     "requestBody": {
@@ -7005,7 +7047,19 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/TaskWish"
+        "$ref": "#/components/schemas/TaskWish",
+        "required": [
+         "path",
+         "seen"
+        ],
+        "properties": {
+         "path": {
+          "type": "string"
+         },
+         "seen": {
+          "type": "string"
+         }
+        }
        }
       }
      }
@@ -7039,6 +7093,9 @@
       "schema": {
        "type": "string"
       }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
      }
     ],
     "requestBody": {
@@ -7824,6 +7881,9 @@
       "schema": {
        "type": "string"
       }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
      }
     ],
     "requestBody": {
@@ -7896,6 +7956,9 @@
       "schema": {
        "type": "string"
       }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
      }
     ],
     "requestBody": {
@@ -8083,6 +8146,9 @@
      },
      {
       "$ref": "#/components/parameters/SeenBoard"
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
      }
     ],
     "responses": {
@@ -8199,9 +8265,6 @@
        "schema": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-         "weight"
-        ],
         "properties": {
          "weight": {
           "type": [
@@ -8210,7 +8273,7 @@
           ],
           "minimum": 0,
           "maximum": 3,
-          "description": "null follows the exclamation marks again"
+          "description": "Importance from 0 to 3. Omit or send null to use the marks."
          }
         }
        }
@@ -8358,7 +8421,8 @@
          },
          "unsorted": {
           "type": "boolean",
-          "description": "Above the columns, whatever the stage"
+          "description": "Above the columns, whatever the stage",
+          "default": false
          },
          "before": {
           "type": [
@@ -9356,9 +9420,6 @@
       "schema": {
        "type": "string"
       }
-     },
-     {
-      "$ref": "#/components/parameters/IdempotencyKey"
      }
     ],
     "requestBody": {
@@ -9368,9 +9429,6 @@
        "schema": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-         "reason"
-        ],
         "properties": {
          "reason": {
           "anyOf": [
@@ -9381,7 +9439,7 @@
             "type": "null"
            }
           ],
-          "description": "`null` unlocks. The reason can be empty"
+          "description": "Reason for the lock, possibly empty. Omit or send null to unlock."
          }
         }
        }
@@ -9918,9 +9976,6 @@
       "schema": {
        "type": "string"
       }
-     },
-     {
-      "$ref": "#/components/parameters/IdempotencyKey"
      }
     ],
     "requestBody": {
@@ -10255,7 +10310,8 @@
       "in": "query",
       "required": false,
       "schema": {
-       "type": "boolean"
+       "type": "boolean",
+       "default": false
       }
      }
     ],
@@ -10326,7 +10382,8 @@
       "in": "query",
       "required": false,
       "schema": {
-       "type": "boolean"
+       "type": "boolean",
+       "default": false
       }
      }
     ],
@@ -10616,7 +10673,8 @@
           }
          },
          "autostash": {
-          "type": "boolean"
+          "type": "boolean",
+          "default": false
          }
         }
        }
@@ -10681,9 +10739,6 @@
       "schema": {
        "type": "string"
       }
-     },
-     {
-      "$ref": "#/components/parameters/IdempotencyKey"
      }
     ],
     "requestBody": {
@@ -11305,9 +11360,6 @@
       "schema": {
        "type": "string"
       }
-     },
-     {
-      "$ref": "#/components/parameters/IdempotencyKey"
      }
     ],
     "requestBody": {
@@ -11491,9 +11543,6 @@
       "schema": {
        "type": "string"
       }
-     },
-     {
-      "$ref": "#/components/parameters/IdempotencyKey"
      }
     ],
     "requestBody": {
@@ -11662,6 +11711,9 @@
       "schema": {
        "type": "string"
       }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
      }
     ],
     "requestBody": {
@@ -11716,6 +11768,9 @@
       "schema": {
        "type": "string"
       }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
      }
     ],
     "requestBody": {
@@ -12481,9 +12536,6 @@
       "schema": {
        "type": "string"
       }
-     },
-     {
-      "$ref": "#/components/parameters/IdempotencyKey"
      }
     ],
     "responses": {
@@ -12516,9 +12568,6 @@
       "schema": {
        "type": "string"
       }
-     },
-     {
-      "$ref": "#/components/parameters/IdempotencyKey"
      }
     ],
     "requestBody": {
@@ -12570,9 +12619,6 @@
       "schema": {
        "type": "string"
       }
-     },
-     {
-      "$ref": "#/components/parameters/IdempotencyKey"
      }
     ],
     "requestBody": {
@@ -13324,7 +13370,8 @@
           "type": "string"
          },
          "ssh": {
-          "type": "boolean"
+          "type": "boolean",
+          "default": false
          },
          "push": {
           "type": "boolean",
@@ -14435,7 +14482,8 @@
           "type": "string"
          },
          "draft": {
-          "type": "boolean"
+          "type": "boolean",
+          "default": false
          }
         }
        }
@@ -14847,9 +14895,6 @@
       "schema": {
        "type": "string"
       }
-     },
-     {
-      "$ref": "#/components/parameters/IdempotencyKey"
      }
     ],
     "responses": {
@@ -15442,7 +15487,7 @@
       "$ref": "#/components/responses/Error"
      }
     },
-    "description": "A fresh reserve is reported only for unscoped five-hour and weekly limits. A subscription near its reserve is read more often."
+    "description": "The reserve requires a signed-in subscription with no custom gateway and an unscoped five-hour or weekly reading less than ten minutes old that has not reset. Supported agents stop at the reserve by default. Antigravity only reports and warns."
    }
   },
   "/plans/{agent}": {
@@ -15462,9 +15507,6 @@
         "antigravity"
        ]
       }
-     },
-     {
-      "$ref": "#/components/parameters/IdempotencyKey"
      }
     ],
     "requestBody": {
@@ -15494,7 +15536,7 @@
           ],
           "minimum": 0,
           "maximum": 90,
-          "description": "Percent kept back for the user on the 5-hour limit. Omitted leaves it unchanged"
+          "description": "Percent kept back for the user on the 5-hour limit. Omitted or null leaves it unchanged"
          },
          "keep_week": {
           "type": [
@@ -15503,7 +15545,7 @@
           ],
           "minimum": 0,
           "maximum": 90,
-          "description": "Percent kept back for the user on the weekly limit. Omitted leaves it unchanged"
+          "description": "Percent kept back for the user on the weekly limit. Omitted or null leaves it unchanged"
          },
          "stop_at_reserve": {
           "type": "boolean",
@@ -15511,7 +15553,7 @@
          },
          "allow_until_reset": {
           "type": "boolean",
-          "description": "Allow this agent to use the reserve until the displayed reset, or revoke that decision. Send separately from percentage changes"
+          "description": "Allow this agent to use the reserve until the displayed reset, or revoke that decision. Send separately from watched, threshold, keep_session and keep_week."
          },
          "seen_reset": {
           "type": "string",
@@ -15623,11 +15665,6 @@
    "put": {
     "summary": "Pause them, or say no longer that they are here",
     "operationId": "putAgentsVisits",
-    "parameters": [
-     {
-      "$ref": "#/components/parameters/IdempotencyKey"
-     }
-    ],
     "requestBody": {
      "required": true,
      "content": {
@@ -15683,8 +15720,7 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
-         "project",
-         "name"
+         "project"
         ],
         "properties": {
          "project": {
@@ -15695,7 +15731,7 @@
            "string",
            "null"
           ],
-          "description": "What the agent calls itself"
+          "description": "Name of the agent. Omit or send null if it reported no name."
          }
         }
        }
@@ -15846,7 +15882,12 @@
    "post": {
     "summary": "One step of an agent outside of this program, told by its hook",
     "operationId": "postAgentsSteps",
-    "description": "Only the program of the hook calls this, with the key from `ear.json` as the bearer token. The token of the interface is not accepted, and the key opens nothing else. What arrives is only ever shown",
+    "description": "Only the program of the hook calls this, with the key from `ear.json` as the bearer token. The token of the interface is not accepted, and the key opens nothing else. What arrives is only ever shown. The JSON body may be up to 512 KiB.",
+    "security": [
+     {
+      "stepHookToken": []
+     }
+    ],
     "requestBody": {
      "required": true,
      "content": {
@@ -15872,6 +15913,14 @@
     "summary": "Shows the hook of an agent that this is the service",
     "operationId": "getAgentsHolds",
     "description": "With a Git key from gate.json, prove identity before receiving the line on the same connection. A separate per-agent key from reserve-gate.json asks only about the reserve. It cannot authorize a POST.",
+    "security": [
+     {
+      "gitHookToken": []
+     },
+     {
+      "reserveHookToken": []
+     }
+    ],
     "responses": {
      "200": {
       "description": "Done",
@@ -15891,7 +15940,12 @@
    "post": {
     "summary": "A line with Git that the hook of an agent holds until the user has decided",
     "operationId": "postAgentsHolds",
-    "description": "Only the program of the hook calls this, with the key from `gate.json` as the bearer token. The token of the interface is not accepted, and the key opens nothing else. The answer comes after the user has decided, or after ten minutes. Nothing runs here: after a yes, the agent runs the line itself. If the connection ends, nobody waits any more. If the program is being closed, the answer is `no`",
+    "description": "Only the program of the hook calls this, with the key from `gate.json` as the bearer token. The token of the interface is not accepted, and the key opens nothing else. The answer comes after the user has decided, or after ten minutes. Nothing runs here: after a yes, the agent runs the line itself. If the connection ends, nobody waits any more. If the program is being closed, the answer is `no`. The JSON body may be up to 4 MiB.",
+    "security": [
+     {
+      "gitHookToken": []
+     }
+    ],
     "requestBody": {
      "required": true,
      "content": {
@@ -16110,9 +16164,6 @@
         "antigravity"
        ]
       }
-     },
-     {
-      "$ref": "#/components/parameters/IdempotencyKey"
      }
     ],
     "requestBody": {
@@ -16162,9 +16213,6 @@
         "antigravity"
        ]
       }
-     },
-     {
-      "$ref": "#/components/parameters/IdempotencyKey"
      }
     ],
     "requestBody": {
@@ -16403,9 +16451,6 @@
         "antigravity"
        ]
       }
-     },
-     {
-      "$ref": "#/components/parameters/IdempotencyKey"
      }
     ],
     "responses": {
@@ -16433,9 +16478,6 @@
         "antigravity"
        ]
       }
-     },
-     {
-      "$ref": "#/components/parameters/IdempotencyKey"
      }
     ],
     "responses": {
@@ -16466,9 +16508,6 @@
         "antigravity"
        ]
       }
-     },
-     {
-      "$ref": "#/components/parameters/IdempotencyKey"
      }
     ],
     "responses": {
@@ -16485,10 +16524,13 @@
    "post": {
     "summary": "Tools for agents, over the Model Context Protocol",
     "operationId": "postMcp",
-    "description": "One JSON-RPC message. Takes the token of a running task, or the usual one. Read-only tools: project_status, preview_integration, conflicts, board, ci_runs, ci_log, commits, show_commit, line_history, disk_usage, quotas, talks, talk. Outside agents also have request_git. Both conversation tools require an enabled source and permission to read code. talks returns at most 50 items plus more. talk takes agent (claude or codex), id and an optional integer before cursor. It waits separately for sharing permission and returns up to ten turns (16000 bytes) with a nullable before cursor. Both start with a quotation warning. Except for quotas, outside calls on an undecided project wait up to ten minutes for permission. Git commands still require separate approval.",
-    "parameters": [
+    "description": "One JSON-RPC message, with an answer only for a message with an id. Read-only tools: project_status, preview_integration, conflicts, board, ci_runs, ci_log, commits, show_commit, line_history, disk_usage, quotas, talks, talk. Outside agents also have request_git. The program uses approve for permissions during a task. Both conversation tools require an enabled source and permission to read code. talks returns at most 50 items plus more. talk takes agent (claude or codex), id and an optional integer before cursor. It checks sharing permission and returns up to ten turns (16000 bytes) with a nullable before cursor. Both start with a quotation notice. Except for quotas, outside calls on an undecided project wait up to ten minutes for permission. Git commands still require separate approval.",
+    "security": [
      {
-      "$ref": "#/components/parameters/IdempotencyKey"
+      "token": []
+     },
+     {
+      "taskToken": []
      }
     ],
     "requestBody": {
@@ -16514,6 +16556,9 @@
      },
      "default": {
       "$ref": "#/components/responses/Error"
+     },
+     "202": {
+      "description": "A notification without a message id has finished."
      }
     }
    }
@@ -16523,9 +16568,9 @@
     "summary": "An agent asks before it changes something with Git",
     "description": "Only with the token of a running task. Answers after 100 seconds at the latest; the same request can come again",
     "operationId": "postGitWishes",
-    "parameters": [
+    "security": [
      {
-      "$ref": "#/components/parameters/IdempotencyKey"
+      "taskToken": []
      }
     ],
     "requestBody": {
@@ -16882,7 +16927,8 @@
         "properties": {
          "other": {
           "type": "boolean",
-          "description": "Another account than the last one"
+          "description": "Another account than the last one",
+          "default": false
          }
         }
        }
@@ -17802,9 +17848,6 @@
       "schema": {
        "type": "string"
       }
-     },
-     {
-      "$ref": "#/components/parameters/IdempotencyKey"
      }
     ],
     "requestBody": {
@@ -17900,9 +17943,6 @@
       "schema": {
        "type": "string"
       }
-     },
-     {
-      "$ref": "#/components/parameters/IdempotencyKey"
      }
     ],
     "requestBody": {
@@ -17947,9 +17987,6 @@
       "schema": {
        "type": "string"
       }
-     },
-     {
-      "$ref": "#/components/parameters/IdempotencyKey"
      }
     ],
     "requestBody": {
@@ -17987,6 +18024,26 @@
    "token": {
     "type": "http",
     "scheme": "bearer"
+   },
+   "taskToken": {
+    "type": "http",
+    "scheme": "bearer",
+    "description": "Token of a running agent task."
+   },
+   "stepHookToken": {
+    "type": "http",
+    "scheme": "bearer",
+    "description": "Credential of the hook that reports agent steps."
+   },
+   "gitHookToken": {
+    "type": "http",
+    "scheme": "bearer",
+    "description": "Credential of the hook that holds Git commands for approval."
+   },
+   "reserveHookToken": {
+    "type": "http",
+    "scheme": "bearer",
+    "description": "Per-agent hook credential for checking whether the reserve is reached."
    }
   },
   "parameters": {
@@ -17999,7 +18056,7 @@
      "minLength": 8,
      "maxLength": 64
     },
-    "description": "A repeated request with the same key gets the first answer again, for ten minutes."
+    "description": "Repeat the same URI and body with the same key to replay the first answer while cached. Entries expire after ten minutes and can be evicted earlier. Server errors are removed except for feedback."
    },
    "Rehearsed": {
     "name": "X-Rehearsed",
@@ -18079,17 +18136,9 @@
     },
     "description": "The first digit is the area: 0 program, 1 access, 2 request, 3 project, 4 other service."
    },
-   "Project": {
+   "ProjectFields": {
     "type": "object",
     "additionalProperties": false,
-    "required": [
-     "id",
-     "path",
-     "name",
-     "group",
-     "pinned",
-     "ai_policy"
-    ],
     "properties": {
      "id": {
       "type": "string"
@@ -18101,10 +18150,12 @@
       "type": "string"
      },
      "group": {
-      "type": "string"
+      "type": "string",
+      "default": ""
      },
      "pinned": {
-      "type": "boolean"
+      "type": "boolean",
+      "default": false
      },
      "ai_policy": {
       "type": "string",
@@ -18112,7 +18163,8 @@
        "ask",
        "local_only",
        "allow"
-      ]
+      ],
+      "default": "ask"
      },
      "agent_policy": {
       "type": "string",
@@ -18120,10 +18172,14 @@
        "ask",
        "allow"
       ],
-      "description": "Whether tasks may be given to an agent, which opens files by itself. Left out: ask"
+      "description": "Whether tasks may be given to an agent, which opens files by itself. Left out: ask",
+      "default": "ask"
      },
      "logo": {
-      "$ref": "#/components/schemas/LogoChoice"
+      "$ref": "#/components/schemas/LogoChoice",
+      "default": {
+       "kind": "auto"
+      }
      },
      "wiki": {
       "anyOf": [
@@ -18133,7 +18189,8 @@
        {
         "type": "null"
        }
-      ]
+      ],
+      "default": null
      },
      "chat_model": {
       "anyOf": [
@@ -18144,7 +18201,8 @@
         "type": "null"
        }
       ],
-      "description": "Answers questions about the project. Null means the usual model"
+      "description": "Answers questions about the project. Null means the usual model",
+      "default": null
      },
      "check": {
       "anyOf": [
@@ -18155,20 +18213,48 @@
         "type": "null"
        }
       ],
-      "description": "Runs after a task of an agent"
+      "description": "Runs after a task of an agent",
+      "default": null
      },
      "skill_pack": {
       "type": [
        "boolean",
        "null"
       ],
-      "description": "Whether the agents get the skill of the program here. Null: not decided"
+      "description": "Whether the agents get the skill of the program here. Null: not decided",
+      "default": null
      },
      "agent_models": {
       "$ref": "#/components/schemas/AgentModels",
       "description": "Models for tasks here. Missing if the settings decide"
      }
     }
+   },
+   "Project": {
+    "required": [
+     "id",
+     "path",
+     "name",
+     "group",
+     "pinned",
+     "ai_policy",
+     "agent_policy",
+     "logo",
+     "wiki",
+     "chat_model",
+     "check",
+     "skill_pack"
+    ],
+    "$ref": "#/components/schemas/ProjectFields"
+   },
+   "ProjectInput": {
+    "$ref": "#/components/schemas/ProjectFields",
+    "required": [
+     "id",
+     "path",
+     "name"
+    ],
+    "description": "Send the complete current entry with your changes. The server fills omitted fields with defaults."
    },
    "OperationKind": {
     "type": "string",
@@ -21776,6 +21862,17 @@
        "$ref": "#/components/schemas/CardSource"
       },
       "description": "Conversations that branched off from it and have only its last messages. What came before is nowhere else"
+     },
+     "protection": {
+      "type": "string",
+      "enum": [
+       "open",
+       "recent",
+       "unknown",
+       "archived",
+       "task"
+      ],
+      "description": "If present, why the conversation cannot be moved to the trash."
      }
     }
    },
@@ -25530,8 +25627,6 @@
      "key",
      "currency",
      "watched",
-     "start",
-     "threshold",
      "restart"
     ],
     "properties": {
@@ -26333,7 +26428,7 @@
      "threshold": {
       "type": "integer",
       "minimum": 0,
-      "description": "Percent that is left when the warning comes"
+      "description": "Percent that is left when the warning comes. Defaults to 20%."
      },
      "own_threshold": {
       "type": "boolean"
@@ -26342,13 +26437,13 @@
       "type": "integer",
       "minimum": 0,
       "maximum": 90,
-      "description": "Percent kept back for the user on the 5-hour limit"
+      "description": "Percent kept back for the user on the 5-hour limit. Defaults to 10%."
      },
      "keep_week": {
       "type": "integer",
       "minimum": 0,
       "maximum": 90,
-      "description": "Percent kept back for the user on the weekly limit"
+      "description": "Percent kept back for the user on the weekly limit. Defaults to 5%."
      },
      "windows": {
       "type": "array",
@@ -26429,7 +26524,8 @@
       "description": "Name of the error, if the agent could not be asked"
      },
      "stop_at_reserve": {
-      "type": "boolean"
+      "type": "boolean",
+      "description": "Enabled by default for Claude Code and Codex. Always false for Antigravity."
      },
      "allowed_until": {
       "type": [
@@ -29941,7 +30037,6 @@
     "type": "object",
     "additionalProperties": false,
     "required": [
-     "path",
      "stage"
     ],
     "properties": {
@@ -29950,7 +30045,7 @@
        "string",
        "null"
       ],
-      "description": "The file. null takes the first of the places, only for a preview"
+      "description": "The list file. Omit or send null to choose the first list in a preview."
      },
      "title": {
       "type": [

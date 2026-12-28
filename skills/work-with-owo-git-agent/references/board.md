@@ -3,7 +3,7 @@
 ## Marks
 
 `[state-area-detail] Title`. The first word that names a state decides the column. The other parts become labels, four
-at most, 24 characters each. Capitals do not matter. Never translate the words.
+at most, 24 characters each. Capitals do not matter. Keep state words in English.
 
 | Column | Words |
 | --- | --- |
@@ -18,13 +18,13 @@ at most, 24 characters each. Capitals do not matter. Never translate the words.
 - `[review]` is for work you finished and the user must check. Only the user marks it done.
 - Given up beats everything, then archive: `[done-deprecated]` is given up, `[done-archived]` is archived.
 - `[backend] Search` names no state: the program judges from the conversation. `[text](address)` is a link, not a mark.
-- `!` to `!!!` sets importance (`[!!api] Paging`, `[!!!review] Sign-in`, `[!!!]`). The user owns importance; do not add
+- `!` to `!!!` sets importance (`[!!api] Paging`, `[!!!review] Sign-in`, `[!!!] Move the files`). The user owns importance; do not add
   or remove `!` on your own. Keep labels the user wrote back into the file.
 
 ## To-do lists: `TODO.md`, `BACKLOG.md`, `TASKS.md`
 
-In the project folder, `doc/` or `docs/` (`.md`, `.markdown`, `.txt`; `TODOS.md` also counts). Every top-level box is a
-card.
+In the project root, `doc/` or `docs/`, these files are picked up automatically. The file extensions are `.md`,
+`.markdown` and `.txt`. `TODOS.md` also counts. A list of up to 150 boxes gives one card per top-level box.
 
 ```markdown
 - [ ] [next-api] **Export as a spreadsheet**: customers ask for it every month.
@@ -36,14 +36,14 @@ card.
 
 - Bold part is the title (max 60 chars); the rest is the note (max 400 chars).
 - Deeper unticked boxes are open steps (max 160 chars each; ticked ones are skipped). Plans cap listed open steps at 40.
-- Without a mark, open = planned and ticked = done. A tick also ends `[WIP]` and `[review]`; only `- [x] [archived]` is
-  archived and `- [x] [deprecated]` is given up.
+- An unmarked open box is planned. Ticking it puts it in Done, also when marked `[WIP]` or `[review]`.
+  An explicit archive or given-up mark takes precedence on both open and ticked boxes.
 - Two or more boxes already ticked before the board first read the file share one card; later ticks keep their own.
-- Over 150 boxes in one file turns it into one card. Move finished items to the change log before that.
+- A list with more than 150 top-level boxes becomes one card with steps.
 - Changing a mark or ticking keeps the card and user edits. Rewording creates a new card and drops them, so do not
   polish entries without a reason.
-- Renaming/moving a file keeps its cards if done in one step (`git mv`) with at least half its lines unchanged. Do not
-  copy first and delete later: a scan in between makes every card new.
+- Move or rename a file in one step. The board recognizes a gone file when one new file uniquely matches its
+  contents or has enough matching task lines. Keep the task wording while moving it.
 
 ## Plans: `PLAN.md`, `ROADMAP.md`, `docs/plans/*.md`
 
@@ -60,9 +60,9 @@ Goal, decisions and what is not part of it.
 - [ ] 3. Both languages, documents, tests
 ```
 
-- `PLAN.md` and `ROADMAP.md` are read at once. Files in `docs/plans/` are chosen once under “Plan files”; tell the user
-  when you add one.
-- A plan without boxes waits under “To be sorted”.
+- `PLAN.md`, `PLANS.md` and `ROADMAP.md` in the root, `doc/` or `docs/` are picked up automatically. Files under
+  `docs/plans/` are selected under “Plan files”. Tell the user when you add one.
+- An unmarked plan without checkboxes waits under “To be sorted”. A mark on the first heading sets its column.
 - The board reads the folder the user manages; another work tree or branch has its own copy.
 
 ## What the user sees of your work
@@ -95,4 +95,5 @@ timeline; Antigravity records are not read yet. Continued Claude Code files merg
 List only real open work, self-contained (“[todo] Export: test with 100,000 rows”, not “[todo] test it”). Do not repeat
 work already on the board, and do not write `[WIP]` or `[done]` to describe other conversations.
 
-The user controls whether conversations are read at all; if off, plan files are the only path to the board.
+The user controls whether to read each supported agent’s conversations. Files and cards added in the app can
+continue to appear when conversation reading is off.

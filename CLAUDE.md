@@ -62,7 +62,7 @@ python3 scripts/caches.py   # 各个工作树的编译缓存占多少；--trim �
 python3 scripts/merge_json.py git rebase main   # 变基时按键合并接口说明和译文，不报假冲突
 python3 scripts/measure_memory.py   # 另开一份发布版，量 7 分钟内存（上限 400 MB）；--compare <旧程序> 比较回答
 cargo test -p owo-git-engine --test integrate   # 只跑一组测试
-cargo run -- serve          # 运行服务
+cargo run -p owo-git-agent -- serve   # 运行服务
 npm --prefix web run dev    # 界面热更新（5421），代理到 7421 的服务
 npm --prefix web run e2e -- look --project glass   # 只查一套界面的外观
 SCREENSHOTS=/tmp/shots npm --prefix web run e2e -- look   # 生成截图
@@ -70,7 +70,7 @@ PHONES=1 npm --prefix web run e2e   # 手机宽度也测，平时跳过
 desktop/scripts/test.sh     # 测试自己的窗口，不会弹出来（Linux）
 ```
 
-浏览器测试使用本机已安装的 Chrome，并启动 `target/debug/owo-git-agent`；先构建再跑，`check.sh` 已包含这一步。电脑很忙时会超时，用 `--workers 4` 减少并发。
+浏览器测试默认用本机已安装的 Chrome，可用 `PLAYWRIGHT_CHANNEL` 指定浏览器通道。测试默认启动 `target/debug/owo-git-agent`，也可用 `OWO_GIT_AGENT_BIN` 指定构建结果。`check.sh` 会先构建再跑；`--project glass` 和 `--project classic` 可分别运行，电脑忙时用 `--workers 4` 降低并发。
 
 用开发服务器时，先运行 `owo-git-agent link`，把链接里的 `7421` 换成 `5421`。
 
@@ -93,7 +93,7 @@ Git 和服务：
 - rebase 时 Git 的 ours / theirs 含义相反。界面只显示 `SideRole` 对应的说法。
 - 改动仓库的接口必须用 `git_exclusive`；访问远程用 `git_with_remote` 或 `lock_remote`，否则卡住的服务器会挡住提交。锁按仓库分，同一个仓库的几个 worktree 共用一把（`workspace/locks.rs`），不要按项目编号另建锁。
 - 打开的可能是项目的另一个工作目录（worktree），它的编号不在项目列表里。运行 Git 用 `repo(id)`；按项目保存的东西（看板、任务、对话、标记、用量）用 `project(id)` 或 `project_id(id)`。界面里对应 `useFamily().home(project)`（设计文档 5.65）。
-- 非 GET 请求在独立任务里执行完，关窗口也不会中断 Git（`finish_changes`）。AI 请求相反：断开就取消，避免继续计费。
+- `finish_changes` 把写请求交给独立任务，关窗口也不会让已经开始的 Git 操作中途结束。`/api/v1/mcp`、终端钩子的等待和 GET 请求直接处理。AI 请求相反：断开就取消，避免继续计费；“问 AI”在切页和收起面板时由页面保留同一个请求。
 - GitHub 的令牌只能发给接口地址；要请求别的地址（日志、下载）就不带令牌。`github/mod.rs` 的 `request_to` 会带上令牌，用之前先核对地址。
 - 删掉整个文件夹之前，先用 `git/inner.rs` 查里面有没有别的 Git 仓库，并让用户看到：它们不进提交，也不进备份。被忽略的文件也一样，用 `Git::only_here`。没有提交的仓库还会让 `git add --all` 整个失败，要存快照就用 `Git::snapshot`，它会绕开。
 - 新的推送入口要带上 `Git::submodules_on_push`（`send` 和 `carry_out` 已经带了），否则用户的设置会让 Git 把子模块一起推出去，演练里却看不到。
@@ -104,7 +104,7 @@ Git 和服务：
 - 子模块可以是列表里的一个项目。它的 AI 许可是自己的，不要用主项目的；它的 `.git` 是文件，要读里面的东西用 `own_storage`，不要直接拼 `.git/…`。从项目里删掉子模块或工作目录之前，先用 `listed_in` 查里面有没有列表里的项目（设计文档 5.68）。
 - 往项目里写文件先过 `inside` 和 `real_folder`：前者挡住 `..`，后者挡住符号链接。
 - 日志里不要写提交说明、代码、提示词和完整的命令参数。GitHub 令牌、GPG 密钥和口令也不行。崩溃时的话也不行，里面可能带着正在读的内容：`JoinError` 只经过 `EngineError::broken`，不要对它用 `to_string`。
-- 测试不能碰到使用者的真实配置：浏览器测试用临时的 `GIT_CONFIG_GLOBAL` 和 `GNUPGHOME`，`gh`、GitHub 和 skills.sh 用替身（`e2e/outside.ts`、`e2e/hub.ts`）。推送到 github.com 的测试用 `hosted()`，它让一个本地脚本代替 SSH；不要让测试连真的 GitHub。用到替身的测试必须取 `outside`，否则它不启动。
+- 测试不能碰到使用者的真实配置（`has_gateway` 会读 `~/.claude/settings.json`，所以检查脚本把 `CLAUDE_CONFIG_DIR` 指到空文件夹；直接跑 `cargo test` 时自己带上）：浏览器测试用临时的 `GIT_CONFIG_GLOBAL` 和 `GNUPGHOME`，`gh`、GitHub 和 skills.sh 用替身（`e2e/outside.ts`、`e2e/hub.ts`）。推送到 github.com 的测试用 `hosted()`，它让一个本地脚本代替 SSH；不要让测试连真的 GitHub。用到替身的测试必须取 `outside`，否则它不启动。
 - 只跑某个浏览器测试时写完整文件名，例如 `e2e/hub.spec.ts`：`hub` 会匹配到文件夹名里的 `github`。
 - Claude Code 和 Codex 的对话记录没有公开格式，只读，只取需要的字段，读不懂就跳过（`talks/`）。唯一会删除它们的是 `talks/removal.rs`：只删看板垃圾桶里、用户看过清单并确认的（ADR-0034），一个对话的几个文件一起删或都不删（`removal/aside.rs`，没删完的下次读取时改回原名），不要加别的入口。判断一句话是不是用户说的，只用 `talks/words.rs`。用量从同样的记录里数（`talks/used.rs`），只留数字、时间、模型和文件夹，不进账本；算法变了就把 `workspace/talk_usage/shelf.rs` 的 `RULE` 加一（ADR-0065）。日志里不写对话内容。测试的对话放在 `<数据文件夹>/agents/`，不会读到真实的。
 - 动作是大家共用的（`Arc<Act>`）：先看要不要改，再用 `Arc::make_mut`，不要对每一条都调用，也不要 `Act::clone` 整份复制，否则服务又会占到 1 GB（ADR-0070）。
@@ -114,10 +114,10 @@ Git 和服务：
 - 终端的输入输出、和模型的对话都不写日志。
 - “问 AI”的模型能用工具：自带的只读，Git 只能提议（`domain/proposal.rs` 的白名单），MCP 工具第一次用时询问。模型读到的内容不可信，不要给它加能直接改东西的工具。
 - 外部智能体的暂停存在 `outside-agents.json`，不要并进设置：设置是整份保存的，旧窗口会把它改回去。它们报的名字先过 `domain/visits.rs` 的 `Visitor`，不要直接显示；清单只记做了什么，不记参数和回答。
-- 外部智能体新增工具时核对 `workspace/tools.rs` 的 `reads_project` 和 `tests/read_consent.rs`。先等项目读许可再读内容、生成报错或预演，读许可和命令分别确认。工程设置保存走 `update_listed`，否则等待中的调用收不到决定（设计文档 5.140）。
+- 外部智能体新增工具时核对 `workspace/tools.rs` 的 `reads_project` 和 `tests/read_consent.rs`。先等项目读许可再读内容、生成报错或预演。项目读取、互看对话正文、Git 操作各有自己的许可。项目设置保存走 `update_listed`，否则等待中的调用收不到决定（设计文档 5.140、5.142）。
 - 外部智能体的 `request_git` 只提出申请，同意只能来自 `POST /agents/requests/{id}`，不要给工具加同意的入口。“问 AI”的提议和它共用 `workspace/proposals.rs`，改一处就两边都测。给人看的命令和预演先过 `domain/hidden.rs` 的 `revealed`，给 `Rehearsal` 加文字字段时也要加进去。
-- 外部智能体的 `/mcp` 请求断开就停（`finish_changes` 不管它），所以那里的工具不能自己改东西；要改的另起 `changes` 任务。
-- `codex mcp add` 会重写我们的那一段，所以每次接上后都要重新写 `tool_timeout_sec`。值的类型写错会让 Codex 整个打不开，写完必须读一遍。Claude Code 的时限在 `claude mcp add-json` 的 `timeout` 里，单位是毫秒；已经有的那一条不能覆盖，要先移除再加，所以先把它整个读出来，失败时放回去。
+- 外部智能体的 `/api/v1/mcp` 连接断开时，未决定的许可和申请停止等待。所以那里的工具不能自己改东西，要改的另起 `changes` 任务；执行已批准的 Git 命令只走 `workspace/requests`。
+- `codex mcp add` 会重写我们的那一段，所以每次接上后都要重新写 `tool_timeout_sec`。值的类型写错会让 Codex 整个打不开，写完必须读一遍。Claude Code 的 `timeout` 用毫秒，已有条目要先读取、移除再用 `claude mcp add-json` 写入，失败时恢复。Antigravity 的 `timeoutSeconds` 用秒，只修改自己的 MCP 条目。对应代码在 `workspace/connect/`。
 - MCP 市场的内容不可信：命令只在 `domain/mcp_market` 里拼，用允许清单，不要让目录决定运行哪个程序，也不要在用户点“运行一次”之前启动什么。给用户看的命令只用 `Way::shown` 或 `Shown::of`，页面不要自己拼。读写它的命令、来历和密钥时拿着 `Servers::whole`；改 MCP 服务器只传改了的字段（`ServerChange`）。目录的地址只在 `engine/mcp/market.rs` 的 `ADDRESS`。测试不能问真的目录，也不能启动真的 `npx`、`uvx`、`docker`：引擎用 `tests/common/directory.rs`，浏览器测试用 `e2e/directory.ts`。
 - MCP 服务器的令牌和 ChatGPT 的登录信息和密钥一样对待：只进密钥环，不进日志，也不给界面。ChatGPT 的通行证只发给 `chatgpt::API`。
 - 向模型提问一律经过 `Workspace::ask`，它负责记账；不要直接调用 `ai::ask`。查不到的价格是“未知”，不能当作 0。
@@ -133,7 +133,7 @@ Git 和服务：
 - 演练和执行必须是同一个函数。副本由 `Git::cut_off` 断开所有连接；要问远程时用 `git/rehearse/contact.rs`。
 - 界面里任何改动仓库的操作，完成后调用 `lib/changed.ts` 的 `announce`（`useProject` 的 `refresh` 就是它），否则别的视图还显示旧内容。读取仓库的视图用 `useChanged` 登记自己的 `reload`，不要在操作里逐个刷新。
 - 测试里两个父提交、内容和时间都相同的提交，编号也相同。要比较两个提交时，先让分支有差别。
-- 智能体的两个接口都翻译成 `agents/mod.rs` 的 `Order` 和 `Event`，其他地方不要判断是哪一个。改动后用真程序跑一遍：替身测不出推送漏洞和丢失的停止，真程序测得出。
+- 任务使用 Claude Code 和 Codex，两个接口都翻译成 `agents/mod.rs` 的 `Order` 和 `Event`，其他地方不要判断是哪一个。连接、额度和 Skills 可支持更多智能体，连接和额度用 `domain/programs.rs` 的 `Program`，任务用 `domain/board` 的 `Agent`。改动后用真程序跑一遍：替身测不出推送漏洞和丢失的停止。
 - 把用掉的分到哪一天，只用 `domain/zone.rs` 的 `Zone`，页面用 `lib/calendar.ts` 的 `clock` 传时区；不要自己拿时差去加，夏令时的另一半年会差一天（ADR-0075）。
 - 接着一个 Claude Code 的对话时，它的累计可能不从零开始：用户在终端里接着说过、又正常退出就会这样。所以先问 `get_usage`，再说话（`agents/claude/count.rs` 的 `begins_at`，设计文档 5.42）。升级 Claude Code 以后用真程序核对一次。
 - 订阅的读数只经过 `Plans::learn`，预测只写在 `domain/pace`，从最后一次读数算起（ADR-0056）；页面不要自己按“现在”再算一遍，否则会一直跳。浏览器测试用 `e2e/limits.ts` 摆出各种额度。
@@ -247,11 +247,12 @@ Git 和服务：
 | 功能、命令、安装 | `README.md`、`docs/CHANGELOG.md` |
 | 模块、数据结构、界面规则 | `docs/DESIGN.md` |
 | 接口、错误码 | `docs/api/openapi.json`、`docs/API.md`、`web/src/api/` 里对应的类型文件、三份译文 |
-| 提供商、模型默认值 | `ai/catalog.rs`、`README.md` 的状态表 |
+| 提供商、模型默认值 | `crates/engine/src/ai/catalog.rs`、`README.md` 的状态表。目录中的私人条目不写入使用说明 |
 | 查询余额的服务商 | 先核对官方接口；`ai/catalog.rs` 的 `balance`、`ai/balance.rs`、`README.md` 的额度表 |
 | 模型价格 | 先核对官方页面；`domain/prices.rs` 的表和 `PRICES_CHECKED`、`README.md` 的日期；发布前检查一次 |
-| 智能体的接入 | 先核对 Claude Code 和 Codex 的现行文档；`crates/engine/tests/agents` 的替身；`docs/DESIGN.md` 5.39 到 5.43、5.101、5.102；`README.md` 的状态表和版本 |
+| 智能体的接入 | 核对接入对象的现行文档、`crates/engine/tests/agents` 的替身、`docs/DESIGN.md` 对应功能和 `README.md` 的支持表 |
 | 工具调用、MCP、ChatGPT 登录 | 先核对现行文档；`docs/DESIGN.md` 5.44 到 5.46、ADR-0026、ADR-0027；替身在 `crates/engine/tests/agents`（`mcp`、`openai`） |
+| 外部智能体的许可、额度保留、互看对话 | `docs/DESIGN.md` 5.140 到 5.142、`README.md`、随附英文技能包。引擎测试 `read_consent`、`reserves`、`shared_talks` 和 `talk_consent` |
 | 看板的标记和限制、给智能体的工具、预演的提示、任务的规则 | 给使用者的技能包 `skills/work-with-owo-git-agent`：说法要和程序一致，写英文，不写所有者的个人习惯；`docs/DESIGN.md` 5.49 |
 | MCP 目录的格式、能添加哪几种 | 先用普通的词查一次真的目录（不登录、不下载）；`engine/mcp/entry.rs`、`domain/mcp_market`；两份替身 `tests/common/directory.rs`、`e2e/directory.ts`；`docs/DESIGN.md` 5.120、`README.md` 的“MCP 市场” |
 | 支持的 agent、skill 开关 | `skills/agents.rs`、`docs/DESIGN.md` 5.11；先核对该 agent 的现行文档 |
@@ -281,7 +282,7 @@ Git 和服务：
 
 推送和远程 CI 要省着用：所有对话都合并、本机检查通过后，再统一推送一次。细节见技能的 [release.md](.claude/skills/owo-git-agent/docs/release.md)。
 
-1. 把变更记录的 `[Unreleased]` 改成 `[版本号] - 日期`，各处版本号一致。版本号只有三个数字，不带后缀。
+1. 将 `[Unreleased]` 的内容整理进 `[版本号] - 日期`。已有同版本段落时合并内容，只保留一个版本标题。发布草稿和程序内的更新说明都按该版本号取内容，各处版本号须一致，格式为三个数字段。
 2. `scripts/check.sh` 全部通过。
 3. 用户同意后推送 `main`，等这个提交的 CI 通过，再在同一个提交上打标签 `v版本号` 并推送。`release.yml` 不重复检查，直接为 Linux 和 Windows 构建，生成带校验和的草稿。
 4. 用户在自己的电脑上运行 `scripts/sign_release.sh v版本号`，给草稿里的压缩包签名。没有签名的版本只会提醒，不能自动安装。私钥和口令只属于用户，不读取、不要求发到对话里。

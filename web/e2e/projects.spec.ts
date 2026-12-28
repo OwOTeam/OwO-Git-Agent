@@ -40,6 +40,19 @@ test('finds a project by typing', async ({ page, world }) => {
   await expect(page.getByRole('navigation').getByRole('listitem')).toHaveCount(1);
 });
 
+test('Ctrl+P opens the project switcher and selects the matching project', async ({ page, world }) => {
+  await open(page, world, [world.repo('shop'), world.repo('archive')]);
+  await page.keyboard.press('Control+p');
+  const switcher = page.getByRole('dialog');
+  const search = switcher.getByRole('combobox', { name: 'Find a project' });
+  await expect(search).toBeFocused();
+  await search.fill('archive');
+  await expect(switcher.getByRole('option', { name: /archive/ })).toHaveAttribute('aria-selected', 'true');
+  await search.press('Enter');
+  await expect(switcher).toBeHidden();
+  await expect(page.getByRole('heading', { level: 1, name: 'archive' })).toBeVisible();
+});
+
 test('never removes a project without asking, and can undo it', async ({ page, world }) => {
   const repo = world.repo('precious');
   await open(page, world, [repo]);

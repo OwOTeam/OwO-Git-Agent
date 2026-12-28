@@ -44,19 +44,21 @@
 Outside agents only (tasks started from the program do not have it). The user previews and agrees in the program, and the
 program runs it. Prefer it for merge, rebase, push, reset and branch deletion.
 
-- Pass words after `git` as a list: `["merge", "--no-ff", "topic"]`. No shell; common commands and options only (no
-  `clean`, `--no-verify`, URL remotes or `.git` paths; use `--force-with-lease`, not `+` or `--force`).
+- Pass the words after `git` in the `args` list, for example `{"args":["merge","--no-ff","topic"]}`. Use supported
+  Git commands and options. Common examples include merging a branch and pushing to a configured remote.
 - Paths start at your working folder (`.` = all of it). Set `inside` to run elsewhere (`.` = project root, or e.g. `web`).
 - Do not modify the project while waiting, or the user must preview again.
-- Waits `timeout - 10 s` (50 s if unset; up to 600 s once set by the program: Codex 590 s, Claude Code 600 s). At most
-  1 waiting request per connection and 5 total.
+- The command approval waits up to 600 seconds, ending 10 seconds before the client timeout when that is shorter.
+  Without a configured timeout, the approval waits 50 seconds for Codex or an unnamed client, 170 seconds for
+  Antigravity and 600 seconds for Claude Code. The program's connection settings allow 590 seconds for Codex and
+  600 seconds for Claude Code and Antigravity. At most one command request waits per connection and five in total.
 - **One-shot modes:** `codex exec` cancels `request_git` itself (“interactive approval is unavailable”), and `agy -p`
   rejects commands that need approval. Leave Git that changes the history to the user then, and say what you wanted.
 
 | The answer begins with | It means | Do |
 | --- | --- | --- |
 | `Done. The user agreed.` | Done | Go on; do not run it yourself |
-| `The user agreed, but Git could not do it.` | See `git_said` | Fix the cause, then ask again |
+| `The user agreed, but Git could not do it.` | Git’s answer follows the message | Fix the cause, then ask again |
 | `The user looked at it and said no.` | Nothing done | Follow their reason, or talk to them first |
 | `Nobody answered in time.` | Nothing done; request ended | Say what you wanted; retry only when they return |
 | `The user does not want this agent to ask` | Stopped in this project | Do not ask again or do it another way |
@@ -73,8 +75,8 @@ and Codex (`Bash`) in your terminal. Run plain Git as usual (words instead of va
 - Unaffected by pausing MCP tools; no “never ask again”. Submodules and inner repos have their own switch; work trees
   share the project's.
 - If refused or timed out, follow the table above—do not retry via another spelling, script or tool.
-- When the program is closed (or errors), commands run and are logged as missed (operation kinds only). This is a
-  reminder, not a lock.
+- When the service is unreachable, commands can run and be recorded as missed (operation kinds only). If the
+  service identifies itself and cannot give a usable decision, the hook stops the operation.
 
 ## Push, CI and releases
 

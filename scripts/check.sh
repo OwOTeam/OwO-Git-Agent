@@ -11,6 +11,8 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 unset ANTHROPIC_BASE_URL
 
 logs="$(mktemp -d)"
+# It can also stand in the settings of Claude Code, so nobody reads those.
+export CLAUDE_CONFIG_DIR="$logs/claude"
 trap 'rm -rf "$logs"' EXIT
 failed=0
 

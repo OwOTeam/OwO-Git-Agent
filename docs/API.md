@@ -1,20 +1,20 @@
 # HTTP 接口
 
-供内嵌界面使用，前缀 `/api/v1`。机器可读的完整契约是 [`api/openapi.json`](api/openapi.json)（OpenAPI 3.1，305 个路径、356 个操作），本文只写契约里看不出来的约定。接口只给同一个版本的界面用，不是公开的接口，下个版本可能不兼容地变化。
+服务接口的前缀是 `/api/v1`。机器可读的契约是 [`api/openapi.json`](api/openapi.json)（OpenAPI 3.1，310 个路径、363 个操作）。它供同版本的界面、命令行和智能体接入使用，版本之间可能有不兼容的改动。
 
-契约和代码由测试保持一致：`crates/app/tests/contract.rs` 比对路由和错误码，`web/e2e/api.spec.ts` 用真实服务的回答逐个校验结构。
+`crates/app/tests/contract.rs` 比对路由和错误码，`web/e2e/api.spec.ts` 用真实服务的回答校验结构。界面用 `web/src/api/` 的请求助手和类型，功能调用主要放在 `web/src/logic/` 和 `web/src/features/`。健康检查、命令行生成链接，以及智能体桥接和钩子的接口也列在契约里。
 
 ## 约定
 
-- JSON 字段用 `snake_case`。请求里出现不认识的字段会被拒绝。
-- 时间一律是 UTC 的 RFC 3339，例如 `2026-12-24T09:30:00Z`。
-- 请求体上限 16 MB；上传发布附件除外，它边收边转发。
+- 业务 JSON 字段用 `snake_case`。结构化请求通常会拒绝未声明的字段。
+- 字符串时间戳使用 UTC 的 RFC 3339，例如 `2026-12-24T09:30:00Z`。部分字段用 Unix 秒数或以秒计的时长，各节单独说明。
+- JSON 请求体通常最多 16 MiB。`/agents/steps` 最多 512 KiB，`/agents/holds` 最多 4 MiB。上传发布附件边收边转发。
 - 可以带 `X-Request-Id`（8 到 64 个字母、数字或 `-`）；不带就自动生成。回答头、错误和日志里是同一个编号。
 
 ## 访问
 
-- 除 `/health` 和 `/session` 外，都需要 `Authorization: Bearer <令牌>`。`/mcp` 和 `/git-wishes` 还接受运行中的任务的令牌，它打不开别的接口。
-- `Host` 必须是 `127.0.0.1`、`localhost` 或 `[::1]` 加端口；有 `Origin` 时也必须是这些地址。
+- `/health` 和 `/session` 无需 Bearer 令牌。常规接口需要 `Authorization: Bearer <页面令牌>`。`/mcp` 接受页面或运行中的任务令牌，`/git-wishes` 只接受运行中的任务令牌。`/agents/steps` 和 `/agents/holds` 各用专用的钩子凭据。
+- `Host` 必须是 `127.0.0.1`、`localhost` 或 `[::1]` 加服务实际端口。有 `Origin` 时，它必须是上述地址的 `http://` 形式。
 
 ## 错误
 
@@ -41,7 +41,7 @@
 
 ## 重复请求
 
-`POST` 可以带 `Idempotency-Key`。10 分钟内用同一个键重发同一个请求，会得到第一次的回答，不会再执行一次；同一个键用于不同的请求时返回 `20003_key_reused`。`/assist/` 下的请求不支持：它们不改变仓库，`/assist/board` 重做一次也只是换掉上一次的归纳，`/assist/names` 只返回建议。
+契约标注 `Idempotency-Key` 的 `POST` 接受长度为 8 到 64 字节的键。同一键在缓存中保留最多 10 分钟，重发同一地址和请求体会得到首次回答，换地址或请求体则返回 `20003_key_reused`。缓存通常最多留 1,000 项，满时先丢掉最早完成的一项。服务器错误会从缓存移除，`POST /feedback` 除外，因为公开 Issue 可能已经发出。
 
 ## 先演练，再执行
 
@@ -49,7 +49,7 @@
 
 ## 分页
 
-`GET /commits` 返回 `{ commits, next_cursor }`。`next_cursor` 为 `null` 表示没有更多；否则原样作为 `cursor` 传回。翻页期间分支有变化时返回 `cursor_expired`，要从头读取，否则会漏掉或重复提交。
+`GET /projects/{id}/commits` 返回 `{ commits, next_cursor }`，每页默认 100 条，最多 200 条。`next_cursor` 为 `null` 表示没有更多，否则原样作为 `cursor` 传回。翻页期间分支有变化时返回 `cursor_expired`，需要从头读取。
 
 ## 服务
 
@@ -59,9 +59,10 @@
 | `POST /session` | `{ code }` → `{ token }`，代码只能用一次 |
 | `POST /links` | `{ path? }` → `{ url }`，可顺便添加项目 |
 | `POST /quit` | 停止服务 |
-| `GET`、`PUT /settings` | 读取、整体保存设置 |
+| `GET /settings`、`PUT /settings` | 读取和保存整份设置，省略的字段取默认值 |
 | `GET /online-picture?address` | 文档里的一张网络图片，最大 10 MB，只放在内存里。`online_pictures` 没有打开时返回 `pictures_off`；本机和局域网的地址返回 `picture_refused` |
 | `GET /folders`、`POST /folders/{name}/open` | 数据和设置所在的文件夹；在文件管理器中打开 `data`、`settings` 或 `boards`（看板所在的文件夹） |
+| `POST /leaks/alarms` | 桌面窗口传 `{ language }`，取走待显示的历史密钥提醒 `[{ project, title, text }]`。取走后由该窗口发通知 |
 
 ### 程序本身
 
@@ -75,7 +76,7 @@
 | `GET /unfinished` | `{ reasons }`：现在停止服务会打断什么：`git`、`answers`、`tasks`、`terminals`，以及窗口里没保存的文字 `text` |
 | `GET /autostart`、`PUT /autostart` | `{ available, on }`；请求是 `{ on }`。只有装好的程序才能设置 |
 
-`progress.stage` 依次是 `downloading`（`received`、`total`）、`waiting`（`reasons`：`git`、`answers`、`terminals`、`page`）和 `restarting`。之后连接会断开几秒。看得见的页面在请求里带 `x-owo-visible`，有人在看时不会自动安装。自己的窗口还会带 `x-owo-unsaved: yes` 或 `no`，说明有没有没保存的文字；浏览器里的页面不带，因为重新安装时它不会被关掉。
+`progress.stage` 依次是 `downloading`（`received`、`total`）、`waiting`（`reasons` 可以是 `git`、`answers`、`tasks`、`terminals` 或 `page`）和 `restarting`。之后连接会断开几秒。看得见的页面或有未保存文字的页面会在请求里带 `x-owo-visible`，这时不会自动安装。桌面窗口还会带 `x-owo-unsaved: yes` 或 `no`，说明有没有没保存的文字。
 
 ## 项目
 
@@ -85,7 +86,7 @@
 | `POST /projects` | `{ paths }` → 逐个结果 `[{ path, repo, error, known }]`。`known` 表示它本来就在列表里，`repo` 是原来那一项，没有改动；按仓库的真实位置判断，所以链接、结尾的斜杠和里面的子文件夹都认得出 |
 | `GET /projects/summaries` | 所有项目的状态摘要，含 `head`（空仓库为 `null`）、`upstream_gone` 和 `has_remotes`，供项目与分组菜单决定可用的同步操作 |
 | `GET /projects/standings` | GitHub 上的项目：公开或私有、所有者、`relation`（`own`、`organization`、`external` 或 `null`）、`fork_of`。没有登录时是空列表 |
-| `PUT /projects/{id}` | 修改名称、分组、置顶、AI 许可（`ai_policy`）、智能体的许可（`agent_policy`）、wiki 文件夹；`path` 不可改 |
+| `PUT /projects/{id}` | 保存完整项目条目。可改名称、分组、置顶、图标、Wiki、模型、任务检查命令和技能包许可；`id`、`path` 必须与原条目一致。`ai_policy` 管模型读取，`agent_policy` 管派任务，各自默认 `ask` |
 | `DELETE /projects/{id}` | 从列表移除并返回该项；不碰文件夹 |
 | `POST /projects/restore` | 放回刚移除的项 |
 | `POST /projects/{id}/folder` | 在文件管理器中打开 |
@@ -140,12 +141,12 @@
 
 先向 `/forecast` 发送 `{ does: "step", step: "continue", message?, decision? }`。只有完成合并时可以传 `message`，传了就不能为空白。
 继续合并、变基或摘取时，如果有冲突文件已解决但还有未暂存的修改，即使关闭演练也会收到 `pending: { paths, version }`。让用户选择后，把原样的 `pending` 放入 `decision: { pending, stage }` 再演练一次。`stage: true` 先暂存这些文件，`false` 只提交暂存版。
-确认后向 `/operation` 发送同样的 `step`、`message`、`decision`，把最后一次演练的 `seen` 填入 `X-Rehearsed`，`accepted` 和提交时相同。缺少必要的选择会返回 `git_outdated_view`，文件清单或版本变了会返回 `git_state_changed`。
+确认后向 `/operation` 发送同样的 `step`、`message`、`decision`，把最后一次演练的 `seen` 填入 `X-Rehearsed`，`accepted` 和提交时相同。缺少必要的选择会返回 `git_outdated_view`，文件清单或版本变了会返回 `git_state_changed`。放弃操作时，界面用预演里 `rehearsal.after` 的已暂存和未暂存文件说明哪些改动可能留下。
 
 **撤销放弃**
 
 放弃时传 `with_undo: true`，响应会多出 `backup`（已跟踪文件的备份提交）和 `trash`（新文件的存放目录编号），没有对应内容时值为 `null`。
-向 `/discard` 发送原来的路径清单和 `undo: { backup, trash }`，先检查哪些路径无法恢复。确认后在 `undo` 中加上 `apply: true`，服务重新检查，只有 `blocked` 为空才恢复所选文件。
+向 `/discard` 发送路径清单和 `undo: { backup?, trash? }`，先检查哪些路径无法恢复。恢复已跟踪的路径时需要 `backup`，恢复未跟踪的路径时需要 `trash`。确认后在 `undo` 中加上 `apply: true`，服务重新检查，只有 `blocked` 为空才恢复所选文件。
 
 ### 回看和改写（前缀 `/projects/{id}`）
 
@@ -164,7 +165,7 @@
 | `GET /trees/{tree}/size` | `{ size, ignored }`，每次重新统计 |
 | `GET /trees/{tree}/farewell` | 删除它会丢掉什么：改动、不在任何分支里的提交（最多 50 个，`more_commits` 说明还有没有）、忽略的文件（最多 200 个）、只在子模块里有的内容（`{ path, commits, files, backups, ignored, more_ignored, state }`）、里面的其他仓库。不改动任何东西 |
 | `POST /trees/{tree}/delete` | 删除这个文件夹，分支留着；改动和不在分支里的提交先存进备份。请求头 `X-Rehearsed` 带上 `farewell` 给的 `seen` |
-| `PUT /trees/{tree}/lock` | `{ reason }`：锁定，原因可以为空；`null` 解除锁定 |
+| `PUT /trees/{tree}/lock` | `{ reason }`：锁定，原因可以为空。`null` 或省略 `reason` 会解除锁定 |
 | `POST /trees/forget/look` | `{ trees }` → `{ seen, trees, submodules }`：清理这些记录会丢掉什么。`trees` 是真的不在了的，`submodules` 是只在这些记录里的子模块内容。不改动任何东西 |
 | `POST /trees/forget` | `{ trees }`：清理文件夹已经不在的记录。还在的、锁定的和属于任务的不动。会丢东西时，请求头 `X-Rehearsed` 要带上 `look` 给的 `seen`，否则返回 `git_state_changed`，全部不动 |
 | `GET /submodules` | 每个子模块：该在哪个提交、现在在哪、`standing`（没下载、一致、更旧、更新、分叉、比不出来、有冲突）、真正会联系的地址、为什么不能更新。不联网 |
@@ -264,7 +265,7 @@
 | 方法与路径 | 内容 |
 | --- | --- |
 | `GET /github/owners`（无前缀） | 账号和它的组织 `[{ login, organization }]` |
-| `GET`、`POST` | 仓库信息；新建 `{ owner, name, description?, private, ssh?, push? }` → `{ url, pushed, error, detail }`。`push` 默认为 `true`；为 `false` 时只新建并关联，不推送。推送失败不影响仓库已建好 |
+| `GET`、`POST` | 仓库信息；新建 `{ owner, name, description?, private, ssh?, push?, accepted? }` → `{ url, pushed, error, detail }`。`push` 默认为 `true`；为 `false` 时只新建并关联，不推送。推送失败不影响仓库已建好 |
 | `GET /readme` | `{ path, text }`，没有 README 时是 `null` |
 | `GET /file?path` | 默认分支上一个文件的原始字节，给 README 里的图片用；上限 20 MB，含有 `..` 的路径返回 `bad_path` |
 | `GET /runs?branch&cursor`、`GET /runs/{run}` | 运行；一次运行的任务和步骤 |
@@ -280,7 +281,7 @@
 | `POST /issues/{number}/comments` | `{ body }`，PR 也用这个 |
 | `GET /pulls?state&cursor`、`POST /pulls` | 列表；新建 `{ head, base, title, body?, draft? }`。当前分支有没推送的提交时返回 `branch_not_pushed` |
 | `GET /pulls/{number}` | 详情、检查、评审、评论、能否合并 |
-| `POST /pulls/{number}/merge` | `{ method, commit, delete_branch? }`；`commit` 不再是最后一个提交时返回 `github_outdated` |
+| `POST /pulls/{number}/merge` | `{ method, commit, delete_branch? }` → `{ branch_deleted }`。`commit` 不再是最后一个提交时返回 `github_outdated` |
 | `POST /pulls/{number}/state`、`/ready` | `{ open }`；结束草稿 |
 | `GET /branch-rules?branch` | GitHub 对一个分支的要求：`{ branch, sets, older, resting, repeated, removed, manages, pages }`。`sets` 是正在生效的规则集，`older` 是旧的分支保护，`resting` 是停用或试运行的规则集。`older.sight` 为 `part` 时只有一部分，为 `hidden` 时 GitHub 说受保护、但没有说是什么。每条规则带 `exception`：这个账号能不能例外。分支可以还不存在。`repeated` 是旧保护和规则集都有的要求，`removed` 是在本程序里删掉、还能重新建立的规则集。套餐不支持时返回 `branch_rules_plan`。只读 |
 | `GET /branch-rules/form?branch&set?` | 修改一个规则集时能改哪些、现在是什么；不带 `set` 时给出新建的推荐设置。`others` 是这里不能改、会原样保留的规则；`names` 是已经用掉的名称；`checks` 是最近运行过的检查，没查到时为 `null`。看不全的规则集返回 `branch_rules_incomplete`，组织或企业的返回 `branch_rules_elsewhere` |
@@ -341,17 +342,17 @@
 | --- | --- |
 | `GET`、`POST /projects/{id}/tasks` | 任务列表，最近的在前；派一个新任务，可以带 `check`：做完后运行的命令，和没通过时最多再改几次。`model` 是 `{ model, effort }`，`null` 时依次用项目、全局的 `agent_models` 和智能体自己的默认；这时在 `seen_model` 里带上给用户看过的那个，和现在的不同就返回 `agent_model_changed`，`details` 里是现在的。带 `card` 时，看板上那张卡片算这个任务在做。还没有允许智能体时返回 `agent_consent_needed`，`details` 里是它的名称；项目只允许本地模型时返回 `ai_local_only` |
 | `GET`、`DELETE /projects/{id}/tasks/{task}` | 一个任务和它的全部过程，运行时每秒读一次；从列表删除已结束的 |
-| `POST …/{task}/say`、`…/stop` | 接着说；停止。派活与续做碰到保留线返回 `agent_reserve_reached`（40507），`details` 为重置时刻。进行中到线会在轮末进入 `stopped`，最后一个 `problem` 用同一错误码，`detail` 为重置时刻 |
+| `POST …/{task}/say`、`POST …/{task}/stop` | 传 `{ text }` 接着说，或停止任务。派活与续做碰到保留线返回 `agent_reserve_reached`（40507），`details` 为重置时刻。进行中到线会在轮末进入 `stopped`，最后一个 `problem` 用同一错误码，`detail` 为重置时刻 |
 | `PUT …/{task}/model` | `{ model, effort }`：接下来用的模型和档位，`null` 由智能体决定。对话已经开始时，会换成它默认的名称再记下；不知道是哪个就返回 `agent_default_unknown`。正在运行时返回 `task_running` |
 | `GET /agents/{agent}/models?project&refresh` | 智能体有哪些模型和档位，`own` 是它自己的默认，`effort` 是它设置里的档位，对没写档位的每个模型都算数；不清楚的是 `null`。会启动它一下，不向模型发送内容；问不到时 `models` 为空，`error` 是原因，不记住。带 `project` 时，项目要已经允许智能体，否则返回 `agent_consent_needed` |
 | `POST …/{task}/answer` | `{ request, allow }`，回答过程里 `allowed` 为 `null` 的请求。没等到回答任务就结束的，`allowed` 是 `false`，`unanswered` 是 `true` |
-| `GET …/{task}/changes`、`…/diff` | 和开始时相比改了什么。`diff` 的 `now` 取自 `changes`，这样列表和差异说的是同一时刻 |
+| `GET …/{task}/changes`、`GET …/{task}/diff?now&path&old_path` | 和开始时相比改了什么。`diff` 的 `now` 取自 `changes`，这样列表和差异说的是同一时刻 |
 | `GET …/{task}/repositories` | 任务自己的文件夹里别的 Git 仓库，不含被忽略的。它们进不了分支，也不在备份里 |
 | `GET …/{task}/submodules` | 任务自己的文件夹里，子模块有哪些内容别处没有：`[{ path, commits, files, backups, ignored, more_ignored, state }]`，也就是没推送的提交、没提交的文件、备份和忽略的文件。`state` 是看到的状态，同意丢掉时原样带回。没有就是空的 |
 | `GET …/{task}/ignored` | 任务自己的文件夹里被 Git 忽略的文件：`{ paths, total, state }`，`paths` 是前 20 个。它们不进提交，也不在备份里。不含链接，也不含名称表明能重新生成的文件夹，例如 `node_modules`、`target` |
-| `POST …/{task}/accept`、`…/discard` | 采用，`message` 只用于 worktree；全部撤回。文件夹里有别的仓库时两个都返回 `task_holds_repositories`，什么都不改，`details` 里是文件夹的名称。子模块里有别处没有的内容时返回 `task_holds_submodules`。撤回可以在 `repositories` 和 `submodules` 里带上用户同意丢掉的，多出来的仍然拒绝。采用只能带上 `submodules` 里只剩忽略的文件的那些。有被忽略的文件时，两个都要在 `ignored` 里带上看过的 `state`，没带或者又多出来就返回 `task_holds_ignored` |
+| `POST …/{task}/accept`、`POST …/{task}/discard` | 采用，`message` 只用于 worktree；全部撤回。文件夹里有别的仓库时两个都返回 `task_holds_repositories`，什么都不改，`details` 里是文件夹的名称。子模块里有别处没有的内容时返回 `task_holds_submodules`。撤回可以在 `repositories` 和 `submodules` 里带上用户同意丢掉的，多出来的仍然拒绝。采用只能带上 `submodules` 里只剩忽略的文件的那些。有被忽略的文件时，两个都要在 `ignored` 里带上看过的 `state`，没带或者又多出来就返回 `task_holds_ignored` |
 | `GET /plans?refresh`、`PUT /plans/{agent}` | 订阅还剩多少；什么时候提醒、给自己留多少。加上 `cached=true` 时只看已有读数，不启动智能体，优先于 `refresh`。`agent` 是 `claude`、`codex` 或 `antigravity`（共用 `Program`）。Antigravity 读取 `agy usage --json`（不调用会打印邮箱的 `agy login --status`），组名放在 `scope`，`used` 往多用的方向取整，`kind` 是它自己写的套餐名（例如 `Google AI Pro`），在后台另查，第一次会晚几秒；没有 `credits`；退出码 1 或全都看不懂时返回 `agent_failed` 并留着旧读数，没装 `agy` 时 `installed` 为 `false`。`keep_session` 和 `keep_week` 是 5 小时和每周额度留给用户的百分比（0 到 90，默认 10 和 5，存在 `plans.more.json`），`PUT` 只传改了的字段。`kind` 是订阅的种类；`with_chatgpt` 表示它和登录的 ChatGPT 是同一个账号，额度也是同一份。`windows[].pace` 说撑不撑得到重置：`mood` 是哪一档，`readings` 是这一期的读数，`at_reset` 是重置时约百分之几，`runs_out_at` 是几点用完；看不出来时 `why` 写原因。`runs_out_at` 已过又没有新读数时，下一次请求会多读一次，同一期只有一次。读不全时 `error` 是 `agent_failed`，`windows` 留着上次的。`credits` 是套餐用完后付费的：Codex 给个数 `left`，Claude Code 给最小货币单位的 `spent` 和 `cap`；没有或不清楚时是 `null` |
-| 同上，保留额度 | `stop_at_reserve` 默认开启，`false` 只提醒。Antigravity 不支持拦截。`hold_connected` 表示外部终端钩子已接上。`reserve` 为 `null` 或当前最早重置的一项 `{ minutes, keep, left, resets_at, expires_at, seen }`，`expires_at` 为读数失效时间。只认新鲜、未重置、不限模型的 5 小时或每周读数。`allowed_until` 是放行截止时刻或 `null`。时间均为 RFC 3339。单独 PUT `{ seen_reset: resets_at }` 表示看过，加 `allow_until_reset: true` 则允许这一家用到重置。过期的决定返回 `git_outdated_view`。PUT `{ allow_until_reset: false }` 收回许可。不能和百分比一起改 |
+| 同上，保留额度 | Claude Code 和 Codex 的 `stop_at_reserve` 默认开启，`false` 只提醒。Antigravity 的拦截状态始终为 `false`。`hold_connected` 表示外部终端钩子已接上。`reserve` 为 `null` 或当前最早重置的一项 `{ minutes, keep, left, resets_at, expires_at, seen }`，`expires_at` 为读数失效时间。只认已登录订阅、不经自定义网关、不限模型的 5 小时或每周读数，且读数不足 10 分钟、尚未重置。`allowed_until` 是放行截止时刻或 `null`。时间均为 RFC 3339。单独 PUT `{ seen_reset: resets_at }` 表示看过，加 `allow_until_reset: true` 则允许这一家用到重置。过期的决定返回 `git_outdated_view`。PUT `{ allow_until_reset: false }` 收回许可。确认或收回本期放行时，单独发送请求，避开 `watched`、`threshold`、`keep_session`、`keep_week` |
 | `GET /agents/tools`、`PUT`、`DELETE /agents/{agent}/tools` | 用户自己的智能体（`claude`、`codex`、`antigravity`）装了没有（`installed`）、有没有接上本程序的工具；接上；断开。`waits` 是它等用户回答的秒数，`is_hasty` 表示时限太短、可以延长。Antigravity 不启动 `agy`，只改 `~/.gemini/config/mcp_config.json` 中 `mcpServers.owo-git-agent` 一条（`timeoutSeconds: 1800`）；读不懂返回 `skill_settings_unreadable`，不写文件 |
 | `PUT /agents/{agent}/tools/limit` | 让智能体等到用户回答：在它的设置里，只给我们自己的那一条写明时限（Claude Code 和 Codex 写完读不出来时恢复原样，Antigravity 设为 `timeoutSeconds: 1800`） |
 | `GET /agents/hooks` | 跟随外部智能体（设计文档 5.104）：`{ agents, projects, holds, held }`。每个智能体有 `state`（`off`、`on`、`outdated`）、`silenced`（用户关掉了全部钩子）和 `file`。`projects` 是正在跟随的项目。`holds` 和 `held` 是拦 Git 的那个钩子和要先问的项目（5.126）。只读文件，马上回答 |
@@ -359,7 +360,7 @@
 | `PUT /agents/{agent}/hook` | `{ on }`：把钩子写进它的设置，或者去掉。版本太旧返回 `20995_hook_agent_too_old`，读不懂的文件不写，写的时候一直被别人改就返回 `30207_file_changed` |
 | `PUT /projects/{id}/follow` | `{ on }`：跟随这个项目里的智能体，或者停止。`id` 是工作树时，算它的项目 |
 | `GET /agents/news?after` | 哪些项目里的智能体刚走了一步：`{ number, projects }`。带上上次的 `number` 时，有新的才回答，最长等 25 秒。只说哪里有动静，不说是什么 |
-| `GET /agents/lamps` | 每个有动静的项目一个灯：`waits`、`works` 或 `limit`，是谁、在做什么、从何时起、另有几个、额度何时恢复。`also` 列出同项目其余等回答或在工作的工位，字段为 `light`、`agent`、`id`、`doing`、`since`，空时省略。安静的项目不在里面 |
+| `GET /agents/lamps` | 每个有动静的项目返回 `{ project, light, agent, id, doing, since, others, back_at, also? }`。灯按 `waits`、`works`、`limit` 的顺序取首个匹配状态；`others` 是同状态的其他工位数。`since` 和 `back_at` 用 Unix 秒，额度恢复时间未知或灯不为 `limit` 时 `back_at` 为 `null`。`also` 列出同项目其余等回答或在工作的工位，字段为 `light`、`agent`、`id`、`doing`、`since`，空时省略。安静的项目不在里面 |
 | `POST /agents/steps` | 只给钩子用，只认 `ear.json` 里的那把钥匙，界面的令牌不行。收到的只用来显示 |
 | `PUT /agents/{agent}/hold` | `{ on }`：另一个钩子，会改东西的 Git 命令先等用户（设计文档 5.126）。规则和 `/hook` 一样，写的内容是 `hold.entries` |
 | `PUT /projects/{id}/hold` | `{ on }`：在这个项目里先问用户，或者不再问。`id` 是工作树时，算它的项目 |
@@ -368,19 +369,19 @@
 | `GET /agents/missed` | 没问就运行了的：本程序没开着的时候由钩子记下，不知道在哪个文件夹运行的由本程序记下。只有时间、智能体、项目和操作的种类，没有命令。`project` 是 `null` 表示不知道在哪里；`full` 表示列表满了，后面还有没记下的 |
 | `POST /agents/missed/seen` | `{ until }`：用户看过了到这一刻为止的，用最新一条的 `seconds`。之后来的留着 |
 | `GET`、`PUT /agents/visits` | 用户自己开的智能体用过哪些工具，最近的在前，只在内存里；`PUT` 用 `{ paused?, shown? }` 暂停它们、关掉提示，重启后仍然有效。`name` 是智能体自己报的，没有核实过；`refused` 是拒绝它的错误名；申请 Git 操作的另有 `operation` 和 `ended`；`ended` 是 `unsaved` 时，用户同意了但备份没有做成，所以没有运行，`why` 写原因。`stopped` 是不能再申请的 |
-| `POST /agents/visits/allow` | `{ project, name }`：让这个智能体在这个项目里再申请 |
+| `POST /agents/visits/allow` | `{ project, name? }`：让这个智能体在这个项目里再申请。未报告名称的智能体用 `null` 或省略 `name` |
 | `GET /agents/sharing` | 仅页面令牌。返回 `{ all, projects, active }`。全局开关默认关闭，后两项分别为单独允许的项目编号和有临时放行或互看申请的项目编号 |
 | `POST /agents/sharing` | 仅页面令牌。传 `{ project?, allow }`，省略项目编号时只改全局开关，保留单独设置。传 `false` 同时取消范围内的等待和临时放行。返回更新后的完整状态 |
 | `GET /agents/requests?after=` | `reads` 是读许可清单，读代码每项目最多一项，互看申请另带 `talk: { agent, id, title }`（标题未知时为空串）。各项都包含申请编号 `id`、项目编号 `project`、项目名 `project_name`、未经核实的智能体名字 `agents`（未报名字为 `null`）和截止时间 `ends`。`requests` 是正在等用户决定的 Git 操作，附预演。`held` 表示是钩子拦下的，同意后由智能体自己运行，`command` 是整行；`others` 表示这一行还会启动别的程序，`lost` 表示有一部分在哪个文件夹运行要到运行时才知道，`unseen` 是预演里没有的后续命令。没能预演时 `trouble` 写原因。同一行还会改动别的项目或工作树时，它们在 `also` 里，各有自己的预演；回答一次算全部。带上次的 `version` 时，有变化才回答，最长 25 秒 |
 | `POST /agents/reads/{id}` | 只接受页面登录令牌和仍在等待的申请编号。`{ decision }` 对读代码取 `allow` 或 `local_only`，保存项目的 `ai_policy`。对互看取 `once`（仅本连接、请求方、项目及目标对话）或 `project`（保存项目互看许可）。两种申请都能用 `no` 拒绝，混用放行选项返回 `bad_request`。成功返回 204，申请已结束返回 `request_over`。不批准 Git 命令 |
 | `POST /agents/requests/{id}` | `{ decision, round, reason? }`，`decision` 是 `agree`、`no` 或 `never`（钩子拦下的不能用）。`round` 是看到的那一次；内容已经换了得到 `git_outdated_view`，智能体已经不等了得到 `request_over`，另一个窗口先同意了得到 `request_agreed`。回答后马上返回，结局看 `/agents/visits` |
-| `POST /mcp` | 给智能体的工具，一条 JSON-RPC 消息换一条回答。只读工具有 `project_status`、`preview_integration`、`conflicts`、`board`、`ci_runs`、`ci_log`、`commits`、`show_commit`、`line_history`、`disk_usage`、`quotas`、`talks`、`talk`；外部智能体另有 `request_git`。谁在调用写在 `params._meta`：`io.modelcontextprotocol/clientInfo` 和 `owo-git-agent/connection`，由 `owo-git-agent mcp` 填写。`quotas` 每家带 `stops_tasks`、`stops_terminal`（到线时会拦哪两处）和 `allowed_until`（临时放行到何时，平时为 `null`）。外部智能体在任何文件夹里都能用 `quotas`，其余工具只在列表里的项目允许云端模型后回答。`ask` 时同项目共用一次询问，最多等 600 秒，最后一个调用断开就撤回。拒绝本次或超时返回 `isError`，提示到设置改许可，同名智能体在该项目一小时内不再弹窗。`local_only` 直接拒绝。暂停时用工具一律得到 `isError` 和原因。`request_git` 还要另等一次命令确认，最多 10 分钟；断开连接就收回申请 |
+| `POST /mcp` | 给智能体的工具，每次收一条 JSON-RPC 消息。带 `id` 时返回 JSON-RPC 回答，无 `id` 的通知完成后返回 202。只读工具有 `project_status`、`preview_integration`、`conflicts`、`board`、`ci_runs`、`ci_log`、`commits`、`show_commit`、`line_history`、`disk_usage`、`quotas`、`talks`、`talk`；外部智能体另有 `request_git`，任务运行时由程序使用 `approve` 请求许可。谁在调用写在 `params._meta`：`io.modelcontextprotocol/clientInfo` 和 `owo-git-agent/connection`，由 `owo-git-agent mcp` 填写。`quotas` 每家带 `stops_tasks`、`stops_terminal`（到线时会拦哪两处）和 `allowed_until`（临时放行到何时，平时为 `null`）。外部智能体在任何文件夹里都能用 `quotas`，其余工具只在列表里的项目允许云端模型后回答。`ask` 时同项目共用一次询问，最多等 600 秒，最后一个调用断开就撤回。拒绝本次或超时返回 `isError`，提示到设置改许可，同名智能体在该项目一小时内不再弹窗。`local_only` 直接拒绝。暂停时用工具一律得到 `isError` 和原因。`request_git` 还要另等一次命令确认，最多 10 分钟；断开连接就收回申请 |
 | `POST /git-wishes` | 智能体想改动 Git，只接受运行中的任务的令牌。最多等 100 秒，回答 `go`、`no` 或 `wait`；`wait` 时用同样的内容再问一次 |
 
-两个对话工具的成功回答首行标明引用，次行为 JSON。项目含工作目录，排除子模块和垃圾桶，包含归档。先检查暂停、项目归属、仅本地、全局来源许可和读代码许可。未开启请求的来源（列表为两个来源都没开）返回 `talk_read_off`，不询问。只读工具无法放行。
+两个对话工具的成功回答首行标明引用，次行为 JSON。项目范围包括工作树和归档对话，排除子模块和垃圾桶。桥接程序根据启动目录提供项目范围，程序直接派出的任务使用自己的项目。服务先检查暂停、项目归属、仅本地、全局来源许可和读代码许可。未开启请求的来源（列表为两个来源都没开）返回 `talk_read_off`，不询问。
 
-- `talks` 无参数。返回 `{ talks: [{ id, agent, title, status, updated_at }], more }`，按最后活动倒序最多 50 项，`more` 为剩余数。状态取工位状态或 `archived`。只列已开启的来源，不另问互看。
-- `talk` 传 `{ agent, id, before? }`，来源为 `claude` 或 `codex`。互看另等最多 600 秒。拒绝或超时返回 `talk_consent_needed`，同项目同名请求方一小时内不再弹窗。放行前不返回对话是否存在。返回 `{ messages: [{ role, text }], before }`，角色为 `user` 或 `agent`。最近 10 轮按时间正序，每页总长最多 16,000 字节。长消息可分段，翻页时原样传回整数 `before`，为 `null` 时到头。桥接程序用 `notifications/owo/connected` 保持连接，断开时清除临时许可。
+- `talks` 无参数。返回 `{ talks: [{ id, agent, title, status, updated_at }], more }`，按最后活动倒序最多 50 项，`more` 为剩余数。状态取工位状态或 `archived`，时间无法确认时 `updated_at` 为 `null`。只列已开启的来源，不另问互看。
+- `talk` 传 `{ agent, id, before? }`，来源为 `claude` 或 `codex`。需要另行授权时最多等 600 秒。对该项目或连接已经放行时直接读取，程序直接派出的任务读自身对话也无需再次批准。拒绝或超时返回 `talk_consent_needed`，同项目同名请求方一小时内不再弹窗。放行前不返回对话是否存在。返回 `{ messages: [{ role, text }], before }`，角色为 `user` 或 `agent`。最近 10 轮按时间正序，每页总长最多 16,000 字节。长消息可分段，翻页时原样传回整数 `before`，为 `null` 时到头。桥接程序用 `notifications/owo/connected` 保持连接，断开时清除临时许可。
 
 `GET /usage` 加上 `agents=true` 时统计任务，否则统计模型。在别处进行的对话两边都不算，见 `GET /usage/talks`。
 
@@ -437,21 +438,21 @@
 | `POST /lines/labels/preview` | `{ line, labels }` → `{ line, new }`：写进文件会改什么。`line` 是那一行现在的样子，确认以后带上它 |
 | `PUT /lines/labels` | `{ line, labels }`，把标签写进那一行，返回同 `/lines/tick`。计划文件改的是大标题 |
 | `PUT /cards/{card}/labels` | `{ labels }`，换掉全部标签，最多四个有效。只记在看板里，重新读取后还在 |
-| `PUT /cards/{card}/weight` | `{ weight }`，0 到 3，`null` 表示按标记算 |
+| `PUT /cards/{card}/weight` | `{ weight? }`，0 到 3，传 `null` 或省略时按标记算 |
 | `PUT /cards/{card}/claim` | `{ agent, talk?, task?, claimed }`，把卡片指定给一个对话或任务，或者取消。带 `task` 时以它为准。对话不在上次读取的里面时返回 `unknown_talk`；来自对话的卡片和旧事合成的卡片返回 `bad_request` |
 | `PUT /cards/{card}/place` | `{ stage, unsorted?, before?, after? }`，放进一栏，并排在另一张卡片的上面或下面。带 `before` 或 `after` 时，看板从此按用户的顺序显示 |
 | `PUT /order` | `{ rule, mine? }`，选排序规则；带 `mine` 时换掉用户自己的顺序 |
 | `POST /names/preview` | `{ cards, language }` → `{ provider, model, local, plan, cards, characters, cost }`：让模型起标题会发送什么、大约多少钱，不发送任何内容。`cost` 为 `null` 表示价格未知 |
 | `PUT /names` | `{ names: [{ card, title, note }] }`，换掉卡片的标题和说明，用于采用模型的建议和撤销 |
-| `POST /tasks/preview` | `{ path, stage, title?, cards?, merge? }` → `{ places, path, branch, line, under, lines, seen, same, pending, hinder }`：把新任务（`title`）或自己记的卡片（`cards`）写进待办文件会加哪几行，不写任何内容。`path` 为 `null` 时取第一个能写的文件。`same` 是文件里已经有的，`pending` 是文件里原有的、没提交的改动，`hinder` 是不能提交的原因：`operation`、`detached`、`ignored` 或 `null` |
-| `POST /tasks` | 同样的内容加上预览里的 `seen`（那时文件的指纹），写进文件，返回 `{ board, path, branch, cards }`。没带 `seen` 或文件变了时返回 `file_changed`。`path` 必须是预览里 `places` 的一个。`merge` 是同意合并的卡片；文件里已经有同一件事而没同意时返回 `task_known`，超过看板能逐条读取的数量时返回 `list_full`，文件都不变 |
+| `POST /tasks/preview` | `{ path?, stage, title?, cards?, merge? }` → `{ places, path, branch, line, under, lines, seen, same, pending, hinder }`：把新任务（`title`）或自己记的卡片（`cards`）写进待办文件会加哪几行，不写任何内容。省略 `path` 或传 `null` 时取第一个能写的文件。`same` 是文件里已经有的，`pending` 是文件里原有的、没提交的改动，`hinder` 是不能提交的原因：`operation`、`detached`、`ignored` 或 `null` |
+| `POST /tasks` | 传预览确认的 `path` 和 `seen`（那时文件的指纹）及要写入的内容，返回 `{ board, path, branch, cards }`。没带 `seen` 或文件变了时返回 `file_changed`。`path` 必须是预览里 `places` 的一个。`merge` 是同意合并的卡片；文件里已经有同一件事而没同意时返回 `task_known`，超过看板能逐条读取的数量时返回 `list_full`，文件都不变 |
 | `POST /files/commit` | `{ path, message, accepted? }` → `{ id }`：只提交这一个待办或计划文件，不推送。支持 `X-Rehearsed`。不在任何分支上时返回 `git_detached` |
 | `PUT /trash` | `{ talks, back }`，把垃圾桶里的对话放回看板。程序收走的以后不再自动收走，用户自己移过去的和没有移过一样；`back` 为假时重新按规则判断 |
 | `PUT /trash/told` | `{ talks }`，用户已经知道这些对话进了垃圾桶，或者从那里回来了，不再放进 `trash_news` 和 `returned`。别的都不改 |
 | `POST /trash/move` | `{ talks }`，把对话移到垃圾桶。文件不动，用 `PUT /trash` 放回。几个里有一个不行就都不移：`30870_talk_running`（开着，或一小时内有动静）、`30871_talk_archived`、`30872_talk_of_task` |
 | `GET /archive` | 归档的对话，最近的在前：`[{ agent, talk, title, opening, at, by }]`，`by` 是 `app`（在 Claude 桌面版里归档）或 `user`（在这里归档） |
 | `PUT /archive` | `{ talks, archived }`，归档或取出，返回新的列表。只记在本程序的数据里，桌面版不变 |
-| `POST /trash/preview` | `{ talks }`，删除这些对话会怎样，什么都不改：`[{ talk, bytes, pieces, refused, files_stay, beginning_of }]`。`pieces` 是文件个数：一个对话的几个文件一起删，有一个不能删就都留下。`refused` 是不能删的原因：`running`（还开着，或一小时内有动静）、`wanted`（不在垃圾桶里）、`changed`、`elsewhere`（别的项目里也有这个对话的文件）、`failed`，可以删时为 `null`。删除以后还可能是 `partly`（删掉了一部分文件，剩下的删不掉，还在）和 `gone`（早就被别人删掉了）。`beginning_of` 是会丢掉开头的对话，格式和卡片的 `sources` 相同：它们从这里分出去，只抄了最后几条，以前的别处没有。`bytes` 包括附带的文件；`files_stay` 为真表示它们被别的对话引用，会留下 |
+| `POST /trash/preview` | `{ talks }`，删除这些对话会怎样，什么都不改：`[{ talk, bytes, pieces, refused, protection?, files_stay, beginning_of }]`。有 `protection` 时表示不能移入垃圾桶的原因，可以是 `open`、`recent`、`unknown`、`archived` 或 `task`。`pieces` 是文件个数：一个对话的几个文件一起删，有一个不能删就都留下。`refused` 是不能删的原因：`running`（还开着，或一小时内有动静）、`wanted`（不在垃圾桶里）、`changed`、`elsewhere`（别的项目里也有这个对话的文件）、`failed`，可以删时为 `null`。删除以后还可能是 `partly`（删掉了一部分文件，剩下的删不掉，还在）和 `gone`（早就被别人删掉了）。`beginning_of` 是会丢掉开头的对话，格式和卡片的 `sources` 相同：它们从这里分出去，只抄了最后几条，以前的别处没有。`bytes` 包括附带的文件；`files_stay` 为真表示它们被别的对话引用，会留下 |
 | `POST /trash/delete` | `{ talks: [{ talk, bytes, beginning_of? }] }`，**永久删除**对话文件，返回 `{ board, talks }`，`talks` 的结构同上。`bytes` 必须是预览里的数，`beginning_of` 是预览里写明的那些对话的编号；和现在的对不上、或者少了一个，就不删 |
 | `GET /mentions?words` | 对话里同时出现这些词的卡片：`[{ card, quote }]`。每行一个词，最多 12 个、共 400 字节。只读允许读取的对话，不发给模型 |
 | `DELETE /summary` | 撤销模型的归纳和它建议的顺序 |
@@ -469,20 +470,20 @@
 
 | 方法与路径 | 内容 |
 | --- | --- |
-| `GET /providers` | 列表；只返回密钥存放位置，不返回密钥。不是人人都能用到的提供商，保存过设置才列出 |
+| `GET /providers` | 列表；只返回密钥存放位置，不返回密钥。已保存的自定义名称也会返回 |
 | `PUT /providers/{id}` | `{ name, base_url, model, key }`；`key` 替换正在使用的密钥，为 `null` 时不变。`name` 只有 `custom` 能有，最多 40 个字符，为空时用原来的名称，不写时不变 |
 | `POST /providers/{id}/keys` | `{ alias, key }`，再存一个密钥；别名最多 40 个字符，可以为空 |
-| `PUT /providers/{id}/keys/{key}` | `{ alias, key, used }`；`key` 为 `null` 时不换密钥，`used` 为 `true` 时改用它。`environment` 是环境变量里的，只能选用 |
+| `PUT /providers/{id}/keys/{key}` | `{ alias, key?, used }`，`key` 为 `null` 或省略时保留密钥，`used` 为 `true` 时改用它。`environment` 是环境变量里的，只能选用 |
 | `DELETE /providers/{id}/keys/{key}` | 删除密钥，正在使用时改用下一个 |
 | `GET /providers/{id}/models` | 账号可用的模型名 |
 | `POST /providers/{id}/test` | 发一次很短的真实请求 → `{ answer }` |
 | `GET /quotas?refresh` | 每个云端服务商的剩余额度。`reported` 为 `true` 表示来自服务商，否则按本机用量估算。金额是该币种的十亿分之一；`refresh=true` 时立即重新查询 |
-| `PUT /providers/{id}/quota` | `{ key, currency, watched, start, threshold, restart }`；`key` 和 `currency` 指明是哪一份，`start`、`threshold` 为 `null` 时用默认值，`restart` 表示从现在重新计算 |
+| `PUT /providers/{id}/quota` | `{ key, currency, watched, start?, threshold?, restart }`。`key` 和 `currency` 指明是哪一份，`start`、`threshold` 为 `null` 或省略时用默认值，`restart` 表示从现在重新计算 |
 | `GET /usage?days&offset&zone` | 最近 `days` 天（含今天，1 到 400）的用量，按天、模型、项目和功能汇总。`zone` 是用户的时区名，如 `Europe/Berlin`，每一天都按那天的时差开始和结束。`offset` 是用户的时钟现在比 UTC 快多少分钟，必须有；没有 `zone` 或者认不出它时，每一天都用这个数。金额是十亿分之一美元；`unpriced` 是没算进金额的请求数。每个模型还有 `time`（总用时，毫秒）、`timed`（其中几次记了用时）和 `speed`（每秒写多少 token），没有记录时 `time` 和 `speed` 为 `null`；智能体的还有 `paid`：`plan`（订阅）、`key`（API 密钥），分不清时为 `null`。`failures` 是失败的请求：提供商、模型、错误码、次数；连不上或被拒绝的不在任何合计里 |
-| `GET /usage/day?day&offset&zone` | 某一天（如 `2026-12-24`）的用量，结构同上，外加 `credit`：那天每个密钥、每个币种的额度开始和结束时各是多少，用掉和充值多少。`reported` 为假时是按本机用量估算的。没有记录就没有这一项 |
+| `GET /usage/day?day&offset&zone&agents` | 某一天（如 `2026-12-24`）返回 `{ usage, credit }`。`usage` 同上，`credit` 记录那天每个密钥、每个币种的额度开始和结束时各是多少，用掉和充值多少。`reported` 为假时是按本机用量估算的。没有记录就没有这一项 |
 | `GET /usage/talks?offset&zone` 加 `days` 或 `day` | 本程序以外的对话用了多少，见设计文档 5.118。`days` 和 `day` 只能带一个，意思同上。`agents` 是允许读取谁的对话，没有许可的不在里面。`reading` 不为 `null` 时后台还在读，数字会增加，过一会儿再问；`all` 是有新内容的记录数，还不知道时是 0。`failed` 是没能完整读取的智能体，它的数字缺了或者不对，下次请求会再试；`unread` 是读不出来、没有算进来的记录数。按天、模型、项目和程序（`terminal`、`desktop`、`editor`、`script`、`unknown`）汇总，token 多的在前；项目编号为空的是其他文件夹。`cost` 是按 API 价格折算的，没有人付过，不要和上面两个接口的相加 |
 | `GET /projects/{id}/tokens?offset&zone` | 一个项目从头到尾用了多少 token，见设计文档 5.127。把外面的对话和账本里属于这个项目的加在一起，任务和子代理都算，同一条回答只算一次。`total`、`months`、`models`、`spenders`（`claude`、`codex`、`own` 即本程序自己）和 `talks`（用得最多的十个对话）的结构相同：`tokens` 是四种分开的数，互不包含；`untold` 是没有报出 token 的请求数；`would` 是走 API 约多少（十亿分之一美元），没有人付过，`unpriced` 是没算进去的请求数。这些都是查得到的，所以是“至少”。`agents`、`reading`、`failed`、`unread` 同上。`earlier` 是第一份记录（`before`）以前、用户自己有提交的天数和估算，不在任何一个合计里；`guess` 为 `null` 表示能比的太少，未知。对话的 `title` 为 `null` 表示项目的对话里没有它，多半是记录已经删掉，`open` 为假时打不开 |
-| `PUT /usage/price` | `{ provider, model, price }`：自己的价格，每个 token 十亿分之一美元；`price` 为 `null` 时恢复官方价格 |
+| `PUT /usage/price` | `{ provider, model, price? }`：自己的价格，每个 token 十亿分之一美元。`price` 为 `null` 或省略时恢复官方价格 |
 
 ## 重的活排队
 
@@ -562,7 +563,7 @@
 {"type":"changed"}
 ```
 
-`asks` 之后一直等到 `POST /chat-questions/{id}` 收到 `{ consent }`：`no`、`once` 或 `always`（只对工具有意义）。断开连接，问题就作废，再回答会得到 `git_outdated_view`。`changed` 表示项目变了，该重新读取。
+`asks` 之后一直等到 `POST /chat-questions/{question}` 收到 `{ consent }`。`{question}` 取事件的 `id`，`consent` 为 `no`、`once` 或 `always`（仅工具可始终放行）。断开连接，问题就作废，再回答会得到 `git_outdated_view`。`changed` 表示项目变了，该重新读取。
 
 ## AI 的账号和工具
 
