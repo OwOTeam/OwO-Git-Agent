@@ -2,26 +2,6 @@
 
 ## [Unreleased]
 
-### 新增
-
-- 可以任选两次提交比较，也能查看备份和合入预演中每个文件的差异。
-- 右键托盘图标可查看等你回答的问题、正在工作的智能体和剩余额度，点击直达工位或用量页。
-- 订阅额度到达保留线时，可暂停派活、续做和已接入的终端命令，也可临时放行到重置。启动另一家智能体时会检查它的额度。
-- 外部智能体首次读取项目代码前会征求同意，添加项目时也能选择许可。同项目的智能体互看对话，可按次、按项目或全局允许。
-- 可在设置里向 GitHub 提交反馈，提交前能预览将要公开的内容。
-
-### 改进
-
-- 批量添加项目时按文件夹分组，显示已选数量。快速切换也能找到工作目录和子模块。
-- “问 AI”按对话保留草稿。看板会标出还没勾选的文件，对话列表优先显示等你处理的事项。
-- 窄窗口下更容易找到页签和编辑工具。弹窗打开时暂时收起旧提示，Markdown 链接更容易辨认，用量日历标明了统计范围。
-
-### 修复
-
-- 完成合并前会提醒还有哪些冲突解决结果没暂存。放弃部分改动时会说明保留哪些内容，并可撤销本次放弃。
-- 手改 AI 撰写的提交说明后，可先查看原稿再决定是否替换。拉取后会重新核对本地和远程是否一致。
-- Git 操作失败时会标明项目和操作。设置保存失败不再提示成功，缺少密钥时也不会切换默认服务商。
-
 ## [1.0.0] - 2026-12-27
 
 代号 **Big Bang**，第一个公开版本。OwO! Git Agent 是在自己电脑上运行的 Git 客户端：一处管理所有项目，动手之前先看结果，也可以让 AI、Claude Code 和 Codex 帮忙。[安装方法](https://github.com/OwOTeam/OwO-Git-Agent#下载安装)。
@@ -30,7 +10,7 @@
 
 ### 项目和文件
 
-- 侧边栏管理所有项目：分组、置顶、筛选、图标，`Ctrl+K` 快速切换，每个项目标出待处理状态以及公开/私有和归属。支持选择或扫描文件夹、拖入窗口、导入 Sublime Merge 列表；已在列表里的会提醒并可直接打开，移除需确认且可撤销，不删磁盘文件。
+- 侧边栏管理所有项目：分组、置顶、筛选、图标，`Ctrl+K` 快速切换，每个项目标出待处理状态以及公开/私有和归属。支持选择或扫描文件夹、拖入窗口、导入 Sublime Merge 列表；已在列表里的会提醒并可直接打开，移除需确认且可撤销，不删磁盘文件。批量添加时按文件夹分组并显示已选数量，添加时就能选智能体能不能读这个项目。快速切换也能找到工作目录和子模块。
 - 接管没有 Git 的文件夹：先说明影响，同意后才执行 `git init`，不改动原有文件。接着建议忽略规则，检查密钥后由你提交。
 - 文件树标出改动并可显示被忽略的文件，点开即可带语法高亮查看和编辑，所有显示命令的地方也有颜色，也能在项目文件夹里打开终端，用哪个程序可以在“设置 → 通用”里选（PowerShell 7、Windows PowerShell、cmd、Git Bash，或 bash、zsh、fish），新开时也能临时换一个。写提交说明、Issue、任务和 Wiki 时，围起来的代码和行内命令也有颜色，看板卡片和工位里的对话一样。
 - 查看文件（含 Markdown、Word、PowerPoint、表格和压缩包）、差异、比较、文件历史、Wiki、GitHub 首页 README 和 CI 日志时，按 `Ctrl+F`（macOS `⌘F`）或点放大镜按钮就能查找并高亮全部匹配；代码编辑器直接打开自己的查找栏，看板和终端快捷键不变。内容还在读取时按的也算数。
@@ -39,22 +19,23 @@
 
 ### 日常的 Git
 
-- 查看、暂存（可按段）、提交、修改上一次提交、放弃改动；双击差异里的一行即可直接修改。文件列表都能在平铺与文件夹视图间切换，超过 8 个可以搜索；文件夹和找到的文件支持一起暂存、取消暂存。
+- 查看、暂存（可按段，分得清哪些行已暂存）、提交、修改上一次提交、放弃改动；双击差异里的一行即可直接修改。文件列表都能在平铺与文件夹视图间切换，超过 8 个可以搜索；文件夹和找到的文件支持一起暂存、取消暂存。
 - 历史图、搜索、文件历史、逐行作者和贡献者统计，标出提交总数和人数；当前分支始终排在最前面。
-- 分支、标签、收起改动、获取、拉取、推送，以及摘取、撤销、移回、整理未推送的提交、比较和操作记录。
+- 分支、标签、收起改动、获取、拉取、推送，以及摘取、撤销、移回、整理未推送的提交和操作记录。可以任选两次提交比较。
 - 获取、拉取、推送、新建 GitHub 仓库后首次推送、推送标签、下载 Wiki 和更新子模块都会显示进度卡片，写明步骤、速度和预计剩余时间，支持缩小和停止。同时更新多个子模块时会显示正在处理第几个，中途断线会先确认服务器是否收到。没有远程仓库或还没推送过时，做不了的按钮是灰的并写明原因；获取多个项目时跳过没有远程仓库的。
-- 标签列表标出每个标签与服务器是否一致，支持勾选要推送和取回的标签。也可管理远程仓库和远程分支。
+- 标签列表标出每个标签与服务器是否一致，支持勾选要推送和取回的标签。也可管理远程仓库和远程分支，或把项目关联到 GitHub 上已有的仓库。
 - 工作目录（worktree）：在多个文件夹同时打开同一仓库的不同分支，支持新建、切换、锁定和删除，删除前列出会丢失的内容。
 - 子模块：显示应停与实停的提交及增减提交数，支持下载、更新、添加、移除、改地址或作为项目打开，联网前先说明目标服务器。
 - 签名和忽略规则：选择或创建 GPG 密钥，有效签名显示 Verified，未签名标签先提醒；登录或退出 GitHub。忽略规则一处查看编辑，文件多时可以搜索或按文件夹看，保存前说明影响范围，也能查明文件被忽略的原因。
 
 ### 动手之前先看结果
 
-- 会改动仓库的操作先在副本里试一遍，画出前后对比，写明变化的文件、冲突和会丢失的提交，同意后才执行。决定期间项目发生变动会重新试一遍再问。只差换行符的文件不会被当成改过。
+- 会改动仓库的操作先在副本里试一遍，画出前后对比，写明变化的文件、冲突和会丢失的提交，每个文件都能点开看差异，同意后才执行。决定期间项目发生变动会重新试一遍再问。只差换行符的文件不会被当成改过。
 - 合并前同时预演 merge 和 rebase，给出推荐和理由。
-- 冲突界面用“你的提交 / 目标分支”说明两边，不用 ours / theirs，可逐处选择或编辑，随时中止。
-- 有风险的操作前自动备份并可恢复，包括强制推送和清理远程分支之前。
+- 冲突界面用“你的提交 / 目标分支”说明两边，不用 ours / theirs，可逐处选择或编辑，随时中止。完成前会提醒还有哪些结果没暂存，中止后写明留下了什么。
+- 有风险的操作前自动备份并可恢复，包括强制推送和清理远程分支之前。恢复前能逐个文件看差异，并列出会和现有改动撞上的文件；放弃改动后可以马上撤销。
 - 切换分支或合并时会停下并列出即将被覆盖的同名忽略文件（如 `.env`）。
+- 操作失败时写明是哪个项目的哪个操作。
 
 ### 密钥检查
 
@@ -85,7 +66,7 @@
 - 拖动整理，勾选可写回文件；标题写 `[状态-类型] 标题` 自动归类，感叹号表示重要程度。新任务可写入待办文件并先预览写入行；待办文件改名后，只要旧文件消失且新文件含相同内容，卡片标签、重要程度、标题、位置和指定对话都会保留。
 - 支持标签、搜索、排序和分组，也能让 AI 重新起标题或建议先后顺序，发送前写明对象和估算费用，新旧对照勾选后采用。
 - “对话”视图展示每个对话的状态、步骤、改动文件、后台任务和 token，两个对话改同一文件时提醒；支持列表、平铺、时间线和三种关系图，关系图打开时自动聚焦正在工作的或带队的对话。
-- 清晰展示每个对话最后一轮的结果（做完了、等你回答、停下还差几步、被停下或失败，看不出的照实写），不依赖标题标记；橙色只标示当前轮到你的。
+- 清晰展示每个对话最后一轮的结果（做完了、等你回答、停下还差几步、被停下或失败，看不出的照实写），不依赖标题标记；橙色只标示当前轮到你的，等你处理的排在最前面。
 - 同一对话换了文件续写时仍合并为一张卡片，保留旧卡片上的整理信息，打开可连续阅读并跨文件搜索，永久删除时整组一起删。
 - 垃圾桶分成“你删掉的”和“程序收走的”，各有全选；只有每条回答都在新对话里读得到的旧对话才自动收走，否则保留并标明“从这里分出去”。你可随时把对话移到垃圾桶再放回，只有“永久删除”并确认清单才会删文件；若会丢掉其他对话的开头会提前列出。
 - 有新的作废对话进入垃圾桶时，看板上方出现一次提示（个数和大小），不会自动删除。
@@ -93,7 +74,7 @@
 
 ### 工位
 
-- “工位”把带队的对话和它派出的对话、子代理围在一起，显示各自状态、步骤和结果；要你处理的单独列在最上面，包括智能体最后问你的那句话，后台还有东西在跑时也马上列出来；支持回放今天任意时刻。人多时每个只写状态，指上去或点开看其余的。
+- “工位”把带队的对话和它派出的对话、子代理围在一起，显示各自状态、步骤和结果；要你处理的单独列在最上面，先列等你回答的，包括智能体最后问你的那句话，后台还有东西在跑时也马上列出来；支持回放今天任意时刻。人多时每个只写状态，指上去或点开看其余的。
 - 每张桌子上立着一块名牌，例如 Kim、Wang Liang、ゆき，几个同样的智能体坐在一起也叫得出是哪一个。名字随机、来自 20 种语言，同一个对话一直用同一个，同一间办公室里不重名；只在工位里看得到，不改对话的标题。
 - 提供可旋转的立体办公室视图：每个带队对话一个办公区，新对话和子代理从门口走入就座，派活、汇报和合并看得见传递过程；窗口太窄、无显卡加速、动效关闭或太慢时自动换用平面版，右上角可随时切换。
 - 与“对话”列表使用同一套完成状态判断，带 `[WIP]` 等标记而停下的对话同样显示为“停下了，等你接着说”。
@@ -105,10 +86,10 @@
 
 ### AI 和 MCP
 
-- 可写提交说明、解释冲突和集成方式、改选中的几行、回答项目问题。写提交说明时切到别的页面或项目也不会中断，随时能停；写完之前不能提交，也不能改动已暂存的内容。支持 Claude、OpenAI API、DeepSeek 等云端模型，以及 Ollama、LM Studio 等本地模型和可命名的自定义网关；不配置就不会用到 AI。
+- 可写提交说明、解释冲突和集成方式、改选中的几行、回答项目问题。写提交说明时切到别的页面或项目也不会中断，随时能停；写完之前不能提交，也不能改动已暂存的内容；你改过的说明，重写前能先看原稿再决定。支持 Claude、OpenAI API、DeepSeek 等云端模型，以及 Ollama、LM Studio 等本地模型和可命名的自定义网关；不配置就不会用到 AI。
 - “设置 → AI 服务”按付费方式分组（订阅账号、API 密钥、自己的设备），把 OpenAI API 和 ChatGPT 订阅分开标明，并写明当前选中由谁付费。
-- “问 AI”会自行查阅文件、历史、占用空间和 CI 并列出查过哪里，但只提议 Git 操作，先预演、经你同意才执行。切到别的项目或页面时接着回答，写好或等你同意时会提醒，点一下回到那段对话。
-- 独立的“设置 → MCP”页：最上方是“本程序自己的服务”，支持一键接上或断开 Claude Code、Codex 和 Antigravity，可展开查看 12 个工具（11 个只读，1 个需你同意）并复制 `owo-git-agent mcp` 命令；接上 Antigravity 时只改它自己那一条且不启动 `agy`，文件读不懂就不写。
+- “问 AI”会自行查阅文件、历史、占用空间和 CI 并列出查过哪里，但只提议 Git 操作，先预演、经你同意才执行。路径写得不标准也能认出是哪个文件，哪一步没做成，指上去或点开就看到原因。切到别的项目或页面时接着回答，写好或等你同意时会提醒，点一下回到那段对话；没发出去的话按对话保留。
+- 独立的“设置 → MCP”页：最上方是“本程序自己的服务”，支持一键接上或断开 Claude Code、Codex 和 Antigravity，可展开查看 14 个工具（13 个只读，1 个需你同意）并复制 `owo-git-agent mcp` 命令；接上 Antigravity 时只改它自己那一条且不启动 `agy`，文件读不懂就不写。
 - 下方管理外部 MCP 服务器，支持令牌和其他请求头（如 `X-API-Key`），对需要在网页登录的服务器会明确提示原因。
 - 内置 MCP 市场：搜索 GitHub 的 MCP 目录，第一次先征得同意，添加前展示完整命令和所需变量；添加后默认关闭，点“运行一次”才启动，下载时可随时停止，版本固定并手动检查更新。支持 npm、PyPI、Docker 和 https 网址。
 
@@ -122,13 +103,15 @@
 - 在终端里接着 Claude Code 任务对话说过话后，任务每一轮只计算自己的用量，终端里的部分归入“外面的对话”。看板上的对话只在明确知道速度档位时估算金额（如 Codex 普通速度），否则标为“未知”。
 - 订阅账号支持余额查询和提醒，套餐外有 credits 时也会另起一行显示。
 - 只读 `quotas` 工具让外部智能体、派出的任务和“问 AI”查询各已安装智能体（Claude Code、Codex 和 Antigravity，Antigravity 按英文组名分列）的剩余百分比、重置时间（带时区）、当前速度下撑不撑得到以及你留给自己的份额，外部智能体在哪个文件夹里都能查，不含账号、邮箱、金额和读数历史；读不到会写明原因。
-- 在“设置 → AI 服务 → 订阅账号”里点开 Claude Code、Codex 或 Antigravity 的设置窗口，可分别设置 5 小时额度（默认 10%）和每周额度（默认 5%）留给自己的百分比（0 到 90，0 为不留）；它只是给智能体看的约定，不是锁。Antigravity 只读额度和套餐名称，不显示 credits、模型和档位，没有 `agy` 时不出现，工位上方额度行按组显示。
+- 在“设置 → AI 服务 → 订阅账号”里点开 Claude Code、Codex 或 Antigravity 的设置窗口，可分别设置 5 小时额度（默认 10%）和每周额度（默认 5%）留给自己的百分比（0 到 90，0 为不留）；Claude Code 和 Codex 用到这条线时会停下：不再派活和续做，任务停在完整的一步，接上钩子的终端命令也先停住（保存和提交除外），并通知你。你可以放行到重置，或改成只提醒。Antigravity 没有接钩子的地方，只提醒，不拦。Antigravity 只读额度和套餐名称，不显示 credits、模型和档位，没有 `agy` 时不出现，工位上方额度行按组显示。
 
 ### 智能体与技能
 
-- 把任务交给 Claude Code 或 Codex：可选模型（清单点开就能看，不用先允许）、思考档位和四种权限，过程实时可见，验收时可采用、退回或整笔撤回。默认禁止推送；因为它们直接读取文件（包括 `.env`），每个项目单独询问许可。
+- 把任务交给 Claude Code 或 Codex：可选模型（清单点开就能看，不用先允许）、思考档位和四种权限，过程实时可见，验收时可采用、退回或整笔撤回。默认禁止推送；因为它们直接读取文件（包括 `.env`），每个项目单独询问许可。外部智能体第一次读一个项目前也会先问你，所有项目的许可都在“设置 → 许可”里管理。
+- 看板卡片可以直接变成任务的草稿，草稿跟着卡片走，不会混到别的任务里。
 - 任务的 Git 命令先预演并备份再等你同意，会丢掉未提交内容、储藏或无分支提交时会停下或列出。
 - 外部智能体在自己终端里也能接入本程序查看状态、看板、冲突、CI、历史、占用空间和额度，并申请 Git 操作；界面会列出谁在访问什么，可随时暂停。不在项目列表里的，写出它在哪个文件夹；能加的旁边就有添加按钮，不能加的说明该在哪里打开。
+- 同一个项目里的智能体可以互相看对话，默认每次先问你，也能按项目或全部允许，随时收回；给出去之前遮住密钥。
 - 可开启“外部的智能体用 Git 之前先问我”（默认关）：在终端里的 Claude Code 或 Codex 执行会改东西的 Git 命令前先停住，经你看过命令和预演并同意后才继续，拒绝可附理由。命令按程序、选项、引号里的文字和连接符号分颜色，一行里有几条命令一眼看得出。看不清在哪里运行、没法预演的也会问，一行改动几个项目时一次看全。最多等 10 分钟，超时算拒绝；退出程序前会说还有几条在等，它们不会运行。本程序未打开时命令照常运行并在下次打开时列出漏看的条目。这是提醒，不是保险。
 - 可开启“实时跟随”（默认关），让工位和对话实时显示外部智能体的进度和等待状态，开启前会列出要写入的设置。
 - 技能页单独识别 Antigravity 与 Gemini CLI（两者共存时分开列出），开关技能只修改对应设置里的那一处并保留原有排版和换行，按项目关闭 Antigravity 技能会提醒它进入 Git 并影响他人。
@@ -140,12 +123,13 @@
 - 提供“玻璃”和“经典”两套功能相同的界面；支持中文、英文、德文，浅色、深色、跟随系统，以及手机宽度。
 - 平滑过渡：展开收起推开下方内容，暂存、置顶和移动卡片时行会滑到新位置，换页淡入，菜单从按钮弹出；打字、快捷键和拖动保持即时响应。可在“设置 → 通用”关闭动效。
 - 键盘操作按钮、开关和勾选框时，在执行和保存期间保持焦点并防止重复触发。
-- 独立窗口、托盘和系统通知，也可在浏览器打开，支持开机自启。菜单启动失败提示跟随系统语言（中/英/德，其余英文），命令行保持英文；Windows 上未开过窗口或未选语言时，系统通知也跟随系统语言。
-- 首次打开提供约 75 秒的自动播放引导（无需先有项目），支持暂停、跳过、逐步观看和按段挑看，之后可在“设置 → 通用”续看或重看；认位置的导览改为可选。
+- 独立窗口、托盘和系统通知；右键托盘图标能看到等你回答的问题、正在干活的智能体和剩余额度，点一下直达。也可在浏览器打开，支持开机自启。菜单启动失败提示跟随系统语言（中/英/德，其余英文），命令行保持英文；Windows 上未开过窗口或未选语言时，系统通知也跟随系统语言。
+- 首次打开提供一分多钟的自动播放引导（无需先有项目），支持暂停、跳过、逐步观看和按段挑看，之后可在“设置 → 通用”续看或重看；认位置的导览改为可选。引导也讲项目许可、托盘和留给自己的额度。
 - 标题栏显示版本和构建号（如 `v1.0.0 (build 202612260030)`），“设置 → 关于”和 `owo-git-agent --version` 还显示代号和提交编号。
 - “设置 → 关于”里可给本程序加星（或点“已经加过了”），首次加星有猫头鹰接星惊喜，之后立体办公室墙上挂星、门上坐着戴星星帽的猫头鹰，也可在同一处收起；按 Esc 可跳过，动效关闭时直接显示末帧。
 - 每日自动检查更新，打开“自动更新”后在空闲时自动安装；只安装作者签名版本，启动失败会自动回退。
 - “设置 → 反馈”：按类型填写（问题、新功能、文档、其他），看过将要公开的全文，再用自己的 GitHub 账号提交成本项目的 Issue；没登录时带你去登录，也可以写邮件。看起来像密钥的内容发不出去。
+- 设置没保存成时会直说，不再当作已保存。
 - 数据留在本机，无统计和跟踪，只有选用云端模型、或你自己点了发送时才发送所需内容。源代码公开；从 GitHub 下载的是社区版（Community），每次打开提示仅限个人学习和研究、不可商用。
 
 ### 还没有验证的
@@ -159,6 +143,7 @@
 - 新建仓库、合并 PR、发布版本、上传 GPG 公钥等修改 GitHub 的操作，以及分支保护和推送前提醒，只用模拟 GitHub 测试过（规则集接口曾在真实 GitHub 上逐条核对）。
 - 尚未从真实的 MCP 市场目录添加并运行服务器；GitHub 也未明确说明是否允许桌面程序直接查询其目录。
 - 1.0.0 是第一个公开版本，自动更新只在自动测试里走过完整流程。对话记录里的输出 token 是不是最终值、Codex 记录的 `source`/`originator` 分类、手机宽度、读屏软件、Safari 和 Firefox 尚未核对或测试。
+- 到线停下、第一次读代码前询问、互看对话和托盘菜单，只用替身和自动测试试过，还没有用真的智能体走完一遍；托盘菜单也没有在真的桌面上点过。
 - 完整限制见[设计文档](https://github.com/OwOTeam/OwO-Git-Agent/blob/main/docs/DESIGN.md)第 9 节。
 
 ### English summary
@@ -173,7 +158,7 @@
 - **GitHub and Wiki**: Home, CI logs, PRs, issues, releases, branch protection rulesets with before/after diffs and pre-push rule warnings, plus project-folder or GitHub wikis.
 - **Board**: Reads plan files and, with your consent, Claude Code and Codex conversations into five columns plus archive. Keeps card metadata when task files are renamed; merges multi-file conversations into one card; shows each conversation's outcome without relying on title marks; separates your trash from program-sorted entries and keeps archived conversations (including Claude desktop's) apart.
 - **Desks**: Shows lead conversations, delegated talks and subagents (including Codex) with live status, steps, replay, a rotatable 3D office (with automatic flat fallback), a name plate for every desk in one of 20 languages, only the state of each desk when there are many, sidebar activity lamps, Codex script/background commands, quota pace, and lower memory use with three-day eviction of idle projects.
-- **AI and MCP**: Optional AI help across providers grouped by how you pay (`OpenAI API` separated from `ChatGPT`), read-only Ask AI tools and proposed Git actions, a dedicated MCP page with this program's own 12-tool server (one-click connect for Claude Code, Codex and Antigravity, plus `owo-git-agent mcp`), external MCP servers with custom headers, and an MCP market (npm, PyPI, Docker, https) that pins versions and waits for “Run once”.
+- **AI and MCP**: Optional AI help across providers grouped by how you pay (`OpenAI API` separated from `ChatGPT`), read-only Ask AI tools and proposed Git actions, a dedicated MCP page with this program's own 14-tool server (one-click connect for Claude Code, Codex and Antigravity, plus `owo-git-agent mcp`), external MCP servers with custom headers, and an MCP market (npm, PyPI, Docker, https) that pins versions and waits for “Run once”.
 - **Usage and quotas**: One folder for each account; Annual calendar and cost estimates grouped into this program, dispatched tasks and outside conversations; a lifetime project token total split into four kinds (with kept counts and commit-day estimates); per-round Claude Code counting and speed-aware Codex cost rules; balance alerts and credits; and the read-only `quotas` tool with per-agent 5-hour (default 10%) and weekly (default 5%) reserve lines, including Antigravity via `agy usage --json` (shown per verbatim group name in Settings, the desks pace bar and `quotas`, hidden when `agy` is missing, with no plan kind, credits, model or effort controls).
 - **Agents and skills**: Dispatch tasks to Claude Code or Codex with rehearsed Git actions and backups; let external agents inspect projects and request Git actions; optionally hold terminal Git changes for up to 10 minutes before they run (reminder, not a lock) and follow agents live; Antigravity recognized separately on the Skills page with targeted config edits; an updated built-in skill pack (global install required for Antigravity, includes quota rules); and `owo-git-agent queue -- command` for heavy work.
 - **Interface and system**: Feedback from the settings becomes an issue of this project, after you have seen it in full; Glass and classic interfaces, smooth transitions with a motion toggle, focus-preserving keyboard controls, own window/tray/system notifications (following system language on launch errors and on Windows), a 75-second auto-playing guide with an optional tour, version and build number, a star surprise and 3D office keepsake, signed daily auto-updates, local-only data with no tracking, and the non-commercial Community license.
