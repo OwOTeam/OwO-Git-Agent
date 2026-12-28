@@ -29,6 +29,8 @@ async function start(page: Page, world: World) {
   await open(page, world, [repo]);
   const { projects } = await call(page, 'GET', '/projects');
   await call(page, 'PUT', `/projects/${projects[0].id}`, { ...projects[0], ai_policy: 'allow', agent_policy: 'allow' });
+  // Its message about what is left would lie on what the agent may do, sometimes before the click and sometimes after.
+  await call(page, 'PUT', '/plans/claude', { watched: false, threshold: null });
   await page.reload();
   await openView(page, 'Tasks');
   return repo;
