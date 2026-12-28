@@ -245,18 +245,18 @@ Git 和服务：
 
 | 改动 | 同时检查 |
 | --- | --- |
-| 功能、命令、安装 | `README.md`、`docs/CHANGELOG.md` |
+| 功能、命令、安装 | Wiki 里对应的页、`docs/CHANGELOG.md`；首页提到的再改 `README.md` |
 | 模块、数据结构、界面规则 | `docs/DESIGN.md` |
 | 接口、错误码 | `docs/api/openapi.json`、`docs/API.md`、`web/src/api/` 里对应的类型文件、三份译文 |
-| 提供商、模型默认值 | `crates/engine/src/ai/catalog.rs`、`README.md` 的状态表。目录中的私人条目不写入使用说明 |
-| 查询余额的服务商 | 先核对官方接口；`ai/catalog.rs` 的 `balance`、`ai/balance.rs`、`README.md` 的额度表 |
-| 模型价格 | 先核对官方页面；`domain/prices.rs` 的表和 `PRICES_CHECKED`、`README.md` 的日期；发布前检查一次 |
-| 智能体的接入 | 核对接入对象的现行文档、`crates/engine/tests/agents` 的替身、`docs/DESIGN.md` 对应功能和 `README.md` 的支持表。升级 Claude Code 或 Codex 后，用本机假模型运行 `cargo test -p owo-git-engine --test real_copies -- --ignored` |
+| 提供商、模型默认值 | `crates/engine/src/ai/catalog.rs`、Wiki 的 `Reference-AI`。目录中的私人条目不写入使用说明 |
+| 查询余额的服务商 | 先核对官方接口；`ai/catalog.rs` 的 `balance`、`ai/balance.rs`、Wiki 的 `Reference-AI` |
+| 模型价格 | 先核对官方页面；`domain/prices.rs` 的表和 `PRICES_CHECKED`、Wiki 的 `Reference-AI` 里的日期；发布前检查一次 |
+| 智能体的接入 | 核对接入对象的现行文档、`crates/engine/tests/agents` 的替身、`docs/DESIGN.md` 对应功能和 Wiki 的 `Reference-Agents`。升级 Claude Code 或 Codex 后，用本机假模型运行 `cargo test -p owo-git-engine --test real_copies -- --ignored` |
 | 工具调用、MCP、ChatGPT 登录 | 先核对现行文档；`docs/DESIGN.md` 5.44 到 5.46、ADR-0026、ADR-0027；替身在 `crates/engine/tests/agents`（`mcp`、`openai`） |
-| 外部智能体的许可、额度保留、互看对话 | `docs/DESIGN.md` 5.140 到 5.142、`README.md`、`skills/work-with-owo-git-agent`。引擎测试在 `crates/engine/tests/`，看 `read_consent.rs`、`reserves.rs`、`shared_talks.rs` 和 `talk_consent.rs` |
+| 外部智能体的许可、额度保留、互看对话 | `docs/DESIGN.md` 5.140 到 5.142、Wiki 的 `Reference-Agents`、`skills/work-with-owo-git-agent`。引擎测试在 `crates/engine/tests/`，看 `read_consent.rs`、`reserves.rs`、`shared_talks.rs` 和 `talk_consent.rs` |
 | API 或本地模型派任务 | `docs/DESIGN.md` 5.144、`docs/API.md`、`docs/api/openapi.json`、`web/src/api/taskModels.ts`、`web/src/api/taskTypes.ts`、`skills/work-with-owo-git-agent` |
 | 看板的标记和限制、给智能体的工具、预演的提示、任务的规则 | 给使用者的技能包 `skills/work-with-owo-git-agent`：说法要和程序一致，写英文，不写所有者的个人习惯；`docs/DESIGN.md` 5.14、5.39 到 5.41、5.49 |
-| MCP 目录的格式、能添加哪几种 | 先用普通的词查一次真的目录（不登录、不下载）；`crates/engine/src/mcp/entry.rs`、`crates/domain/src/mcp_market`；两份替身 `crates/engine/tests/common/directory.rs`、`web/e2e/directory.ts`；`docs/DESIGN.md` 5.120、`README.md` 的“MCP 市场” |
+| MCP 目录的格式、能添加哪几种 | 先用普通的词查一次真的目录（不登录、不下载）；`crates/engine/src/mcp/entry.rs`、`crates/domain/src/mcp_market`；两份替身 `crates/engine/tests/common/directory.rs`、`web/e2e/directory.ts`；`docs/DESIGN.md` 5.120、Wiki 的 `Reference-AI` |
 | 支持的 agent、skill 开关 | `skills/agents.rs`、`docs/DESIGN.md` 5.11；先核对该 agent 的现行文档 |
 | 看板的规则、对话记录的格式、读取哪些计划文件 | `docs/DESIGN.md` 5.14、ADR-0011、ADR-0021、三种语言的 `board_help.*` 和 `tour.*`、`lib/boardMarks.ts` 的用法说明；改阈值或词表后用真实对话核对一次误报 |
 | 版本、代号 | 版本以 `Cargo.toml` 为准，代号以 `domain/release.rs` 的 `CODE_NAME` 为准，运行 `scripts/check_versions.py` |
@@ -267,16 +267,18 @@ Git 和服务：
 | 窗口的地址或浏览器列表（`window.rs`） | 菜单条目的 `StartupWMClass` 必须和窗口标识一致，见 `docs/DESIGN.md` 5.29 |
 | 窗口外壳 `desktop/` | `web/e2e/shell.spec.ts`；`desktop/scripts/test.sh`，它在看不见的屏幕上跑 `web/e2e/electron.spec.ts` |
 | Electron 的版本 | 先读它的不兼容变化；`docs/THIRD_PARTY.md`、`desktop/package.json`；重跑 `electron.spec` |
-| 可预览的格式 | `lib/formats.ts`、`lib/fileIcon.ts`、声音和影片还有 `domain/media.rs`（由测试比对）、`README.md` 的“预览和对比”、`docs/DESIGN.md` 5.13 |
+| 可预览的格式 | `lib/formats.ts`、`lib/fileIcon.ts`、声音和影片还有 `domain/media.rs`（由测试比对）、Wiki 的 `Reference-Files-and-Preview`、`docs/DESIGN.md` 5.13 |
 | GitHub 的接口 | 先核对现行文档；`e2e/hub.ts`、`tests/hosting.rs` 和 `tests/publishing.rs` 的替身要跟着改；`docs/DESIGN.md` 5.17 |
 | 操作的流程、新的视图 | 看一遍引导短片里对应的那一章：场景是另外摆的，流程变了它不会报错。`logic/chapters.ts` 的 `EXPLAINED`、`features/guide/film/scenes`、三份译文的 `film.*`、`docs/DESIGN.md` 5.121 |
-| 支持的包管理器、锁文件的格式 | 先核对现行格式；`domain/packages`、`engine/packages`、`tests/packages.rs` 和 `tests/packages_more.rs` 的样例、`lib/packages.ts` 的 `LIMITS`；`README.md` 的“依赖包”、`docs/DESIGN.md` 5.90 |
+| 支持的包管理器、锁文件的格式 | 先核对现行格式；`domain/packages`、`engine/packages`、`tests/packages.rs` 和 `tests/packages_more.rs` 的样例、`lib/packages.ts` 的 `LIMITS`；Wiki 的 `Reference-Git`、`docs/DESIGN.md` 5.90 |
 | Mermaid、Temml 的版本 | 先看安全公告；`figures.test`、`figures.spec`，并看一遍截图；`docs/THIRD_PARTY.md`、ADR-0053 里的体积 |
 | 任何依赖的增减和升级 | 运行 `scripts/third_party.py`，更新“关于”页的清单 |
 | 随程序分发的第三方内容 | `docs/THIRD_PARTY.md`；许可要能放进不可商用的程序，不能是 GPL 或 AGPL（ADR-0028） |
 | 重大取舍 | 新增 `docs/adr/` |
 | 新的待办、做完的待办 | `docs/TODO.md`；需要方案的写进 `docs/plans/`。看板会读取这两处，不要另外再记一份 |
 | 目录、命令、约定 | 本文件 |
+
+README 只写它是什么、独家功能、安装、上手和许可，不超过 150 行（所有者 2026-12-28 定）；细节写进公开的 [Wiki](https://github.com/OwOTeam/OwO-Git-Agent/wiki)。操作步骤写在按主题分的页，规则、表格和限制写在 `Reference-*`，中文是 `….zh`，中英一起改。Wiki 是单独的仓库（`….wiki.git`），推送就是公开，先得到同意；跟着版本一起发，不提前写还没发布的功能。
 
 完成时说明更新了哪些文档；没有更新要说明原因。已发布的变更记录和已采纳的 ADR 不改写。
 
