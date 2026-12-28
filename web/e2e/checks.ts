@@ -176,7 +176,8 @@ async function badlyPlaced(page: Page) {
     }
     // A button that is only a picture has it in its middle. Room kept for words that are hidden pushes it aside.
     for (const button of document.querySelectorAll('button, a')) {
-      if (!button.checkVisibility({ visibilityProperty: true })) continue;
+      // A lamp belongs to the corner of the picture of its project.
+      if (button.matches('.lamp') || !button.checkVisibility({ visibilityProperty: true })) continue;
       const seen = [...button.querySelectorAll('*')].filter((part) => part.checkVisibility() && part.getBoundingClientRect().width > 1);
       const pictures = seen.filter((part) => part.matches('svg'));
       const wordy = [button, ...seen].some((part) => !part.closest('svg') && [...part.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim()));
