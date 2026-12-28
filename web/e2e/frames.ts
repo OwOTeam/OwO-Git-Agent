@@ -18,6 +18,9 @@ export type Film<Name extends string> = Record<Name, (Shot | null)[]> & { at: nu
 
 interface Camera {
   on: boolean;
+  /** In steps: how many times something was moved, and for how many pictures nothing new has begun. */
+  steps: number;
+  quiet: number;
   frames: { at: number; moving: string[]; shots: Record<string, Shot | null> }[];
 }
 
@@ -26,10 +29,10 @@ interface Camera {
  * stands still. The parts are CSS selectors, because a row can become another
  * element while it moves from one list to the next.
  */
-export async function film<Name extends string>(page: Page, parts: Record<Name, string>, act: () => Promise<unknown>): Promise<Film<Name>> {
+export async function film<Name extends string>(page: Page, parts: Record<Name, string>, act: () => Promise<unknown>, inSteps = false): Promise<Film<Name>> {
   await settled(page);
-  await page.evaluate((parts) => {
-    const camera: Camera = { on: true, frames: [] };
+  await page.evaluate(({ parts, inSteps }) => {
+    const camera: Camera = { on: true, steps: 0, quiet: 0, frames: [] };
     (window as unknown as { camera: Camera }).camera = camera;
     const shoot = (selector: string): Shot | null => {
       const element = document.querySelector(selector);
@@ -38,21 +41,56 @@ export async function film<Name extends string>(page: Page, parts: Record<Name, 
       return { top, bottom, height, opacity: Number(getComputedStyle(element).opacity) };
     };
     // The signs for "busy" turn for ever, and a lamp has the beat of the page.
-    const moving = () =>
-      document.getAnimations().flatMap(({ effect }) => {
-        if (!(effect instanceof KeyframeEffect) || effect.getComputedTiming().iterations === Infinity) return [];
-        if (!effect.target || effect.target.closest('.lamp-dots')) return [];
-        return [`${effect.target.tagName}.${effect.target.getAttribute('class')}${effect.pseudoElement ?? ''}`];
+    const onTheWay = () =>
+      document.getAnimations().filter(({ effect }) => {
+        if (!(effect instanceof KeyframeEffect) || effect.getComputedTiming().iterations === Infinity) return false;
+        return effect.target && !effect.target.closest('.lamp-dots');
       });
-    const take = () => {
-      if (!camera.on) return;
+    const moving = () =>
+      onTheWay().map(({ effect }) => {
+        const { target, pseudoElement } = effect as KeyframeEffect;
+        return `${target!.tagName}.${target!.getAttribute('class')}${pseudoElement ?? ''}`;
+      });
+    const picture = () => {
       const shots = Object.fromEntries(Object.entries<string>(parts).map(([name, selector]) => [name, shoot(selector)]));
       camera.frames.push({ at: performance.now(), moving: moving(), shots });
+    };
+    const held = new Set<Animation>();
+    const take = () => {
+      if (!camera.on) return;
+      if (inSteps) {
+        const fresh = onTheWay().filter((one) => one.playState === 'running' && !held.has(one));
+        for (const one of fresh) {
+          one.pause();
+          held.add(one);
+        }
+        camera.quiet = fresh.length ? 0 : camera.quiet + 1;
+        // Everything that belongs together has begun.
+        if (held.size && camera.quiet > 2) {
+          for (const part of [0, 0.2, 0.4, 0.6, 0.8]) {
+            for (const one of held) one.currentTime = Number(one.effect!.getComputedTiming().endTime) * part;
+            picture();
+          }
+          for (const one of held) one.finish();
+          held.clear();
+          camera.steps++;
+          camera.quiet = 0;
+        }
+      }
+      if (!held.size) picture();
       requestAnimationFrame(take);
     };
     take();
-  }, parts as Record<string, string>);
+  }, { parts: parts as Record<string, string>, inSteps });
   await act();
+  if (inSteps) {
+    // Nothing at all moves: then the film shows a jump, and the test says so.
+    const isOver = () => {
+      const { camera } = window as unknown as { camera: Camera };
+      return camera.steps > 0 && camera.quiet > 5;
+    };
+    await page.waitForFunction(isOver, undefined, { timeout: 5_000 }).catch(() => undefined);
+  }
   await settled(page);
   const frames = await page.evaluate(() => {
     const { camera } = window as unknown as { camera: Camera };
@@ -63,6 +101,13 @@ export async function film<Name extends string>(page: Page, parts: Record<Name, 
   const all = Object.fromEntries(names.map((name) => [name, frames.map(({ shots }) => shots[name] ?? null)]));
   return { ...all, at: frames.map(({ at }) => at), moving: frames.map(({ moving }) => moving) } as Film<Name>;
 }
+
+/**
+ * The same, but nothing depends on how many pictures the computer draws: what
+ * moves is held at its beginning and pushed on step by step. For everything
+ * that has to be seen on its way.
+ */
+export const stepped = <Name extends string>(page: Page, parts: Record<Name, string>, act: () => Promise<unknown>) => film(page, parts, act, true);
 
 /** So that a locator can be watched: the page gives it a name of its own. */
 export async function named(part: Locator, name: string): Promise<string> {

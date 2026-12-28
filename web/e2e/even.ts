@@ -70,8 +70,10 @@ export const uneven = (page: Page): Promise<Uneven[]> =>
         }
         // On a page as wide as the window it is as wide as its words, and a bar that floats is as wide as its parts.
         const isNarrow = place.closest('.split__list, .card, .panel, form, dialog, [role=dialog]') || (place.closest('.left') && width < 600);
+        // Half scrolled away, its title is out of sight, and the switch only seems to have the line alone.
+        const isWhole = place.getBoundingClientRect().top >= 0;
         for (const { part, box } of boxes) {
-          if (part.matches('.seg') && isNarrow && getComputedStyle(place).position !== 'absolute' && width - box.width > NEAR) say('short', part, `${Math.round(width - box.width)} of ${Math.round(width)}`);
+          if (isWhole && part.matches('.seg') && isNarrow && getComputedStyle(place).position !== 'absolute' && width - box.width > NEAR) say('short', part, `${Math.round(width - box.width)} of ${Math.round(width)}`);
         }
         for (let at = 1; at < blocks.length; at++) {
           const [a, b] = [blocks[at - 1]!.box, blocks[at]!.box];
@@ -81,7 +83,9 @@ export const uneven = (page: Page): Promise<Uneven[]> =>
         }
       }
       // Buttons and parts of a switch that need more than one line
-      const controls = boxes.filter(({ part }) => part.matches('button, a') && getComputedStyle(place).display === 'flex');
+      // Where they may not wrap, one of them is only higher than the other.
+      const { display, flexWrap } = getComputedStyle(place);
+      const controls = boxes.filter(({ part }) => part.matches('button, a') && display === 'flex' && flexWrap !== 'nowrap');
       if (controls.length > 1 && controls.length === boxes.length) {
         const lines = new Map<number, number>();
         for (const { box } of controls) {

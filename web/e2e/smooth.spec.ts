@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { check, settled } from './checks';
-import { between, faded, fading, film, firstOf, goOn, halfway, lastOf, named, slowDown, withoutMotion } from './frames';
+import { between, faded, fading, film, firstOf, goOn, halfway, lastOf, named, slowDown, stepped, withoutMotion } from './frames';
 import { call, expect, open, openView, test, type World } from './world';
 import { panel, permit, shut } from './taskBox';
 
@@ -38,7 +38,7 @@ test('a part is pushed open and shut, and what is below moves along', async ({ p
   const words = await first.innerText();
   await slowDown(page);
 
-  const shut = await film(page, watched, () => button.click());
+  const shut = await stepped(page, watched, () => button.click());
   expect(between(shut.part, 'height')).toBeGreaterThan(2);
   expect(between(shut.below, 'top')).toBeGreaterThan(2);
   // At no time is there a hole between the two, nor do they cover each other.
@@ -49,7 +49,7 @@ test('a part is pushed open and shut, and what is below moves along', async ({ p
   await expect(button).toHaveAttribute('aria-expanded', 'false');
   await expect(first.locator('.unfold')).toHaveCount(0);
 
-  const opened = await film(page, watched, () => button.click());
+  const opened = await stepped(page, watched, () => button.click());
   expect(between(opened.part, 'height')).toBeGreaterThan(2);
   expect(lastOf(opened.part, 'height')).toBeCloseTo(firstOf(shut.part, 'height'), 0);
   expect(await first.innerText()).toBe(words);
@@ -57,7 +57,7 @@ test('a part is pushed open and shut, and what is below moves along', async ({ p
 
   // The keys that press a button do the same.
   await button.focus();
-  expect(between((await film(page, watched, () => page.keyboard.press('Enter'))).part, 'height')).toBeGreaterThan(2);
+  expect(between((await stepped(page, watched, () => page.keyboard.press('Enter'))).part, 'height')).toBeGreaterThan(2);
 });
 
 for (const [who, still] of [
@@ -175,7 +175,7 @@ test('rows slide to their new places, also into another list', async ({ page, wo
   await open(page, world, [repo]);
   await changes(page);
   await slowDown(page);
-  const moved = await film(page, { row: row('b.txt'), next: row('c.txt') }, async () => {
+  const moved = await stepped(page, { row: row('b.txt'), next: row('c.txt') }, async () => {
     await page.getByRole('button', { name: 'Stage b.txt', exact: true }).click();
     await expect(parts(page).last().locator(row('b.txt'))).toBeVisible();
   });
@@ -221,7 +221,7 @@ test('nothing glides when somebody types, uses the arrow keys, or does nothing a
   await expect(folder).toHaveAttribute('aria-expanded', 'false');
   expect(firstOf(byKey.part, 'height')).not.toBe(lastOf(byKey.part, 'height'));
   expect(between(byKey.part, 'height')).toBe(0);
-  const byClick = await film(page, watched, () => folder.click());
+  const byClick = await stepped(page, watched, () => folder.click());
   await expect(folder).toHaveAttribute('aria-expanded', 'true');
   expect(between(byClick.part, 'height')).toBeGreaterThan(2);
 
@@ -251,7 +251,7 @@ test('a folded text opens in the same way, and what is long only fades', async (
   const text = page.getByRole('region', { name: 'Full text of the licence' });
   const part = await named(license, 'license');
   await slowDown(page);
-  const opened = await film(page, { part }, async () => {
+  const opened = await stepped(page, { part }, async () => {
     await license.locator('summary').click();
     // It is asked for only now, and the part grows with it.
     await expect(text).toBeVisible();
@@ -259,7 +259,7 @@ test('a folded text opens in the same way, and what is long only fades', async (
   expect(between(opened.part, 'height')).toBeGreaterThan(2);
   await check(page, `${ui}-smooth-details`);
   await license.locator('summary').focus();
-  const shut = await film(page, { part }, () => page.keyboard.press('Enter'));
+  const shut = await stepped(page, { part }, () => page.keyboard.press('Enter'));
   expect(between(shut.part, 'height')).toBeGreaterThan(2);
   await expect(license).not.toHaveAttribute('open');
   await expect(text).toBeHidden();
@@ -313,7 +313,7 @@ test.describe('the form for a new task', () => {
     const open = await panel(page, 'Afterwards');
     const watched = { begin: await named(begin, 'begin'), after: await named(open, 'after') };
     const below = async (act: () => Promise<unknown>) => {
-      const seen = await film(page, watched, act);
+      const seen = await stepped(page, watched, act);
       expect(lastOf(seen.begin, 'top')).toBeCloseTo(firstOf(seen.begin, 'top'), 0);
       return seen.after;
     };
