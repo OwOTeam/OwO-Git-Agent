@@ -222,7 +222,7 @@ Git 和服务：
 - `Packed` 用 `gridRowEnd` 排列子项，子项不要自己设行。
 - 一直在动的标记跟着 `lib/beat.ts` 的节拍走，不要另写不停循环的动画：每个都要一直重画，节拍也对不齐。只管这个窗口样子的开关放在 `lib/appearance.ts`，不加进 `Settings`（ADR-0059）。
 - 点按钮打开的菜单用 `parts/Lifted.tsx`，不要自己写 `<div className="menu">`：提示在浏览器的顶层，会把普通元素盖住。按钮写着选了什么、点开是一个面板的用 `parts/Dropped.tsx`。收起时留下的照片带 `data-leaving`，按类名找菜单时别把它算进去。
-- 玻璃只写 `--lens`、`--glass`、`--glass-tint` 这几个变量，照 `glass/styles/base.css` 的 `.glass`。`--glass` 是最透明的那一头，对比度按它检查，改浅了 `check_ui.py` 会失败。边缘折射只给小块的玻璃（`lib/lens.ts`），不要给整页的面板。
+- 玻璃只写 `--lens`、`--glass`、`--glass-tint` 这几个变量，照 `glass/styles/base.css` 的 `.glass`；底画在 `::before` 上的，那里要写 `--lens:inherit`，否则没有模糊。`--glass` 是最透明的那一头，对比度按它检查，改浅了 `check_ui.py` 会失败。边缘折射只给小块的玻璃（`lib/lens.ts`），不要给整页的面板。
 - 提示固定在右上角，位置只在 `parts/OnTop.tsx` 决定，两套界面一样（所有者指定）。不要让它避开某个按钮，也不要在显示时移动它（唯一的例外：提示出现以后顶栏换成两行，由 `lib/windows.ts` 的 `barsChanged` 说一声）：新的排在下面，关掉的先留着位置（`lib/notices.ts`）。测试用 `e2e/checks.ts` 的 `inItsPlace`。新的弹窗在关闭按钮上写 `data-close`。
 - 要填本机文件夹的地方用 `features/FolderField.tsx`，不要直接写 `<input>`。添加项目只经过 `logic/adding.ts`：`useAdding` 说清哪些是新的、哪些本来就在列表里；点一下就打开的用 `addToOpen`。
 - 给人看的程序名带 `(Community)`：`install/mod.rs` 的 `SHOWN`、`desktop/src/name.ts`、`web/src/lib/version.ts` 的 `SHOWN_NAME`。文件夹和 `productName` 用不带它的 `NAME`，改了的话更新会找不到旧程序；只有 macOS 的 `.app` 带着，因为访达显示的就是文件名，而那里不自己更新。
