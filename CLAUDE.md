@@ -222,7 +222,7 @@ Git 和服务：
 - `Packed` 用 `gridRowEnd` 排列子项，子项不要自己设行。
 - 一直在动的标记跟着 `lib/beat.ts` 的节拍走，不要另写不停循环的动画：每个都要一直重画，节拍也对不齐。只管这个窗口样子的开关放在 `lib/appearance.ts`，不加进 `Settings`（ADR-0059）。
 - 点按钮打开的菜单用 `parts/Lifted.tsx`，不要自己写 `<div className="menu">`：提示在浏览器的顶层，会把普通元素盖住。
-- 提示固定在右上角，位置只在 `parts/OnTop.tsx` 决定，两套界面一样（所有者指定）。不要让它避开某个按钮，也不要在显示时移动它：新的排在下面，关掉的先留着位置（`lib/notices.ts`）。测试用 `e2e/checks.ts` 的 `inItsPlace`。新的弹窗在关闭按钮上写 `data-close`。
+- 提示固定在右上角，位置只在 `parts/OnTop.tsx` 决定，两套界面一样（所有者指定）。不要让它避开某个按钮，也不要在显示时移动它（唯一的例外：提示出现以后顶栏换成两行，由 `lib/windows.ts` 的 `barsChanged` 说一声）：新的排在下面，关掉的先留着位置（`lib/notices.ts`）。测试用 `e2e/checks.ts` 的 `inItsPlace`。新的弹窗在关闭按钮上写 `data-close`。
 - 要填本机文件夹的地方用 `features/FolderField.tsx`，不要直接写 `<input>`。添加项目只经过 `logic/adding.ts`：`useAdding` 说清哪些是新的、哪些本来就在列表里；点一下就打开的用 `addToOpen`。
 - 给人看的程序名带 `(Community)`：`install/mod.rs` 的 `SHOWN`、`desktop/src/name.ts`、`web/src/lib/version.ts` 的 `SHOWN_NAME`。文件夹和 `productName` 用不带它的 `NAME`，改了的话更新会找不到旧程序；只有 macOS 的 `.app` 带着，因为访达显示的就是文件名，而那里不自己更新。
 - 每次打开的社区版提示在浏览器测试里默认关掉（`e2e/world.ts` 的 `tellsEdition`），否则挡住所有测试；打开时自己出现的窗口按顺序写在 `features/guide/Opening.tsx`，一次只出现一个，并且等已经开着的窗口关掉（`useFreePage`）：刚打开就点关闭时，“关闭窗口”的询问先出现，提示曾经盖住它的按钮。
