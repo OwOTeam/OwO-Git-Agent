@@ -35,16 +35,35 @@ export function useQuestionInSight(view: RefObject<HTMLElement | null>, question
       if (Math.abs(area.scrollTop - state.top) > 2) state.isOn = isAtEnd(area);
       state.top = area.scrollTop;
     };
-    const focused = ({ target: one }: FocusEvent) => {
-      if (!box || !(one instanceof HTMLElement) || box.contains(one) || !one.matches(':focus-visible')) return;
-      const below = one.getBoundingClientRect().bottom - (box.getBoundingClientRect().top - GAP);
+    const course = view.current!;
+    /** What the keyboard has reached. */
+    let reached: HTMLElement | null = null;
+    const clear = () => {
+      if (!box || !reached) return;
+      const below = reached.getBoundingClientRect().bottom - (box.getBoundingClientRect().top - GAP);
       if (below > 0) area.scrollTop += below;
     };
-    const course = view.current!;
+    const focused = ({ target: one }: FocusEvent) => {
+      reached = one instanceof HTMLElement && !box?.contains(one) && one.matches(':focus-visible') ? one : null;
+      clear();
+    };
+    const leave = () => {
+      reached = null;
+    };
+    // A line that arrives later would push it back behind the box.
+    const watch = new ResizeObserver(clear);
+    watch.observe(course);
+    if (box) watch.observe(box);
     course.addEventListener('focusin', focused);
+    course.addEventListener('focusout', leave);
+    // From then on the user decides about the place.
+    for (const deed of ['wheel', 'pointerdown']) area.addEventListener(deed, leave, { passive: true });
     target.addEventListener('scroll', scrolled, { passive: true });
     return () => {
+      watch.disconnect();
       course.removeEventListener('focusin', focused);
+      course.removeEventListener('focusout', leave);
+      for (const deed of ['wheel', 'pointerdown']) area.removeEventListener(deed, leave);
       target.removeEventListener('scroll', scrolled);
     };
   }, [view]);

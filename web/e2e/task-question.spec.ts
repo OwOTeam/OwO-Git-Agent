@@ -41,8 +41,8 @@ for (const width of [860, 1360]) {
     await call(page, 'PUT', `/projects/${projects[0].id}`, { ...projects[0], ai_policy: 'allow', agent_policy: 'allow' });
     // Its message about what is left would lie on the question.
     await call(page, 'PUT', '/plans/claude', { watched: false, threshold: null });
-    await page.reload();
     await page.setViewportSize({ width, height: 600 });
+    await page.reload();
     await openView(page, 'Tasks');
     await page.getByRole('textbox', { name: 'What should be done?' }).fill("git add new.txt\ngit commit -m 'feat: new'\ngit add more.txt\ngit commit -m 'feat: more'");
     await pickModel(page, 'Claude Code');
@@ -77,6 +77,14 @@ for (const width of [860, 1360]) {
       await expect.poll(() => isFree(now), `Tab to ${seen.at(-1)}`).toBe(true);
     }
     expect(seen).toEqual(expect.arrayContaining(['Go ahead', 'Don’t']));
+    // The preview above it plays and gets higher. That does not push it back behind the box.
+    await asks.locator(':focus').evaluate((button) => {
+      const higher = document.createElement('div');
+      higher.style.height = '60px';
+      button.parentElement!.before(higher);
+    });
+    await settled(page);
+    await expect.poll(() => isFree(asks.locator(':focus')), 'after the preview got higher').toBe(true);
 
     // Whoever reads further up stays there.
     await scrolled(page, 0);
