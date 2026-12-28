@@ -142,7 +142,7 @@ test('sources, models and permissions explain why they cannot be used', async ({
 for (const [result, words] of [
   ['no', 'The model could not use tools. Try again or choose another model.'],
   ['unavailable', 'Check the connection and try again when the provider responds.'],
-  ['unsupported', 'Choose another source because this one does not support tools.'],
+  ['refused', 'The model could not use tools. Try again or choose another model.'],
 ] as const) {
   test(`the ${result} tool test result leaves the task unsent`, async ({ page, world, provider }) => {
     const { path } = await prepare(page, world, provider.url);
@@ -156,16 +156,17 @@ for (const [result, words] of [
       provider.outcome = 'yes';
       await testModel(page);
       await expect(page.locator('.task-route-status')).toContainText('The model can use tools');
-    } else if (result === 'no') {
+    } else {
       await expect(startButton(page)).toBeDisabled();
+      // It stays on offer: the same name can stand for a better version later.
+      const who = await panel(page, 'Who does it');
+      await expect(who.getByRole('button', { name: MODEL, exact: true }).first()).toBeEnabled();
+      await shut(page, who);
       provider.outcome = 'yes';
       await page.locator('.task-route-status').getByRole('button', { name: 'Try again' }).click();
       await agree(page, 'Test tool use');
       await expect(page.locator('.task-route-status')).toContainText('The model can use tools');
       await expect(startButton(page)).toBeEnabled();
-    } else {
-      await expect(startButton(page)).toBeDisabled();
-      await expect((await panel(page, 'Who does it')).getByRole('button', { name: MODEL, exact: true }).first()).toBeDisabled();
     }
     await expect(description(page)).toHaveValue('Update the shop');
     expect(await call(page, 'GET', `${path}/tasks`)).toEqual([]);

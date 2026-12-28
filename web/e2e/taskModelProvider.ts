@@ -9,7 +9,7 @@ const DRIVER = join(import.meta.dirname, '../../crates/app/tests/task_routes/age
 export const MODEL = 'fixture-model';
 export const CLOUD = `${MODEL}-cloud`;
 export const KEY = ['only', 'fixture'].join('-');
-export type Outcome = 'yes' | 'no' | 'unavailable' | 'unsupported' | 'hold';
+export type Outcome = 'yes' | 'no' | 'unavailable' | 'refused' | 'hold';
 
 /** Just the loopback relay stand-in, with the regular subscription lists behind it. */
 export function taskAgents(world: World) {
@@ -52,7 +52,7 @@ export async function taskProvider() {
         response.on('close', () => { if (!response.writableFinished) fixture.abandoned++; });
         return;
       }
-      if (outcome === 'unavailable' || outcome === 'unsupported') {
+      if (outcome === 'unavailable' || outcome === 'refused') {
         response.statusCode = outcome === 'unavailable' ? 429 : 400;
         return response.end('{}');
       }

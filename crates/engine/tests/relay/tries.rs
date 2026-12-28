@@ -35,6 +35,18 @@ async fn unavailable_is_retried_but_no_is_cached() {
     assert_eq!(test.bills().len(), 2);
 }
 
+/// Ollama answers like this for a model without tools. It must not bar the
+/// model for a day: another version can have the same name.
+#[tokio::test]
+async fn a_refused_request_can_be_tried_again() {
+    let refused = r#"{"error":"m does not support tools"}"#;
+    let fake = fake_replies(vec![(400, "application/json", refused.to_owned())]).await;
+    let test = Test::new("custom", &fake.url, AiPolicy::LocalOnly).await;
+    let trial = test.workspace.tries_tools("custom", "m").await.unwrap();
+    assert_eq!(trial.result, ToolAbility::No);
+    assert_eq!(trial.reason, Some("ai_bad_request"));
+}
+
 #[tokio::test]
 async fn echo_round_trip_uses_the_same_protocol_and_counts_only_two_requests() {
     for provider in ["openai", "custom"] {

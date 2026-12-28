@@ -184,9 +184,11 @@ impl Workspace {
             Ok(true) => ToolAbility::Yes,
             Ok(false) => ToolAbility::No,
             Err(e) => match e.code {
+                // A refused request is about this model, for example without
+                // tools in Ollama, and can change. The user may try it again.
                 "relay_arguments" | "relay_call" | "ai_empty_reply" | "ai_refused"
-                | "ai_reply_cut" => ToolAbility::No,
-                "relay_protocol" | "ai_bad_request" => ToolAbility::Unsupported,
+                | "ai_reply_cut" | "ai_bad_request" => ToolAbility::No,
+                "relay_protocol" => ToolAbility::Unsupported,
                 _ => ToolAbility::Unavailable,
             },
         };
