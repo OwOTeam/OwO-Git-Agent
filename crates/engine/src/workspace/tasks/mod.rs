@@ -4,6 +4,7 @@
 mod check;
 mod live;
 mod result;
+mod startup;
 mod turn;
 mod wishes;
 
@@ -42,6 +43,7 @@ pub(super) struct Tasks {
     folder: PathBuf,
     trees: PathBuf,
     live: Mutex<HashMap<String, Arc<Live>>>,
+    reserved: Mutex<std::collections::HashSet<String>>,
     /// Tokens of running tasks, for the tools they may use.
     tokens: Mutex<HashMap<String, (Arc<Live>, String)>>,
     /// Where the service listens, once it does.
@@ -61,6 +63,7 @@ impl Tasks {
             folder: home.data.join("tasks"),
             trees: home.data.join("worktrees"),
             live: Mutex::default(),
+            reserved: Default::default(),
             tokens: Mutex::default(),
             address: OnceLock::new(),
             codex: agents::locate("codex", "OWO_GIT_AGENT_CODEX"),
@@ -193,10 +196,8 @@ impl Workspace {
         if new.check.as_ref().is_some_and(|check| !check.is_valid()) {
             return Err(EngineError::new("bad_request", "check"));
         }
+        let _slot = self.reserve_folder(id, new.tree, new.permission)?;
         self.before_task(new.agent).await?;
-        if !new.tree {
-            self.is_free(&repo.id, new.permission)?;
-        }
         if let Some(card) = &new.card {
             // It must be clear which card the user means, before anything begins.
             let board = self.load_board(id)?;
@@ -276,6 +277,10 @@ impl Workspace {
         let text = checked(text)?;
         let repo = self.project(id)?;
         let live = self.live_task(id, task)?;
+        let _starting = live
+            .starting
+            .try_lock()
+            .map_err(|_| EngineError::code("task_running"))?;
         let now = live.task();
         if now.state.is_closed() {
             return Err(EngineError::code("task_closed"));
@@ -284,9 +289,7 @@ impl Workspace {
             return Err(EngineError::code("task_running"));
         }
         self.may_see(&repo, now.agent)?;
-        if now.tree.is_none() {
-            self.is_free(&repo.id, now.permission)?;
-        }
+        let _slot = self.reserve_folder(&repo.id, now.tree.is_some(), now.permission)?;
         self.before_task(now.agent).await?;
         live.change(|task| task.tries = 0)?;
         self.run_task(&repo, &live, text).await?;
@@ -342,26 +345,6 @@ impl Workspace {
             (_, AgentPolicy::Ask) => Err(EngineError::new("agent_consent_needed", name)),
             (_, AgentPolicy::Allow) => Ok(()),
         }
-    }
-
-    /// Two agents that change the same files would undo each other's work.
-    fn is_free(&self, project: &str, permission: Permission) -> Result<()> {
-        if permission == Permission::Plan {
-            return Ok(());
-        }
-        let folder = self.task_folder(project)?;
-        // Also those whose check is running.
-        let busy = lock(&self.tasks.live).values().any(|live| {
-            let task = lock(&live.task);
-            task.tree.is_none()
-                && task.permission != Permission::Plan
-                && task.state.is_active()
-                && live.is_in(&folder)
-        });
-        if busy {
-            return Err(EngineError::code("task_running"));
-        }
-        Ok(())
     }
 
     fn task_folder(&self, id: &str) -> Result<PathBuf> {

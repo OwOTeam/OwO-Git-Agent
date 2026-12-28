@@ -102,8 +102,9 @@ impl Workspace {
         accepted: &[String],
         agreed: &Agreed,
     ) -> Result<Task> {
-        let live = self.ended_task(id, task)?;
-        let task = live.task();
+        let live = self.live_task(id, task)?;
+        let _starting = live.starting.lock().await;
+        let task = ended_task(&live)?;
         let tree = task.tree.as_ref();
         // Nobody can agree to lose other repositories and work in submodules:
         // whoever gets the branch would miss them. Asked first, because Git
@@ -139,8 +140,14 @@ impl Workspace {
     /// without other repositories in the folder. `agreed` are those of which
     /// the user knows that they are lost.
     pub async fn discard_task(&self, id: &str, task: &str, agreed: &Agreed) -> Result<Task> {
-        let live = self.ended_task(id, task)?;
-        let task = live.task();
+        let live = self.live_task(id, task)?;
+        let _starting = live.starting.lock().await;
+        let task = ended_task(&live)?;
+        let _slot = self.reserve_folder(
+            id,
+            task.tree.is_some(),
+            owo_git_domain::task::Permission::Manual,
+        )?;
         let (git, _guard) = self.git_exclusive(id).await?;
         nothing_unseen(&task, agreed).await?;
         if let Some(tree) = &task.tree {
@@ -223,24 +230,23 @@ impl Workspace {
         Ok(task)
     }
 
-    fn ended_task(&self, id: &str, task: &str) -> Result<Arc<Live>> {
-        let live = self.live_task(id, task)?;
-        let state = live.task().state;
-        if state.is_active() {
-            return Err(EngineError::code("task_running"));
-        }
-        if state.is_closed() {
-            return Err(EngineError::code("task_closed"));
-        }
-        Ok(live)
-    }
-
     fn place_of(&self, id: &str, task: &Task) -> Result<Git> {
         match &task.tree {
             Some(tree) => Ok(Git::new(&tree.folder)),
             None => self.git(id),
         }
     }
+}
+
+fn ended_task(live: &Live) -> Result<Task> {
+    let task = live.task();
+    if task.state.is_active() {
+        return Err(EngineError::code("task_running"));
+    }
+    if task.state.is_closed() {
+        return Err(EngineError::code("task_closed"));
+    }
+    Ok(task)
 }
 
 async fn others_in(tree: Option<&Tree>) -> Result<Vec<String>> {

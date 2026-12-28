@@ -193,3 +193,19 @@ async fn the_end_of_the_service_ends_a_check_with_all_it_has_started() {
     let task = all.workspace.task(&all.id, &task).unwrap();
     assert_eq!(task.state, State::Stopped);
 }
+
+#[tokio::test]
+async fn discard_cannot_restore_over_another_turn() {
+    let all = common::task_folder::fixture().await;
+    let a = all.ready(false).await;
+    let b = all.ready(false).await;
+    all.workspace
+        .say_to_task(&all.id, &b.id, "wait")
+        .await
+        .unwrap();
+    all.repo.write("current.txt", "in progress");
+    assert_eq!(all.discard(&a, &[]).await.unwrap_err().code, "task_running");
+    assert!(all.repo.path.join("current.txt").exists());
+    all.workspace.stop_all_tasks();
+    all.workspace.tasks_have_ended().await;
+}

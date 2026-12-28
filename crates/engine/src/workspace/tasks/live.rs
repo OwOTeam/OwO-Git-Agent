@@ -80,6 +80,7 @@ pub(super) type Basis = (String, Option<Traces>);
 pub struct Live {
     pub task: Mutex<Task>,
     file: PathBuf,
+    pub(super) starting: tokio::sync::Mutex<()>,
     /// Set while the agent runs.
     orders: Mutex<Option<mpsc::Sender<Order>>>,
     /// Requests that came through the tool and wait for an answer.
@@ -118,6 +119,7 @@ impl Live {
         let live = Live {
             file: folder.join(format!("{}.json", task.id)),
             task: Mutex::new(task),
+            starting: Default::default(),
             orders: Mutex::default(),
             waiting: Mutex::default(),
             saved: Mutex::new(Instant::now()),
@@ -148,6 +150,7 @@ impl Live {
         Ok(Some(Live {
             file,
             task: Mutex::new(task),
+            starting: Default::default(),
             orders: Mutex::default(),
             waiting: Mutex::default(),
             saved: Mutex::new(Instant::now()),
