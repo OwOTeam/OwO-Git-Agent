@@ -9,6 +9,7 @@ mod catalog;
 mod chat;
 mod http;
 mod openai;
+pub(crate) mod relay;
 pub mod reply;
 mod sse;
 mod tools;
@@ -142,23 +143,38 @@ impl Connection {
         if !self.is_local() || self.spec.id != "ollama" {
             return self.is_local();
         }
+        self.ollama_local().await.unwrap_or(true)
+    }
+
+    async fn ollama_local(&self) -> Option<bool> {
         let root = self.base_url.trim_end_matches('/').trim_end_matches("/v1");
-        let Ok(http) = http::Http::new(root, self.key.clone()) else {
-            return true;
-        };
-        // Whoever does not answer this will not answer the question either, or
-        // is another server that passes nothing on.
-        let Ok(Ok(list)) = tokio::time::timeout(PATIENCE, http.read("/api/tags")).await else {
-            return true;
-        };
+        let http = http::Http::new(root, self.key.clone()).ok()?;
+        let list = tokio::time::timeout(PATIENCE, http.read("/api/tags"))
+            .await
+            .ok()?
+            .ok()?;
+        self.ollama_is_local(&list)
+    }
+
+    fn ollama_is_local(&self, list: &Value) -> Option<bool> {
         let whole = format!("{}:latest", self.model);
-        let leads_away = |one: &Value| {
-            let name = one["name"].as_str().unwrap_or_default();
-            let there = one["remote_host"].as_str().unwrap_or_default();
-            (name == self.model || name == whole) && !there.is_empty()
-        };
-        let models = list["models"].as_array();
-        !models.is_some_and(|models| models.iter().any(leads_away))
+        let mut found = false;
+        let mut malformed = false;
+        for one in list["models"].as_array()? {
+            if one["name"] == self.model || one["name"] == whole {
+                if one["remote_host"]
+                    .as_str()
+                    .is_some_and(|host| !host.is_empty())
+                {
+                    return Some(false);
+                }
+                // Keep looking for a remote alias even after a malformed
+                // duplicate. Chat treats an unknown result as local.
+                malformed |= !one["remote_host"].is_null() && !one["remote_host"].is_string();
+                found = true;
+            }
+        }
+        (found && !malformed).then_some(true)
     }
 }
 

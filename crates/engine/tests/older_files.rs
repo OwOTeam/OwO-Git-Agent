@@ -1,4 +1,4 @@
-//! Version 0.1.0 still reads its files after a newer version has written them.
+//! Versions 0.1.0 and 1.0.0 can read their files after a newer version wrote them.
 //! Without that, nobody could go back: the program would not even start. The
 //! same for boards is in `board_files.rs`.
 #![cfg(unix)]
@@ -34,134 +34,8 @@ struct SettingsMoreV1 {
 /// The types of version 0.1.0, which refuses what it does not know. They must
 /// never follow the current ones. What has a value is only named here if this
 /// test needs it: `Value` takes everything.
-mod version_0_1_0 {
-    use std::path::PathBuf;
-
-    use serde::{Deserialize, Serialize};
-    use serde_json::Value;
-
-    macro_rules! words {
-        ($name:ident: $($word:ident)*) => {
-            #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-            #[serde(rename_all = "snake_case")]
-            pub enum $name { $($word),* }
-        };
-    }
-    words!(Agent: Claude Codex);
-    words!(Interface: Glass Classic);
-    words!(Theme: System Light Dark);
-    words!(Motion: System On Off);
-    words!(Updates: Ask Auto Never);
-    words!(AiPolicy: Ask LocalOnly Allow);
-    words!(AgentPolicy: Ask Allow);
-    words!(Permission: Plan Manual Auto Full);
-    words!(State: Working Asking Ready Stopped Failed Accepted Discarded);
-
-    #[derive(Debug, Serialize, Deserialize)]
-    #[serde(deny_unknown_fields)]
-    pub struct File<T> {
-        pub schema_version: u32,
-        pub content: T,
-    }
-
-    #[derive(Debug, Serialize, Deserialize)]
-    #[serde(deny_unknown_fields)]
-    pub struct Settings {
-        pub interface: Interface,
-        pub theme: Theme,
-        pub motion: Motion,
-        pub language: Option<String>,
-        pub commit_language: String,
-        pub fetch_minutes: u32,
-        pub default_provider: Option<String>,
-        pub default_agent: Option<Agent>,
-        pub rehearse: Value,
-        pub confirm_changes: bool,
-        pub guide_done: bool,
-        pub read_claude: Option<bool>,
-        pub read_codex: Option<bool>,
-        pub keep_in_tray: Option<bool>,
-        pub notify_commits: bool,
-        pub notify_ci: bool,
-        pub notify_done: bool,
-        pub notify_leaks: bool,
-        pub check_history: bool,
-        pub updates: Updates,
-        pub offer_skill_pack: bool,
-        pub online_pictures: bool,
-    }
-
-    #[derive(Debug, Serialize, Deserialize)]
-    #[serde(deny_unknown_fields)]
-    pub struct Projects {
-        pub repos: Vec<RepoEntry>,
-    }
-
-    #[derive(Debug, Serialize, Deserialize)]
-    #[serde(deny_unknown_fields)]
-    pub struct RepoEntry {
-        pub id: String,
-        pub path: String,
-        pub name: String,
-        pub group: String,
-        pub pinned: bool,
-        pub ai_policy: AiPolicy,
-        pub agent_policy: AgentPolicy,
-        pub logo: Value,
-        pub wiki: Option<String>,
-        pub chat_model: Value,
-        pub check: Value,
-        pub skill_pack: Option<bool>,
-    }
-
-    #[derive(Debug, Serialize, Deserialize)]
-    #[serde(deny_unknown_fields)]
-    pub struct Window {
-        pub minutes: Option<i64>,
-        pub scope: Option<String>,
-        pub used: u8,
-        pub resets_at: Option<i64>,
-    }
-
-    #[derive(Debug, Serialize, Deserialize)]
-    #[serde(deny_unknown_fields)]
-    pub struct Plan {
-        pub off: bool,
-        pub threshold: Option<u8>,
-        pub windows: Vec<Window>,
-        pub checked_at: i64,
-    }
-
-    #[derive(Debug, Serialize, Deserialize)]
-    #[serde(deny_unknown_fields)]
-    pub struct Task {
-        pub id: String,
-        pub title: String,
-        pub agent: Agent,
-        pub permission: Permission,
-        pub push: bool,
-        pub model: Option<String>,
-        pub state: State,
-        pub created_at: String,
-        pub updated_at: String,
-        pub tree: Option<Tree>,
-        pub beginning: Value,
-        pub conversation: Option<String>,
-        pub steps: Vec<Value>,
-        pub tokens: Value,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        pub counted: Option<Value>,
-        pub check: Value,
-        pub tries: u32,
-    }
-
-    #[derive(Debug, Serialize, Deserialize)]
-    #[serde(deny_unknown_fields)]
-    pub struct Tree {
-        pub folder: PathBuf,
-        pub branch: String,
-    }
-}
+#[path = "older_files/version_0_1_0.rs"]
+mod version_0_1_0;
 use version_0_1_0 as old;
 
 fn read<T: DeserializeOwned>(file: &Path) -> T {
@@ -277,6 +151,8 @@ async fn somebody_can_go_back_to_the_old_version_and_forth_again() {
         text: "make it".to_owned(),
         check: None,
         card: None,
+        route: None,
+        seen_route: None,
         seen_board: None,
     };
     let task = workspace.begin_task(&ids[0], new).await.unwrap().id;
@@ -289,6 +165,9 @@ async fn somebody_can_go_back_to_the_old_version_and_forth_again() {
     let done = workspace.task(&ids[0], &task).unwrap();
     assert_eq!(done.effort.as_deref(), Some("high"));
     drop(workspace);
+    // Both releases enumerate every file in tasks/<project>. A routed task
+    // must not reach either parser, even when it uses the same executor.
+    let routed = routed_fixture(home, &ids[0], &task);
 
     // The old version reads everything, changes something, and drops a project.
     change(&home.join("settings.json"), |all: &mut old::Settings| {
@@ -313,6 +192,20 @@ async fn somebody_can_go_back_to_the_old_version_and_forth_again() {
         assert_eq!(task.model.as_deref(), Some("gpt-5.5-mini"));
         task.title = "Renamed".to_owned();
     });
+
+    // 1.0.0 kept the primary schema and also rewrites its strict companion.
+    let more = home
+        .join("tasks.more")
+        .join(&ids[0])
+        .join(format!("{task}.json"));
+    change(&more, |old: &mut TaskMoreV1| {
+        assert_eq!(old.effort.as_deref(), Some("high"))
+    });
+    for file in tasks(home, &ids[0]) {
+        let task: old::Task = read(&file);
+        assert_ne!(task.id, routed);
+        assert_eq!(task.title, "Renamed");
+    }
 
     // Afterwards, both what it did and what it did not know are there.
     let workspace = open(home);
@@ -344,6 +237,14 @@ async fn somebody_can_go_back_to_the_old_version_and_forth_again() {
     assert_eq!(agy.kind.as_deref(), Some("Google AI Pro"));
     assert_eq!(agy.windows.len(), 1);
     assert_eq!(agy.windows[0].scope.as_deref(), Some("Gemini Models"));
+    let saved = workspace.task(&ids[0], &routed).unwrap();
+    assert_eq!(saved.route.unwrap().provider, "custom");
+    assert_eq!(workspace.tasks(&ids[0]).unwrap().len(), 2);
+    let refused = workspace
+        .say_to_seen_task(&ids[0], &routed, "resume", Some("old"))
+        .await
+        .unwrap_err();
+    assert_eq!(refused.code, "ai_not_configured");
     let again = workspace.task(&ids[0], &task).unwrap();
     assert_eq!(again.title, "Renamed");
     assert_eq!((again.effort, again.works), (done.effort, done.works));
@@ -371,6 +272,8 @@ async fn a_task_that_is_removed_leaves_nothing_behind() {
         text: "make it".to_owned(),
         check: None,
         card: None,
+        route: None,
+        seen_route: None,
         seen_board: None,
     };
     let task = workspace.begin_task(&id, new).await.unwrap().id;
@@ -395,4 +298,40 @@ async fn a_task_that_is_removed_leaves_nothing_behind() {
 struct SharingV1 {
     all: bool,
     projects: Vec<String>,
+}
+
+#[derive(serde::Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct TaskMoreV1 {
+    effort: Option<String>,
+    works: Option<ModelV1>,
+}
+
+#[derive(serde::Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct ModelV1 {
+    model: Option<String>,
+    effort: Option<String>,
+}
+
+fn routed_fixture(home: &Path, project: &str, task: &str) -> String {
+    use serde_json::{Value, json};
+    let id = "abcd1234".to_owned();
+    let mut record: Value = read(
+        &home
+            .join("tasks")
+            .join(project)
+            .join(format!("{task}.json")),
+    );
+    record["id"] = json!(id);
+    record["route"] = json!({"provider":"custom","model":record["model"]});
+    record["payer"] = json!("local");
+    record["bill"] = json!({"requests":1,"incomplete":false,"cost":0});
+    let binding =
+        json!({"address":"gone","key":"gone","policy":"ask","session":"1234","payer":"local"});
+    let folder = home.join("routed-tasks").join(project);
+    std::fs::create_dir_all(&folder).unwrap();
+    let saved = json!({"schema_version":1,"content":{"binding":binding,"task":record}});
+    std::fs::write(folder.join(format!("{id}.json")), saved.to_string()).unwrap();
+    id
 }

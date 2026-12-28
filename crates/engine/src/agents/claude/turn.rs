@@ -38,6 +38,8 @@ pub struct Run {
     /// What the user has said meanwhile.
     held: Option<String>,
     counter: Counter,
+    routed: bool,
+    initialized: bool,
 }
 
 impl Run {
@@ -47,6 +49,14 @@ impl Run {
             counter,
             wanted,
             is_asking: resumes,
+            ..Run::default()
+        }
+    }
+
+    pub fn routed(wanted: Option<String>) -> Self {
+        Run {
+            wanted,
+            routed: true,
             ..Run::default()
         }
     }
@@ -78,6 +88,10 @@ impl Run {
                             continue;
                         }
                         // It has not heard anything yet.
+                        Some(Order::Stop) if self.routed => {
+                            let _ = events.send(Event::Ended(End::Stopped)).await;
+                            return;
+                        }
                         Some(Order::Stop) if self.is_asking => {
                             self.give_up(&events, End::Stopped).await;
                             return;
@@ -120,9 +134,15 @@ impl Run {
                     if self.is_asking && self.counter.begins_at(&message) {
                         self.begin(&mut talking).await;
                     }
-                    self.counter.see_who_pays(&message).await;
+                    if !self.routed {
+                        self.counter.see_who_pays(&message).await;
+                    }
                     let found = self.read(&message);
                     for event in found {
+                        if self.routed && let Event::Ended(end) = event {
+                            let _ = events.send(Event::Ended(end.without_details())).await;
+                            return;
+                        }
                         if self.is_over && let Event::Ended(end) = event {
                             self.give_up(&events, end).await;
                             return;
@@ -149,7 +169,9 @@ impl Run {
 
     /// Ends a turn that Claude Code itself did not end.
     async fn give_up(&mut self, events: &mpsc::Sender<Event>, end: End) {
-        if let Some(used) = self.counter.give_up().await {
+        if !self.routed
+            && let Some(used) = self.counter.give_up().await
+        {
             let _ = events.send(used).await;
         }
         let _ = events.send(Event::Ended(end)).await;
@@ -161,8 +183,17 @@ impl Run {
             return Vec::new();
         }
         let kind = message["type"].as_str().unwrap_or_default();
+        if self.routed && !self.initialized && matches!(kind, "assistant" | "user" | "result") {
+            self.is_over = true;
+            return vec![Event::Ended(End::failed("agent_failed", ""))];
+        }
         match (kind, message["subtype"].as_str().unwrap_or_default()) {
+            ("system", "init") if self.routed && message["permissionMode"] != "default" => {
+                self.is_over = true;
+                vec![Event::Ended(End::failed("agent_failed", ""))]
+            }
             ("system", "init") => {
+                self.initialized = true;
                 let mut events = Vec::new();
                 let id = message["session_id"].as_str().unwrap_or_default();
                 if !id.is_empty() && id != self.conversation {
@@ -195,7 +226,11 @@ impl Run {
             }
             ("user", _) => blocks(message).filter_map(returned).collect(),
             ("result", subtype) => {
-                let mut events = self.counter.count(&message["modelUsage"]);
+                let mut events = if self.routed {
+                    Vec::new()
+                } else {
+                    self.counter.count(&message["modelUsage"])
+                };
                 events.push(Event::Ended(self.ended(subtype, message)));
                 events
             }
@@ -279,6 +314,9 @@ fn said(block: &Value) -> Option<Event> {
 }
 
 fn returned(block: &Value) -> Option<Event> {
+    if block["type"] != "tool_result" {
+        return None;
+    }
     let id = block["tool_use_id"].as_str()?.to_owned();
     let failed = block["is_error"] == true;
     let outcome = if failed {

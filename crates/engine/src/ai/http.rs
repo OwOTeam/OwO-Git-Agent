@@ -6,7 +6,7 @@ use reqwest::{Client, ClientBuilder, RequestBuilder, Response, StatusCode, Url};
 use serde_json::Value;
 
 use super::Bill;
-use super::catalog::is_local_url;
+use super::catalog::{is_local_url, is_this_computer};
 use super::sse::EventReader;
 use crate::error::{EngineError, Result};
 
@@ -38,11 +38,26 @@ pub struct Http {
     client: Client,
     base_url: String,
     key: Option<String>,
+    anthropic: bool,
 }
 
 impl Http {
     pub fn new(base_url: &str, key: Option<String>) -> Result<Self> {
-        let client = directly_if_local(Client::builder(), base_url)
+        let mut builder = directly_if_local(Client::builder(), base_url);
+        // Keep loopback names on this machine even with a custom DNS resolver.
+        if is_this_computer(base_url)
+            && let Ok(url) = Url::parse(base_url)
+            && let Some(name) = url.domain()
+        {
+            builder = builder.resolve_to_addrs(
+                name,
+                &[
+                    std::net::SocketAddr::from(([127, 0, 0, 1], 0)),
+                    std::net::SocketAddr::from((std::net::Ipv6Addr::LOCALHOST, 0)),
+                ],
+            );
+        }
+        let client = builder
             .connect_timeout(CONNECT_TIMEOUT)
             .read_timeout(READ_TIMEOUT)
             // A redirect could carry the key to another host.
@@ -53,6 +68,7 @@ impl Http {
             client,
             base_url: base_url.trim_end_matches('/').to_owned(),
             key,
+            anthropic: false,
         })
     }
 
@@ -60,10 +76,68 @@ impl Http {
     /// whether the model may have worked.
     pub async fn stream(&self, path: &str, body: &Value, bill: &mut Bill) -> Result<EventStream> {
         let request = self.client.post(self.url(path)).json(body);
-        let answer = self.answer(request).await;
+        self.open(request, bill, false).await
+    }
+
+    pub(super) async fn relay(
+        &self,
+        path: &str,
+        body: &Value,
+        bill: &mut Bill,
+    ) -> Result<EventStream> {
+        let request = self.client.post(self.url(path)).json(body);
+        self.open(request, bill, true).await
+    }
+
+    /// Only these two incoming headers can reach the provider. The caller
+    /// authenticated to us with a bearer word, never with the provider's key.
+    pub(super) async fn messages(
+        &self,
+        count: bool,
+        headers: &reqwest::header::HeaderMap,
+        body: Vec<u8>,
+        bill: &mut Bill,
+    ) -> Result<Response> {
+        let path = if count {
+            "/v1/messages/count_tokens"
+        } else {
+            "/v1/messages"
+        };
+        let mut request = self
+            .client
+            .post(self.url(path))
+            .header("content-type", "application/json")
+            .body(body);
+        for name in ["anthropic-version", "anthropic-beta"] {
+            for value in headers.get_all(name) {
+                request = request.header(name, value);
+            }
+        }
+        if !headers.contains_key("anthropic-version") {
+            request = request.header("anthropic-version", "2023-06-01");
+        }
+        bill.reached = true;
+        let result = self.answer(request, true).await;
+        bill.reached = result.as_ref().err().is_none_or(|failed| failed.worked);
+        result.map_err(|failed| failed.error)
+    }
+
+    pub(super) fn anthropic(mut self) -> Self {
+        self.anthropic = true;
+        self
+    }
+
+    async fn open(
+        &self,
+        request: RequestBuilder,
+        bill: &mut Bill,
+        private: bool,
+    ) -> Result<EventStream> {
+        let answer = self.answer(request, private).await;
         bill.reached = answer.as_ref().err().is_none_or(|failed| failed.worked);
         Ok(EventStream {
             response: answer.map_err(|failed| failed.error)?,
+            remaining: private.then_some(64 * 1024 * 1024),
             reader: Some(EventReader::default()),
             waiting: Vec::new().into_iter(),
         })
@@ -88,17 +162,55 @@ impl Http {
         response.json().await.map_err(connection_error)
     }
 
+    pub(super) async fn metadata(&self, path: &str, body: Option<Value>) -> Result<Value> {
+        let request = match body {
+            Some(body) => self.client.post(self.url(path)).json(&body),
+            None => self.client.get(self.url(path)),
+        };
+        let request = if self.anthropic {
+            request.header("anthropic-version", "2023-06-01")
+        } else {
+            request
+        };
+        let response = self
+            .answer(request, true)
+            .await
+            .map_err(|failed| failed.error)?;
+        response
+            .json()
+            .await
+            .map_err(|_| EngineError::code("ai_bad_reply"))
+    }
+
     fn url(&self, path: &str) -> String {
         format!("{}{path}", self.base_url)
     }
 
     async fn send(&self, request: RequestBuilder) -> Result<Response> {
-        self.answer(request).await.map_err(|failed| failed.error)
+        self.answer(request, false)
+            .await
+            .map_err(|failed| failed.error)
     }
 
-    async fn answer(&self, mut request: RequestBuilder) -> std::result::Result<Response, Failed> {
+    async fn answer(
+        &self,
+        mut request: RequestBuilder,
+        private: bool,
+    ) -> std::result::Result<Response, Failed> {
         if let Some(key) = &self.key {
-            request = request.bearer_auth(key);
+            if self.anthropic {
+                let mut value =
+                    reqwest::header::HeaderValue::from_bytes(key.as_bytes()).map_err(|_| {
+                        Failed {
+                            worked: false,
+                            error: EngineError::code("ai_key_rejected"),
+                        }
+                    })?;
+                value.set_sensitive(true);
+                request = request.header("x-api-key", value);
+            } else {
+                request = request.bearer_auth(key);
+            }
         }
         let response = request.send().await.map_err(|error| Failed {
             worked: !error.is_connect(),
@@ -107,6 +219,20 @@ impl Http {
         let status = response.status();
         if status.is_success() {
             return Ok(response);
+        }
+        if private {
+            // Error pages can echo the question, the headers and even the key.
+            let delay = response
+                .headers()
+                .get("retry-after")
+                .and_then(|v| v.to_str().ok()?.parse::<u32>().ok());
+            return Err(Failed {
+                worked: status.is_server_error() && status.as_u16() != 503,
+                error: status_error(
+                    status.as_u16(),
+                    &delay.map(|n| n.to_string()).unwrap_or_default(),
+                ),
+            });
         }
         let body = response.text().await.unwrap_or_default();
         let parsed: Value = serde_json::from_str(&body).unwrap_or_default();
@@ -129,6 +255,8 @@ struct Failed {
 
 pub struct EventStream {
     response: Response,
+    // A task provider cannot keep growing a partial event or tool input forever.
+    remaining: Option<usize>,
     /// `None` once the server closed the connection.
     reader: Option<EventReader>,
     waiting: std::vec::IntoIter<String>,
@@ -137,19 +265,36 @@ pub struct EventStream {
 impl EventStream {
     /// The next event, or `None` at the end.
     pub async fn next(&mut self) -> Result<Option<Value>> {
+        while let Some(data) = self.data().await? {
+            if let Ok(event) = serde_json::from_str(&data) {
+                return Ok(Some(event));
+            }
+        }
+        Ok(None)
+    }
+
+    // The relay must distinguish [DONE], invalid JSON and a closed socket.
+    pub(super) async fn data(&mut self) -> Result<Option<String>> {
         loop {
             if let Some(data) = self.waiting.next() {
-                // The end marker of Chat Completions, and keep-alive lines.
-                let Ok(event) = serde_json::from_str(&data) else {
-                    continue;
-                };
-                return Ok(Some(event));
+                return Ok(Some(data));
             }
             let Some(reader) = &mut self.reader else {
                 return Ok(None);
             };
             let events = match self.response.chunk().await.map_err(connection_error)? {
-                Some(chunk) => reader.push(&chunk),
+                Some(chunk) => {
+                    if let Some(remaining) = &mut self.remaining {
+                        *remaining = remaining
+                            .checked_sub(chunk.len())
+                            .ok_or_else(|| EngineError::code("ai_reply_cut"))?;
+                        reader.strict(&chunk)?
+                    } else {
+                        reader.push(&chunk)
+                    }
+                }
+                // A partial event at EOF cannot terminate a task successfully.
+                None if self.remaining.is_some() => return Ok(None),
                 None => {
                     let last = self.reader.take().and_then(EventReader::finish);
                     last.into_iter().collect()

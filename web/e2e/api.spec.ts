@@ -3,7 +3,6 @@ import { join } from 'node:path';
 import { useBoard } from './api-board';
 import { useDiscard, useMerge } from './api-changes';
 import {
-  useBranchRules,
   useFolders,
   useForecast,
   useHelpers,
@@ -15,6 +14,7 @@ import {
   useTasks,
   type On,
 } from './api-parts';
+import { useBranchRules } from './api-rules';
 import { useMcpMarket } from './api-market';
 import { useTerminal } from './api-terminal';
 import { useTransfers } from './api-transfers';

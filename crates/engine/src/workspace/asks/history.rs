@@ -17,7 +17,8 @@ use super::{Asker, Deadline, PayerView, Workspace, lock};
 use crate::agents::{TurnState, Used};
 use crate::error::{EngineError, Result};
 use crate::ledger::now;
-use crate::store::{Home, Registry};
+use crate::store::Home;
+use crate::workspace::relay::Projects;
 
 const HOUR: i64 = 3600;
 const LIMIT: usize = 10;
@@ -84,7 +85,7 @@ impl History {
     }
 }
 
-pub(in crate::workspace) fn recover(home: &Home, registry: &Registry) -> Result<()> {
+pub(in crate::workspace) fn recover(home: &Home, registry: &Projects) -> Result<()> {
     let dir = home.data.join("asks");
     if !dir.try_exists()? {
         return Ok(());

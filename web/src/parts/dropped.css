@@ -19,6 +19,7 @@
 .option-row.option-row.option-row:has(> svg) { grid-template-columns: auto minmax(0, 1fr) auto; }
 .option-row > svg { color: var(--p-muted); }
 .option-row.option-row.option-row:is(:hover, :focus-visible) { background: var(--p-hover); }
+.option-row.option-row.option-row:disabled { background: none; color: var(--p-muted); cursor: default; }
 .option-row:focus-visible { outline-offset: -3px; }
 .option-row__words { display: grid; min-width: 0; overflow-wrap: anywhere; }
 .option-row__words > strong { font-weight: 600; line-height: 1.4; }

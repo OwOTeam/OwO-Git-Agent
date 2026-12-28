@@ -6,9 +6,7 @@ mod common;
 #[path = "tasks/plan.rs"]
 mod plan;
 
-use std::path::Path;
-use std::sync::Arc;
-use std::time::Duration;
+use std::{path::Path, sync::Arc, time::Duration};
 
 use common::TestRepo;
 use owo_git_domain::board::Agent;
@@ -50,6 +48,8 @@ async fn fixture() -> Fixture {
 fn new(text: &str) -> NewTask {
     NewTask {
         card: None,
+        route: None,
+        seen_route: None,
         seen_board: None,
         agent: Agent::Codex,
         permission: Permission::Manual,

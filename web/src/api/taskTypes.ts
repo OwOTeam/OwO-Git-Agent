@@ -1,5 +1,6 @@
 // Tasks for agents. Part of `types.ts`, which mirrors the contract.
 
+import type { RoutedTask, TaskRoute } from './taskModels';
 import type { AgentModel, Credits } from './agentModels';
 import type { PaceOutlook } from './pace';
 import type { Step, Unpushed } from './submodules';
@@ -10,7 +11,7 @@ import type { SecretKind } from './secrets';
 export type TaskPermission = 'plan' | 'manual' | 'auto' | 'full';
 export type TaskState = 'working' | 'asking' | 'ready' | 'stopped' | 'failed' | 'accepted' | 'discarded';
 
-export interface TaskSummary {
+export interface TaskSummary extends RoutedTask {
   id: string;
   title: string;
   agent: Agent;
@@ -27,6 +28,8 @@ export interface TaskCheck {
 }
 
 export interface NewTask {
+  route?: TaskRoute;
+  seen_route?: string;
   agent: Agent;
   permission: TaskPermission;
   /** Works in a new folder on a new branch. */
@@ -119,7 +122,7 @@ export interface Rehearsing {
   without: GitOperation[];
 }
 
-export interface Task {
+export interface Task extends RoutedTask {
   id: string;
   title: string;
   agent: Agent;

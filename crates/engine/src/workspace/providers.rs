@@ -86,7 +86,7 @@ impl Workspace {
     }
 
     /// The user has saved something about this provider.
-    fn is_set_up(&self, id: &str) -> bool {
+    pub(super) fn is_set_up(&self, id: &str) -> bool {
         lock(&self.providers).providers.contains_key(id)
     }
 
@@ -110,6 +110,13 @@ impl Workspace {
         let mut next = current.clone();
         change(next.providers.entry(id.to_owned()).or_default());
         write_json(&self.home.config.join("providers.json"), &next)?;
+        let before = current.providers.get(id).cloned().unwrap_or_default();
+        let after = &next.providers[id];
+        if before.base_url != after.base_url {
+            self.provider_changed(id);
+        } else if before.model != after.model {
+            self.tries.remove(id);
+        }
         *current = next;
         Ok(())
     }
@@ -127,7 +134,7 @@ impl Workspace {
         view
     }
 
-    fn view_with(&self, spec: &ProviderSpec, keys: Vec<FoundKey>) -> ProviderView {
+    pub(super) fn view_with(&self, spec: &ProviderSpec, keys: Vec<FoundKey>) -> ProviderView {
         let choice = self.choice(spec.id);
         let or = |value: String, default: &str| {
             if value.is_empty() {
@@ -179,19 +186,24 @@ impl Workspace {
             .as_deref()
             .map(str::trim)
             .filter(|key| !key.is_empty());
+        let _access = self.provider_access.write().await;
         if spec.needs_key && !spec.plan && key.is_none() && self.keys(spec).await.is_empty() {
             return Err(EngineError::code("ai_key_missing"));
         }
         let model = change.model.trim().to_owned();
-        self.choose(id, |choice| {
-            if let Some(name) = name {
-                choice.name = name;
-            }
-            choice.base_url = base_url;
-            choice.model = model;
-        })?;
+        let save = || {
+            self.choose(id, |choice| {
+                if let Some(name) = name {
+                    choice.name = name;
+                }
+                choice.base_url = base_url;
+                choice.model = model;
+            })
+        };
         if let Some(key) = key {
-            self.set_key(spec, key).await?;
+            self.set_key(spec, key, save).await?;
+        } else {
+            save()?;
         }
         Ok(self.view(spec).await)
     }
@@ -207,10 +219,13 @@ impl Workspace {
 
     pub(super) async fn connection(&self, id: &str) -> Result<Connection> {
         let spec = known(id)?;
+        let access = self.provider_access.read().await;
         let mut keys = self.keys(spec).await;
         let used = keys.iter().position(|key| key.used);
         let mut key = used.map(|at| keys.swap_remove(at));
         if spec.plan {
+            // Plans have a fixed URL. Do not block edits during token renewal.
+            drop(access);
             let access = self.chatgpt_access().await?;
             if let Some(key) = &mut key {
                 key.secret = access;
@@ -225,6 +240,14 @@ impl Workspace {
         key: Option<FoundKey>,
     ) -> Result<Connection> {
         let view = self.view_with(spec, Vec::new());
+        Self::connection_at(spec, &view, key)
+    }
+
+    pub(super) fn connection_at(
+        spec: &'static ProviderSpec,
+        view: &ProviderView,
+        key: Option<FoundKey>,
+    ) -> Result<Connection> {
         if view.current_url.is_empty() {
             return Err(EngineError::code("ai_not_configured"));
         }
@@ -232,8 +255,8 @@ impl Workspace {
             (key.id, Some(key.secret))
         });
         Ok(Connection {
-            base_url: view.current_url,
-            model: view.current_model,
+            base_url: view.current_url.clone(),
+            model: view.current_model.clone(),
             key,
             key_id,
             spec,
@@ -241,7 +264,9 @@ impl Workspace {
     }
 
     pub async fn provider_models(&self, id: &str) -> Result<Vec<String>> {
-        connect(self.connection(id).await?)?.models().await
+        let models = connect(self.connection(id).await?)?.models().await?;
+        self.tries.models(id, &models);
+        Ok(models)
     }
 
     /// Sends one very short request. It checks address, key and model name.

@@ -87,3 +87,18 @@ export function useHooksChanged(run: () => unknown) {
     return () => removeEventListener(HOOKS, listen);
   }, [run]);
 }
+
+const MODELS = 'owo-models';
+
+export const announceModels = () => dispatchEvent(new Event(MODELS));
+
+export function useModelsChanged(reload: () => void) {
+  useEffect(() => {
+    addEventListener(MODELS, reload);
+    addEventListener('focus', reload);
+    return () => {
+      removeEventListener(MODELS, reload);
+      removeEventListener('focus', reload);
+    };
+  }, [reload]);
+}

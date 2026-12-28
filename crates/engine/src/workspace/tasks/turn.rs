@@ -17,9 +17,11 @@ use super::live::Live;
 use crate::agents::{self, End, Event, Order, Pushing, Session, Start, Tools};
 use crate::error::{EngineError, Result};
 use crate::git::Git;
+use crate::workspace::Ticket;
 
 /// An agent at work, until it has said everything.
 struct Turn {
+    ticket: Option<Ticket>,
     token: String,
     events: mpsc::Receiver<Event>,
 }
@@ -60,9 +62,17 @@ impl Workspace {
         let (workspace, live, repo) = (Arc::clone(self), Arc::clone(live), repo.clone());
         self.tasks.running.spawn(async move {
             loop {
+                let routed = turn.ticket.is_some();
                 let ended = workspace.follow_task(&repo.id, &live, turn.events).await;
+                drop(turn.ticket);
                 workspace.end_turn(&turn.token);
-                let Some(mut end) = ended else {
+                let mut end = if routed && live.stop_requested.load(Ordering::Acquire) {
+                    // Revoking the ticket also closes the event channel. A user
+                    // stop must not look like a broken connection.
+                    End::Stopped
+                } else if let Some(end) = ended {
+                    end
+                } else {
                     let _ = live.change(|task| {
                         owo_git_domain::task::cut_off(&mut task.steps);
                         task.state = State::Stopped;
@@ -73,7 +83,7 @@ impl Workspace {
                 // Keep a fresh stop reported during this turn even if a full
                 // reading would now fail.
                 let agent = live.task().agent;
-                if !workspace.tasks.stopping.load(Ordering::Relaxed) {
+                if !routed && !workspace.tasks.stopping.load(Ordering::Relaxed) {
                     if workspace.reserve_stop(agent).is_none() {
                         workspace.ask_plan_of(agent).await;
                     }
@@ -95,8 +105,12 @@ impl Workspace {
                 let Some(text) = workspace.check_task(&repo, &live).await else {
                     break;
                 };
-                workspace.check_plan(live.task().agent, true).await;
-                if workspace.tasks.stopping.load(Ordering::Relaxed) {
+                if !routed {
+                    workspace.check_plan(live.task().agent, true).await;
+                }
+                if workspace.tasks.stopping.load(Ordering::Relaxed)
+                    || live.stop_requested.load(Ordering::Acquire)
+                {
                     let _ = live.change(|task| task.state = State::Stopped);
                     break;
                 }
@@ -104,7 +118,13 @@ impl Workspace {
                     Ok(next) => turn = next,
                     Err(error) => {
                         let _ = live.change(|task| {
-                            task.problem(error.code, error.detail);
+                            if live.stop_requested.load(Ordering::Acquire)
+                                || workspace.tasks.stopping.load(Ordering::Relaxed)
+                            {
+                                task.state = State::Stopped;
+                            } else {
+                                task.problem(error.code, error.detail);
+                            }
                         });
                         break;
                     }
@@ -131,6 +151,7 @@ impl Workspace {
         said: Option<Step>,
     ) -> Result<Turn> {
         let task = live.task();
+        let ticket = self.turn_ticket(&repo.id, &task).await?;
         let address = self.tasks.address.get().cloned().unwrap_or_default();
         let token = super::super::terminals::random_id()? + &super::super::terminals::random_id()?;
         let git = Git::new(&repo.path);
@@ -142,7 +163,22 @@ impl Workspace {
         };
         let own = || PathBuf::from(&repo.path);
         let folder = task.tree.map_or_else(own, |tree| tree.folder);
-        let (beyond, credits) = self.beside_plan(task.agent);
+        let home = match (&ticket, &task.binding) {
+            (Some(ticket), Some(binding)) => {
+                let port = reqwest::Url::parse(&address)
+                    .ok()
+                    .and_then(|u| u.port_or_known_default())
+                    .ok_or_else(|| EngineError::code("agent_failed"))?;
+                Some(self.task_home(ticket, port, task.permission, &binding.session)?)
+            }
+            (None, None) => None,
+            _ => return Err(EngineError::code("relay_route_required")),
+        };
+        let (beyond, credits) = if home.is_some() {
+            (None, false)
+        } else {
+            self.beside_plan(task.agent)
+        };
         let access = super::access::Access::new(self, live, &address)?;
         let start = Start {
             program: self.program_of(task.agent).to_owned(),
@@ -164,31 +200,48 @@ impl Workspace {
                 free: FREE_TOOLS.to_vec(),
             },
         };
-        self.may_start_turn(task.agent)?;
-        // Before the start: the agent may use a tool at once.
-        {
-            let mut tokens = lock(&self.tasks.tokens);
-            if self.tasks.stopping.load(Ordering::Relaxed) {
-                return Err(EngineError::code("cancelled"));
-            }
-            live.open_round(&access.connection);
-            tokens.insert(token.clone(), access);
+        if home.is_none() {
+            self.may_start_turn(task.agent)?;
         }
+        if self.tasks.stopping.load(Ordering::Relaxed)
+            || live.stop_requested.load(Ordering::Acquire)
+        {
+            return Err(EngineError::code("cancelled"));
+        }
+        // Before the start: the agent may use a tool at once.
+        live.open_round(&access.connection);
+        lock(&self.tasks.tokens).insert(token.clone(), access);
         let mut registration = Registering(self, Some(token.clone()));
-        let Session { orders, events } = agents::start(task.agent, start).await?;
+        let session = match home {
+            Some(home) => agents::start_routed(task.agent, start, home).await,
+            None => agents::start(task.agent, start).await,
+        };
+        let Session { orders, events } = session?;
         tracing::info!(agent = ?task.agent, permission = ?task.permission, "task");
+        let mut opening = lock(&live.opening);
+        if opening.as_ref().is_some_and(|stop| stop.is_cancelled())
+            || live.stop_requested.load(Ordering::Acquire)
+        {
+            return Err(EngineError::code("cancelled"));
+        }
         live.change(|task| {
+            if said.is_some() {
+                task.tries = 0;
+            }
             task.steps.extend(said);
             task.state = State::Working;
         })?;
-        live.connect(orders, &folder);
-        if let Err(error) = live.order(Order::Say(text.to_owned())).await {
-            // It would count as working, and nobody could start another one.
-            live.change(|task| task.state = State::Failed)?;
-            return Err(error);
-        }
+        live.connect(orders.clone(), &folder);
+        orders
+            .try_send(Order::Say(text.to_owned()))
+            .map_err(|_| EngineError::code("agent_failed"))?;
         registration.1 = None;
-        Ok(Turn { token, events })
+        opening.take();
+        Ok(Turn {
+            ticket,
+            token,
+            events,
+        })
     }
 
     async fn follow_task(
@@ -197,9 +250,13 @@ impl Workspace {
         live: &Live,
         mut events: mpsc::Receiver<Event>,
     ) -> Option<End> {
-        let agent = live.task().agent;
+        let task = live.task();
+        let agent = task.agent;
+        let routed = task.route.is_some();
+        let start = task.steps.len();
         while let Some(event) = events.recv().await {
             match &event {
+                Event::Used(_) | Event::Limits { .. } if routed => continue,
                 Event::Used(used) => self.ledger.task(agent, project, used),
                 // What it uses is in the ledger, and must not count twice.
                 Event::Known(talk) => {
@@ -219,13 +276,23 @@ impl Workspace {
                 continue;
             }
             if let Event::Ended(end) = event {
+                if routed
+                    && task.permission != Permission::Plan
+                    && end == End::Done
+                    && !super::routed::worked(live, start)
+                {
+                    return Some(End::Failed {
+                        code: "nothing_done",
+                        detail: String::new(),
+                    });
+                }
                 return Some(end);
             }
             if let Err(error) = live.follow(event) {
                 tracing::warn!(%error, "task not written down");
             }
         }
-        // Revoke the keys before making the task available again.
+        // Disconnect before making the task available for another turn.
         None
     }
 }

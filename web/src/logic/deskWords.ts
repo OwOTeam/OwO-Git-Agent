@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import type { Desk, DeskDoing, DeskEvent, DeskNeed, DeskSpell, DeskWhy } from '../api/desks';
 import type { JobCategory } from '../api/work';
+import type { TaskSummary } from '../api/types';
 import { useI18n } from '../i18n';
 import { deskOf, lastSeen, type ItemLook, type SeatState } from '../lib/desks';
 import { modelName } from '../lib/modelName';
@@ -8,13 +9,14 @@ import { momentText } from '../lib/moment';
 import { namesFor, nicknameFor, type Nickname } from '../lib/nicknames';
 import { AGENT_NAMES } from './agents';
 import { talkName } from './cardWords';
+import { taskCost, taskLabel } from './taskList';
 
 /** Words that stand behind others begin small. By themselves they do not. */
 const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** Everything a desk says, in the language of the user. */
-export function useDeskWords(desks: Desk[]) {
-  const { t, span, language } = useI18n();
+export function useDeskWords(desks: Desk[], tasks?: ReadonlyMap<string, TaskSummary>) {
+  const { t, span, language, money } = useI18n();
   /** Whole minutes: seconds would change all the time. In Chinese, a space as in “2 步” beside it. */
   const minutes = (seconds: number) => span(Math.max(60, Math.floor(seconds / 60) * 60)).replace(/(\d)(?=\p{Script=Han})/gu, '$1 ');
 
@@ -91,8 +93,13 @@ export function useDeskWords(desks: Desk[]) {
     nick,
     isShared,
     /** Its part, its program and its model, as far as they are known. */
-    kind: ({ role, agent, model, is_helper }: Desk) =>
-      [role, is_helper ? t('desks.helper_of', { agent: AGENT_NAMES[agent] }) : AGENT_NAMES[agent], model && modelName(model)].filter(Boolean).join(' · '),
+    task: (desk: Desk) => tasks?.get(desk.id),
+    kind: ({ id, role, agent, model, is_helper }: Desk) => {
+      const task = tasks?.get(id);
+      return task?.route
+        ? [role, taskLabel(task), taskCost(task, t, money), task.result && t('error.nothing_done')].filter(Boolean).join(' · ')
+        : [role, is_helper ? t('desks.helper_of', { agent: AGENT_NAMES[agent] }) : AGENT_NAMES[agent], model && modelName(model)].filter(Boolean).join(' · ');
+    },
     minutes,
     /** `09:05`, of a time in seconds, with the day if it was not today. */
     time,

@@ -47,12 +47,14 @@ mod proposals;
 mod providers;
 mod quota;
 mod quotas;
+mod relay;
 mod requests;
 mod reserve;
 mod rewrite;
 mod rule_changes;
 mod screening;
 mod servers;
+mod settings;
 mod shared_talks;
 mod sidebar;
 mod signing;
@@ -115,6 +117,10 @@ pub use plans::{PlanChange, PlanView};
 pub use programs::Program;
 pub use providers::{ProviderChange, ProviderView};
 pub use quota::{QuotaChange, QuotaView};
+pub use relay::{
+    CodexHome, Context, Payer as TaskPayer, TaskModels, TaskPreview, TaskRoute, Ticket,
+    ToolAbility, ToolTrial,
+};
 pub use requests::{
     Decided, REQUEST, ReadAnswer, ReadDecision, ReadView, RequestAnswer, RequestView, RequestsView,
     SharingLevel, SharingView,
@@ -139,6 +145,7 @@ pub use takeover::{Obstacle, Outlook, Preparation};
 pub use talk::{Mention, TalkPage};
 pub use talk_usage::{ModelTokens, MonthTokens, ProjectTokens, SpenderTokens, TalkTokens};
 pub use talk_usage::{Progress as TalkProgress, Span, TalkUsageView};
+pub(crate) use tasks::Live;
 pub use tasks::{Agreed, IgnoredFiles, NewTask, Task, TaskChanges, TaskSummary, Tree, Verdict};
 pub use terminals::{ShellChoice, ShellChoices, ShellId, TerminalView};
 pub use tools::{Caller, TOOLS, Tool, explain, reads_project};
@@ -157,9 +164,7 @@ use crate::git::Git;
 use crate::ledger::Ledger;
 use crate::one_thread::OneThread;
 use crate::queue::Line;
-use crate::store::{
-    Home, Registry, SecretStore, new_entry, read_json, read_settings, write_settings,
-};
+use crate::store::{Home, Registry, SecretStore, new_entry, read_json, read_settings};
 use fetching::FetchState;
 use providers::ProviderSettings;
 use tokio_util::task::TaskTracker;
@@ -169,8 +174,11 @@ const PARALLEL_CHECKS: usize = 8;
 
 pub struct Workspace {
     home: Home,
-    registry: Mutex<Registry>,
+    registry: Mutex<relay::Projects>,
+    tries: relay::Cache,
     settings: Mutex<Settings>,
+    // A connection must read its URL and key from the same save.
+    provider_access: tokio::sync::RwLock<()>,
     providers: Mutex<ProviderSettings>,
     secrets: SecretStore,
     locks: locks::Locks,
@@ -229,7 +237,7 @@ impl Workspace {
         let guard = Self::lock_service(&home)?;
         let mut ws = Self::open(home)?;
         asks::recover(&ws.home, &lock(&ws.registry))?;
-        ws._service = Some(locks::ServiceLock(guard));
+        ws._service = Some(guard);
         Ok(ws)
     }
 
@@ -237,8 +245,10 @@ impl Workspace {
         let registry = Registry::load(home.data.join("projects.json"))?;
         let requests = requests::Requests::new(&home, &registry)?;
         Ok(Workspace {
-            registry: Mutex::new(registry),
+            registry: Mutex::new(relay::Projects::new(registry)),
+            tries: Default::default(),
             settings: Mutex::new(read_settings(&home.config.join("settings.json"))?),
+            provider_access: Default::default(),
             providers: Mutex::new(
                 read_json(&home.config.join("providers.json"))?.unwrap_or_default(),
             ),
@@ -363,31 +373,6 @@ impl Workspace {
         let commit = git.commit(message, amend).await?;
         self.look_back(id, false);
         Ok(commit)
-    }
-
-    // --- Settings -------------------------------------------------------
-
-    pub fn settings(&self) -> Settings {
-        lock(&self.settings).clone()
-    }
-
-    pub fn save_settings(&self, settings: Settings) -> Result<Settings> {
-        agent_models::check_models(&settings.agent_models)?;
-        // Do not block unrelated changes when a key was removed after selection.
-        if let Some(id) = &settings.default_provider
-            && self.settings().default_provider != settings.default_provider
-        {
-            self.check_default(id)?;
-        }
-        self.update_read_settings(&settings, || {
-            write_settings(&self.home.config.join("settings.json"), &settings)?;
-            if !settings.online_pictures {
-                self.pictures.forget();
-            }
-            Ok(())
-        })?;
-        self.forget_refused_talks();
-        Ok(settings)
     }
 }
 

@@ -301,6 +301,13 @@ mod tests {
     async fn only_a_direct_task_knows_its_own_conversation() {
         let home = tempfile::tempdir().unwrap();
         let task = Task {
+            starting: false,
+            route: None,
+            binding: None,
+            payer: None,
+            provider_name: None,
+            result: None,
+            bill: None,
             id: "task".into(),
             title: "Work".into(),
             agent: Agent::Codex,

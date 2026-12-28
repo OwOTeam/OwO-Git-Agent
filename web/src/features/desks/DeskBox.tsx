@@ -77,7 +77,7 @@ export const DeskBox = memo(
   },
   (old, next) => {
     // Functions are new every time, and what they say depends on the rest.
-    const plain = ({ desk: _, words, onOpen: __, ...rest }: Props) => ({ ...rest, language: words.language });
+    const plain = ({ desk, words, onOpen: _, ...rest }: Props) => ({ ...rest, language: words.language, kind: words.kind(desk) });
     return old.desk === next.desk && sameContent(plain(old), plain(next));
   },
 );

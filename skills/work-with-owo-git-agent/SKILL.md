@@ -69,6 +69,13 @@ and `ask_talk` and `request_git` have their own permission rules. The program ha
 
 ## A task from start to end
 
+A task can use an API or local model through the app. Claude Code runs Anthropic's Claude models and Codex
+runs the other providers. The app checks tool use before dispatch. Metered trials and requests can cost
+money. Local requests are free. Subscription reserves only apply to subscription tasks. Keep the assigned
+model and endpoint. If either changes, let the user reselect the model in the task panel to start a fresh session.
+A writable turn needs a successful tool action before the user can accept it. Asking a question does not count.
+Report the work actually done.
+
 1. **Look.** Read project rules, `project_status` and `board`. Reuse the card's wording when the task is on the board.
 2. **Plan before building.** For a new feature or unclear bug, give a short numbered plan with a recommendation and wait
    for a yes. Small fixes at a named place need no plan.

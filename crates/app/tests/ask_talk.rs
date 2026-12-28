@@ -140,11 +140,7 @@ fn closing_the_bridge_also_drops_a_question_from_inside_a_task() {
     let folder = dir.path().join("turn-test");
     let bin = folder.join("bin");
     std::fs::create_dir_all(&bin).unwrap();
-    write_json(
-        &folder.join("bridge.json"),
-        &(address.port(), concat!("te", "st")),
-    )
-    .unwrap();
+    write_json(&folder.join("bridge.json"), &(address.port(), "test")).unwrap();
     let paths = std::env::var_os("PATH").unwrap();
     let paths = std::iter::once(bin).chain(std::env::split_paths(&paths));
     let mut child = Command::new(programs()[0])

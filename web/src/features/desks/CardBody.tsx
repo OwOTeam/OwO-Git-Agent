@@ -7,6 +7,7 @@ import { useI18n } from '../../i18n';
 import { isGoingOn, stateSince } from '../../lib/desks';
 import { useDeskPage, type DesksState } from '../../logic/desks';
 import type { DeskWords } from '../../logic/deskWords';
+import { handOver } from '../../logic/handover';
 import { useKit } from '../../parts/kit';
 import { Address } from '../Address';
 import { AnsweredButton } from './Answered';
@@ -28,6 +29,7 @@ export function CardBody({ desk, state, words }: Props) {
   const { data: page, error, reload } = useDeskPage(project, desk, state.since);
   const { state: now, spell, items } = state.look(desk);
   const talk = useOpenTalk(project);
+  const task = words.task(desk);
   const question = questionOf(desk, spell, state.needs);
   const since = stateSince(desk.spells, at);
   const last = page?.said.findLast((quote) => Date.parse(quote.at) / 1000 <= at);
@@ -44,7 +46,8 @@ export function CardBody({ desk, state, words }: Props) {
       <div className="desk-card__doing">
         <p data-copyable><CodeText text={doing} /></p>
         {act !== doing && <p className={names.muted}><CodeText text={act} /></p>}
-        {question && state.replay.at === null && (
+        {task && <Button icon={MessageSquare} onClick={() => handOver(project, { task: task.id })}>{t('board.who_task')}</Button>}
+        {!task && question && state.replay.at === null && (
           <div className={names.row}>
             <Button icon={MessageSquare} busy={talk.busy} onClick={() => void talk.open(source)}>{t('talk.go_on')}</Button>
             {desk.agent !== 'claude' && (

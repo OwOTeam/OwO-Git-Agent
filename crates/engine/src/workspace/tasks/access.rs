@@ -8,7 +8,7 @@ use tempfile::TempDir;
 pub(super) struct Access {
     pub live: Arc<Live>,
     pub connection: String,
-    bridge: Option<String>,
+    pub bridge: Option<String>,
     git: Option<Gate>,
     directory: Option<TempDir>,
 }
@@ -50,49 +50,8 @@ impl Access {
         }
         Ok(access)
     }
-
     pub fn folder(&self) -> Option<std::path::PathBuf> {
         self.directory.as_ref().map(|d| d.path().join("bin"))
-    }
-}
-
-impl Live {
-    pub(super) fn open_round(&self, connection: &str) {
-        self.disconnect();
-        *lock(&self.round) = Some((connection.to_owned(), Default::default()));
-    }
-
-    // Register a waiter under the same lock that clears it on disconnect.
-    pub(in crate::workspace) fn in_round<T>(
-        &self,
-        connection: &str,
-        f: impl FnOnce(&tokio_util::sync::CancellationToken) -> T,
-    ) -> Result<T> {
-        let round = lock(&self.round);
-        let (_, stop) = round
-            .as_ref()
-            .filter(|(id, _)| id == connection)
-            .ok_or_else(|| EngineError::code("signed_out"))?;
-        Ok(f(stop))
-    }
-}
-
-impl super::Tasks {
-    pub fn bridge(&self, token: &str) -> Option<(Arc<Live>, String)> {
-        let keys = lock(&self.tokens);
-        let access = keys.values().find(|access| {
-            access
-                .bridge
-                .as_ref()
-                .is_some_and(|key| crate::keyed::same(key, token))
-        })?;
-        Some((Arc::clone(&access.live), access.connection.clone()))
-    }
-
-    pub fn caller(&self, token: &str) -> Option<(Arc<Live>, String)> {
-        lock(&self.tokens)
-            .get(token)
-            .map(|a| (Arc::clone(&a.live), a.connection.clone()))
     }
 }
 

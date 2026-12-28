@@ -58,7 +58,7 @@ impl Workspace {
             Effect::Unknown => Operation::Other,
         };
         // Its question was left out, so this is the only one there will be.
-        let owed = live.in_round(connection, |_| live.settle(&wish.args))?;
+        let owed = live.settle(&wish.args);
         let task = live.task();
         if task.permission == Permission::Plan {
             return Ok(no("This task only makes a plan. Nothing may be changed."));
@@ -153,7 +153,7 @@ impl Workspace {
         let mut known = Some(secrets);
         loop {
             // The same command again: the answer may have come in between.
-            let decided = match live.in_round(connection, |_| live.take_decision(&id))? {
+            let decided = match live.take_decision(&id) {
                 Some(allowed) => Some(allowed),
                 None => {
                     let answer = match live.in_round(connection, |_| live.wait_again(&id))? {
@@ -178,7 +178,7 @@ impl Workspace {
                     };
                     match tokio::time::timeout_at(until, answer).await {
                         Ok(Ok(allowed)) => {
-                            live.in_round(connection, |_| live.take_decision(&id))?;
+                            live.take_decision(&id);
                             Some(allowed)
                         }
                         // The task was stopped.
@@ -190,7 +190,7 @@ impl Workspace {
             let Some(allowed) = decided else {
                 return Ok(Verdict::Wait);
             };
-            let shown = live.in_round(connection, |_| lock(&live.shown).remove(&id))?;
+            let shown = lock(&live.shown).remove(&id);
             if !allowed {
                 return Ok(verdict(false));
             }
@@ -210,7 +210,7 @@ impl Workspace {
     /// so there is only that one. But a shell can find another `git` before
     /// ours. Until ours has been heard of, nothing is taken for granted.
     pub fn is_asked_later(&self, live: &Live, line: &str) -> bool {
-        if !live.is_guarded.load(Ordering::Acquire) {
+        if !live.is_guarded.load(Ordering::Relaxed) {
             return false;
         }
         let Some(args) = only_git(line) else {

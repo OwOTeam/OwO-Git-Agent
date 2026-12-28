@@ -76,3 +76,35 @@ fn every_error_is_registered() {
     }
     assert!(used > 60, "the search no longer finds the errors");
 }
+
+#[test]
+fn the_trial_requires_a_preview_and_task_totals_match_the_detail() {
+    let file = std::fs::read_to_string(root().join("docs/api/openapi.json")).unwrap();
+    let api: Value = serde_json::from_str(&file).unwrap();
+    let trial = &api["paths"]["/agents/tries"]["post"]["requestBody"]["content"]["application/json"]
+        ["schema"];
+    for field in ["provider", "model", "seen_route"] {
+        assert!(
+            trial["required"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|name| name == field)
+        );
+        assert_eq!(trial["properties"][field]["type"], "string");
+    }
+    let schemas = &api["components"]["schemas"];
+    for view in ["TaskSummary", "Task"] {
+        assert_eq!(
+            schemas[view]["properties"]["bill"]["$ref"],
+            "#/components/schemas/TaskBill"
+        );
+    }
+    assert!(
+        schemas["TaskBill"]["properties"]["cost"]["anyOf"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| v["type"] == "null")
+    );
+}

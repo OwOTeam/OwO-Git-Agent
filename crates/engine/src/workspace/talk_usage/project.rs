@@ -68,6 +68,8 @@ pub struct MonthTokens {
 #[derive(Debug, Clone, Serialize)]
 pub struct ModelTokens {
     pub by: Spender,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub provider: Option<String>,
     pub model: String,
     #[serde(flatten)]
     pub amount: Amount,
@@ -222,7 +224,12 @@ impl Workspace {
         let months = whole.months.into_iter().rev();
         let models = whole.models.into_iter();
         let mut models: Vec<ModelTokens> = models
-            .map(|((by, model), amount)| ModelTokens { by, model, amount })
+            .map(|((by, provider, model), amount)| ModelTokens {
+                by,
+                provider,
+                model,
+                amount,
+            })
             .collect();
         models.sort_by_key(|item| most_tokens(&item.amount));
         let spenders = whole.spenders.into_iter();

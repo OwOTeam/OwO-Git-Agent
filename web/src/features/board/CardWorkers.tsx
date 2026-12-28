@@ -1,12 +1,13 @@
 import { Bot, MessageSquare, SearchX, UserRoundPlus, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import type { Card, KnownTalk, Project } from '../../api/types';
+import type { Card, KnownTalk, Project, TaskSummary } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { groupsOf } from '../../lib/cardGroups';
 import type { BoardState } from '../../logic/board';
 import { canClaim, useKnownTalks } from '../../logic/cardClaims';
 import { cardTitle, cardWho, groupName, sourceOf, talkName, workerName } from '../../logic/cardWords';
 import { useOpenTalk } from '../../logic/talk';
+import { taskCost } from '../../logic/taskList';
 import { useKit } from '../../parts/kit';
 import { Tick } from '../../parts/Tick';
 import { Marked } from './CardFrame';
@@ -14,9 +15,9 @@ import { SeeWork } from './SeeWork';
 import './board.css';
 
 /** In the quiet line of a card: the agent, its model and the conversation. */
-export function CardWho({ card, words }: { card: Card; words: string[] }) {
-  const { t } = useI18n();
-  const who = cardWho(card, t);
+export function CardWho({ card, words, tasks }: { card: Card; words: string[]; tasks: ReadonlyMap<string, TaskSummary> }) {
+  const { t, money } = useI18n();
+  const who = cardWho(card, t, tasks, (task) => taskCost(task, t, money));
   if (!who) return null;
   return (
     <>
@@ -44,7 +45,7 @@ interface CardWorkersProps {
 
 /** In the window of a card: whom it was given to, and giving it to somebody. */
 export function CardWorkers({ project, card, state, leave }: CardWorkersProps) {
-  const { t, dateTime } = useI18n();
+  const { t, dateTime, money } = useI18n();
   const { Button, names } = useKit();
   const talk = useOpenTalk(project);
   const { claims } = state;
@@ -53,40 +54,45 @@ export function CardWorkers({ project, card, state, leave }: CardWorkersProps) {
     <div className="card-place">
       {given.length > 0 ? (
         <ul className="card-workers">
-          {given.map((worker) => (
-            <li key={worker.talk ?? worker.task}>
-              <div className="card-title">
-                <span className="card-workers__text">
-                  <strong>{workerName(worker, t)}</strong>
-                  <span className={names.muted}>
-                    {t(worker.task ? 'board.who_by_task' : 'board.who_by_user')} · {dateTime(worker.at)}
+          {given.map((worker) => {
+            const task = worker.task ? state.tasks.get(worker.task) : undefined;
+            return (
+              <li key={worker.talk ?? worker.task}>
+                <div className="card-title">
+                  <span className="card-workers__text">
+                    <strong>{workerName(worker, t, task)}</strong>
+                    <span className={names.muted}>
+                      {t(worker.task ? 'board.who_by_task' : 'board.who_by_user')} · {dateTime(worker.at)}
+                      {task?.route && ` · ${taskCost(task, t, money)}`}
+                      {task?.result && ` · ${t('error.nothing_done')}`}
+                    </span>
                   </span>
-                </span>
-                <Button icon={X} busy={state.busy === 'claim'} onClick={() => void claims.takeBack(card, worker)}>
-                  {t('board.unclaim')}
-                </Button>
-              </div>
-              {worker.task ? (
-                <div className={names.row}>
-                  <Button
-                    icon={Bot}
-                    onClick={() => void leave().then((isSaved) => isSaved && claims.showTask(worker.task!))}
-                  >
-                    {t('board.who_task')}
+                  <Button icon={X} busy={state.busy === 'claim'} onClick={() => void claims.takeBack(card, worker)}>
+                    {t('board.unclaim')}
                   </Button>
                 </div>
-              ) : (
-                worker.talk && (
+                {worker.task ? (
                   <div className={names.row}>
-                    <SeeWork state={state} agent={worker.agent} talk={worker.talk} leave={leave} />
-                    <Button icon={MessageSquare} onClick={() => void talk.open(sourceOf(worker))}>
-                      {t('talk.go_on')}
+                    <Button
+                      icon={Bot}
+                      onClick={() => void leave().then((isSaved) => isSaved && claims.showTask(worker.task!))}
+                    >
+                      {t('board.who_task')}
                     </Button>
                   </div>
-                )
-              )}
-            </li>
-          ))}
+                ) : (
+                  worker.talk && (
+                    <div className={names.row}>
+                      <SeeWork state={state} agent={worker.agent} talk={worker.talk} leave={leave} />
+                      <Button icon={MessageSquare} onClick={() => void talk.open(sourceOf(worker))}>
+                        {t('talk.go_on')}
+                      </Button>
+                    </div>
+                  )
+                )}
+              </li>
+            );
+          })}
         </ul>
       ) : (
         <span className={names.muted}>{t('board.who_none')}</span>

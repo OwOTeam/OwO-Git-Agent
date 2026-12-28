@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api/client';
 import type { Provider, Settings } from '../api/types';
 import { useI18n } from '../i18n';
-import { announceUsage } from '../lib/changed';
+import { announceModels, announceUsage } from '../lib/changed';
 import { desktop } from '../lib/desktop';
 import { useResource } from '../lib/useResource';
 import { isGateway, withNames } from './providers';
@@ -50,6 +50,7 @@ export function useProviderForm(provider: Provider, onSaved: () => Promise<void>
   const path = `/providers/${provider.id}`;
   const store = async () => {
     await api.put(path, { base_url: url, model, key: key.trim() || null, ...(isGateway(provider) && { name }) });
+    announceModels();
     setKey('');
     await onSaved();
   };
@@ -88,6 +89,7 @@ export function useProviderForm(provider: Provider, onSaved: () => Promise<void>
       run('models', async () => {
         await store();
         const names = await api.get<string[]>(`${path}/models`);
+        announceModels();
         setModels(names);
         if (!model && names[0]) setModel(names[0]);
       }),

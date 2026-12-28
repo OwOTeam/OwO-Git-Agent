@@ -135,6 +135,29 @@ async function badlyPlaced(page: Page) {
     // rows where tabs, labels and chips repeat; an item's own icon, name and
     // count may touch, only a different item's parts may not.
     const crowded: string[] = [];
+    for (const rail of document.querySelectorAll('.model-panel__rail')) {
+      const buttons = [...rail.querySelectorAll('button')].filter((button) => button.checkVisibility());
+      let before: DOMRect | undefined;
+      for (const button of buttons) {
+        const box = button.getBoundingClientRect();
+        if (before && box.top < before.bottom - 1 && box.left < before.right - 1 &&
+          box.bottom > before.top + 1 && box.right > before.left + 1) crowded.push(`Overlapping source row: ${button.textContent}`);
+        before = box;
+        const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          if (!node.textContent?.trim()) continue;
+          const text = document.createRange();
+          text.selectNodeContents(node);
+          const clipping = getComputedStyle(node.parentElement!).textOverflow === 'ellipsis';
+          for (const rect of text.getClientRects()) {
+            if (rect.top < box.top - 1 || rect.bottom > box.bottom + 1 ||
+              (!clipping && (rect.left < box.left - 1 || rect.right > box.right + 1))) {
+              crowded.push(`Text outside its source row: ${node.textContent}`);
+            }
+          }
+        }
+      }
+    }
     for (const row of document.querySelectorAll('.tab-set, .more-views, .tabline, .labels')) {
       const items = [...row.children].filter((item) => (item as HTMLElement).checkVisibility({ visibilityProperty: true }));
       const parts = items.flatMap((item) =>

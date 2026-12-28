@@ -86,6 +86,7 @@ impl Ledger {
             started: Instant::now(),
             failed: None,
             bill: Bill::default(),
+            task: None,
         }
     }
 
@@ -179,6 +180,7 @@ pub struct Entry<'a> {
     /// Code of the error it ended with. Not set when the user stopped it.
     failed: Option<&'static str>,
     pub bill: Bill,
+    pub(crate) task: Option<std::sync::Arc<crate::workspace::Live>>,
 }
 
 impl Entry<'_> {
@@ -204,9 +206,11 @@ impl Entry<'_> {
             ..
         } = self.bill;
         let cost = match tokens {
+            None if !reached || *local => Some(0),
             Some(tokens) => self.ledger.cost(self.model, model, &tokens, at),
-            // A request that was refused at the door costs nothing.
-            None => (*local || *plan || !reached).then_some(0),
+            // A task without a final usage report must not look measured.
+            None if self.feature == Feature::Task => None,
+            None => plan.then_some(0),
         };
         let since = |moment: Instant| moment.elapsed().as_millis() as u64;
         Record {
@@ -234,7 +238,14 @@ impl Drop for Entry<'_> {
         if !self.bill.reached && self.failed.is_none() {
             return;
         }
-        if let Err(error) = self.ledger.write(&self.record()) {
+        let record = self.record();
+        if record.reached
+            && let Some(task) = &self.task
+            && let Err(error) = task.count_request(&record)
+        {
+            tracing::warn!(code = error.code, "task usage not saved");
+        }
+        if let Err(error) = self.ledger.write(&record) {
             tracing::warn!(%error, "usage not written down");
         }
     }

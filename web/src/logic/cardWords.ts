@@ -1,10 +1,11 @@
-import type { Agent, Card, CardSource, CardWorker } from '../api/types';
+import type { Agent, Card, CardSource, CardWorker, TaskSummary } from '../api/types';
 import type { Translate } from '../i18n';
 import type { Found } from '../lib/boardSearch';
 import { groupKey, NO_MODEL, NOBODY, workersOf, type Grouping } from '../lib/cardGroups';
 import { modelName } from '../lib/modelName';
 import { placeKey, type Place } from '../lib/places';
 import { AGENT_NAMES } from './agents';
+import { taskLabel } from './taskList';
 
 export const placeName = (place: Place, t: Translate) => t(placeKey(place));
 
@@ -27,8 +28,8 @@ export type Kept = 'file' | 'program' | 'talk';
 export const keptIn = ({ origin }: Card): Kept => (origin === 'file' ? 'file' : origin === 'manual' ? 'program' : 'talk');
 
 /** `Claude Code – Opus 5.6 – Fix the login`, as far as it is known. Nothing is guessed. */
-export const workerName = ({ agent, model, title }: { agent: Agent; model?: string | null; title: string }, t: Translate) =>
-  [AGENT_NAMES[agent], model && modelName(model), title && talkName({ title }, t)].filter(Boolean).join(' – ');
+export const workerName = ({ agent, model, title }: { agent: Agent; model?: string | null; title: string }, t: Translate, task?: TaskSummary) =>
+  [...(task?.route ? [taskLabel(task)] : [AGENT_NAMES[agent], model && modelName(model)]), title && talkName({ title }, t)].filter(Boolean).join(' – ');
 
 /** Who said the words of a source, and with which model. */
 export const sourceName = (card: Card, { agent, talk }: CardSource, t: Translate) =>
@@ -38,12 +39,14 @@ export const sourceName = (card: Card, { agent, talk }: CardSource, t: Translate
 export const sourceOf = ({ agent, talk, title, at }: CardWorker): CardSource => ({ agent, talk: talk ?? '', title, at, quote: '' });
 
 /** Who works on a card. The conversation is left out where the card has its name already. */
-export function cardWho(card: Card, t: Translate): string {
+export function cardWho(card: Card, t: Translate, tasks?: ReadonlyMap<string, TaskSummary>, cost?: (task: TaskSummary) => string): string {
   const [latest, ...others] = workersOf(card);
   if (!latest) return '';
   const isNamed = (card.origin === 'leftover' && !latest.claimed) || talkName(latest, t) === card.title;
-  const name = workerName({ ...latest, title: isNamed ? '' : latest.title }, t);
-  return others.length ? `${name} · ${t('board.who_more', { count: others.length })}` : name;
+  const task = latest.task ? tasks?.get(latest.task) : undefined;
+  const name = workerName({ ...latest, title: isNamed ? '' : latest.title }, t, task);
+  return [name, task && cost?.(task), task?.result && t('error.nothing_done'),
+    others.length > 0 && t('board.who_more', { count: others.length })].filter(Boolean).join(' · ');
 }
 
 /** What the cards of a group have in common. */

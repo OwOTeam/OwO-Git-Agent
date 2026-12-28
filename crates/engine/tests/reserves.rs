@@ -35,6 +35,8 @@ fn open(home: &Path) -> Arc<Workspace> {
 fn new(text: &str) -> NewTask {
     NewTask {
         card: None,
+        route: None,
+        seen_route: None,
         seen_board: None,
         agent: Agent::Codex,
         permission: Permission::Manual,

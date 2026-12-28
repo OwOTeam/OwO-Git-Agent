@@ -25,7 +25,6 @@ const TIMEOUT: Duration = Duration::from_secs(150);
 /// The service listens, but is busy. If the greeting comes too late, the user
 /// is asked about the first command twice.
 const GREETING: Duration = Duration::from_secs(3);
-const MISSING: &str = "OwO! Git Agent does not answer, so nothing was changed.";
 const REFUSED: u8 = 1;
 /// Conventional for "try again later".
 const LATER: u8 = 75;
@@ -68,7 +67,7 @@ pub async fn run() -> ExitCode {
     let words = without_short_names(&git, words);
     let operation = match effect(&words) {
         Effect::Looks => {
-            let _ = greet();
+            greet();
             return start(&git, &args, None, &[]);
         }
         Effect::Does(operation) => operation,
@@ -78,11 +77,6 @@ pub async fn run() -> ExitCode {
     // Agents keep lists of files of their own, which are not the user's.
     let own_index = std::env::var_os("GIT_INDEX_FILE").is_some();
     if std::env::var_os(INSIDE).is_some() || (own_index && operation == Operation::Stage) {
-        // Skip the duplicate question, but still verify the service for writes.
-        if let Err(reason) = greet() {
-            eprintln!("fatal: {reason}");
-            return ExitCode::from(REFUSED);
-        }
         return start(&git, &args, None, &[]);
     }
     let words = with_places(words, |name| std::env::var(name).ok());
@@ -136,20 +130,16 @@ fn gate() -> Option<owo_git_engine::hold::Gate> {
     owo_git_engine::hold::Gate::find(&owo_git_engine::store::Home::isolated_in(folder.parent()?))
 }
 
-fn greet() -> std::result::Result<(), &'static str> {
-    let gate = gate().ok_or(MISSING)?;
-    let body = r#"{"args":["status"],"folder":".","input":"","editor":false}"#;
-    let answer = gate.git_answer(body, GREETING)?;
-    if answer["verdict"] != "go" {
-        return Err(MISSING);
+fn greet() {
+    if let Some(gate) = gate() {
+        let body = r#"{"args":["status"],"folder":".","input":"","editor":false}"#;
+        let _ = gate.git_answer(body, GREETING);
     }
-    Ok(())
 }
 
 async fn ask(args: &[String], input: &[u8]) -> Answer {
-    let Some(gate) = gate() else {
-        return Answer::No(MISSING.into());
-    };
+    let missing = || Answer::No("OwO! Git Agent does not answer, so nothing was changed.".into());
+    let Some(gate) = gate() else { return missing() };
     let editor = ["GIT_EDITOR", "GIT_SEQUENCE_EDITOR"];
     let body = json!({
         "args": args,

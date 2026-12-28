@@ -107,9 +107,17 @@ impl Workspace {
         agreed: &Agreed,
     ) -> Result<Task> {
         let live = self.live_task(id, task)?;
+        let id = &live.project();
         let _starting = live.starting.lock().await;
-        let task = ended_task(&live)?;
+        self.ended_task(id, task)?;
+        let task = live.task();
+        if task.result.is_some() {
+            return Err(EngineError::code("nothing_done"));
+        }
         let tree = task.tree.as_ref();
+        if let Some(tree) = tree {
+            check_lock(&self.git(id)?, tree, &task.id)?;
+        }
         // Nobody can agree to lose other repositories and work in submodules:
         // whoever gets the branch would miss them. Asked first, because Git
         // cannot even read the changes next to a repository without a commit.
@@ -120,7 +128,6 @@ impl Workspace {
             submodules: ignored.cloned().collect(),
             ignored: agreed.ignored.clone(),
         };
-        let id = &live.project();
         nothing_unseen(&self.git(id)?, &task, &agreed).await?;
         let before = Before::Task {
             task: task.id.clone(),
@@ -129,12 +136,13 @@ impl Workspace {
         let (git, _guard) = self.git_exclusive(id).await?;
         nothing_unseen(&git, &task, &agreed).await?;
         if let Some(tree) = tree {
+            check_lock(&git, tree, &task.id)?;
             let place = Git::new(&tree.folder);
             if place.status().await?.changed_files() > 0 {
                 place.stage_all().await?;
                 place.commit(message, false).await?;
             }
-            git.remove_worktree(&tree.folder).await?;
+            remove_tree(&git, tree, &task.id).await?;
         }
         git.let_go(&task.id).await?;
         live.change(|task| task.state = State::Accepted)?;
@@ -146,20 +154,23 @@ impl Workspace {
     /// the user knows that they are lost.
     pub async fn discard_task(&self, id: &str, task: &str, agreed: &Agreed) -> Result<Task> {
         let live = self.live_task(id, task)?;
+        let id = &live.project();
         let _starting = live.starting.lock().await;
-        let task = ended_task(&live)?;
+        self.ended_task(id, task)?;
+        let task = live.task();
         let _slot = self.reserve_folder(
             id,
             task.tree.is_some(),
             owo_git_domain::task::Permission::Manual,
         )?;
-        let (git, _guard) = self.git_exclusive(&live.project()).await?;
+        let (git, _guard) = self.git_exclusive(id).await?;
         nothing_unseen(&git, &task, agreed).await?;
         if let Some(tree) = &task.tree {
+            check_lock(&git, tree, &task.id)?;
             if tree.folder.is_dir() {
                 Git::new(&tree.folder).keep_for_later().await?;
             }
-            git.remove_worktree(&tree.folder).await?;
+            remove_tree(&git, tree, &task.id).await?;
             git.delete_branch(&tree.branch, true).await?;
         } else {
             git.take_back(&task.beginning).await?;
@@ -195,7 +206,7 @@ impl Workspace {
         let within = folder.strip_prefix(real(&self.tasks.trees)).ok()?;
         let mut parts = within.iter().map(|part| part.to_string_lossy());
         let (project, short) = (parts.next()?, parts.next()?);
-        let notes = std::fs::read_dir(self.tasks.folder.join(&*project)).ok()?;
+        let notes = self.task_files(&project);
         let names = notes.flatten().map(|note| note.file_name());
         let names = names.filter_map(|name| name.into_string().ok());
         let mut marks = names.filter_map(|name| {
@@ -221,10 +232,16 @@ impl Workspace {
     /// Undoes the preparations of a task that never began.
     pub(super) async fn forget_task(&self, id: &str, live: &Arc<Live>) -> Result<()> {
         let task = live.task();
-        lock(&self.tasks.live).remove(&task.id);
         let (git, _guard) = self.git_exclusive(id).await?;
-        take_back(&git, task.tree.as_ref(), &task.id).await;
-        live.delete()
+        if let Some(tree) = &task.tree {
+            nothing_unseen(&git, &task, &Agreed::default()).await?;
+            remove_tree(&git, tree, &task.id).await?;
+            git.delete_branch(&tree.branch, true).await?;
+        }
+        git.let_go(&task.id).await?;
+        live.delete()?;
+        lock(&self.tasks.live).remove(&task.id);
+        Ok(())
     }
 
     fn open_task(&self, id: &str, task: &str) -> Result<Task> {
@@ -235,23 +252,24 @@ impl Workspace {
         Ok(task)
     }
 
+    fn ended_task(&self, id: &str, task: &str) -> Result<Arc<Live>> {
+        let live = self.live_task(id, task)?;
+        let state = live.task().state;
+        if state.is_active() {
+            return Err(EngineError::code("task_running"));
+        }
+        if state.is_closed() {
+            return Err(EngineError::code("task_closed"));
+        }
+        Ok(live)
+    }
+
     fn place_of(&self, id: &str, task: &Task) -> Result<Git> {
         match &task.tree {
             Some(tree) => Ok(Git::new(&tree.folder)),
             None => self.git(&self.project(id)?.id),
         }
     }
-}
-
-fn ended_task(live: &Live) -> Result<Task> {
-    let task = live.task();
-    if task.state.is_active() {
-        return Err(EngineError::code("task_running"));
-    }
-    if task.state.is_closed() {
-        return Err(EngineError::code("task_closed"));
-    }
-    Ok(task)
 }
 
 async fn others_in(tree: Option<&Tree>) -> Result<Vec<String>> {
@@ -321,11 +339,52 @@ async fn nothing_unseen(git: &Git, task: &Task, agreed: &Agreed) -> Result<()> {
 pub(super) async fn take_back(git: &Git, tree: Option<&Tree>, task: &str) {
     let mut results = Vec::new();
     if let Some(tree) = tree {
-        results.push(git.remove_worktree(&tree.folder).await);
+        results.push(remove_tree(git, tree, task).await);
         results.push(git.delete_branch(&tree.branch, true).await);
     }
     results.push(git.let_go(task).await);
     for error in results.into_iter().filter_map(Result::err) {
         tracing::warn!(%error, "left behind by a task that never began");
     }
+}
+
+pub(super) fn lock_reason(task: &str) -> String {
+    format!("OwO! routed task {task}")
+}
+
+// Older versions cannot see routed tasks. A Git lock protects their trees
+// even there. Never lift a lock the owner put in place independently.
+async fn remove_tree(git: &Git, tree: &Tree, task: &str) -> Result<()> {
+    let path = &tree.folder;
+    let reason = lock_reason(task);
+    let ours = check_lock(git, tree, task)?;
+    if ours {
+        git.unlock_worktree(path).await?;
+    }
+    let removed = git.remove_worktree(path).await;
+    if removed.is_err() && ours && git.record_of(path).is_some() {
+        git.lock_worktree(path, &reason).await?;
+    }
+    removed
+}
+
+// Git records the reason, but no user name. Only our exact marker belongs to us.
+fn check_lock(git: &Git, tree: &Tree, task: &str) -> Result<bool> {
+    let Some(record) = git.record_of(&tree.folder) else {
+        return Ok(false);
+    };
+    let reason = match std::fs::read_to_string(record.join("locked")) {
+        Ok(reason) => reason,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+        Err(e) => return Err(e.into()),
+    };
+    if reason.trim_end_matches(['\r', '\n']) == lock_reason(task) {
+        return Ok(true);
+    }
+    let quote = if cfg!(windows) { "''" } else { "'\\''" };
+    let path = tree.folder.to_string_lossy().replace('\'', quote);
+    Err(EngineError::new(
+        "tree_locked",
+        format!("Git · {}\ngit worktree unlock '{}'", reason.trim(), path),
+    ))
 }

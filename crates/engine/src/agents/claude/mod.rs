@@ -29,6 +29,7 @@ use self::turn::Run;
 use super::process::{Pushing, Talking, command, guard};
 use super::{Account, Session, Start};
 use crate::error::{EngineError, Result};
+use crate::workspace::CodexHome;
 
 /// Name of the tool that asks the user. The service provides it.
 const ASK: &str = "mcp__owo__approve";
@@ -40,25 +41,48 @@ const PLAN_TIMEOUT: Duration = Duration::from_secs(30);
 /// (code.claude.com/docs/en/model-config, 2026-12-26).
 const EFFORT: &str = "CLAUDE_CODE_EFFORT_LEVEL";
 
-pub fn start(start: Start) -> Result<Session> {
+pub fn start(start: Start, home: Option<CodexHome>) -> Result<Session> {
     // In a file only the user can read: arguments are visible to everybody.
     let servers = servers(&start)?;
-    let talking = Talking::start(command_of(&start, servers.path()))?;
+    let routed = home.is_some();
+    let stopped = home.as_ref().map(|one| one.stopped.clone());
+    let command = command_of(&start, servers.path(), routed);
+    let talking = Talking::task(command, home)?;
     let (orders, received) = mpsc::channel(8);
     let (sender, events) = mpsc::channel(64);
-    let gateway = has_gateway(&start.folder);
-    let counter = Counter::new(start.program, start.folder, gateway, start.beyond);
-    let run = Run::new(counter, start.model.model, start.resume.is_some());
-    tokio::spawn(run.run(talking, servers, received, sender));
+    let run = if routed {
+        Run::routed(start.model.model)
+    } else {
+        let gateway = has_gateway(&start.folder);
+        let counter = Counter::new(start.program, start.folder, gateway, start.beyond);
+        Run::new(counter, start.model.model, start.resume.is_some())
+    };
+    tokio::spawn(super::drive(
+        stopped,
+        run.run(talking, servers, received, sender),
+    ));
     Ok(Session { orders, events })
 }
 
-fn command_of(start: &Start, servers: &Path) -> Command {
+fn command_of(start: &Start, servers: &Path, routed: bool) -> Command {
     let mut command = command(&start.program, &start.folder, &start.pushing);
     guard(&mut command, start);
     command.args(["-p", "--input-format", "stream-json"]);
     command.args(["--output-format", "stream-json", "--verbose"]);
-    command.args(["--permission-mode", mode(start.permission)]);
+    if routed {
+        command.args(["--strict-mcp-config", "--setting-sources", ""]);
+        let rules = start.folder.join("CLAUDE.md");
+        if rules.symlink_metadata().is_ok_and(|file| file.is_file()) {
+            command.arg("--append-system-prompt-file").arg(rules);
+        }
+        command.args(["--settings", r#"{"disableAllHooks":true}"#]);
+    }
+    let mode = if routed {
+        "default"
+    } else {
+        mode(start.permission)
+    };
+    command.args(["--permission-mode", mode]);
     command.args(["--permission-prompt-tool", ASK, "--mcp-config"]);
     command.arg(servers);
     if !start.tools.free.is_empty() {
@@ -349,7 +373,7 @@ mod tests {
             },
             guard: None,
         };
-        let command = command_of(&start(Some("high")), Path::new("servers.json"));
+        let command = command_of(&start(Some("high")), Path::new("servers.json"), false);
         let command = command.as_std();
         let args: Vec<_> = command
             .get_args()
@@ -364,7 +388,7 @@ mod tests {
         let mut all = command.get_envs().filter(|(name, _)| *name == EFFORT);
         assert_eq!(all.next().unwrap().1.unwrap(), "high");
         // Without a choice, what the user has set stays.
-        let command = command_of(&start(None), Path::new("servers.json"));
+        let command = command_of(&start(None), Path::new("servers.json"), false);
         assert!(command.as_std().get_envs().all(|(name, _)| name != EFFORT));
     }
 }

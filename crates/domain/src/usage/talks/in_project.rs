@@ -43,6 +43,7 @@ impl Answers {
             let used = Used {
                 at: answer.1,
                 by: own.agent.into(),
+                provider: None,
                 model: &held.model,
                 tokens: Some(tokens),
                 would,

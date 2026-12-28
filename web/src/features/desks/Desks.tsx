@@ -14,6 +14,8 @@ import { useKit } from '../../parts/kit';
 import { part } from '../../parts/part';
 import { useFollow } from '../../logic/follow';
 import { useShell } from '../../logic/shell';
+import { taskCost, taskDesks, taskLabel } from '../../logic/taskList';
+import { TaskMark } from '../tasks/TasksView';
 import { Tick } from '../../parts/Tick';
 import { ProjectHold } from '../holding/ProjectHold';
 import { DeskPaces } from './DeskPaces';
@@ -44,12 +46,13 @@ const LEAD = 'var(--p-ink)';
 
 /** Everybody who works in the project now or did today, as if they sat in one room. */
 export default function Desks({ project, state: board }: { project: Project; state: BoardState }) {
-  const { t } = useI18n();
-  const { Card, Empty, Loading, Problem, Views, names } = useKit();
+  const { t, money } = useI18n();
+  const { Card, Empty, Loading, Problem, Row, Rows, Views, names } = useKit();
   const { read } = board.sources;
   const state = useDesks(project, read, board.parts.requested);
   const { found, view, lead, leads, seats, others, at, opened, open } = state;
-  const words = useDeskWords(view?.desks ?? []);
+  const { byDesk, unseated } = taskDesks(board.tasks, board.board?.cards ?? [], view?.desks ?? [], state.since);
+  const words = useDeskWords(view?.desks ?? [], byDesk);
   const page = useRef<HTMLDivElement>(null);
   const views = useRef<HTMLDivElement>(null);
   const shown = useDeskView(page);
@@ -117,6 +120,17 @@ export default function Desks({ project, state: board }: { project: Project; sta
       </div>
       {/* Even during replay, subscriptions describe the present. */}
       <DeskPaces narrow={isNarrow} />
+      {unseated.length > 0 && (
+        <Card title={t('desks.model_tasks')}>
+          <Rows label={t('desks.model_tasks')}>
+            {unseated.map((task) => (
+              <Row key={task.id} current={false} title={task.title} marks={<TaskMark state={task.state} />}
+                note={[taskLabel(task), taskCost(task, t, money), task.result && t('error.nothing_done')].filter(Boolean).join(' · ')}
+                onOpen={() => board.claims.showTask(task.id)} />
+            ))}
+          </Rows>
+        </Card>
+      )}
       {found.error && <Problem error={found.error} onRetry={found.reload} />}
       {!found.error && !view && <Loading />}
       {view && rows.length === 0 && (

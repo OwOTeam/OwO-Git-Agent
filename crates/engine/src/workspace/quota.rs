@@ -11,7 +11,7 @@ use owo_git_domain::usage::MAIN_KEY;
 use serde::{Deserialize, Serialize};
 
 use super::keys::FoundKey;
-use super::{Workspace, lock};
+use super::{ProviderView, Workspace, lock};
 use crate::ai::{PROVIDERS, ProviderSpec, balances, find_provider};
 use crate::error::{EngineError, Result};
 use crate::journal::Journal;
@@ -216,17 +216,19 @@ impl Workspace {
     pub async fn quotas(&self, refresh: bool) -> Result<Vec<QuotaView>> {
         let mut views = Vec::new();
         for spec in PROVIDERS {
+            let access = self.provider_access.read().await;
             let provider = self.view(spec).await;
             // The plan has its own page at OpenAI, and no amount to read here.
             if !provider.ready || spec.plan || (provider.local && spec.balance.is_none()) {
                 continue;
             }
             let keys = self.keys(spec).await;
+            drop(access);
             if keys.is_empty() {
-                views.extend(self.credit(spec, None, refresh).await?);
+                views.extend(self.credit(spec, &provider, None, refresh).await?);
             }
             for key in keys {
-                views.extend(self.credit(spec, Some(key), refresh).await?);
+                views.extend(self.credit(spec, &provider, Some(key), refresh).await?);
             }
         }
         Ok(views)
@@ -236,6 +238,7 @@ impl Workspace {
     async fn credit(
         &self,
         spec: &'static ProviderSpec,
+        provider: &ProviderView,
         key: Option<FoundKey>,
         refresh: bool,
     ) -> Result<Vec<QuotaView>> {
@@ -254,7 +257,8 @@ impl Workspace {
             && watched
             && (refresh || self.is_old(spec.id, &purses))
         {
-            match balances(&self.connection_with(spec, key)?, path).await {
+            let connection = Self::connection_at(spec, provider, key)?;
+            match balances(&connection, path).await {
                 // A service that only speaks the language of the provider.
                 Ok(seen) if seen.is_empty() => {}
                 Err(reason) if reason.code == "ai_not_found" => {}
@@ -340,7 +344,10 @@ impl Workspace {
         if !change.start.iter().chain(&change.threshold).all(fits) {
             return Err(wrong("amount"));
         }
+        let access = self.provider_access.read().await;
         let mut keys = self.keys(spec).await.into_iter();
+        let provider = self.view_with(spec, Vec::new());
+        drop(access);
         let key = keys.find(|key| key.id == change.key);
         if key.is_none() && change.key != MAIN_KEY {
             return Err(wrong("key"));
@@ -365,7 +372,7 @@ impl Workspace {
             quota.threshold = change.threshold;
             quota.off = !change.watched;
         })?;
-        let mut views = self.credit(spec, key, false).await?.into_iter();
+        let mut views = self.credit(spec, &provider, key, false).await?.into_iter();
         let same = views.find(|view| view.currency == change.currency);
         same.ok_or_else(|| wrong("currency"))
     }

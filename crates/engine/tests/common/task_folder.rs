@@ -51,6 +51,8 @@ impl Fixture {
             text: "make it".to_owned(),
             check: None,
             card: None,
+            route: None,
+            seen_route: None,
             seen_board: None,
         };
         let task = self.workspace.begin_task(&self.id, new).await.unwrap();

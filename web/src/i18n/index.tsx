@@ -95,6 +95,9 @@ export function LanguageProvider({ language, children }: { language: Language; c
       language,
       t,
       explain: (error) => {
+        if (error.code === 'tree_locked' && error.detail?.includes('git worktree unlock ')) {
+          return t('task.locked_elsewhere');
+        }
         const key = `error.${error.code}`;
         const text = t(key, { detail: error.detail });
         return text === key ? t('error.unexpected') : text;

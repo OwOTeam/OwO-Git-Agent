@@ -126,6 +126,9 @@ impl Workspace {
         let live = self.live_task(id, task)?;
         let now = live.task();
         rests(&now)?;
+        if now.route.is_some() {
+            return Err(EngineError::code("relay_route_required"));
+        }
         if now.conversation.is_some() && agents::needs_names(now.agent, &model) {
             self.may_see(&repo, now.agent)?;
             let folder = Path::new(&repo.path);

@@ -51,6 +51,18 @@ impl Workspace {
             .map_or_else(|| repo.path.clone().into(), |tree| tree.folder);
         let stop = Arc::new(Notify::new());
         live.checks_with(Some(Arc::clone(&stop)));
+        if self
+            .tasks
+            .stopping
+            .load(std::sync::atomic::Ordering::Acquire)
+            || live
+                .stop_requested
+                .load(std::sync::atomic::Ordering::Acquire)
+        {
+            live.checks_with(None);
+            let _ = live.change(|task| task.state = State::Stopped);
+            return None;
+        }
         let step = Step::Check {
             command: check.command.clone(),
             output: String::new(),
@@ -58,7 +70,16 @@ impl Workspace {
         };
         let begun = live.change(|task| task.steps.push(step));
         let end = match begun {
-            Ok(()) => run(&self.queue, &check.command, &folder, stop).await,
+            Ok(()) => {
+                run(
+                    &self.queue,
+                    &check.command,
+                    &folder,
+                    stop,
+                    task.route.is_some(),
+                )
+                .await
+            }
             Err(error) => Err(error),
         };
         live.checks_with(None);
@@ -95,7 +116,13 @@ impl Workspace {
 }
 
 /// Heavy work of everybody waits in one line, and so does this.
-async fn run(line: &Line, check: &str, folder: &Path, stop: Arc<Notify>) -> Result<Checked> {
+async fn run(
+    line: &Line,
+    check: &str,
+    folder: &Path,
+    stop: Arc<Notify>,
+    routed: bool,
+) -> Result<Checked> {
     // One file for both, so that the messages keep their order.
     let file = tempfile::tempfile()?;
     let request = Request {
@@ -116,7 +143,7 @@ async fn run(line: &Line, check: &str, folder: &Path, stop: Arc<Notify>) -> Resu
         // Only the last try counts.
         let _ = file.set_len(0);
         let _ = (&file).seek(SeekFrom::Start(0));
-        let mut command = shell(check, folder);
+        let mut command = shell(check, folder, routed);
         command
             .stdin(Stdio::null())
             .stdout(output())
@@ -202,8 +229,10 @@ fn words(check: &str) -> Vec<OsString> {
 
 /// The shell of the user, with its settings: a service from the menu does not
 /// know where `cargo` or `npm` are.
-fn shell(line: &str, folder: &Path) -> Command {
-    let (program, args) = if cfg!(windows) {
+fn shell(line: &str, folder: &Path, routed: bool) -> Command {
+    let (program, args) = if routed && !cfg!(windows) {
+        ("/bin/sh".into(), ["-c"].as_slice())
+    } else if cfg!(windows) {
         ("cmd".into(), ["/D", "/S", "/C"].as_slice())
     } else {
         match std::env::var_os("SHELL").filter(|shell| !shell.is_empty()) {
@@ -212,6 +241,11 @@ fn shell(line: &str, folder: &Path) -> Command {
         }
     };
     let mut command = command(Path::new(&program), folder, &Pushing::Allowed);
+    if routed {
+        command
+            .env_clear()
+            .envs(std::env::vars_os().filter(|(k, _)| super::super::relay::core_name(k)));
+    }
     command.args(args).arg(line);
     command
 }
@@ -232,7 +266,7 @@ mod tests {
         let line = Line::of(&Home::isolated_in(folder.path().join("home")));
         let stop = Arc::<Notify>::default();
         let result = async |check: &str| {
-            let run = run(&line, check, folder.path(), Arc::clone(&stop));
+            let run = run(&line, check, folder.path(), Arc::clone(&stop), false);
             run.await.unwrap()
         };
         assert!(matches!(result("true").await, Checked::Passed(note) if note.is_empty()));
@@ -266,7 +300,7 @@ mod tests {
             }
             stop.notify_one();
         };
-        let run = run(&line, check, folder.path(), Arc::clone(&stop));
+        let run = run(&line, check, folder.path(), Arc::clone(&stop), false);
         let (checked, ()) = tokio::join!(run, stopped);
         assert!(matches!(checked.unwrap(), Checked::Stopped));
         let id = std::fs::read_to_string(&server).unwrap();
@@ -283,7 +317,7 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let line = Line::of(&Home::isolated_in(folder.path().join("home")));
         let check = "echo x >> tries; echo try $(wc -l < tries); kill -KILL $$";
-        let failed = run(&line, check, folder.path(), Arc::default());
+        let failed = run(&line, check, folder.path(), Arc::default(), false);
         let Checked::Failed { text, by_code } = failed.await.unwrap() else {
             panic!("it passed");
         };

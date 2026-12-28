@@ -1,6 +1,7 @@
 //! What agents may use of this program (ADR-0024). Everything only reads,
 //! except for permission requests, Git proposals and questions on copies.
 
+mod approval;
 mod conversations;
 mod shape;
 
@@ -10,7 +11,6 @@ use std::sync::Arc;
 use owo_git_domain::model::{AiPolicy, RepoEntry};
 use owo_git_domain::prompt::{MAX_CONTEXT_CHARS, limit};
 use owo_git_domain::redact::Masked;
-use owo_git_domain::task::Permission;
 use owo_git_domain::visits::Visitor;
 use serde_json::{Value, json};
 
@@ -22,7 +22,6 @@ use super::lookups::{COMMITS, DISK_USAGE, LINE_HISTORY, SHOW_COMMIT};
 use super::quotas::QUOTAS;
 use super::requests::{REQUEST, ToolTime};
 use super::{Workspace, lock};
-use crate::agents::subject;
 use crate::error::{EngineError, Result};
 use crate::git::Git;
 
@@ -111,14 +110,6 @@ pub struct TaskCaller {
 }
 
 impl Caller {
-    fn task(live: Arc<super::tasks::Live>, connection: String) -> Self {
-        Self::Task(TaskCaller {
-            live,
-            connection,
-            bridge: None,
-        })
-    }
-
     pub fn is_bridge(&self) -> bool {
         matches!(self, Self::Task(task) if task.bridge.is_some())
     }
@@ -151,13 +142,24 @@ impl Workspace {
             return None;
         }
         let (live, connection) = self.tasks.bridge(token)?;
-        Some(Caller::task(live, connection).in_bridge(visitor))
+        Some(
+            Caller::Task(TaskCaller {
+                live,
+                connection,
+                bridge: None,
+            })
+            .in_bridge(visitor),
+        )
     }
 
     /// The task a token was made for, while its agent runs.
     pub fn task_caller(&self, token: &str) -> Option<Caller> {
         let (live, connection) = self.tasks.caller(token)?;
-        Some(Caller::task(live, connection))
+        Some(Caller::Task(TaskCaller {
+            live,
+            connection,
+            bridge: None,
+        }))
     }
 
     pub async fn use_tool(
@@ -340,33 +342,6 @@ impl Workspace {
                 AiPolicy::Ask => Some("ai_consent_needed"),
                 AiPolicy::LocalOnly => Some("ai_local_only"),
             },
-        }
-    }
-}
-
-impl Workspace {
-    /// Claude Code asks here. The words of the answer are its own.
-    async fn approve(&self, caller: &TaskCaller, input: &Value) -> Result<String> {
-        let live = &caller.live;
-        let name = input["tool_name"].as_str().unwrap_or("tool");
-        let id = input["tool_use_id"].as_str().unwrap_or(name);
-        let task = live.task();
-        let refuse = |why: &str| json!({ "behavior": "deny", "message": why }).to_string();
-        if task.permission == Permission::Plan {
-            return Ok(refuse("The user reads the plan first. Stop here."));
-        }
-        let command = input["input"]["command"].as_str().unwrap_or_default();
-        let connection = &caller.connection;
-        if name == "Bash" && live.in_round(connection, |_| self.is_asked_later(live, command))? {
-            return Ok(json!({ "behavior": "allow" }).to_string());
-        }
-        if live
-            .ask(connection, id, name, subject(&input["input"]))
-            .await?
-        {
-            Ok(json!({ "behavior": "allow" }).to_string())
-        } else {
-            Ok(refuse("The user said no."))
         }
     }
 }

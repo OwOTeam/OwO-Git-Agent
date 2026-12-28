@@ -13,7 +13,7 @@ use super::{
 };
 use crate::error::{EngineError, Result};
 
-const PATH: &str = "/chat/completions";
+pub(super) const PATH: &str = "/chat/completions";
 
 pub struct ChatCompletions {
     http: Http,
@@ -115,10 +115,11 @@ fn as_one(messages: &[Message]) -> String {
 
 /// A call arrives in pieces, and several of them can be mixed.
 #[derive(Debug, Default)]
-struct Pieces(Vec<(String, String, String)>);
+pub(super) struct Pieces(pub(super) Vec<(String, String, String)>);
 
 impl Pieces {
-    fn add(&mut self, delta: &Value) {
+    pub(super) fn add(&mut self, delta: &Value) -> bool {
+        let mut valid = true;
         for piece in delta.as_array().into_iter().flatten() {
             // Some servers leave the number out and send each call as a whole.
             let last = self.0.len().saturating_sub(1);
@@ -129,6 +130,7 @@ impl Pieces {
                 None => last,
             };
             if at > 64 {
+                valid = false;
                 continue;
             }
             if self.0.len() <= at {
@@ -137,11 +139,13 @@ impl Pieces {
             let (id, name, input) = &mut self.0[at];
             let text = |value: &Value| value.as_str().unwrap_or_default().to_owned();
             if new_id {
+                valid &= id.is_empty() || *id == piece["id"];
                 *id = text(&piece["id"]);
             }
             name.push_str(&text(&piece["function"]["name"]));
             input.push_str(&text(&piece["function"]["arguments"]));
         }
+        valid
     }
 
     fn calls(&self) -> Vec<Call> {
@@ -179,7 +183,7 @@ impl Pieces {
 }
 
 /// `prompt_tokens` includes what came from the cache.
-fn tokens(usage: &Value) -> Option<Tokens> {
+pub(super) fn tokens(usage: &Value) -> Option<Tokens> {
     let all = usage["prompt_tokens"].as_u64()?;
     let cached = usage["prompt_cache_hit_tokens"]
         .as_u64()

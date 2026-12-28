@@ -9,12 +9,13 @@ use serde::{Deserialize, Serialize};
 use super::super::random_id;
 use super::{EngineError, HOUR, History, Home, LIMIT, Result, State, Workspace, now, seconds};
 use crate::store::write_private;
+use crate::workspace::locks::ServiceLock;
 
 const MAX_BYTES: usize = 4 * 1024 * 1024;
 const MAX_ROWS: usize = 100;
 
 impl Workspace {
-    pub(in crate::workspace) fn lock_service(home: &Home) -> Result<File> {
+    pub(in crate::workspace) fn lock_service(home: &Home) -> Result<ServiceLock> {
         fs::create_dir_all(&home.data)?;
         let file = File::options()
             .read(true)
@@ -26,8 +27,20 @@ impl Workspace {
             TryLockError::WouldBlock => EngineError::code("already_running"),
             TryLockError::Error(error) => error.into(),
         })?;
-        Ok(file)
+        Ok(ServiceLock(file))
     }
+}
+
+#[cfg(test)]
+#[test]
+fn closing_the_service_unlocks_even_with_an_inherited_descriptor() {
+    let folder = tempfile::tempdir().unwrap();
+    let home = Home::isolated_in(folder.path());
+    let first = Workspace::lock_service(&home).unwrap();
+    let inherited = first.0.try_clone().unwrap();
+    drop(first);
+    let _next = Workspace::lock_service(&home).unwrap();
+    drop(inherited);
 }
 
 pub(super) fn recover_one(path: &Path) -> Result<()> {

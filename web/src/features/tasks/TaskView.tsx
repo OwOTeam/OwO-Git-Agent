@@ -1,12 +1,12 @@
 import { Check, EqualApproximately, Trash2, Undo2, X } from 'lucide-react';
 import type { Project, Task, TaskStep } from '../../api/types';
 import { useI18n } from '../../i18n';
-import { AGENT_NAMES } from '../../logic/agents';
+import { taskCost } from '../../logic/taskList';
 import { isClosed, useTask, useTaskDiff, type TaskControl } from '../../logic/tasks';
 import { useRef, useState } from 'react';
 import { useKit } from '../../parts/kit';
 import { RESULTS, STEPS } from '../../parts/results';
-import { isAsChosen, lacksName } from '../../lib/agentModels';
+import { isAsChosen } from '../../lib/agentModels';
 import { Answer } from '../chats/Answer';
 import { Command } from '../code';
 import { ChangedFiles } from '../files/ChangedFiles';
@@ -14,6 +14,7 @@ import { CheckWaits } from '../queue/CheckWaits';
 import { RehearsalView } from '../rehearsal/RehearsalView';
 import { Difference } from '../submodules/StepView';
 import { ModelPanel } from './ModelPanel';
+import { RouteStatus } from './ProviderModels';
 import { TaskBox } from './TaskBox';
 import { TaskMark } from './TasksView';
 import { useQuestionInSight } from './useQuestionInSight';
@@ -37,14 +38,16 @@ export function TaskView({ project, id, onChanged }: { project: Project; id: str
 const isOpen = (step: TaskStep) => (step.kind === 'request' || step.kind === 'git') && step.allowed === null;
 
 function Course({ project, data, control }: { project: Project; data: Task; control: TaskControl }) {
-  const { t, compact } = useI18n();
-  const { Button, Loading, Tag, names } = useKit();
+  const { t, compact, money } = useI18n();
+  const { Button, Loading, Note, Tag, names } = useKit();
   const { active, busy } = control;
   const view = useRef<HTMLDivElement>(null);
   const question = data.steps.findIndex(isOpen);
   useQuestionInSight(view, question < 0 ? null : String(question));
   const closed = isClosed(data.state);
   const lastSaid = data.steps.findLastIndex((step) => step.kind === 'agent');
+  const onlyReplied = data.result === 'nothing_done';
+  const lastProblem = onlyReplied ? data.steps.findLastIndex((step) => step.kind === 'problem' && step.code === 'nothing_done') : -1;
   const used = data.tokens.input + data.tokens.cached + data.tokens.cache_write + data.tokens.output;
   return (
     <div ref={view} className="task">
@@ -54,17 +57,18 @@ function Course({ project, data, control }: { project: Project; data: Task; cont
           {stoppedAtReserve(data) ? <Tag tone="warning">{t('reserve.paused')}</Tag> : <TaskMark state={data.state} />}
         </div>
         <p className={names.muted}>
-          {AGENT_NAMES[data.agent]} · {t(`task.permission_${data.permission}`)}
+          {control.taskLabel(data)} · {t(`task.permission_${data.permission}`)}
+          {data.route && ` · ${taskCost(data, t, money)}`}
           {data.tree && ` · ${data.tree.branch}`}
           {used > 0 && ` · ${t('usage.tokens', { count: used, number: compact(used) })}`}
         </p>
-        <ModelLine task={data} />
+        {!data.route && <ModelLine task={data} />}
         <div className={names.row}>
           {!active && !closed && (
             <>
-              <Button kind="primary" icon={Check} busy={busy === 'accept'} onClick={() => void control.accept()}>
+              {control.canAdopt && <Button kind="primary" icon={Check} busy={busy === 'accept'} onClick={() => void control.accept()}>
                 {t('task.accept_result')}
-              </Button>
+              </Button>}
               <Button kind="remove" icon={Undo2} busy={busy === 'discard'} onClick={() => void control.discard()}>
                 {t('task.discard')}
               </Button>
@@ -78,12 +82,13 @@ function Course({ project, data, control }: { project: Project; data: Task; cont
         </div>
       </header>
       <ol className="task__steps" aria-label={t('task.course')} aria-live="polite">
-        {data.steps.map((step, at) => (
+        {data.steps.map((step, at) => at !== lastProblem && (
           <li key={at} className={`task__step task__step--${step.kind}`} data-asks={at === question || undefined}>
             <Step project={project} step={step} task={data} control={control} last={!active && at === lastSaid} />
           </li>
         ))}
       </ol>
+      {onlyReplied && <Note>{t('error.nothing_done')}</Note>}
       {active && data.state === 'working' && <Loading label={t('task.working')} />}
       {!closed && <Result project={project} task={data} control={control} />}
       {!closed && <Say project={project} task={data} control={control} />}
@@ -143,7 +148,7 @@ function Step({ project, step, task, control, last }: { project: Project; step: 
       return (
         <div className="task__request" role={open ? 'alert' : undefined}>
           <p>
-            <strong>{t(title, { agent: AGENT_NAMES[task.agent] })}</strong>{' '}
+            <strong>{t(title, { agent: control.taskLabel(task) })}</strong>{' '}
             <span className={names.muted}>{name(step.name, t)}</span>
           </p>
           <pre className={names.raw}>{runs(step.name) ? <Command text={step.about} /> : step.about}</pre>
@@ -169,7 +174,7 @@ function Step({ project, step, task, control, last }: { project: Project; step: 
       return (
         <RehearsalView
           step={step}
-          agent={AGENT_NAMES[task.agent]}
+          agent={control.taskLabel(task)}
           busy={control.busy}
           onAnswer={(allow) => void control.answer(step.id, allow)}
         />
@@ -236,7 +241,7 @@ function Result({ project, task, control }: { project: Project; task: Task; cont
   if (changes.error && !changes.data) return <Problem error={changes.error} onRetry={changes.reload} />;
   if (!changes.data) return null;
   const { files } = changes.data;
-  if (!files.length) return active ? null : <p className={names.muted}>{t('task.no_changes')}</p>;
+  if (!files.length) return active || task.result === 'nothing_done' ? null : <p className={names.muted}>{t('task.no_changes')}</p>;
   const title = t('task.changes', { count: files.length });
   return (
     <>
@@ -270,23 +275,34 @@ function Result({ project, task, control }: { project: Project; task: Task; cont
 function Say({ project, task, control }: { project: Project; task: Task; control: TaskControl }) {
   const { t } = useI18n();
   const { names } = useKit();
-  const { model, setModel, active, reserve } = control;
+  const { model, setModel, active, reserve, selected, source, catalog, trial } = control;
+  const trying = trial === 'running';
+  const onlyReplied = task.result === 'nothing_done';
   const before = { model: { model: task.model ?? task.works?.model ?? null, effort: task.effort ?? task.works?.effort ?? null }, level: 'before' as const };
   return (
     <div className="task-say">
       <Unfold>{reserve && <TaskReserve plan={reserve} />}</Unfold>
       <TaskBox
-        label={t('task.say')}
+        label={t(onlyReplied ? 'task.say_again' : 'task.say')}
         example={t(active ? 'task.say_later' : 'task.say_next')}
         text={control.words}
         onText={control.setWords}
-        model={!active && <ModelPanel project={project} agent={task.agent} value={model} nextOf={() => before} onChange={setModel} />}
-        send={active
+        model={!active && <ModelPanel project={project} agent={task.agent} value={model} nextOf={() => before} onChange={setModel}
+          label={onlyReplied ? t('task.change_model') : undefined}
+          disabled={control.busy !== null}
+          routed={task.route ? { catalog, selected, only: true, trial, choose: control.setRoute } : undefined} />}
+        send={trying ? { label: t('task.try_stop'), busy: false, stop: control.stopTrial } : active
           ? { label: t('task.stop'), busy: control.busy === 'stop', stop: () => void control.stop() }
-          : { label: t('task.send'), busy: control.busy === 'say', disabled: !control.words.trim() || lacksName(model) || !!reserve }}
+          : { label: t(onlyReplied ? 'task.say_again' : 'task.send'), busy: control.busy === 'say', disabled: control.blocked }}
         onSend={() => void control.say()}
-        under={model && !active && <p className={names.muted}>{t('model.change_costs')}</p>}
+        under={!active && (control.route
+          ? <p className={names.muted}>{t('task.change_starts_fresh')}</p>
+          : model && <p className={names.muted}>{t('model.change_costs')}</p>)}
       />
+      {selected && !active && (!catalog.loading || trying) && (
+        <RouteStatus route={selected} source={source} trial={trial} retryTrial={control.retryTrial}
+          boundPayer={control.route ? undefined : task.payer ?? 'unknown'} retry={catalog.error ? catalog.reload : undefined} />
+      )}
     </div>
   );
 }

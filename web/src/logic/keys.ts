@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { api } from '../api/client';
 import type { Provider, ProviderKey } from '../api/types';
 import { useI18n } from '../i18n';
-import { announceUsage } from '../lib/changed';
+import { announceModels, announceUsage } from '../lib/changed';
 import { useAction, useShell } from './shell';
 
 /** What a key is called: the name the user gave it, or its place in the list. */
@@ -30,6 +30,7 @@ export function useKeys(provider: Provider, onSaved: () => Promise<void>) {
   const path = `/providers/${provider.id}/keys`;
   const name = (key: ProviderKey) => nameOf(provider.keys, key.id);
   const done = async (title: string) => {
+    announceModels();
     await onSaved();
     // Another key can belong to another account.
     announceUsage();
@@ -84,6 +85,7 @@ export function useKeyForm(provider: Provider, old: ProviderKey | null, onSaved:
         if (!valid) return;
         if (old) await api.put(`${path}/${old.id}`, { alias, key: key || null, used: false });
         else await api.post(path, { alias, key });
+        announceModels();
         await onSaved();
         announceUsage();
         notify({ tone: 'ok', title: t(old ? 'models.key_changed' : 'models.key_added') });

@@ -310,3 +310,28 @@ fn what_the_api_would_have_cost() {
     }
     assert_eq!((whole.total.would, whole.total.unpriced), (0, 4));
 }
+
+#[test]
+fn relay_charges_the_actual_provider_once_and_codex_runs_the_task() {
+    let mut whole = Whole::new(Zone::default());
+    let mut api = record(
+        "deepseek",
+        "same",
+        Feature::Task,
+        Some(tokens([12, 0, 0, 3])),
+    );
+    api.cost = Some(42);
+    whole.add_record(&api, NO_PRICE);
+    let mut local = record("ollama", "same", Feature::Task, None);
+    local.local = true;
+    whole.add_record(&local, NO_PRICE);
+    assert_eq!(whole.total.requests, 2);
+    assert_eq!(whole.spenders[&Spender::Codex], whole.total);
+    assert!(!whole.spenders.contains_key(&Spender::Claude));
+    let entry = |name: &str| whole.models[&(Spender::Codex, Some(name.into()), "same".into())];
+    assert_eq!(
+        (entry("deepseek").would, entry("deepseek").unpriced),
+        (42, 0)
+    );
+    assert_eq!((entry("ollama").untold, entry("ollama").unpriced), (1, 1));
+}

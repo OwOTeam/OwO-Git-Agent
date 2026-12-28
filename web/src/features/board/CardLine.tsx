@@ -50,7 +50,7 @@ export function CardLine({ card, state }: { card: Card; state: BoardState }) {
           </button>{' · '}
         </>
       )}
-      <CardWho card={card} words={words} />
+      <CardWho card={card} words={words} tasks={state.tasks} />
       <RunningMark count={state.runningBehind(card)} />
       <time dateTime={card.updated_at} title={dateTime(card.updated_at)}>
         {ago(card.updated_at)}

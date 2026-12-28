@@ -41,6 +41,8 @@ pub async fn begin_in(line: &str, tree: bool) -> Fixture {
     let project = workspace.update(entry).unwrap().id;
     let new = NewTask {
         card: None,
+        route: None,
+        seen_route: None,
         seen_board: None,
         agent: Agent::Codex,
         permission: Permission::Manual,
@@ -140,17 +142,9 @@ impl Fixture {
     }
 
     pub fn token(&self) -> String {
-        owo_git_engine::hold::Gate::find(&Home::isolated_in(self.gate_folder()))
+        owo_git_engine::hold::Gate::find(&Home::isolated_in(&self.gate_folder()))
             .unwrap()
             .key
-    }
-
-    pub fn bridge_key(&self) -> String {
-        let file = self.gate_folder().join("bridge.json");
-        let (_, key) = owo_git_engine::store::read_json::<(u16, String)>(&file)
-            .unwrap()
-            .unwrap();
-        key
     }
 
     async fn greet(&self) {

@@ -13,6 +13,7 @@ use super::Start;
 use crate::error::{EngineError, Result};
 use crate::hidden::hide;
 use crate::tree::{Ending, Signal};
+use crate::workspace::CodexHome;
 
 /// Marks of a running agent. The service may have been started by one, and a
 /// second one would take itself for a part of the first.
@@ -35,7 +36,8 @@ const LAST_WORDS: Duration = Duration::from_secs(2);
 
 /// A process that is spoken to in lines of JSON.
 pub struct Talking {
-    child: Child,
+    child: Option<Child>,
+    route: Option<CodexHome>,
     input: ChildStdin,
     output: Lines<BufReader<ChildStdout>>,
     errors: Errors,
@@ -107,8 +109,20 @@ impl Talking {
             input,
             output: BufReader::new(output).lines(),
             errors: Errors::of(child.stderr.take()),
-            child,
+            child: Some(child),
+            route: None,
         })
+    }
+
+    pub(super) fn task(mut command: Command, route: Option<CodexHome>) -> Result<Self> {
+        if let Some(home) = &route {
+            home.apply(&mut command);
+            #[cfg(unix)]
+            command.process_group(0);
+        }
+        let mut talking = Self::start(command)?;
+        talking.route = route;
+        Ok(talking)
     }
 
     pub async fn send(&mut self, message: &serde_json::Value) -> Result<()> {
@@ -122,6 +136,14 @@ impl Talking {
     pub async fn next(&mut self) -> Option<serde_json::Value> {
         loop {
             let line = self.output.next_line().await.ok()??;
+            // Never forward a diagnostic or an event echoing the relay word.
+            if self
+                .route
+                .as_ref()
+                .is_some_and(|home| home.contains_word(&line))
+            {
+                return None;
+            }
             if let Ok(message) = serde_json::from_str(&line) {
                 return Some(message);
             }
@@ -147,23 +169,43 @@ impl Talking {
         self.end_with(Signal::End);
     }
 
-    pub(super) fn end_with(self, signal: Signal) {
-        let Talking { child, input, .. } = self;
-        if let Some(id) = child.id() {
+    pub(super) fn end_with(mut self, signal: Signal) {
+        self.end(signal);
+    }
+
+    fn end(&mut self, signal: Signal) {
+        if let Some(child) = self.child.take()
+            && let Some(id) = child.id()
+        {
             // Windows finds the others only below the first one, for example
             // `node` below `npx.cmd`. So that one has to be there still, and may
             // not yet hear that its input has ended.
             let ending = Ending::ask(id, None, signal);
-            drop(input);
             ending.finish_alone(child);
         }
     }
 
     /// Why it ended, in its own words.
     pub async fn last_words(&mut self) -> String {
+        // Keep the child id until the entire group has received the signal.
+        if self.route.is_some() {
+            return String::new();
+        }
         let words = self.errors.last().await;
-        let _ = self.child.wait().await;
+        if let Some(child) = &mut self.child {
+            let _ = child.wait().await;
+        }
         words
+    }
+}
+
+impl Drop for Talking {
+    fn drop(&mut self) {
+        // Covers cancellation during initialization and while waiting for
+        // user approval, even before a Session is returned to the caller.
+        if self.route.is_some() {
+            self.end(Signal::Kill);
+        }
     }
 }
 

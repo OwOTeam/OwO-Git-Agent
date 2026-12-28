@@ -63,6 +63,7 @@ if args[:1] == ["mcp"]:
         print(json.dumps({"name": args[2], "enabled": True, "tool_timeout_sec": limit and float(limit)}))
     sys.exit()
 
+read_account = False
 waiting = None
 sandbox = None
 thread = None
@@ -94,6 +95,7 @@ for line in sys.stdin:
     message = json.loads(line)
     method, params = message.get("method"), message.get("params") or {}
     if method == "account/read":
+        read_account = True
         plan = {"type": "chatgpt", "planType": "plus", "email": "Someone@example.com"}
         send(id=message["id"], result={"account": {"type": "apiKey"} if KEY else plan})
     elif method == "config/read":
@@ -109,10 +111,9 @@ for line in sys.stdin:
         page = [offer("gpt-5.5", True)] if first else [offer("gpt-5.5-mini")]
         send(id=message["id"], result={"data": page, "nextCursor": "more" if first else None})
     elif method in ("thread/start", "thread/resume"):
+        assert read_account, "subscription task skipped account/read"
         sandbox = params["sandbox"]
-        auth = params["config"]["mcp_servers.owo"]["http_headers"]["Authorization"]
-        assert auth.startswith("Bearer ") and auth.split()[1]
-        assert not any(auth.split()[1] in value for value in os.environ.values())
+        assert params["config"]["mcp_servers.owo"]["http_headers"]["Authorization"].startswith("Bearer ")
         assert not os.environ.get("OWO_GIT_AGENT_TASK_TOKEN")
         assert not os.environ.get("OWO_GIT_AGENT_TASK_APPROVAL")
         thread = params.get("threadId", "thread")

@@ -3,8 +3,11 @@
 
 mod access;
 mod check;
+mod files;
 mod live;
+mod record;
 mod result;
+mod routed;
 mod startup;
 mod turn;
 mod wishes;
@@ -24,19 +27,21 @@ use serde::{Deserialize, Serialize};
 use tokio_util::task::TaskTracker;
 
 use self::result::take_back;
-pub(super) use live::Live;
+pub(crate) use live::Live;
 pub use live::{Task, Tree};
 pub use result::{Agreed, IgnoredFiles, TaskChanges};
+pub use routed::{TaskBill, TaskResult};
 pub use wishes::Verdict;
 
 use super::board::{fingerprint_now, now, now_exactly};
 use super::cards::id_now;
 use super::programs::Program;
-use super::{Workspace, lock};
+use super::{TaskPayer, TaskRoute, Workspace, lock};
 use crate::agents::{self, Order};
 use crate::error::{EngineError, Result};
 use crate::git::{Git, Start};
 use crate::store::Home;
+use owo_git_domain::task::route;
 
 const MOST_LETTERS: usize = 200_000;
 
@@ -77,11 +82,30 @@ impl Tasks {
     pub fn set_codex(&mut self, program: &Path) {
         self.codex = program.to_owned();
     }
+
+    pub fn bridge(&self, token: &str) -> Option<(Arc<Live>, String)> {
+        let keys = lock(&self.tokens);
+        let a = keys.values().find(|a| {
+            a.bridge
+                .as_ref()
+                .is_some_and(|key| crate::keyed::same(key, token))
+        })?;
+        Some((a.live.clone(), a.connection.clone()))
+    }
+    pub fn caller(&self, token: &str) -> Option<(Arc<Live>, String)> {
+        lock(&self.tokens)
+            .get(token)
+            .map(|a| (Arc::clone(&a.live), a.connection.clone()))
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct NewTask {
+    #[serde(default)]
+    pub route: Option<TaskRoute>,
+    #[serde(default)]
+    pub seen_route: Option<String>,
     pub agent: Agent,
     pub permission: Permission,
     /// Works in a new folder on a new branch.
@@ -107,6 +131,13 @@ pub struct NewTask {
 /// One line of the list.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct TaskSummary {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bill: Option<TaskBill>,
+    pub starting: bool,
+    pub route: Option<TaskRoute>,
+    pub provider_name: Option<String>,
+    pub payer: Option<TaskPayer>,
+    pub result: Option<TaskResult>,
     pub id: String,
     pub title: String,
     pub agent: Agent,
@@ -138,35 +169,6 @@ impl Workspace {
         self.path_of(Program::from(agent))
     }
 
-    /// Latest first.
-    pub fn tasks(&self, id: &str) -> Result<Vec<TaskSummary>> {
-        let mut tasks = Vec::new();
-        for entry in std::fs::read_dir(self.task_folder(id)?)
-            .into_iter()
-            .flatten()
-        {
-            let path = entry?.path();
-            let name = path.file_stem().unwrap_or_default().to_string_lossy();
-            // One damaged file does not hide the others.
-            match self.live_task(id, &name) {
-                Ok(live) => {
-                    let task = live.task();
-                    tasks.push(TaskSummary {
-                        branch: task.tree.map(|tree| tree.branch),
-                        id: task.id,
-                        title: task.title,
-                        agent: task.agent,
-                        state: task.state,
-                        updated_at: task.updated_at,
-                    });
-                }
-                Err(error) => tracing::warn!(%error, "task skipped"),
-            }
-        }
-        tasks.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
-        Ok(tasks)
-    }
-
     /// Conversations that belong to a task. It can go on with them.
     pub(super) fn task_conversations(&self, id: &str) -> Result<Vec<String>> {
         let tasks = self.tasks(id)?.into_iter();
@@ -178,11 +180,18 @@ impl Workspace {
         Ok(self.live_task(id, task)?.task())
     }
 
-    pub async fn begin_task(self: &Arc<Self>, id: &str, new: NewTask) -> Result<Task> {
+    pub async fn begin_task(self: &Arc<Self>, id: &str, mut new: NewTask) -> Result<Task> {
         let text = checked(&new.text)?;
         let repo = self.project(id)?;
         let id = repo.id.as_str();
-        self.may_see(&repo, new.agent)?;
+        if let Some(route) = &new.route {
+            new.agent = route::executor(&route.provider);
+        } else {
+            if new.seen_route.is_some() {
+                return Err(EngineError::code("relay_route_required"));
+            }
+            self.may_see(&repo, new.agent)?;
+        }
         if new.permission == Permission::Plan && (new.push || new.tree) {
             return Err(EngineError::new("bad_request", "plan"));
         }
@@ -190,16 +199,35 @@ impl Workspace {
             return Err(EngineError::new("bad_request", "check"));
         }
         let _slot = self.reserve_folder(id, new.tree, new.permission)?;
-        self.before_task(new.agent).await?;
+        if new.route.is_none() {
+            self.before_task(new.agent).await?;
+        }
+        if !new.tree {
+            self.is_free(&repo.id, new.permission)?;
+        }
         if let Some(card) = &new.card {
             // It must be clear which card the user means, before anything begins.
             let board = self.load_board(id)?;
             id_now(&board, &CardRef::new(card, new.seen_board))?;
         }
-        let model = self.model_for_task(&repo, new.agent, new.model, new.seen_model)?;
+        let (model, binding) = if let Some(route) = &new.route {
+            let model = route::validate(route).map_err(EngineError::code)?;
+            let bound = self
+                .bind_task(&repo, route, new.permission, new.seen_route.as_deref())
+                .await?;
+            (model, Some(bound))
+        } else {
+            (
+                self.model_for_task(&repo, new.agent, new.model, new.seen_model)?,
+                None,
+            )
+        };
         let task_id = fingerprint_now(text);
         let title = title(text);
         let (git, guard) = self.git_exclusive(id).await?;
+        if !new.tree {
+            self.is_free(id, new.permission)?;
+        }
         let tree = if new.tree {
             let short: String = task_id.chars().take(8).collect();
             let tree = Tree {
@@ -227,6 +255,13 @@ impl Workspace {
             }
         };
         let task = Task {
+            starting: false,
+            payer: binding.as_ref().map(|b| b.payer),
+            provider_name: new.route.as_ref().map(|r| self.name_of(&r.provider)),
+            route: new.route.clone(),
+            bill: binding.as_ref().map(|_| TaskBill::default()),
+            binding,
+            result: None,
             id: task_id.clone(),
             title,
             agent: new.agent,
@@ -238,7 +273,7 @@ impl Workspace {
             state: State::Working,
             created_at: now(),
             updated_at: now_exactly(),
-            tree,
+            tree: tree.clone(),
             beginning,
             conversation: None,
             steps: Vec::new(),
@@ -247,45 +282,41 @@ impl Workspace {
             check: new.check,
             tries: 0,
         };
-        let live = Arc::new(Live::new(task, &self.task_folder(id)?)?);
+        let live = match Live::new(task, &self.task_folder(id, new.route.is_some())) {
+            Ok(live) => Arc::new(live),
+            Err(error) => {
+                take_back(&git, tree.as_ref(), &task_id).await;
+                return Err(error);
+            }
+        };
         // From here on, the notes say that the folder belongs to the task.
-        drop(guard);
         lock(&self.tasks.live).insert(task_id, Arc::clone(&live));
-        if let Err(error) = self.run_task(&repo, &live, text).await {
+        // Never install a persistent lock before there is a record to recover.
+        let locked = match &tree {
+            Some(tree) if new.route.is_some() => {
+                git.lock_worktree(&tree.folder, &result::lock_reason(&live.task().id))
+                    .await
+            }
+            _ => Ok(()),
+        };
+        drop(guard);
+        let started = match locked {
+            Ok(()) => self.run_task(&repo, &live, text).await,
+            Err(error) => Err(error),
+        };
+        if let Err(error) = started {
             // Nothing has happened yet, so nothing should be left of it.
             if let Err(error) = self.forget_task(id, &live).await {
-                tracing::warn!(%error, "task that never began is still there");
+                live.change(|task| task.problem(error.code, String::new()))?;
+                return Err(error);
             }
             return Err(error);
         }
+        self.remember_route(id, new.route.as_ref());
         if let Some(card) = &new.card {
             let card = CardRef::new(card, new.seen_board);
             self.claim_for_task(id, card, &live.task());
         }
-        Ok(live.task())
-    }
-
-    /// Goes on with a task that has ended its turn.
-    pub async fn say_to_task(self: &Arc<Self>, id: &str, task: &str, text: &str) -> Result<Task> {
-        let text = checked(text)?;
-        let repo = self.project(id)?;
-        let live = self.live_task(id, task)?;
-        let _starting = live
-            .starting
-            .try_lock()
-            .map_err(|_| EngineError::code("task_running"))?;
-        let now = live.task();
-        if now.state.is_closed() {
-            return Err(EngineError::code("task_closed"));
-        }
-        if now.state.is_active() {
-            return Err(EngineError::code("task_running"));
-        }
-        self.may_see(&repo, now.agent)?;
-        let _slot = self.reserve_folder(&repo.id, now.tree.is_some(), now.permission)?;
-        self.before_task(now.agent).await?;
-        live.change(|task| task.tries = 0)?;
-        self.run_task(&repo, &live, text).await?;
         Ok(live.task())
     }
 
@@ -301,7 +332,21 @@ impl Workspace {
 
     pub async fn stop_task(&self, id: &str, task: &str) -> Result<()> {
         let live = self.live_task(id, task)?;
-        if !live.task().state.is_active() || live.stop_check() {
+        if live.cancel_start() {
+            return Ok(());
+        }
+        let now = live.task();
+        if !now.state.is_active() {
+            return Ok(());
+        }
+        if now.route.is_some() {
+            // Between two rounds there may be neither a check nor a ticket.
+            live.stop_requested.store(true, Ordering::Release);
+            live.stop_check();
+            self.stop_relay(id, task);
+            return Ok(());
+        }
+        if live.stop_check() {
             return Ok(());
         }
         live.order(Order::Stop).await
@@ -311,12 +356,12 @@ impl Workspace {
     /// together with everything they have started.
     pub fn stop_all_tasks(&self) {
         self.tasks.stopping.store(true, Ordering::Relaxed);
-        let tokens = std::mem::take(&mut *lock(&self.tasks.tokens));
-        for access in tokens.into_values() {
+        self.stop_all_relays();
+        for (_, access) in lock(&self.tasks.tokens).drain() {
             access.live.disconnect();
-            self.end_sharing(&access.connection);
         }
         for live in lock(&self.tasks.live).values() {
+            live.cancel_start();
             live.stop_check();
         }
     }
@@ -340,31 +385,6 @@ impl Workspace {
             (_, AgentPolicy::Ask) => Err(EngineError::new("agent_consent_needed", name)),
             (_, AgentPolicy::Allow) => Ok(()),
         }
-    }
-
-    fn task_folder(&self, id: &str) -> Result<PathBuf> {
-        // The id comes from an address. Only known projects have a folder.
-        Ok(self.tasks.folder.join(self.project(id)?.id))
-    }
-
-    pub(super) fn live_task(&self, id: &str, task: &str) -> Result<Arc<Live>> {
-        let folder = self.task_folder(id)?;
-        let unknown = || EngineError::new("unknown_task", task);
-        if task.is_empty() || !task.chars().all(|c| c.is_ascii_hexdigit()) {
-            return Err(unknown());
-        }
-        let mut all = lock(&self.tasks.live);
-        if let Some(live) = all.get(task) {
-            return if live.is_in(&folder) {
-                Ok(Arc::clone(live))
-            } else {
-                Err(unknown())
-            };
-        }
-        let live = Live::read(folder.join(format!("{task}.json")))?.ok_or_else(unknown)?;
-        let live = Arc::new(live);
-        all.insert(task.to_owned(), Arc::clone(&live));
-        Ok(live)
     }
 }
 

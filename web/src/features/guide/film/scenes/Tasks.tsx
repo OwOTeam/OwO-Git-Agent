@@ -1,6 +1,5 @@
-import { ArrowUp, Check, FolderGit2, ShieldCheck, Terminal, Undo2 } from 'lucide-react';
+import { ArrowUp, Check, FolderGit2, HardDrive, ShieldCheck, Undo2 } from 'lucide-react';
 import { useI18n } from '../../../../i18n';
-import { AGENT_NAMES } from '../../../../logic/agents';
 import { useKit } from '../../../../parts/kit';
 import '../../../../parts/dropped.css';
 import { Command } from '../../../code';
@@ -11,6 +10,7 @@ import { DIFF, FILES } from '../sample';
 
 /** The branch of the folder that the agent works in. */
 const BRANCH = 'task/cart-amounts';
+const MODEL = 'qwen3:8b · Ollama';
 
 /** Says what to do, watches the agent, looks at the result and accepts it. */
 export function TasksScene({ step, beat: moment, still }: SceneProps) {
@@ -34,13 +34,14 @@ export function TasksScene({ step, beat: moment, still }: SceneProps) {
                   <span className="chip"><ShieldCheck size={16} aria-hidden />{t('task.permission_auto')}</span>
                 </div>
                 <div className="task-box__end">
-                  <span className="chip"><Terminal size={16} aria-hidden />{AGENT_NAMES.claude}</span>
+                  <span className="chip"><HardDrive size={16} aria-hidden />{MODEL}</span>
                   <span className="task-box__send" data-at="begin" title={t('task.start_task')}><ArrowUp size={18} strokeWidth={2.25} aria-hidden /></span>
                 </div>
               </div>
             </div>
             <div className="task-box__under">
               <span className="chip"><FolderGit2 size={16} aria-hidden />{t('task.tree')}</span>
+              <p className={names.muted}>{t('task.payer_local')}</p>
             </div>
           </div>
         </div>
@@ -61,7 +62,7 @@ export function TasksScene({ step, beat: moment, still }: SceneProps) {
             {t('film.made_amount')} <TaskMark state={isAccepted ? 'accepted' : isReady ? 'ready' : 'working'} />
           </h3>
           <p className={names.muted}>
-            {AGENT_NAMES.claude} · {BRANCH}
+            {MODEL} · {BRANCH}
           </p>
           {isReady && !isAccepted && (
             <div className={names.row}>

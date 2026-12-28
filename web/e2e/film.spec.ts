@@ -133,8 +133,10 @@ for (const width of [1360, 360]) {
     test.slow();
     await page.setViewportSize({ width, height: 860 });
     // More than two minutes, but not of those who wait for the test.
-    await page.clock.install();
     await firstStart(page, world);
+    const time = Date.now();
+    await page.clock.install({ time });
+    await page.clock.pauseAt(time + 60_000);
     await page.getByRole('button', { name: 'Watch it, about' }).click();
     const pointed = new Set<string>();
     const play = async () => {

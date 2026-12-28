@@ -2,25 +2,21 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use owo_git_domain::agent_model::AgentModel;
-use owo_git_domain::board::Agent;
 use owo_git_domain::rehearsal::Traces;
 use owo_git_domain::task::{
-    Check, Outcome, Permission, State, Step, cut_off, finish, settle, without_folder,
+    Outcome, Permission, State, Step, cut_off, finish, settle, without_folder,
 };
-use owo_git_domain::usage::Tokens;
-use serde::{Deserialize, Serialize};
 use tokio::sync::{Notify, mpsc, oneshot};
 
-use super::super::{board::now_exactly, lock};
+use super::super::board::now_exactly;
+use super::super::lock;
 use crate::agents::{End, Event, Order};
 use crate::error::{EngineError, Result};
-use crate::git::Beginning;
-use crate::store::{MoreOfTask, read_json, second_of_task, write_json, write_second};
+use crate::store::second_of_task;
 
 /// An agent reports many small things. Writing each one down at once would
 /// slow it down, and little is lost if the computer goes off.
@@ -29,58 +25,17 @@ const PAUSE: Duration = Duration::from_secs(2);
 /// this much time to arrive first.
 const REPORT: Duration = Duration::from_millis(1500);
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Task {
-    pub id: String,
-    pub title: String,
-    pub agent: Agent,
-    pub permission: Permission,
-    pub push: bool,
-    /// What it is started with. Without a value, the agent decides.
-    pub model: Option<String>,
-    /// This and the next one are kept in a second file, see ADR-0059.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub effort: Option<String>,
-    /// What it really works with, as far as the agent says so.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub works: Option<AgentModel>,
-    pub state: State,
-    pub created_at: String,
-    pub updated_at: String,
-    /// A folder and a branch of its own. `None` works in the project itself.
-    pub tree: Option<Tree>,
-    pub beginning: Beginning,
-    /// How the agent calls its conversation, to go on with it.
-    pub conversation: Option<String>,
-    pub steps: Vec<Step>,
-    pub tokens: Tokens,
-    /// What the agent itself counts for the conversation, see `Used::total`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub counted: Option<Tokens>,
-    /// Runs when the agent says that it is done.
-    #[serde(default)]
-    pub check: Option<Check>,
-    /// How often the check has sent the agent back since the user said something.
-    #[serde(default)]
-    pub tries: u32,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Tree {
-    pub folder: PathBuf,
-    pub branch: String,
-}
-
+pub use super::record::{Task, Tree};
 /// What a command depends on, and the secrets in it.
 pub(super) type Basis = (String, Option<Traces>);
 
 pub struct Live {
     pub task: Mutex<Task>,
     file: PathBuf,
+    pub(super) opening: Mutex<Option<tokio_util::sync::CancellationToken>>,
+    round: Mutex<Option<(String, tokio_util::sync::CancellationToken)>>,
+    pub(super) stop_requested: AtomicBool,
     pub(super) starting: tokio::sync::Mutex<()>,
-    pub(super) round: Mutex<Option<(String, tokio_util::sync::CancellationToken)>>,
     /// Set while the agent runs.
     orders: Mutex<Option<mpsc::Sender<Order>>>,
     /// Requests that came through the tool and wait for an answer.
@@ -102,6 +57,9 @@ pub struct Live {
 
 impl Task {
     pub(super) fn problem(&mut self, code: &str, detail: String) {
+        if code == "nothing_done" {
+            self.result = Some(super::TaskResult::NothingDone);
+        }
         self.steps.push(Step::Problem {
             code: code.to_owned(),
             detail,
@@ -119,8 +77,10 @@ impl Live {
         let live = Live {
             file: folder.join(format!("{}.json", task.id)),
             task: Mutex::new(task),
-            starting: Default::default(),
+            opening: Default::default(),
             round: Default::default(),
+            stop_requested: Default::default(),
+            starting: Default::default(),
             orders: Mutex::default(),
             waiting: Mutex::default(),
             saved: Mutex::new(Instant::now()),
@@ -136,14 +96,10 @@ impl Live {
     }
 
     /// The process of a task that was running has ended with the service.
-    pub fn read(file: PathBuf) -> Result<Option<Self>> {
-        let Some(mut task) = read_json::<Task>(&file)? else {
+    pub fn read(file: PathBuf, routed: bool) -> Result<Option<Self>> {
+        let Some(mut task) = Task::load(&file, routed)? else {
             return Ok(None);
         };
-        if let Some(more) = read_json::<MoreOfTask>(&second_of_task(&file))? {
-            task.effort = more.effort;
-            task.works = more.works;
-        }
         if task.state.is_active() {
             task.state = State::Stopped;
             cut_off(&mut task.steps);
@@ -151,8 +107,10 @@ impl Live {
         Ok(Some(Live {
             file,
             task: Mutex::new(task),
-            starting: Default::default(),
+            opening: Default::default(),
             round: Default::default(),
+            stop_requested: Default::default(),
+            starting: Default::default(),
             orders: Mutex::default(),
             waiting: Mutex::default(),
             saved: Mutex::new(Instant::now()),
@@ -166,7 +124,13 @@ impl Live {
     }
 
     pub fn task(&self) -> Task {
-        lock(&self.task).clone()
+        let opening = lock(&self.opening);
+        let mut task = lock(&self.task).clone();
+        if opening.is_some() {
+            task.starting = true;
+            task.state = State::Working;
+        }
+        task
     }
 
     pub fn change<T>(&self, change: impl FnOnce(&mut Task) -> T) -> Result<T> {
@@ -177,17 +141,14 @@ impl Live {
         Ok(result)
     }
 
+    pub(super) fn restore(&self, previous: Task) -> Result<()> {
+        let mut task = lock(&self.task);
+        *task = previous;
+        self.save(&mut task)
+    }
+
     fn save(&self, task: &mut Task) -> Result<()> {
-        let more = MoreOfTask {
-            effort: task.effort.take(),
-            works: task.works.take(),
-        };
-        // Taken out only for the moment of writing: the first file is without.
-        let saved = write_second(&second_of_task(&self.file), &more)
-            .and_then(|()| write_json(&self.file, task));
-        task.effort = more.effort;
-        task.works = more.works;
-        saved?;
+        task.write(&self.file)?;
         *lock(&self.saved) = Instant::now();
         Ok(())
     }
@@ -198,16 +159,31 @@ impl Live {
         folder.unwrap_or_default().to_string_lossy().into_owned()
     }
 
-    pub fn is_in(&self, folder: &Path) -> bool {
-        self.file.parent() == Some(folder)
-    }
-
     pub fn delete(&self) -> Result<()> {
         std::fs::remove_file(&self.file)?;
         match std::fs::remove_file(second_of_task(&self.file)) {
             Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error.into()),
             _ => Ok(()),
         }
+    }
+
+    pub(super) fn open_round(&self, connection: &str) {
+        self.disconnect();
+        *lock(&self.round) = Some((connection.to_owned(), Default::default()));
+    }
+
+    // Register a waiter under the same lock that clears it on disconnect.
+    pub(in crate::workspace) fn in_round<T>(
+        &self,
+        connection: &str,
+        f: impl FnOnce(&tokio_util::sync::CancellationToken) -> T,
+    ) -> Result<T> {
+        let round = lock(&self.round);
+        let (_, stop) = round
+            .as_ref()
+            .filter(|(id, _)| id == connection)
+            .ok_or_else(|| EngineError::code("signed_out"))?;
+        Ok(f(stop))
     }
 
     pub fn connect(&self, orders: mpsc::Sender<Order>, place: &Path) {
@@ -234,7 +210,8 @@ impl Live {
         if let Some((_, cancel)) = round.take() {
             cancel.cancel();
         }
-        self.is_guarded.store(false, Ordering::Release);
+        self.is_guarded
+            .store(false, std::sync::atomic::Ordering::Release);
         lock(&self.shown).clear();
         *lock(&self.orders) = None;
         lock(&self.waiting).clear();
@@ -377,6 +354,9 @@ impl Live {
             Event::Works(model) => task.works = Some(model),
             Event::Ended(end) => {
                 settle(&mut task.steps);
+                if end == End::Done {
+                    task.result = None;
+                }
                 match end {
                     // It is only ready after the check.
                     End::Done if task.check.is_some() && task.permission != Permission::Plan => {

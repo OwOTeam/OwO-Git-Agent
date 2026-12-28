@@ -241,15 +241,8 @@ async fn each_turn_must_find_git_again_and_only_its_own_gate_can_ask() {
     let all = begin("git add file.txt").await;
     all.until(State::Asking).await;
     let key = all.token();
-    let bridge = all.bridge_key();
-    let visitor = || owo_git_domain::visits::Visitor::new("one", "codex", "");
     assert!(all.workspace.task_caller(&key).is_none());
-    assert!(all.workspace.task_caller(&bridge).is_none());
-    assert!(all.workspace.bridge_caller(&key, visitor()).is_none());
-    let caller = all.workspace.bridge_caller(&bridge, visitor()).unwrap();
-    assert!(caller.is_bridge());
     let status = || wish(&all.repo().path, &["status"]);
-    assert!(all.workspace.git_wish(&bridge, status()).await.is_err());
     all.workspace.git_wish(&key, status()).await.unwrap();
     all.answers("99").await;
     all.until(State::Ready).await;
@@ -259,7 +252,6 @@ async fn each_turn_must_find_git_again_and_only_its_own_gate_can_ask() {
         .await
         .unwrap();
     assert!(all.workspace.git_wish(&key, status()).await.is_err());
-    assert!(all.workspace.bridge_caller(&bridge, visitor()).is_none());
     all.skip_greeting();
     let next = all.until(State::Asking).await;
     assert_eq!(questions(&next).len(), 2);

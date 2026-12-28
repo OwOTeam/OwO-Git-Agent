@@ -1,10 +1,13 @@
 //! A small local server that pretends to be a model.
 
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
+
+type Routes = Arc<Mutex<HashMap<String, (u16, Value)>>>;
 
 /// Answers every request with the same text and remembers what it received.
 pub struct FakeServer {
@@ -12,6 +15,8 @@ pub struct FakeServer {
     pub requests: Arc<Mutex<Vec<String>>>,
     /// What Ollama says about its models. Nobody counts these requests.
     pub list: Arc<Mutex<Value>>,
+    pub metadata: Arc<Mutex<Vec<String>>>,
+    pub routes: Routes,
 }
 
 impl FakeServer {
@@ -27,6 +32,10 @@ impl FakeServer {
         let seen = Arc::clone(&requests);
         let list = Arc::new(Mutex::new(json!({ "models": [] })));
         let known = Arc::clone(&list);
+        let routes = Routes::default();
+        let replies = routes.clone();
+        let metadata = Arc::new(Mutex::new(Vec::new()));
+        let lookups = metadata.clone();
         tokio::spawn(async move {
             let mut turn = 0;
             while let Ok((mut socket, _)) = listener.accept().await {
@@ -40,7 +49,13 @@ impl FakeServer {
                 }
                 let request = String::from_utf8_lossy(&data).into_owned();
                 let models;
-                let (status, content_type, body) = if request.starts_with("GET /api/tags ") {
+                let path = request.split_whitespace().nth(1).unwrap_or_default();
+                let reply = replies.lock().unwrap().get(path).cloned();
+                let (status, content_type, body) = if let Some((status, value)) = reply {
+                    lookups.lock().unwrap().push(request);
+                    models = (status, "application/json", value.to_string());
+                    &models
+                } else if request.starts_with("GET /api/tags ") {
                     models = (200, "application/json", known.lock().unwrap().to_string());
                     &models
                 } else {
@@ -59,6 +74,8 @@ impl FakeServer {
             url,
             requests,
             list,
+            routes,
+            metadata,
         }
     }
 

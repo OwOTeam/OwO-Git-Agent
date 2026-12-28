@@ -9,13 +9,25 @@ pub struct EventReader {
 
 impl EventReader {
     pub fn push(&mut self, chunk: &[u8]) -> Vec<String> {
+        self.collect(chunk, false).unwrap_or_default()
+    }
+
+    /// Replacing broken UTF-8 would silently change tool arguments.
+    pub(super) fn strict(&mut self, chunk: &[u8]) -> crate::Result<Vec<String>> {
+        self.collect(chunk, true)
+    }
+
+    fn collect(&mut self, chunk: &[u8], strict: bool) -> crate::Result<Vec<String>> {
         self.buffer.extend_from_slice(chunk);
         let mut events = Vec::new();
         while let Some((end, gap)) = event_end(&self.buffer) {
             let event: Vec<u8> = self.buffer.drain(..end + gap).collect();
+            if strict && std::str::from_utf8(&event[..end]).is_err() {
+                return Err(crate::EngineError::code("ai_bad_reply"));
+            }
             events.extend(data_of(&event[..end]));
         }
-        events
+        Ok(events)
     }
 
     /// The last event, if the server closed without a blank line.
@@ -25,7 +37,7 @@ impl EventReader {
 }
 
 /// Position of the next blank line and its length.
-fn event_end(buffer: &[u8]) -> Option<(usize, usize)> {
+pub(super) fn event_end(buffer: &[u8]) -> Option<(usize, usize)> {
     let find = |gap: &[u8]| {
         buffer
             .windows(gap.len())
@@ -38,7 +50,7 @@ fn event_end(buffer: &[u8]) -> Option<(usize, usize)> {
     }
 }
 
-fn data_of(event: &[u8]) -> Option<String> {
+pub(super) fn data_of(event: &[u8]) -> Option<String> {
     let text = String::from_utf8_lossy(event);
     let lines: Vec<&str> = text
         .lines()

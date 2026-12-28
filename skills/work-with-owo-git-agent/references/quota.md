@@ -8,7 +8,7 @@ known future reset in UTC. Limits of 5 hours and one week also give `keep` and `
 
 `stops_tasks` indicates whether this reading and the user's settings can enforce the reserve on tasks.
 `stops_terminal` also requires the terminal hook. `allowed_until` gives the expiry of a temporary allowance,
-or `null`. The app can pause starting or continuing Claude Code and Codex tasks and deny hooked terminal
+or `null`. The app can pause starting or continuing subscription tasks for Claude Code and Codex and deny hooked terminal
 commands. The hook can deny a command that starts another provider's agent based on the target agent's reserve.
 It controls terminal requests. A read-only Git command, `git add` or `git commit` can still go through the
 normal Git approval rules for saving work. Antigravity currently reports shared group limits.

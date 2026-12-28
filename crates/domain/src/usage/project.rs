@@ -67,6 +67,7 @@ pub struct Used<'a> {
     /// Seconds since 1970.
     pub at: i64,
     pub by: Spender,
+    pub provider: Option<&'a str>,
     pub model: &'a str,
     /// `None` if nobody said it.
     pub tokens: Option<Tokens>,
@@ -93,7 +94,7 @@ pub struct Whole {
     pub days: BTreeMap<String, u64>,
     /// Such as `2026-12`.
     pub months: BTreeMap<String, Amount>,
-    pub models: BTreeMap<(Spender, String), Amount>,
+    pub models: BTreeMap<(Spender, Option<String>, String), Amount>,
     pub spenders: BTreeMap<Spender, Amount>,
     /// Also those of tasks, which are in the sums above by way of the ledger.
     pub talks: BTreeMap<(Agent, String), TalkSum>,
@@ -116,7 +117,11 @@ impl Whole {
             .tokens
             .map_or(0, |tokens| tokens.prompt() + tokens.output);
         *self.days.entry(day).or_default() += all;
-        let model = (used.by, used.model.to_owned());
+        let model = (
+            used.by,
+            used.provider.map(str::to_owned),
+            used.model.to_owned(),
+        );
         for amount in [
             &mut self.total,
             self.months.entry(month).or_default(),
@@ -145,17 +150,26 @@ impl Whole {
         if !record.reached {
             return;
         }
-        let by = match (record.feature, &*record.provider) {
-            (Feature::Task, "codex") => Spender::Codex,
-            (Feature::Task, _) => Spender::Claude,
-            _ => Spender::Own,
+        let (by, provider) = match (record.feature, &*record.provider) {
+            (Feature::Task, "claude-code") => (Spender::Claude, None),
+            (Feature::Task, "codex") => (Spender::Codex, None),
+            (Feature::Task, "anthropic") => (Spender::Claude, Some("anthropic")),
+            (Feature::Task, provider) => (Spender::Codex, Some(provider)),
+            _ => (Spender::Own, None),
         };
         self.add(&Used {
             at: record.at,
             by,
+            provider,
             model: &record.model,
             tokens: record.tokens,
-            would: would_cost(record, later),
+            // The relay pays the named provider directly. Even for a local
+            // model a missing bill must stay unknown.
+            would: if provider.is_some() {
+                record.cost
+            } else {
+                would_cost(record, later)
+            },
         });
     }
 }

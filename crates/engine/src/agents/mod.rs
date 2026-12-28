@@ -27,7 +27,9 @@ pub use copy::ASK_COPY;
 pub(crate) use copy::{CopyTurn, TurnState, ask_copy, may_charge};
 pub use process::{Pushing, Talking, command, is_installed, locate, locate_in};
 
-use crate::error::Result;
+use crate::error::{EngineError, Result};
+use crate::workspace::CodexHome;
+use tokio_util::sync::CancellationToken;
 
 /// Everything an agent needs to begin.
 #[derive(Debug, Clone)]
@@ -181,6 +183,14 @@ pub enum End {
 }
 
 impl End {
+    // A provider or agent error may quote the message or its authorization.
+    fn without_details(self) -> Self {
+        match self {
+            Self::Failed { code, .. } => Self::failed(code, ""),
+            other => other,
+        }
+    }
+
     fn failed(code: &'static str, detail: impl Into<String>) -> Self {
         End::Failed {
             code,
@@ -197,8 +207,48 @@ pub struct Session {
 
 pub async fn start(agent: Agent, start: Start) -> Result<Session> {
     match agent {
-        Agent::Claude => claude::start(start),
-        Agent::Codex => codex::start(start).await,
+        Agent::Claude => claude::start(start, None),
+        Agent::Codex => codex::start(start, None).await,
+    }
+}
+
+pub(crate) async fn start_routed(agent: Agent, start: Start, home: CodexHome) -> Result<Session> {
+    if home.agent != agent
+        || start.model.model.as_ref() != Some(&home.model)
+        || !start.model.is_valid()
+        || start.model.effort.is_some()
+        // Claude Code also accepts a path to somebody else's transcript.
+        || start.resume.as_deref().is_some_and(|id| {
+            id.is_empty() || id.starts_with('-') || id.len() > 256
+                || !id.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+        })
+    {
+        return Err(EngineError::code("agent_model_invalid"));
+    }
+    let stopped = home.stopped.clone();
+    tokio::select! {
+        biased;
+        () = stopped.cancelled() => Err(EngineError::code("cancelled")),
+        session = async {
+            match agent {
+                Agent::Claude => claude::start(start, Some(home)),
+                Agent::Codex => codex::start(start, Some(home)).await,
+            }
+        } => session.map_err(|error| EngineError::code(error.code)),
+    }
+}
+
+/// A revoked ticket also stops writes to a blocked process. Dropping the
+/// running future drops its Talking and closes the event channel.
+async fn drive(stopped: Option<CancellationToken>, turn: impl Future<Output = ()>) {
+    if let Some(stopped) = stopped {
+        tokio::select! {
+            biased;
+            () = stopped.cancelled() => (),
+            () = turn => (),
+        }
+    } else {
+        turn.await;
     }
 }
 

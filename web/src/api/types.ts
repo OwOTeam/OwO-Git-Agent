@@ -8,6 +8,7 @@ import type { Label, Updates } from './moreTypes';
 export type * from './agentModels';
 export type * from './feedback';
 export type * from './taskTypes';
+export type * from './taskModels';
 import type { AgentModels } from './agentModels';
 import type { Rehearsing, TaskCheck } from './taskTypes';
 

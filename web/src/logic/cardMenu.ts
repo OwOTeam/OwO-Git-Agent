@@ -43,7 +43,8 @@ export function useCardMenu(project: Project, state: BoardState) {
   /** With all conversations behind the card, or it would stay. */
   const bin = (card: Card) => state.trash.bin([...new Set(card.sources.map((source) => source.talk))], cardTitle(card, t));
   return (card: Card): MenuEntry[] => {
-    const talks = card.workers.filter((worker) => worker.talk).slice(0, TALKS);
+    const talks = card.workers.filter((worker) => worker.talk &&
+      !(worker.task && state.tasks.get(worker.task)?.route)).slice(0, TALKS);
     const task = card.workers.find((worker) => worker.task)?.task;
     const places = placesFor(card);
     const steps = ([-1, 1] as const).filter((by) => state.order.canStep(card, by));

@@ -10,6 +10,7 @@ import { useKit } from '../../parts/kit';
 import { Unfold } from '../../parts/Unfold';
 import { TaskReserve } from '../Reserve';
 import { ModelPanel, useWeekLeft } from './ModelPanel';
+import { RouteStatus } from './ProviderModels';
 import { TaskBox } from './TaskBox';
 
 const PERMISSIONS: [TaskPermission, LucideIcon][] = [['plan', Map], ['manual', Hand], ['auto', ShieldCheck], ['full', Zap]];
@@ -17,11 +18,12 @@ const PERMISSIONS: [TaskPermission, LucideIcon][] = [['plan', Map], ['manual', H
 /** One box: what should be done, and around it how far it may go, how it is checked, who does it and where. */
 export function NewTaskForm({ state }: { state: TasksState }) {
   const { t } = useI18n();
-  const { Button, Note, names } = useKit();
-  const { project, choice, change, text, setText, all, model, setModel } = state;
+  const { Button, Note, Problem, names } = useKit();
+  const { project, choice, change, text, setText, all, model, setModel, route, setRoute, catalog, source, trial, stopTrial } = state;
   const { openSettings } = useShell();
   const left = useWeekLeft()(choice.agent);
-  const agent = AGENT_NAMES[choice.agent];
+  const agent = route ? source?.name ?? route.provider : AGENT_NAMES[choice.agent];
+  const trying = trial === 'running';
   const writes = choice.permission !== 'plan';
   return (
     <div className="new-task">
@@ -33,7 +35,7 @@ export function NewTaskForm({ state }: { state: TasksState }) {
         onText={setText}
         tools={
           <>
-            <Permission state={state} />
+            <Permission state={state} disabled={state.busy} />
             {writes && <Check state={state} />}
           </>
         }
@@ -45,17 +47,25 @@ export function NewTaskForm({ state }: { state: TasksState }) {
             nextOf={state.nextOf}
             onAgent={(agent) => change({ agent })}
             onChange={setModel}
+            routed={{ catalog, selected: route, choose: setRoute, trial }}
+            disabled={state.busy}
           />
         }
-        send={{ label: t('task.start_task'), busy: state.busy, disabled: state.blocked }}
+        send={trying ? { label: t('task.try_stop'), busy: false, stop: stopTrial }
+          : { label: t('task.start_task'), busy: state.busy, disabled: state.blocked }}
         onSend={() => void state.begin()}
         under={
           <>
             {writes && <Place state={state} />}
-            <p className={names.muted}>{[left, t(choice.tree ? 'task.reads_tree' : 'task.reads', { agent })].filter(Boolean).join(' · ')}</p>
+            <p className={names.muted}>{[!route && left, t(choice.tree ? 'task.reads_tree' : 'task.reads', { agent })].filter(Boolean).join(' · ')}</p>
           </>
         }
       />
+      {route && (!catalog.loading || trying) && (
+        <RouteStatus route={route} source={source} trial={trial} retryTrial={state.retryTrial} retry={catalog.error ? catalog.reload : undefined}
+          permissionBlocked={source?.permissions.some((level) => level.permission === choice.permission && !level.available)} />
+      )}
+      {!route && state.needsCatalog && catalog.error && <Problem error={catalog.error} onRetry={catalog.reload} />}
       <Unfold>{choice.permission === 'full' && <Note>{t('task.full_warning')}</Note>}</Unfold>
       {state.missing && (
         <div className={names.row} data-task-agent={choice.agent}>
@@ -73,27 +83,34 @@ export function NewTaskForm({ state }: { state: TasksState }) {
   );
 }
 
-function Permission({ state: { choice, change } }: { state: TasksState }) {
+function Permission({ state: { choice, change, route, source }, disabled }: { state: TasksState; disabled: boolean }) {
   const { t } = useI18n();
   const icon = PERMISSIONS.find(([id]) => id === choice.permission)![1];
   return (
-    <Dropped icon={icon} label={t('task.permission')} value={<span>{t(`task.permission_${choice.permission}`)}</span>} spoken={t(`task.permission_${choice.permission}`)} hot={choice.permission === 'full'}>
+    <Dropped icon={icon} label={t('task.permission')} value={<span>{t(`task.permission_${choice.permission}`)}</span>} spoken={t(`task.permission_${choice.permission}`)} hot={choice.permission === 'full'} disabled={disabled}>
       {(close) => (
         <>
           <div role="group" aria-label={t('task.permission')}>
-            {PERMISSIONS.map(([id, icon]) => (
-              <Option
-                key={id}
-                icon={icon}
-                title={t(`task.permission_${id}`)}
-                note={t(id === 'full' ? 'task.full_warning' : `task.permission_${id}_hint`)}
-                chosen={choice.permission === id}
-                onChoose={() => {
-                  change({ permission: id });
-                  close();
-                }}
-              />
-            ))}
+            {PERMISSIONS.map(([id, icon]) => {
+              const level = source?.permissions.find(({ permission }) => permission === id);
+              const note = route
+                ? (level?.available ? t(`task.route_${level.meaning}`) : t(level ? 'error.relay_local_full' : 'task.level_unavailable'))
+                : t(id === 'full' ? 'task.full_warning' : `task.permission_${id}_hint`);
+              return (
+                <Option
+                  key={id}
+                  icon={icon}
+                  title={t(`task.permission_${id}`)}
+                  note={note}
+                  disabled={!!route && !level?.available}
+                  chosen={choice.permission === id}
+                  onChoose={() => {
+                    change({ permission: id });
+                    close();
+                  }}
+                />
+              );
+            })}
           </div>
           {choice.permission !== 'plan' && (
             <label className="panel__line">

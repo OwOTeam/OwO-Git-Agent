@@ -90,7 +90,8 @@ type Query = Record<string, string | number | boolean | null | undefined>;
 export const api = {
   get: <T>(path: string, query?: Query, headers?: Headers, signal?: AbortSignal) =>
     request<T>('GET', withQuery(path, query), undefined, headers, signal),
-  post: <T = void>(path: string, body: unknown = {}, headers?: Headers) => request<T>('POST', path, body, headers),
+  post: <T = void>(path: string, body: unknown = {}, headers?: Headers, signal?: AbortSignal) =>
+    request<T>('POST', path, body, headers, signal),
   /** Publishing has its own recovery when delivery cannot be confirmed. */
   postOnce: <T>(path: string, body: unknown) => request<T>('POST', path, body, undefined, undefined, false),
   put: <T>(path: string, body: unknown, headers?: Headers) => request<T>('PUT', path, body, headers),

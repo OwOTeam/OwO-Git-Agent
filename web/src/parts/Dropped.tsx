@@ -16,12 +16,13 @@ interface Props {
   hot?: boolean;
   side?: 'start' | 'end';
   className?: string;
+  disabled?: boolean;
   onOpen?: () => void;
   children: (close: () => void) => ReactNode;
 }
 
 /** A quiet button that says what was chosen, and a panel to change it. */
-export function Dropped({ icon: Picture, label, value, spoken, hot, side = 'start', className = '', onOpen, children }: Props) {
+export function Dropped({ icon: Picture, label, value, spoken, hot, side = 'start', className = '', disabled, onOpen, children }: Props) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLSpanElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -66,6 +67,7 @@ export function Dropped({ icon: Picture, label, value, spoken, hot, side = 'star
       <button
         ref={button}
         type="button"
+        disabled={disabled}
         className="chip"
         data-hot={hot || undefined}
         aria-haspopup="dialog"
@@ -98,14 +100,15 @@ interface OptionProps {
   note?: ReactNode;
   end?: ReactNode;
   chosen: boolean;
+  disabled?: boolean;
   onChoose: () => void;
 }
 
 /** One of several choices, with what it means. */
-export function Option({ icon: Picture, title, note, end, chosen, onChoose }: OptionProps) {
+export function Option({ icon: Picture, title, note, end, chosen, disabled, onChoose }: OptionProps) {
   const about = useId();
   return (
-    <button type="button" className="option-row" aria-pressed={chosen} aria-label={title} aria-describedby={note ? about : undefined} onClick={onChoose}>
+    <button type="button" className="option-row" disabled={disabled} aria-pressed={chosen} aria-label={title} aria-describedby={note ? about : undefined} onClick={onChoose}>
       {Picture && <Picture size={17} aria-hidden />}
       <span className="option-row__words">
         <strong>{title}</strong>

@@ -97,12 +97,12 @@ fn call(item: &Value) -> Option<Call> {
 }
 
 /// `input_tokens` includes what was read from the cache or written to it.
-fn tokens(usage: &Value) -> Option<Tokens> {
+pub(super) fn tokens(usage: &Value) -> Option<Tokens> {
     let all = usage["input_tokens"].as_u64()?;
     let part = |name: &str| usage["input_tokens_details"][name].as_u64().unwrap_or(0);
     let (cached, cache_write) = (part("cached_tokens"), part("cache_write_tokens"));
     Some(Tokens {
-        input: all.saturating_sub(cached + cache_write),
+        input: all.saturating_sub(cached.saturating_add(cache_write)),
         cached,
         cache_write,
         output: usage["output_tokens"].as_u64().unwrap_or(0),
@@ -110,7 +110,7 @@ fn tokens(usage: &Value) -> Option<Tokens> {
 }
 
 /// Older models refuse the `reasoning` field.
-fn thinks(model: &str) -> bool {
+pub(super) fn thinks(model: &str) -> bool {
     !(model.starts_with("gpt-4") || model.starts_with("gpt-3") || model.starts_with("chatgpt"))
 }
 

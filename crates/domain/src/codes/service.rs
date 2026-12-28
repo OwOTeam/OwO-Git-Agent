@@ -128,6 +128,66 @@ pub(super) const CODES: &[Code] = &[
         "The provider did not accept the request",
     ),
     code(
+        40_221,
+        "relay_protocol",
+        "This protocol is not supported for tasks yet",
+    ),
+    code(
+        40_222,
+        "relay_arguments",
+        "The model returned invalid tool arguments",
+    ),
+    code(
+        40_223,
+        "relay_call",
+        "The tool call and its result do not match",
+    ),
+    code(
+        40_224,
+        "relay_address_changed",
+        "The address changed. Choose the provider again",
+    ),
+    code(
+        40_225,
+        "relay_key_changed",
+        "The key changed. Choose the provider again",
+    ),
+    code(
+        40_226,
+        "relay_policy_changed",
+        "Project permissions changed. Choose the model again",
+    ),
+    code(
+        40_227,
+        "relay_no_tools",
+        "The model could not use a tool. Choose another model",
+    ),
+    code(
+        40_228,
+        "nothing_done",
+        "The model only replied without using any tools",
+    ),
+    code(
+        40_229,
+        "relay_route_required",
+        "Choose a provider and model for this task",
+    ),
+    code(
+        40_230,
+        "relay_local_full",
+        "Full access is unavailable in local-only projects",
+    ),
+    code(
+        40_231,
+        "relay_not_claude",
+        "Choose a Claude model for this provider",
+    ),
+    code(
+        40_232,
+        "relay_choice_changed",
+        "The model settings changed. Review the selection again",
+    ),
+    code(
         40_215,
         "chatgpt_sign_in_failed",
         "The sign-in with ChatGPT was not completed",

@@ -2,7 +2,7 @@ import { Bot, CircleStop, Eye, MessageCircleQuestion, Plus, Undo2 } from 'lucide
 import { useCallback, useEffect, useRef } from 'react';
 import type { Project, TaskState } from '../../api/types';
 import { useI18n } from '../../i18n';
-import { AGENT_NAMES } from '../../logic/agents';
+import { taskCost } from '../../logic/taskList';
 import { isActive, useTasks } from '../../logic/tasks';
 import { useKit } from '../../parts/kit';
 import { RESULTS, type Look } from '../../parts/results';
@@ -28,7 +28,7 @@ export function TaskMark({ state }: { state: TaskState }) {
 
 /** Work for Claude Code and Codex: on the left all tasks, on the right one. */
 export function TasksView({ project, onChanged }: { project: Project; onChanged: () => Promise<void> }) {
-  const { t, ago } = useI18n();
+  const { t, ago, money } = useI18n();
   const { Button, Empty, Loading, Page, Panes, Problem, Row, Rows, names, useShowRight } = useKit();
   const showRight = useShowRight();
   const state = useTasks(project);
@@ -76,7 +76,8 @@ export function TasksView({ project, onChanged }: { project: Project; onChanged:
                   current={!writing && task.id === current?.id}
                   title={task.title}
                   marks={<TaskMark state={task.state} />}
-                  note={`${AGENT_NAMES[task.agent]} · ${isActive(task.state) ? t('task.now') : ago(task.updated_at)}`}
+                  note={[state.taskLabel(task), taskCost(task, t, money), task.result && t('error.nothing_done'),
+                    isActive(task.state) ? t('task.now') : ago(task.updated_at)].filter(Boolean).join(' · ')}
                   onOpen={() => {
                     state.choose(task.id);
                     showRight();

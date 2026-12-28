@@ -1,5 +1,7 @@
 //! Work that is handed to Claude Code or Codex.
 
+mod routes;
+
 use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::routing::{get, post, put};
@@ -20,12 +22,14 @@ use super::{App, DONE, Done, Json, Reply, reply};
 
 pub fn routes() -> Router<App> {
     Router::new()
+        .route("/projects/{id}/task-models", get(routes::list))
+        .route("/projects/{id}/task-models/preview", post(routes::preview))
         .route("/projects/{id}/tasks", get(list).post(begin))
         .route("/projects/{id}/tasks/{task}", get(read).delete(remove))
         .route("/projects/{id}/tasks/{task}/say", post(say))
         .route("/projects/{id}/tasks/{task}/answer", post(answer))
         .route("/projects/{id}/tasks/{task}/stop", post(stop))
-        .route("/projects/{id}/tasks/{task}/model", put(change_model))
+        .route("/projects/{id}/tasks/{task}/model", put(routes::change))
         .route("/projects/{id}/tasks/{task}/changes", get(changes))
         .route("/projects/{id}/tasks/{task}/diff", get(diff))
         .route(
@@ -81,6 +85,7 @@ async fn remove(State(app): State<App>, Path((id, task)): Place) -> Done {
 #[serde(deny_unknown_fields)]
 struct Words {
     text: String,
+    seen_route: Option<String>,
 }
 
 async fn say(
@@ -88,7 +93,11 @@ async fn say(
     Path((id, task)): Place,
     Json(words): Json<Words>,
 ) -> Reply<Task> {
-    reply(app.workspace.say_to_task(&id, &task, &words.text).await?)
+    reply(
+        app.workspace
+            .say_to_seen_task(&id, &task, &words.text, words.seen_route.as_deref())
+            .await?,
+    )
 }
 
 #[derive(Deserialize)]
@@ -107,15 +116,6 @@ async fn answer(
         .answer_task(&id, &task, &answer.request, answer.allow)
         .await?;
     DONE
-}
-
-/// For what the user says next.
-async fn change_model(
-    State(app): State<App>,
-    Path((id, task)): Place,
-    Json(model): Json<AgentModel>,
-) -> Reply<Task> {
-    reply(app.workspace.change_task_model(&id, &task, model).await?)
 }
 
 #[derive(Deserialize)]

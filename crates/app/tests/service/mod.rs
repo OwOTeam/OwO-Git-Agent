@@ -94,6 +94,7 @@ pub fn wait_for<T>(what: &str, mut look: impl FnMut() -> Option<T>) -> T {
 
 pub struct Service {
     child: Child,
+    graceful: bool,
     pub port: u16,
     pub token: String,
     client: reqwest::Client,
@@ -101,12 +102,35 @@ pub struct Service {
 
 impl Drop for Service {
     fn drop(&mut self) {
+        // An assertion or timeout in an installed-client test must still
+        // close the agent process group before its profile is deleted.
+        if self.graceful && matches!(self.child.try_wait(), Ok(None)) {
+            if let Ok(mut stream) = TcpStream::connect(("127.0.0.1", self.port)) {
+                let _ = write!(
+                    stream,
+                    "POST /api/v1/quit HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nAuthorization: Bearer {}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                    self.port, self.token
+                );
+                let start = Instant::now();
+                while start.elapsed() < PATIENCE {
+                    if matches!(self.child.try_wait(), Ok(Some(_))) {
+                        return;
+                    }
+                    std::thread::sleep(Duration::from_millis(50));
+                }
+            }
+        }
         let _ = self.child.kill();
         let _ = self.child.wait();
     }
 }
 
 impl Service {
+    pub fn graceful(mut self) -> Self {
+        self.graceful = true;
+        self
+    }
+
     pub fn start(home: &Path) -> Self {
         Self::start_with(home, &[])
     }
@@ -120,12 +144,14 @@ impl Service {
         let child = Command::new(programs()[0])
             .args(["serve", "--port", &port.to_string()])
             .env("OWO_GIT_AGENT_HOME", home)
+            .env_remove("ANTHROPIC_BASE_URL")
             .envs(settings.iter().copied())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn()
             .unwrap();
         let mut service = Service {
+            graceful: false,
             child,
             port,
             token: String::new(),

@@ -1,6 +1,6 @@
 # HTTP 接口
 
-服务接口的前缀是 `/api/v1`。机器可读的契约是 [`api/openapi.json`](api/openapi.json)（OpenAPI 3.1，310 个路径、363 个操作）。它供同版本的界面、命令行和智能体接入使用，版本之间可能有不兼容的改动。
+服务接口的前缀是 `/api/v1`。机器可读的契约是 [`api/openapi.json`](api/openapi.json)（OpenAPI 3.1，311 个路径、364 个操作）。它供同版本的界面、命令行和智能体接入使用，版本之间可能有不兼容的改动。
 
 `crates/app/tests/contract.rs` 比对路由和错误码，`web/e2e/api.spec.ts` 用真实服务的回答校验结构。界面用 `web/src/api/` 的请求助手和类型，功能调用主要放在 `web/src/logic/` 和 `web/src/features/`。健康检查、命令行生成链接，以及智能体桥接和钩子的接口也列在契约里。
 
@@ -13,7 +13,7 @@
 
 ## 访问
 
-- `/health` 和 `/session` 无需 Bearer 令牌。常规接口需要 `Authorization: Bearer <页面令牌>`。`/mcp` 接受页面或运行中的任务令牌，`/git-wishes` 只接受运行中的任务令牌。`/agents/steps` 和 `/agents/holds` 各用专用的钩子凭据。
+- `/health` 和 `/session` 无需 Bearer 令牌。常规接口需要 `Authorization: Bearer <页面令牌>`。`/mcp` 接受页面或运行中的任务令牌，`/git-wishes` 只接受该任务本轮的 Git 专用令牌。`/agents/steps` 和 `/agents/holds` 各用专用的钩子凭据。
 - `Host` 必须是 `127.0.0.1`、`localhost` 或 `[::1]` 加服务实际端口。有 `Origin` 时，它必须是上述地址的 `http://` 形式。
 
 ## 错误
@@ -340,19 +340,23 @@
 
 | 方法与路径 | 内容 |
 | --- | --- |
-| `GET`、`POST /projects/{id}/tasks` | 任务列表，最近的在前；派一个新任务，可以带 `check`：做完后运行的命令，和没通过时最多再改几次。`model` 是 `{ model, effort }`，`null` 时依次用项目、全局的 `agent_models` 和智能体自己的默认；这时在 `seen_model` 里带上给用户看过的那个，和现在的不同就返回 `agent_model_changed`，`details` 里是现在的。带 `card` 时，看板上那张卡片算这个任务在做。还没有允许智能体时返回 `agent_consent_needed`，`details` 里是它的名称；项目只允许本地模型时返回 `ai_local_only` |
+| `GET /projects/{id}/task-models?provider=…` | `{ sources, last, revision }`。服务内的 `revision` 变化时应丢弃旧清单和试用结果。按来源给名称、执行程序、是否本机（`this_computer`）、本地地址（`local`）、付费方式、可用性和原因、权限及模型。各模型附试用结果和上下文，未知长度先按 32,768。省略参数只列已知型号，给定提供商再向它查“问 AI”的清单和模型运行位置。未核实的本地地址可返回 `payer: unknown`。查询失败看 `list_error`。上次选的按主项目记，订阅为 `null` |
+| `POST /projects/{id}/task-models/preview` | `{ route, permission, task? }`。续接时传任务编号核对原绑定。返回执行程序、`payer`（`metered` 按量、`local` 免费、`unknown` 未知）、`trial`、`will_try`、上下文、`warnings`（`small_context`、`tries_tools`）和试用、派发、重选或续接时必须回传的 `seen_route`。只查元数据。试用可能有少量费用 |
+| `GET`、`POST /projects/{id}/tasks` | 任务列表，最近的在前；派一个新任务，可以带 `check`：做完后运行的命令，和没通过时最多再改几次。`model` 是 `{ model, effort }`，`null` 时依次用项目、全局的 `agent_models` 和智能体自己的默认；这时在 `seen_model` 里带上给用户看过的那个，和现在的不同就返回 `agent_model_changed`，`details` 里是现在的。带 `card` 时，看板上那张卡片算这个任务在做。还没有允许智能体时返回 `agent_consent_needed`，`details` 里是它的名称；项目只允许本地模型时拒绝订阅任务 |
+| 带 `route` 的任务 | 试用、派发、重选、续接都必须传 `seen_route`，绑定项目、提供商、协议、地址、模型、密钥、项目许可、档位、计费与是否试用。缺失或不符返回 `relay_choice_changed`，重新预演。单独试用成功后也要重新预演。`route: { provider, model }` 覆盖 `agent` 和订阅模型设置。Anthropic 限 Claude 型号，由 Claude Code 执行。其余由 Codex 执行，排除订阅 `chatgpt`。没有试过或上次不会用工具就先试，失败不派。自动档可在任务目录改文件，超出权限问用户。仅本机项目不能完全访问。清单和详情带 `route`、`provider_name`、`payer` 和同一份已累计的 `bill`。其中 `requests` 是生成请求数，`incomplete` 表示缺少用量，`cost` 是总费用（十亿分之一美元），本地为 0，未知为 `null`。查清单不扫描账本或按当前价格重算。连接失败或明确被拒的请求只记总账。可写任务没有成功完成工具操作（不含提问）时 `result` 为 `nothing_done`，不能采用 |
 | `GET`、`DELETE /projects/{id}/tasks/{task}` | 一个任务和它的全部过程，运行时每秒读一次；从列表删除已结束的 |
-| `POST …/{task}/say`、`POST …/{task}/stop` | 传 `{ text }` 接着说，或停止任务。派活与续做碰到保留线返回 `agent_reserve_reached`（40507），`details` 为重置时刻。进行中到线会在轮末进入 `stopped`，最后一个 `problem` 用同一错误码，`detail` 为重置时刻 |
-| `PUT …/{task}/model` | `{ model, effort }`：接下来用的模型和档位，`null` 由智能体决定。对话已经开始时，会换成它默认的名称再记下；不知道是哪个就返回 `agent_default_unknown`。正在运行时返回 `task_running` |
+| `POST …/{task}/say`、`POST …/{task}/stop` | 传 `{ text, seen_route? }` 接着说，或停止任务。API 和本地任务续接必须传回预演的 `seen_route`。启动时为 `working` 且 `starting: true`，此时停止或启动失败恢复上轮状态。每轮核对原提供商、地址、密钥和项目许可。有变化先重选。只有订阅任务派活与续做碰到保留线返回 `agent_reserve_reached`（40507），`details` 为重置时刻。进行中到线会在轮末进入 `stopped`，最后一个 `problem` 用同一错误码，`detail` 为重置时刻 |
+| `PUT …/{task}/model` | `{ model, effort }`：订阅接下来用的模型和档位，`null` 由智能体决定。对话已经开始时，会换成它默认的名称再记下；不知道是哪个就返回 `agent_default_unknown`。API 和本地任务改传 `{ route, seen_route }`，重选会检查工具能力并开始全新会话。两种任务不能互换。正在运行时返回 `task_running` |
 | `GET /agents/{agent}/models?project&refresh` | 智能体有哪些模型和档位，`own` 是它自己的默认，`effort` 是它设置里的档位，对没写档位的每个模型都算数；不清楚的是 `null`。会启动它一下，不向模型发送内容；问不到时 `models` 为空，`error` 是原因，不记住。带 `project` 时，项目要已经允许智能体，否则返回 `agent_consent_needed` |
 | `POST …/{task}/answer` | `{ request, allow }`，回答过程里 `allowed` 为 `null` 的请求。没等到回答任务就结束的，`allowed` 是 `false`，`unanswered` 是 `true` |
 | `GET …/{task}/changes`、`GET …/{task}/diff?now&path&old_path` | 和开始时相比改了什么。`diff` 的 `now` 取自 `changes`，这样列表和差异说的是同一时刻 |
 | `GET …/{task}/repositories` | 任务自己的文件夹里别的 Git 仓库，不含被忽略的。它们进不了分支，也不在备份里 |
 | `GET …/{task}/submodules` | 任务自己的文件夹里，子模块有哪些内容别处没有：`[{ path, commits, files, backups, ignored, more_ignored, state }]`，也就是没推送的提交、没提交的文件、备份和忽略的文件。`state` 是看到的状态，同意丢掉时原样带回。没有就是空的 |
 | `GET …/{task}/ignored` | 任务自己的文件夹里被 Git 忽略的文件：`{ paths, total, state }`，`paths` 是前 20 个。它们不进提交，也不在备份里。不含链接，也不含名称表明能重新生成的文件夹，例如 `node_modules`、`target` |
-| `POST …/{task}/accept`、`POST …/{task}/discard` | 采用，`message` 只用于 worktree；全部撤回。文件夹里有别的仓库时两个都返回 `task_holds_repositories`，什么都不改，`details` 里是文件夹的名称。子模块里有别处没有的内容时返回 `task_holds_submodules`。撤回可以在 `repositories` 和 `submodules` 里带上用户同意丢掉的，多出来的仍然拒绝。采用只能带上 `submodules` 里只剩忽略的文件的那些。有被忽略的文件时，两个都要在 `ignored` 里带上看过的 `state`，没带或者又多出来就返回 `task_holds_ignored` |
+| `POST …/{task}/accept`、`POST …/{task}/discard` | 采用，`message` 只用于 worktree。撤回原地任务时按主项目占位，有其他原地写任务时返回 `task_running`。采用或撤回碰到外部锁时返回 `tree_locked`，详情给出 Git 记录的原因和解锁命令。工作树目录已删除也检查子模块记录。文件夹里有别的仓库时两个都返回 `task_holds_repositories`，什么都不改，`details` 里是文件夹的名称。子模块里有别处没有的内容时返回 `task_holds_submodules`。撤回可以在 `repositories` 和 `submodules` 里带上用户同意丢掉的，多出来的仍然拒绝。采用只能带上 `submodules` 里只剩忽略的文件的那些。有被忽略的文件时，两个都要在 `ignored` 里带上看过的 `state`，没带或者又多出来就返回 `task_holds_ignored` |
 | `GET /plans?refresh`、`PUT /plans/{agent}` | 订阅还剩多少；什么时候提醒、给自己留多少。加上 `cached=true` 时只看已有读数，不启动智能体，优先于 `refresh`。`agent` 是 `claude`、`codex` 或 `antigravity`（共用 `Program`）。Antigravity 读取 `agy usage --json`（不调用会打印邮箱的 `agy login --status`），组名放在 `scope`，`used` 往多用的方向取整，`kind` 是它自己写的套餐名（例如 `Google AI Pro`），在后台另查，第一次会晚几秒；没有 `credits`；退出码 1 或全都看不懂时返回 `agent_failed` 并留着旧读数，没装 `agy` 时 `installed` 为 `false`。`keep_session` 和 `keep_week` 是 5 小时和每周额度留给用户的百分比（0 到 90，默认 10 和 5，存在 `plans.more.json`），`PUT` 只传改了的字段。`kind` 是订阅的种类；`with_chatgpt` 表示它和登录的 ChatGPT 是同一个账号，额度也是同一份。`windows[].pace` 说撑不撑得到重置：`mood` 是哪一档，`readings` 是这一期的读数，`at_reset` 是重置时约百分之几，`runs_out_at` 是几点用完；看不出来时 `why` 写原因。`runs_out_at` 已过又没有新读数时，下一次请求会多读一次，同一期只有一次。读不全时 `error` 是 `agent_failed`，`windows` 留着上次的。`credits` 是套餐用完后付费的：Codex 给个数 `left`，Claude Code 给最小货币单位的 `spent` 和 `cap`；没有或不清楚时是 `null` |
 | 同上，保留额度 | Claude Code 和 Codex 的 `stop_at_reserve` 默认开启，`false` 只提醒。Antigravity 的拦截状态始终为 `false`。`hold_connected` 表示外部终端钩子已接上。`reserve` 为 `null` 或当前最早重置的一项 `{ minutes, keep, left, resets_at, expires_at, seen }`，`expires_at` 为读数失效时间。只认已登录订阅、不经自定义网关、不限模型的 5 小时或每周读数，且读数不足 10 分钟、尚未重置。`allowed_until` 是放行截止时刻或 `null`。时间均为 RFC 3339。单独 PUT `{ seen_reset: resets_at }` 表示看过，加 `allow_until_reset: true` 则允许这一家用到重置。过期的决定返回 `git_outdated_view`。PUT `{ allow_until_reset: false }` 收回许可。确认或收回本期放行时，单独发送请求，避开 `watched`、`threshold`、`keep_session`、`keep_week` |
+| `POST /agents/tries` | 传 `{ provider, model, seen_route }`，原样回传项目预演凭证。在联系提供商前核对。凭证缺失或地址、模型、密钥有变时返回 `relay_choice_changed`，请重新预演。用随机短词试一次 `echo` 调用和结果回填。最多两次模型请求，每次最多输出 128 个 token，按测试记账，可能收费。不带项目内容。返回 `{ result, reason?, context: { tokens, known }, warnings }`，问不到时 `reason` 是服务错误码。`result` 为 `yes`（会）、`no`（不会）、`unavailable`（现在问不到）或 `unsupported`（协议还不支持）。另按顺序向该地址查询 Ollama、LM Studio 和兼容 OpenAI 的模型信息。查不到上下文长度时 `tokens` 用 32,768，`known` 为假。低于 16,384 时 `warnings` 为 `["small_context"]`，否则为空数组。除 `unavailable` 外按提供商、地址、协议、模型和密钥编号在内存里记 24 小时。试用等待期间撤销项目许可或改变所用连接会中断请求，两次发送前都复查。所用密钥、地址或模型清单变化时清掉旧结果。`no` 可以重新预演、确认费用后再试一次。试用后重新预演。结果不授予项目许可。 |
 | `GET /agents/tools`、`PUT`、`DELETE /agents/{agent}/tools` | 用户自己的智能体（`claude`、`codex`、`antigravity`）装了没有（`installed`）、有没有接上本程序的工具；接上；断开。`waits` 是它等用户回答的秒数，`is_hasty` 表示时限太短、可以延长。Antigravity 不启动 `agy`，只改 `~/.gemini/config/mcp_config.json` 中 `mcpServers.owo-git-agent` 一条（`timeoutSeconds: 1800`）；读不懂返回 `skill_settings_unreadable`，不写文件 |
 | `PUT /agents/{agent}/tools/limit` | 让智能体等到用户回答：在它的设置里，只给我们自己的那一条写明时限（Claude Code 和 Codex 写完读不出来时恢复原样，Antigravity 设为 `timeoutSeconds: 1800`） |
 | `GET /agents/hooks` | 跟随外部智能体（设计文档 5.104）：`{ agents, projects, holds, held }`。每个智能体有 `state`（`off`、`on`、`outdated`）、`silenced`（用户关掉了全部钩子）和 `file`。`projects` 是正在跟随的项目。`holds` 和 `held` 是拦 Git 的那个钩子和要先问的项目（5.126）。只读文件，马上回答 |
@@ -379,7 +383,7 @@
 | `POST /agents/reads/{id}` | 只接受页面登录令牌和仍在等待的申请编号。`{ decision }` 对读代码取 `allow` 或 `local_only`，保存项目的 `ai_policy`。对互看和提问，`once` 仅限本连接、请求方、项目及目标对话。提问只放行这一句，`each` 下互看也只放行本次。只有 `lasting: true` 时才接受 `project`。互看时立即把本项目设为 `ask`。提问时先接受本次决定，等副本确认订阅付费和保留额度后才保存。按量或付款方式未知的提问只能逐次批准。所有申请都能用 `no` 拒绝，选项不适用时返回 `bad_request`。成功返回 204，申请已结束返回 `request_over`。不批准 Git 命令 |
 | `POST /agents/requests/{id}` | `{ decision, round, reason? }`，`decision` 是 `agree`、`no` 或 `never`（钩子拦下的不能用）。`round` 是看到的那一次；内容已经换了得到 `git_outdated_view`，智能体已经不等了得到 `request_over`，另一个窗口先同意了得到 `request_agreed`。回答后马上返回，结局看 `/agents/visits` |
 | `POST /mcp` | 给智能体的工具，每次收一条 JSON-RPC 消息。带 `id` 时返回 JSON-RPC 回答，无 `id` 的通知完成后返回 202。只读工具有 `project_status`、`preview_integration`、`conflicts`、`board`、`ci_runs`、`ci_log`、`commits`、`show_commit`、`line_history`、`disk_usage`、`quotas`、`talks`、`talk`。另有可能花费额度的 `ask_talk`。外部智能体另有 `request_git`，任务运行时由程序使用 `approve` 请求许可。谁在调用写在 `params._meta`：`io.modelcontextprotocol/clientInfo` 和 `owo-git-agent/connection`，由 `owo-git-agent mcp` 填写。`quotas` 每家带 `stops_tasks`、`stops_terminal`（到线时会拦哪两处）和 `allowed_until`（临时放行到何时，平时为 `null`）。外部智能体在任何文件夹里都能用 `quotas`，其余工具只在列表里的项目允许云端模型后回答。`ask` 时同项目共用一次询问，按等待者中最早的截止时间结束，最后一个调用断开就撤回。除下文的 `ask_talk` 外，一次调用的全部询问共用一个截止时间，比工具时限早 10 秒，最短 1 秒、最长 600 秒，时限未知时等 50 秒。拒绝本次或超时返回 `isError`，提示到设置改许可，同名智能体在该项目一小时内不再弹窗。`local_only` 直接拒绝。暂停时用工具一律得到 `isError` 和原因。`request_git` 还要在剩余时间内确认命令；断开连接就收回申请 |
-| `POST /git-wishes` | 智能体想改动 Git，只接受运行中的任务的令牌。最多等 100 秒，回答 `go`、`no` 或 `wait`；`wait` 时用同样的内容再问一次 |
+| `POST /git-wishes` | 智能体想改动 Git，只接受本轮的 Git 专用令牌。先用派生标识请求 `GET /agents/holds`，验证证明后在同一本机连接提交。回答附 `proof`，替身必须核对。最多等 100 秒，回答 `go`、`no` 或 `wait`；`wait` 时用同样的内容再问一次 |
 
 三个对话工具的成功回答首行标明引用，`talks` 和 `talk` 的次行为 JSON。只限同项目，包括工作树和归档对话，排除子模块和垃圾桶。桥接程序按启动目录确定项目，程序直接派出的任务使用自己的项目。仅当用户明确勾选加入上一级的对话时，才包括直接在上一级打开的对话，不含兄弟目录。
 
@@ -491,7 +495,7 @@
 | `GET /usage?days&offset&zone` | 最近 `days` 天（含今天，1 到 400）的用量，按天、模型、项目和功能汇总。`zone` 是用户的时区名，如 `Europe/Berlin`，每一天都按那天的时差开始和结束。`offset` 是用户的时钟现在比 UTC 快多少分钟，必须有；没有 `zone` 或者认不出它时，每一天都用这个数。金额是十亿分之一美元；`unpriced` 是没算进金额的请求数。每个模型还有 `time`（总用时，毫秒）、`timed`（其中几次记了用时）和 `speed`（每秒写多少 token），没有记录时 `time` 和 `speed` 为 `null`；智能体的还有 `paid`：`plan`（订阅）、`key`（API 密钥），分不清时为 `null`。`failures` 是失败的请求：提供商、模型、错误码、次数；连不上或被拒绝的不在任何合计里 |
 | `GET /usage/day?day&offset&zone&agents` | 某一天（如 `2026-12-24`）返回 `{ usage, credit }`。`usage` 同上，`credit` 记录那天每个密钥、每个币种的额度开始和结束时各是多少，用掉和充值多少。`reported` 为假时是按本机用量估算的。没有记录就没有这一项 |
 | `GET /usage/talks?offset&zone` 加 `days` 或 `day` | 本程序以外的对话用了多少，见设计文档 5.118。`days` 和 `day` 只能带一个，意思同上。`agents` 是允许读取谁的对话，没有许可的不在里面。`reading` 不为 `null` 时后台还在读，数字会增加，过一会儿再问；`all` 是有新内容的记录数，还不知道时是 0。`failed` 是没能完整读取的智能体，它的数字缺了或者不对，下次请求会再试；`unread` 是读不出来、没有算进来的记录数。按天、模型、项目和程序（`terminal`、`desktop`、`editor`、`script`、`unknown`）汇总，token 多的在前；项目编号为空的是其他文件夹。`cost` 是按 API 价格折算的，没有人付过，不要和上面两个接口的相加 |
-| `GET /projects/{id}/tokens?offset&zone` | 一个项目从头到尾用了多少 token，见设计文档 5.127。把外面的对话和账本里属于这个项目的加在一起，任务和子代理都算，同一条回答只算一次。`total`、`months`、`models`、`spenders`（`claude`、`codex`、`own` 即本程序自己）和 `talks`（用得最多的十个对话）的结构相同：`tokens` 是四种分开的数，互不包含；`untold` 是没有报出 token 的请求数；`would` 是走 API 约多少（十亿分之一美元），没有人付过，`unpriced` 是没算进去的请求数。这些都是查得到的，所以是“至少”。`agents`、`reading`、`failed`、`unread` 同上。`earlier` 是第一份记录（`before`）以前、用户自己有提交的天数和估算，不在任何一个合计里；`guess` 为 `null` 表示能比的太少，未知。对话的 `title` 为 `null` 表示项目的对话里没有它，多半是记录已经删掉，`open` 为假时打不开 |
+| `GET /projects/{id}/tokens?offset&zone` | 一个项目从头到尾用了多少 token，见设计文档 5.127。把外面的对话和账本里属于这个项目的加在一起，任务和子代理都算，同一条回答只算一次。`total`、`months`、`models`、`spenders`（`claude`、`codex`、`own` 即本程序自己）和 `talks`（用得最多的十个对话）的结构相同：`tokens` 是四种分开的数，互不包含；`untold` 是没有报出 token 的请求数；`would` 是走 API 约多少（十亿分之一美元），转发任务按账本里的实际费用算。`unpriced` 是费用未知的请求数。转发任务的 `models` 行带实际 `provider`，按提供商分别统计，执行方 `by` 是 `codex`。这些都是查得到的，所以是“至少”。`agents`、`reading`、`failed`、`unread` 同上。`earlier` 是第一份记录（`before`）以前、用户自己有提交的天数和估算，不在任何一个合计里；`guess` 为 `null` 表示能比的太少，未知。对话的 `title` 为 `null` 表示项目的对话里没有它，多半是记录已经删掉，`open` 为假时打不开 |
 | `PUT /usage/price` | `{ provider, model, price? }`：自己的价格，每个 token 十亿分之一美元。`price` 为 `null` 或省略时恢复官方价格 |
 
 ## 重的活排队

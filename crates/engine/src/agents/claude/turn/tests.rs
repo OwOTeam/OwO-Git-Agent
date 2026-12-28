@@ -97,6 +97,17 @@ fn counts_each_turn_once() {
     };
     assert_eq!(input(&run.read(&result(100))), 100);
     assert_eq!(input(&run.read(&result(130))), 30);
+    let mut routed = Run::routed(Some("claude-test".into()));
+    assert!(!routed.is_asking);
+    let mut missing = Run::routed(None);
+    assert_eq!(
+        missing.read(&result(130)),
+        [Event::Ended(End::failed("agent_failed", ""))]
+    );
+    routed.read(
+        &json!({"type":"system","subtype":"init","permissionMode":"default","model":"claude-test"}),
+    );
+    assert_eq!(routed.read(&result(130)), [Event::Ended(End::Done)]);
     // Nothing was used, so there is only the end.
     assert_eq!(run.read(&result(130)), [Event::Ended(End::Done)]);
 }
@@ -138,4 +149,21 @@ async fn a_turn_that_fails_without_numbers_was_not_free() {
     };
     assert_eq!((&*used.model, used.cost), ("claude-test", None));
     assert_eq!(used.tokens, Default::default());
+}
+
+#[test]
+fn routed_init_must_confirm_default_permissions() {
+    for mode in [
+        Value::Null,
+        json!("plan"),
+        json!("bypassPermissions"),
+        json!("acceptEdits"),
+    ] {
+        let mut run = Run::routed(None);
+        assert!(matches!(
+            run.read(&json!({"type":"system","subtype":"init","permissionMode":mode}))
+                .as_slice(),
+            [Event::Ended(End::Failed { .. })]
+        ));
+    }
 }

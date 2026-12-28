@@ -28,6 +28,7 @@ struct Waiting {
 pub struct Run {
     thread: String,
     counter: Counter,
+    routed: bool,
     /// The model it works with, and how hard that thinks.
     works: AgentModel,
     turn: Option<String>,
@@ -39,10 +40,11 @@ pub struct Run {
 }
 
 impl Run {
-    pub fn new(thread: &str, counter: Counter, works: AgentModel) -> Self {
+    pub fn new(thread: &str, counter: Counter, works: AgentModel, routed: bool) -> Self {
         Run {
             thread: thread.to_owned(),
             counter,
+            routed,
             works,
             ..Run::default()
         }
@@ -68,6 +70,10 @@ impl Run {
                 order = orders.recv() => {
                     // Nobody holds the session any more.
                     let Some(order) = order else { return };
+                    if self.routed && order == Order::Stop {
+                        let _ = events.send(Event::Ended(End::Stopped)).await;
+                        return;
+                    }
                     if order == Order::Stop {
                         deadline = Box::pin(tokio::time::sleep(STOP_TIMEOUT));
                     }
@@ -87,6 +93,10 @@ impl Run {
                         let _ = server.send(&answer).await;
                     }
                     for event in found {
+                        if self.routed && let Event::Ended(end) = event {
+                            let _ = events.send(Event::Ended(end.without_details())).await;
+                            return;
+                        }
                         if matches!(event, Event::Ended(_)) {
                             deadline = Box::pin(tokio::time::sleep(never));
                         }
@@ -174,13 +184,24 @@ impl Run {
                 _ if describe(item).is_some() => vec![Event::ToolEnded {
                     id: text(&item["id"]),
                     outcome: match item["status"].as_str() {
-                        Some("failed") => Outcome::Failed,
+                        Some("failed" | "cancelled" | "interrupted") => Outcome::Failed,
+                        _ if item["exitCode"].as_i64().is_some_and(|n| n != 0)
+                            || item["result"]["isError"] == true =>
+                        {
+                            Outcome::Failed
+                        }
                         Some("declined") => Outcome::Refused,
+                        Some("completed") => Outcome::Done,
+                        _ if self.routed && item["type"] != "webSearch" => Outcome::Failed,
                         _ => Outcome::Done,
                     },
                 }],
                 _ => Vec::new(),
             },
+            "account/rateLimits/updated" | "thread/tokenUsage/updated" if self.routed => Vec::new(),
+            "model/rerouted" if self.routed => {
+                vec![Event::Ended(End::failed("agent_model_refused", ""))]
+            }
             "thread/tokenUsage/updated" | "model/rerouted" => {
                 let used = self.counter.count(params).map(Event::Used);
                 used.into_iter().chain(self.rerouted(params)).collect()

@@ -14,6 +14,7 @@ mod install;
 mod launch;
 mod logging;
 mod queue;
+mod relay;
 mod renew;
 mod replace;
 mod replay;

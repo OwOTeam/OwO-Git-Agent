@@ -2,6 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
+pub mod route;
+
 use crate::git_command::Operation;
 use crate::rehearsal::Rehearsal;
 
@@ -17,7 +19,7 @@ pub enum Permission {
     Plan,
     /// The user answers every request.
     Manual,
-    /// A second model of the provider judges the requests.
+    /// On routed tasks only the user decides requests outside the workspace.
     #[default]
     Auto,
     /// Nobody is asked.

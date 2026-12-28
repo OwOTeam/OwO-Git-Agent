@@ -155,10 +155,12 @@ test('agents are asked about separately, in words that are true for them', async
   await expect(page.getByRole('textbox', { name: 'What should be done?' })).toHaveValue('make something');
   await page.getByRole('button', { name: 'Start task', exact: true }).click();
   await asked.getByRole('button', { name: 'Allow for this project' }).click();
-  await expect(page.getByText('Ready to review').first()).toBeVisible();
+  await expect.poll(async () => (await call(page, 'GET', `/projects/${projects[0].id}/tasks`))[0]?.state,
+    { timeout: 20_000 }).toBe('ready');
+  await expect(page.locator('.task__head')).toContainText('Ready to review');
   // Saving the check for the project does not take the answer back.
-  const now = (await call(page, 'GET', '/projects')).projects[0];
-  expect(now).toMatchObject({ ai_policy: 'allow', agent_policy: 'allow', check: { command: 'true' } });
+  await expect.poll(async () => (await call(page, 'GET', '/projects')).projects[0])
+    .toMatchObject({ ai_policy: 'allow', agent_policy: 'allow', check: { command: 'true' } });
 });
 
 test('an agent that asks for nothing is chosen anew for every task', async ({ page, world }) => {

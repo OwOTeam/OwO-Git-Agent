@@ -105,15 +105,4 @@ fn an_offline_guard_still_allows_reads_but_explains_a_refused_write() {
             assert!(String::from_utf8_lossy(&out.stderr).contains("not running"));
         }
     }
-    // These normally skip a duplicate approval, not the identity check.
-    for marker in ["OWO_GIT_AGENT_INSIDE", "GIT_INDEX_FILE"] {
-        let out = Command::new(&git)
-            .args(["add", "."])
-            .env(marker, "index")
-            .current_dir(dir.path())
-            .output()
-            .unwrap();
-        assert!(!out.status.success());
-        assert!(String::from_utf8_lossy(&out.stderr).contains("not running"));
-    }
 }

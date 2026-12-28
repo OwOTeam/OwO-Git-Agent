@@ -14779,6 +14779,114 @@
     }
    }
   },
+  "/projects/{id}/task-models": {
+   "get": {
+    "summary": "Task sources and known models. Only fetch the catalog for the named provider.",
+    "operationId": "getProjectsIdTaskModels",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "provider",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TaskModels"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/task-models/preview": {
+   "post": {
+    "summary": "Review costs and tool trial before dispatch. Include task to check the original binding on resume.",
+    "operationId": "postProjectsIdTaskModelsPreview",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TaskPreview"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "route",
+         "permission"
+        ],
+        "properties": {
+         "route": {
+          "$ref": "#/components/schemas/ModelChoice"
+         },
+         "permission": {
+          "type": "string",
+          "enum": [
+           "plan",
+           "manual",
+           "auto",
+           "full"
+          ]
+         },
+         "task": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/projects/{id}/tasks": {
    "get": {
     "summary": "Tasks of a project, latest first",
@@ -14815,7 +14923,7 @@
    "post": {
     "summary": "Hand a task to an agent",
     "operationId": "postProjectsIdTasks",
-    "description": "Starts Claude Code or Codex as the user installed it. The project has to allow AI in the cloud. At the reserve line, agent_reserve_reached includes the reset time in details",
+    "description": "A route overrides agent, model and seen_model. Anthropic requires a Claude model and runs Claude Code. Other API and local models run Codex. The configured agent must be allowed. Only subscription tasks use the reserve. A tool trial at dispatch may cost money.",
     "parameters": [
      {
       "name": "id",
@@ -14966,6 +15074,13 @@
         "properties": {
          "text": {
           "type": "string"
+         },
+         "seen_route": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Required for provider tasks. Preview again after a tool trial or any change to the model, permission, payer or connection."
          }
         }
        }
@@ -15603,6 +15718,58 @@
     }
    }
   },
+  "/agents/tries": {
+   "post": {
+    "summary": "Try a tool call and its result without project content",
+    "operationId": "postAgentsTries",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "provider",
+         "model",
+         "seen_route"
+        ],
+        "properties": {
+         "provider": {
+          "type": "string"
+         },
+         "model": {
+          "type": "string",
+          "minLength": 1
+         },
+         "seen_route": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Return the opaque receipt from task-models/preview unchanged. A missing or stale receipt requires another preview before trying the model."
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Tool round trip, cached for 24 hours except when unavailable",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ToolTrial"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "description": "Verify the preview against the selected project, permission, provider, address, model and credentials before contacting the provider. Preview again after testing."
+   }
+  },
   "/agents/tools": {
    "get": {
     "summary": "Which agents of the user have the tools of this program",
@@ -16044,13 +16211,16 @@
    "get": {
     "summary": "Shows the hook of an agent that this is the service",
     "operationId": "getAgentsHolds",
-    "description": "With a Git key from gate.json, prove identity before receiving the line on the same connection. A separate per-agent key from reserve-gate.json asks only about the reserve. It cannot authorize a POST.",
+    "description": "With a Git key from gate.json, prove identity before receiving the line on the same connection. A separate per-agent key from reserve-gate.json asks only about the reserve. It cannot authorize a POST. A task Git stand-in also uses this handshake with a derived lookup value before sending a wish.",
     "security": [
      {
       "gitHookToken": []
      },
      {
       "reserveHookToken": []
+     },
+     {
+      "gitGreeting": []
      }
     ],
     "responses": {
@@ -16698,11 +16868,11 @@
   "/git-wishes": {
    "post": {
     "summary": "An agent asks before it changes something with Git",
-    "description": "Only with the token of a running task. Answers after 100 seconds at the latest; the same request can come again",
+    "description": "Only on loopback after verifying the service on this connection. Retry the same wish on wait after 100 seconds. Verify the proof with every verdict.",
     "operationId": "postGitWishes",
     "security": [
      {
-      "taskToken": []
+      "gitTurnToken": []
      }
     ],
     "requestBody": {
@@ -16749,7 +16919,8 @@
          "type": "object",
          "additionalProperties": false,
          "required": [
-          "verdict"
+          "verdict",
+          "proof"
          ],
          "properties": {
           "verdict": {
@@ -16767,6 +16938,9 @@
           "checked": {
            "type": "boolean",
            "description": "The user knows whether there are secrets in it, so the hook need not look again"
+          },
+          "proof": {
+           "type": "string"
           }
          }
         }
@@ -17962,7 +18136,7 @@
   },
   "/projects/{id}/tasks/{task}/model": {
    "put": {
-    "summary": "Another model for what the user says next. The conversation goes on",
+    "summary": "Change a subscription model or start a fresh provider session for an existing routed task",
     "operationId": "putProjectsIdTasksTaskModel",
     "parameters": [
      {
@@ -17987,7 +18161,28 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/AgentModel"
+        "oneOf": [
+         {
+          "$ref": "#/components/schemas/AgentModel"
+         },
+         {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+           "route",
+           "seen_route"
+          ],
+          "properties": {
+           "route": {
+            "$ref": "#/components/schemas/ModelChoice"
+           },
+           "seen_route": {
+            "type": "string",
+            "description": "Required for provider tasks. Preview again after a tool trial or any change to the model, permission, payer or connection."
+           }
+          }
+         }
+        ]
        }
       }
      }
@@ -18006,7 +18201,8 @@
      "default": {
       "$ref": "#/components/responses/Error"
      }
-    }
+    },
+    "description": "Changing a route checks the provider again and may run a paid tool trial. Switching between routes and subscriptions is forbidden."
    }
   },
   "/agents/{agent}/models": {
@@ -18160,7 +18356,7 @@
    "taskToken": {
     "type": "http",
     "scheme": "bearer",
-    "description": "Token of a running agent task."
+    "description": "MCP token for one running turn."
    },
    "stepHookToken": {
     "type": "http",
@@ -18176,6 +18372,16 @@
     "type": "http",
     "scheme": "bearer",
     "description": "Per-agent hook credential for checking whether the reserve is reached."
+   },
+   "gitTurnToken": {
+    "type": "http",
+    "scheme": "bearer",
+    "description": "Only Git wishes for this turn."
+   },
+   "gitGreeting": {
+    "type": "http",
+    "scheme": "bearer",
+    "description": "Derived lookup value for a Git stand-in. It cannot authorize commands."
    }
   },
   "parameters": {
@@ -25330,7 +25536,7 @@
        "would": {
         "type": "integer",
         "minimum": 0,
-        "description": "Billionths of a dollar the same would have cost through the API. A subscription is not charged like this"
+        "description": "API equivalent in billionths of a dollar. Relayed tasks use the recorded cost."
        },
        "unpriced": {
         "type": "integer",
@@ -25373,7 +25579,7 @@
         "would": {
          "type": "integer",
          "minimum": 0,
-         "description": "Billionths of a dollar the same would have cost through the API. A subscription is not charged like this"
+         "description": "API equivalent in billionths of a dollar. Relayed tasks use the recorded cost."
         },
         "unpriced": {
          "type": "integer",
@@ -25408,6 +25614,10 @@
          ],
          "description": "`own` is this program itself, such as \"Ask AI\""
         },
+        "provider": {
+         "type": "string",
+         "description": "Actual provider for relayed tasks. Codex is the executor."
+        },
         "model": {
          "type": "string"
         },
@@ -25427,7 +25637,7 @@
         "would": {
          "type": "integer",
          "minimum": 0,
-         "description": "Billionths of a dollar the same would have cost through the API. A subscription is not charged like this"
+         "description": "API equivalent in billionths of a dollar. Relayed tasks use the recorded cost."
         },
         "unpriced": {
          "type": "integer",
@@ -25477,7 +25687,7 @@
         "would": {
          "type": "integer",
          "minimum": 0,
-         "description": "Billionths of a dollar the same would have cost through the API. A subscription is not charged like this"
+         "description": "API equivalent in billionths of a dollar. Relayed tasks use the recorded cost."
         },
         "unpriced": {
          "type": "integer",
@@ -25552,7 +25762,7 @@
         "would": {
          "type": "integer",
          "minimum": 0,
-         "description": "Billionths of a dollar the same would have cost through the API. A subscription is not charged like this"
+         "description": "API equivalent in billionths of a dollar. Relayed tasks use the recorded cost."
         },
         "unpriced": {
          "type": "integer",
@@ -25836,7 +26046,8 @@
      "agent",
      "state",
      "branch",
-     "updated_at"
+     "updated_at",
+     "starting"
     ],
     "properties": {
      "id": {
@@ -25872,6 +26083,61 @@
      },
      "updated_at": {
       "type": "string"
+     },
+     "route": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ModelChoice"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "provider_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "payer": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "local",
+         "metered",
+         "unknown"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "result": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "nothing_done"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "starting": {
+      "type": "boolean",
+      "description": "True during a cancellable resume, including model checks. State is working."
+     },
+     "bill": {
+      "$ref": "#/components/schemas/TaskBill"
      }
     }
    },
@@ -25951,6 +26217,47 @@
        "null"
       ],
       "description": "The card of the board that it is about; it belongs to the task from then on"
+     },
+     "route": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ModelChoice"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "seen_route": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Required for provider tasks. Preview again after a tool trial or any change to the model, permission, payer or connection."
+     }
+    },
+    "if": {
+     "required": [
+      "route"
+     ],
+     "properties": {
+      "route": {
+       "type": "object"
+      }
+     }
+    },
+    "then": {
+     "required": [
+      "seen_route"
+     ],
+     "properties": {
+      "seen_route": {
+       "type": "string"
+      }
      }
     }
    },
@@ -26339,6 +26646,33 @@
       "type": "integer",
       "minimum": 0,
       "description": "How often the check has sent the agent back"
+     },
+     "route": {
+      "$ref": "#/components/schemas/ModelChoice"
+     },
+     "provider_name": {
+      "type": "string"
+     },
+     "payer": {
+      "type": "string",
+      "enum": [
+       "local",
+       "metered",
+       "unknown"
+      ]
+     },
+     "result": {
+      "type": "string",
+      "enum": [
+       "nothing_done"
+      ]
+     },
+     "bill": {
+      "$ref": "#/components/schemas/TaskBill"
+     },
+     "starting": {
+      "type": "boolean",
+      "description": "True during a cancellable resume, including model checks. State is working."
      }
     }
    },
@@ -37200,6 +37534,367 @@
       "description": "The user does not want to see it."
      }
     }
+   },
+   "ToolTrial": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "result",
+     "context",
+     "warnings"
+    ],
+    "properties": {
+     "result": {
+      "type": "string",
+      "enum": [
+       "yes",
+       "no",
+       "unavailable",
+       "unsupported"
+      ]
+     },
+     "context": {
+      "$ref": "#/components/schemas/ModelContext"
+     },
+     "warnings": {
+      "type": "array",
+      "uniqueItems": true,
+      "description": "Includes small_context below 16384 tokens.",
+      "items": {
+       "type": "string",
+       "enum": [
+        "small_context"
+       ]
+      }
+     },
+     "reason": {
+      "type": "string",
+      "description": "Service error code when the provider could not be reached or answered incorrectly."
+     }
+    }
+   },
+   "ModelContext": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "tokens",
+     "known"
+    ],
+    "properties": {
+     "tokens": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Context window in tokens. Falls back to 32768."
+     },
+     "known": {
+      "type": "boolean",
+      "description": "True if the provider reported the window."
+     }
+    }
+   },
+   "TaskLevel": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "permission",
+     "meaning",
+     "available"
+    ],
+    "properties": {
+     "permission": {
+      "type": "string",
+      "enum": [
+       "plan",
+       "manual",
+       "auto",
+       "full"
+      ]
+     },
+     "meaning": {
+      "type": "string",
+      "enum": [
+       "plan",
+       "ask",
+       "edit_in_folder",
+       "full"
+      ]
+     },
+     "available": {
+      "type": "boolean"
+     }
+    }
+   },
+   "TaskModel": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "model",
+     "available",
+     "reason",
+     "payer",
+     "trial",
+     "context"
+    ],
+    "properties": {
+     "model": {
+      "type": "string"
+     },
+     "available": {
+      "type": "boolean"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "payer": {
+      "type": "string",
+      "enum": [
+       "local",
+       "metered",
+       "unknown"
+      ]
+     },
+     "trial": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ToolTrial"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "context": {
+      "$ref": "#/components/schemas/ModelContext"
+     }
+    }
+   },
+   "TaskSource": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "name",
+     "agent",
+     "local",
+     "this_computer",
+     "available",
+     "reason",
+     "payer",
+     "permissions",
+     "models",
+     "list_error"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "agent": {
+      "type": "string",
+      "enum": [
+       "claude",
+       "codex"
+      ]
+     },
+     "local": {
+      "type": "boolean"
+     },
+     "this_computer": {
+      "type": "boolean"
+     },
+     "available": {
+      "type": "boolean"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "payer": {
+      "type": "string",
+      "enum": [
+       "local",
+       "metered",
+       "unknown"
+      ]
+     },
+     "permissions": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/TaskLevel"
+      }
+     },
+     "models": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/TaskModel"
+      }
+     },
+     "list_error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    }
+   },
+   "TaskModels": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "sources",
+     "last",
+     "revision"
+    ],
+    "properties": {
+     "sources": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/TaskSource"
+      }
+     },
+     "last": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ModelChoice"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "revision": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Refresh cached lists and trials when this service-local revision changes."
+     }
+    }
+   },
+   "TaskPreview": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "route",
+     "agent",
+     "name",
+     "permission",
+     "payer",
+     "trial",
+     "will_try",
+     "warnings",
+     "context",
+     "seen_route"
+    ],
+    "properties": {
+     "route": {
+      "$ref": "#/components/schemas/ModelChoice"
+     },
+     "agent": {
+      "type": "string",
+      "enum": [
+       "claude",
+       "codex"
+      ]
+     },
+     "name": {
+      "type": "string"
+     },
+     "permission": {
+      "type": "string",
+      "enum": [
+       "plan",
+       "manual",
+       "auto",
+       "full"
+      ]
+     },
+     "payer": {
+      "type": "string",
+      "enum": [
+       "local",
+       "metered",
+       "unknown"
+      ]
+     },
+     "trial": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ToolTrial"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "will_try": {
+      "type": "boolean"
+     },
+     "warnings": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "small_context",
+        "tries_tools"
+       ]
+      }
+     },
+     "context": {
+      "$ref": "#/components/schemas/ModelContext"
+     },
+     "seen_route": {
+      "type": "string",
+      "description": "Opaque receipt required to test, dispatch, reselect or resume a provider model. Preview again after a tool trial or any change to the model, permission, payer or connection."
+     }
+    }
+   },
+   "TaskBill": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "requests",
+     "incomplete",
+     "cost"
+    ],
+    "properties": {
+     "requests": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "incomplete": {
+      "type": "boolean"
+     },
+     "cost": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 0
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "description": "Recorded total for generation requests that reached the provider, shared by list and detail. Cost is in billionths of a dollar, zero for verified local requests and null when unknown. Missing usage sets incomplete."
    }
   }
  }

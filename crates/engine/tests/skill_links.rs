@@ -133,6 +133,8 @@ async fn a_task_with_its_own_folder_has_it_too() {
     let (workspace, id) = (Arc::new(world.workspace), &world.project);
     let new = NewTask {
         card: None,
+        route: None,
+        seen_route: None,
         seen_board: None,
         agent: Agent::Codex,
         permission: Permission::Auto,

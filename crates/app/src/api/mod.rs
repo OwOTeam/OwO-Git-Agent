@@ -174,6 +174,7 @@ pub fn router(app: App) -> Router {
         .merge(pictures::routes())
         .merge(skill_pack::routes())
         .merge(skills::routes())
+        .route("/agents/tries", post(tries))
         .route("/links", post(create_link))
         .route("/quit", post(quit))
         .layer(middleware::from_fn_with_state(app.clone(), replay))
@@ -196,6 +197,11 @@ pub fn router(app: App) -> Router {
         .layer(middleware::from_fn_with_state(app.clone(), finish_changes))
         .layer(middleware::from_fn_with_state(app.clone(), check_address))
         .layer(middleware::from_fn(trace))
+        .nest(
+            "/relay",
+            crate::relay::routes()
+                .layer(middleware::from_fn_with_state(app.clone(), check_address)),
+        )
         .with_state(app)
 }
 
@@ -208,7 +214,7 @@ pub fn router(app: App) -> Router {
 /// agent goes, as does a line that a hook holds. Git gets a task of its own.
 async fn finish_changes(State(app): State<App>, request: Request, next: Next) -> Response {
     let path = request.uri().path();
-    let is_tool = path == "/api/v1/mcp";
+    let is_tool = matches!(path, "/api/v1/mcp" | "/api/v1/agents/tries");
     if request.method() == Method::GET || is_tool || path == holding::HOLDS {
         return next.run(request).await;
     }
@@ -319,4 +325,29 @@ where
             ))),
         }
     }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Trial {
+    seen_route: Option<String>,
+    provider: String,
+    model: String,
+}
+
+async fn tries(
+    State(app): State<App>,
+    Json(trial): Json<Trial>,
+) -> Reply<owo_git_engine::workspace::ToolTrial> {
+    reply(
+        app.workspace
+            .try_previewed(
+                owo_git_engine::workspace::TaskRoute {
+                    provider: trial.provider,
+                    model: trial.model,
+                },
+                trial.seen_route.as_deref(),
+            )
+            .await?,
+    )
 }

@@ -190,6 +190,8 @@ async fn a_task_takes_the_card_it_began_from() {
         text: "write a file".to_owned(),
         check: None,
         card: Some(card.to_owned()),
+        route: None,
+        seen_route: None,
         seen_board: None,
     };
     let begun = all.workspace.begin_task(&all.id, task(&sort)).await;

@@ -25,15 +25,24 @@ use self::turn::Run;
 use super::process::{Pushing, Talking, command, guard};
 use super::{Account, Session, Start};
 use crate::error::{EngineError, Result};
+use crate::workspace::CodexHome;
 
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(30);
 
-pub async fn start(start: Start) -> Result<Session> {
+pub async fn start(start: Start, home: Option<CodexHome>) -> Result<Session> {
     let mut command = command(&start.program, &start.folder, &start.pushing);
     guard(&mut command, &start);
-    let mut server = Server::open(command).await?;
-    let paid = count::paid(&mut server).await;
+    let stopped = home.as_ref().map(|one| one.stopped.clone());
+    let routed = home.is_some();
+    let mut server = Server::for_task(command, home).await?;
     let mut params = settings(&start);
+    let paid = if routed {
+        params["modelProvider"] = json!("owo_task");
+        params["approvalsReviewer"] = json!("user");
+        None
+    } else {
+        count::paid(&mut server).await
+    };
     let method = match &start.resume {
         Some(thread) => {
             params["threadId"] = json!(thread);
@@ -44,6 +53,9 @@ pub async fn start(start: Start) -> Result<Session> {
     };
     let answer = server.call(method, params).await;
     let answer = answer.map_err(|error| start.names_model(error))?;
+    if routed {
+        verify(&answer, &start.model, start.resume.as_deref())?;
+    }
     let thread = answer["thread"]["id"].as_str().unwrap_or_default();
     if thread.is_empty() {
         return Err(EngineError::new("agent_failed", "no conversation"));
@@ -52,19 +64,39 @@ pub async fn start(start: Start) -> Result<Session> {
         model: answer["model"].as_str().map(str::to_owned),
         effort: answer["reasoningEffort"].as_str().map(str::to_owned),
     };
-    let counter = Counter::new(
-        thread,
-        &answer,
-        paid,
-        start.counted,
-        start.beyond,
-        start.credits,
-    );
-    let run = Run::new(thread, counter, works);
+    let counter = if routed {
+        Counter::default()
+    } else {
+        Counter::new(
+            thread,
+            &answer,
+            paid,
+            start.counted,
+            start.beyond,
+            start.credits,
+        )
+    };
+    let run = Run::new(thread, counter, works, routed);
     let (orders, received) = mpsc::channel(8);
     let (sender, events) = mpsc::channel(64);
-    tokio::spawn(run.run(server, received, sender));
+    tokio::spawn(super::drive(stopped, run.run(server, received, sender)));
     Ok(Session { orders, events })
+}
+
+/// Confirm before turn/start sends the user text. A resume must continue
+/// that very thread, never whatever conversation the client last opened.
+fn verify(answer: &Value, model: &AgentModel, resume: Option<&str>) -> Result<()> {
+    let thread = &answer["thread"];
+    if answer["modelProvider"] != "owo_task"
+        || answer["model"].as_str() != model.model.as_deref()
+        || thread
+            .get("modelProvider")
+            .is_some_and(|id| id != "owo_task")
+        || resume.is_some_and(|id| thread["id"] != id)
+    {
+        return Err(EngineError::code("agent_model_refused"));
+    }
+    Ok(())
 }
 
 fn settings(start: &Start) -> Value {
@@ -142,10 +174,14 @@ struct Server {
 }
 
 impl Server {
-    async fn open(mut command: Command) -> Result<Self> {
+    async fn open(command: Command) -> Result<Self> {
+        Self::for_task(command, None).await
+    }
+
+    async fn for_task(mut command: Command, home: Option<CodexHome>) -> Result<Self> {
         command.arg("app-server");
         let mut server = Server {
-            talking: Talking::start(command)?,
+            talking: Talking::task(command, home)?,
             last_id: 0,
         };
         let client = json!({
@@ -190,5 +226,33 @@ impl Server {
         };
         let answer = tokio::time::timeout(ANSWER_TIMEOUT, answer).await;
         answer.map_err(|_| EngineError::new("agent_failed", format!("{method}: no answer")))?
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_a_changed_model_provider_or_thread_before_a_turn() {
+        let model = AgentModel {
+            model: Some("selected".into()),
+            effort: None,
+        };
+        let answer = json!({"model":"selected", "modelProvider":"owo_task",
+            "thread":{"id":"a","modelProvider":"owo_task"}});
+        assert!(verify(&answer, &model, None).is_ok());
+        assert!(verify(&answer, &model, Some("a")).is_ok());
+        assert!(verify(&answer, &model, Some("b")).is_err());
+        for key in ["modelProvider", "model"] {
+            let mut other = answer.clone();
+            other[key] = json!("fallback");
+            assert!(verify(&other, &model, None).is_err());
+            other[key] = Value::Null;
+            assert!(verify(&other, &model, Some("a")).is_err());
+        }
+        let mut other = answer;
+        other["thread"]["modelProvider"] = json!("openai");
+        assert!(verify(&other, &model, Some("a")).is_err());
     }
 }

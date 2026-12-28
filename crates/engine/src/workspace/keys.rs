@@ -154,6 +154,7 @@ impl Workspace {
 
     pub async fn add_key(&self, provider: &str, new: NewKey) -> Result<ProviderView> {
         let spec = with_keys(provider)?;
+        let _access = self.provider_access.write().await;
         let alias = short_alias(&new.alias)?;
         let secret = new.key.trim();
         let keys = self.keys(spec).await;
@@ -168,7 +169,9 @@ impl Workspace {
         self.secrets
             .set(&secret_name(provider, &id), secret)
             .await?;
-        self.name_key(provider, &id, alias)?;
+        let saved = self.name_key(provider, &id, alias);
+        self.check_used_key(spec, &keys).await;
+        saved?;
         self.forget_balance(provider, &id)?;
         Ok(self.view(spec).await)
     }
@@ -180,19 +183,22 @@ impl Workspace {
         change: KeyChange,
     ) -> Result<ProviderView> {
         let spec = with_keys(provider)?;
+        let _access = self.provider_access.write().await;
         let alias = short_alias(&change.alias)?;
-        self.has_key(spec, id).await?;
+        let keys = self.has_key(spec, id).await?;
         if id != ENVIRONMENT {
             self.name_key(provider, id, alias)?;
             if let Some(secret) = change.key.as_deref().map(str::trim)
                 && !secret.is_empty()
             {
                 self.secrets.set(&secret_name(provider, id), secret).await?;
+                self.check_used_key(spec, &keys).await;
                 self.forget_balance(provider, id)?;
             }
         }
         if change.used {
             self.choose(provider, |choice| choice.key = Some(id.to_owned()))?;
+            self.check_used_key(spec, &keys).await;
         }
         Ok(self.view(spec).await)
     }
@@ -200,32 +206,75 @@ impl Workspace {
     /// Takes a key away. The next one is used if it was in use.
     pub async fn remove_key(&self, provider: &str, id: &str) -> Result<ProviderView> {
         let spec = with_keys(provider)?;
-        self.has_key(spec, id).await?;
+        let _access = self.provider_access.write().await;
+        let keys = self.has_key(spec, id).await?;
         if id == ENVIRONMENT {
             return Err(EngineError::new("bad_request", "key"));
         }
         self.secrets.remove(&secret_name(provider, id)).await?;
-        self.choose(provider, |choice| {
+        let saved = self.choose(provider, |choice| {
             choice.keys.retain(|entry| entry.id != id);
             choice.key = choice.key.take().filter(|used| used != id);
-        })?;
+        });
+        self.check_used_key(spec, &keys).await;
+        saved?;
         self.forget_quota(provider, id)?;
         Ok(self.view(spec).await)
     }
 
     /// Stores the key of the form that knows only one.
-    pub(super) async fn set_key(&self, spec: &ProviderSpec, secret: &str) -> Result<()> {
+    pub(super) async fn set_key(
+        &self,
+        spec: &ProviderSpec,
+        secret: &str,
+        save: impl FnOnce() -> Result<()>,
+    ) -> Result<()> {
         let keys = self.keys(spec).await;
         let used = keys.iter().find(|key| key.used && key.id != ENVIRONMENT);
         let id = used.map_or(MAIN_KEY, |key| &key.id);
-        self.secrets.set(&secret_name(spec.id, id), secret).await?;
-        self.forget_balance(spec.id, id)
+        let name = secret_name(spec.id, id);
+        let old = keys.iter().find(|key| key.id == id);
+        // Keep readers out until both writes (or the rollback) have finished.
+        // A keyring entry can shadow a successful file fallback.
+        let result = async {
+            self.secrets.set(&name, secret).await?;
+            let saved = self.secrets.get(&name, None).await;
+            if saved.is_none_or(|(value, _)| value != secret) {
+                return Err(EngineError::code("ai_key_missing"));
+            }
+            self.forget_balance(spec.id, id)?;
+            save()
+        }
+        .await;
+        if let Err(error) = result {
+            if let Some(old) = old {
+                self.secrets.set(&name, &old.secret).await?;
+            } else {
+                self.secrets.remove(&name).await?;
+            }
+            return Err(error);
+        }
+        self.check_used_key(spec, &keys).await;
+        Ok(())
     }
 
-    async fn has_key(&self, spec: &ProviderSpec, id: &str) -> Result<()> {
-        let known = self.keys(spec).await.iter().any(|key| key.id == id);
-        let missing = || EngineError::new("ai_key_missing", id);
-        known.then_some(()).ok_or_else(missing)
+    async fn check_used_key(&self, spec: &ProviderSpec, before: &[FoundKey]) {
+        fn used(keys: &[FoundKey]) -> Option<(&str, &str)> {
+            keys.iter()
+                .find(|k| k.used)
+                .map(|k| (k.id.as_str(), k.secret.as_str()))
+        }
+        if used(before) != used(&self.keys(spec).await) {
+            self.provider_changed(spec.id);
+        }
+    }
+
+    async fn has_key(&self, spec: &ProviderSpec, id: &str) -> Result<Vec<FoundKey>> {
+        let keys = self.keys(spec).await;
+        if !keys.iter().any(|key| key.id == id) {
+            return Err(EngineError::new("ai_key_missing", id));
+        }
+        Ok(keys)
     }
 
     fn name_key(&self, provider: &str, id: &str, alias: String) -> Result<()> {

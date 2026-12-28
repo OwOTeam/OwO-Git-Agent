@@ -23,6 +23,7 @@ import { useBoardParts, useRunning } from './conversations';
 import { useStoring } from './storing';
 import { useOpenTalk } from './talk';
 import { useTalkSources } from './talkSources';
+import { useTaskList } from './taskList';
 
 /** Finished work piles up. More than this is shown on request. */
 const FIRST_CARDS = 12;
@@ -159,6 +160,8 @@ export function useBoard(project: Project) {
   const claims = useCardClaims(project, changes);
   const talk = useOpenTalk(project);
   const parts = useBoardParts(project);
+  const taskList = useTaskList(project.id, parts.part === 'desks' || !!board?.cards.some((card) => card.workers.some((one) => one.task)));
+  const tasks = useMemo(() => new Map(taskList.data?.map((task) => [task.id, task])), [taskList.data]);
   const runningBehind = useRunning(project, sources.read, parts.part === 'cards');
   const trash = useBoardTrash(changes, finder, talk.read);
   const storing = useStoring(project, changes, typed, target);
@@ -262,6 +265,7 @@ export function useBoard(project: Project) {
   return {
     saved,
     board,
+    tasks,
     columns: STAGES.map(column),
     /** What stands in place of the columns until the user has decided. */
     gate: unknown ? ('loading' as const) : undecided ? ('ask' as const) : following ? ('reading' as const) : null,
