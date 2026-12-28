@@ -224,9 +224,14 @@ export async function showDesks(page: Page, language: 'de' | 'en' | 'zh-CN', vie
 
 /** The hook fixture can leave a low quota warning above the buttons in “For you”. */
 export async function dismissQuota(page: Page) {
-  const warning = page.locator('.on-top [role=status]').filter({ hasText: /only \d+% left/ });
-  const close = warning.getByRole('button', { name: 'Dismiss message' }).first();
-  while (await close.isVisible()) await close.click();
+  const warning = page.locator('.on-top [role=status]').filter({ hasText: /only \d+% left/, visible: true });
+  // The place of an upper one is kept as long as there is one below it.
+  const close = warning.getByRole('button', { name: 'Dismiss message' }).last();
+  while (await close.isVisible()) {
+    const left = await warning.count();
+    await close.click();
+    await expect(warning).toHaveCount(left - 1);
+  }
 }
 
 export const desk = (page: Page, name: string) => page.getByRole('article').filter({ has: page.getByRole('button', { name, exact: true }) });

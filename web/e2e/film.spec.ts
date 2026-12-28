@@ -152,7 +152,9 @@ for (const width of [1360, 360]) {
           expect(now.isThere, now.moment).toBe(true);
           pointed.add(now.moment);
         }
-        await page.clock.runFor(200);
+        // A scene is loaded in real time, and the clock of the page does not wait for it.
+        if (!now) await page.waitForTimeout(50);
+        await page.clock.runFor(now ? 200 : 20);
       }
       throw new Error('it did not come to its end');
     };

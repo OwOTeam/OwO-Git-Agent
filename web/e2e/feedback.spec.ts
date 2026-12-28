@@ -142,7 +142,7 @@ test('the first start leads through everything and is over afterwards', async ({
   await page.keyboard.press('Control+,');
   await page.getByRole('button', { name: 'Start the introduction' }).click();
   const film = page.getByRole('dialog', { name: 'Introduction', exact: true });
-  await expect(film).toContainText('Choose a folder.');
+  await expect(film).toContainText('Choose a folder, use “Find projects”');
   await page.keyboard.press('Escape');
   await expect(film).toHaveCount(0);
 });

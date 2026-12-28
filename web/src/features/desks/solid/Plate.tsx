@@ -81,7 +81,14 @@ export const Plate = memo(
             </button>
           </h3>
           <span className="plate__state" id={`${id}state`}>
-            <StateTag state={state} question={question} />
+            <span className="plate__full">
+              <StateTag state={state} question={question} />
+            </span>
+            {question && (
+              <span className="plate__short" aria-hidden>
+                <StateTag state={state} question={question} short />
+              </span>
+            )}
           </span>
         </div>
         {/* It stands on the desk in the picture, which cannot be read aloud. */}

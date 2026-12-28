@@ -8,12 +8,20 @@ import { DESK_ITEMS, DESKS, outcomeLook } from '../../parts/results';
 /** More of them are only counted. */
 const MARKS = 8;
 
-export function StateTag({ state, question }: { state: SeatState; question?: ReturnType<typeof questionOf> }) {
+interface StateProps {
+  state: SeatState;
+  question?: ReturnType<typeof questionOf>;
+  /** Where many stand side by side, and the whole is told elsewhere. */
+  short?: boolean;
+}
+
+export function StateTag({ state, question, short }: StateProps) {
   const { t } = useI18n();
   const { Tag } = useKit();
   if (question) {
     const waits = question === 'confirmed';
-    return <Tag {...outcomeLook('question', waits)}>{t(waits ? 'talks.how_question' : 'desks.maybe_question')}</Tag>;
+    const [sure, maybe] = short ? ['desks.state_your_turn', 'switcher.unconfirmed'] : ['talks.how_question', 'desks.maybe_question'];
+    return <Tag {...outcomeLook('question', waits)}>{t(waits ? sure : maybe)}</Tag>;
   }
   const { icon, tone } = DESKS[state];
   return (

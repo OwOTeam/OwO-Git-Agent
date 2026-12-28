@@ -44,6 +44,9 @@
 .solid[data-brief] .plate[data-desk]:not([data-small], :hover, :focus-within, [data-open]) .plate__top::before { display: none; }
 .solid[data-brief] .plate[data-desk]:not([data-small], :hover, :focus-within, [data-open]) .plate__state { display: block; }
 .solid[data-brief] .plate[data-desk]:not([data-small], :hover, :focus-within, [data-open]) > .plate__doing { display: none; }
+.plate__short { display: none; }
+.solid[data-brief] .plate[data-desk]:not([data-small], :hover, :focus-within, [data-open]) .plate__short { display: block; }
+.solid[data-brief] .plate[data-desk]:not([data-small], :hover, :focus-within, [data-open]) .plate__full:not(:only-child) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .solid[data-brief] .plate[data-desk]:not([data-small], :hover, :focus-within, [data-open]) :is(h3, button) { position: absolute; inset: 0; min-width: 0; max-width: none; min-height: 0; }
 .solid[data-brief] .plate[data-desk]:not([data-small], :hover, :focus-within, [data-open]) .plate__name { position: absolute; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); text-overflow: clip; }
 /* Further out, so that the number does not cover the picture of the state */

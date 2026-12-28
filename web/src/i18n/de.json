@@ -7,7 +7,7 @@
   "operation.abort_warning": "Beim Abbruch können Konfliktlösungen verloren gehen.",
   "operation.abort_may_keep": "Diese Änderungen können nach dem Abbruch bleiben",
   "operation.abort_check": "Abgebrochen, prüfe die übrigen Änderungen",
-  "backup.conflict_help": "Lege die betroffenen Änderungen beiseite oder wechsle zum ursprünglichen Branch zurück.",
+  "backup.conflict_help": "Committe oder verwirf die Änderungen an diesen Dateien oder lege sie beiseite. Versuch es dann noch einmal.",
   "backup.written": "Geschrieben",
   "operation.abort_unknown": "Abbruch unbestätigt, prüfe deine Änderungen",
   "backup.partial": "Wiederherstellung unvollständig, prüfe diese Dateien",
