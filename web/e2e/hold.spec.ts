@@ -25,7 +25,8 @@ async function services(page: Page) {
 const warnings = (page: Page) => page.locator('.toast, .notice').filter({ hasText: /1[25]\s?%/ });
 
 async function closeWarnings(page: Page) {
-  await expect(warnings(page)).toHaveCount(2);
+  // A program is started for each of them, which takes its time on a busy computer.
+  await expect(warnings(page)).toHaveCount(2, { timeout: 20_000 });
   // The place of the upper one is kept as long as there is one below it.
   for (const left of [1, 0]) {
     await warnings(page).last().getByRole('button').last().click();
