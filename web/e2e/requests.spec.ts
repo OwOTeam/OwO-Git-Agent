@@ -178,6 +178,8 @@ for (const [language, theme] of [
   ['de', 'dark'],
 ] as const) {
   test(`looks right at every width: ${language} ${theme}`, async ({ page, world, ui }) => {
+    // Several windows at two or three widths, and all of each is checked. On a busy computer that takes a minute.
+    test.slow();
     const settings = join(world.folder, 'home/settings.json');
     const saved = JSON.parse(readFileSync(settings, 'utf8'));
     writeFileSync(settings, JSON.stringify({ ...saved, content: { ...saved.content, language, theme } }));
