@@ -1,4 +1,4 @@
-import { FolderGit2, FolderPlus } from 'lucide-react';
+import { FolderGit2, Plus } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useI18n } from '../i18n';
 import { useTrayCover } from '../lib/trayLeave';
@@ -28,7 +28,7 @@ import { AddPanel } from './panels/AddPanel';
 import { ProjectPanel } from './panels/ProjectPanel';
 import { SettingsPanel, SettingsTabs } from './panels/SettingsPanel';
 import { ProjectFrame } from './ProjectFrame';
-import { Sheet } from './Sheet';
+import { Sheet, SheetBody } from './Sheet';
 import { Side } from './Side';
 import { Spot } from './Spot';
 import { SideToggle, Toolbar } from './Toolbar';
@@ -152,7 +152,7 @@ export function Main({ workspace }: { workspace: Workspace }) {
                   {workspace.loaded && (
                     <Empty heading icon={FolderGit2} title={t('welcome.title')}>
                       <p className="muted">{t(workspace.sublimeMerge ? 'welcome.sublime' : 'welcome.text')}</p>
-                      <Btn kind="primary" icon={FolderPlus} onClick={() => setDialog('add')}>
+                      <Btn icon={Plus} onClick={() => setDialog('add')}>
                         {t('sidebar.add')}
                       </Btn>
                     </Empty>
@@ -174,10 +174,15 @@ export function Main({ workspace }: { workspace: Workspace }) {
           onClose={closePanel}
           fallback={toggle}
         >
-          {panel === 'settings' && <SettingsPanel list={workspace} />}
+          {panel === 'settings' && (
+            <SheetBody>
+              <SettingsPanel list={workspace} />
+            </SheetBody>
+          )}
           {panel === 'add' && (
             <AddPanel
               sublimeMerge={workspace.sublimeMerge}
+              onClose={closePanel}
               onAdded={(added) => {
                 void workspace.refresh();
                 workspace.select(added[0]!.id);
@@ -186,13 +191,15 @@ export function Main({ workspace }: { workspace: Workspace }) {
             />
           )}
           {panel === 'project' && edited && (
-            <ProjectPanel
-              key={edited.id}
-              project={edited}
-              groups={[...new Set(projects.map((item) => item.group).filter(Boolean))]}
-              onClose={closePanel}
-              onChanged={workspace.refresh}
-            />
+            <SheetBody>
+              <ProjectPanel
+                key={edited.id}
+                project={edited}
+                groups={[...new Set(projects.map((item) => item.group).filter(Boolean))]}
+                onClose={closePanel}
+                onChanged={workspace.refresh}
+              />
+            </SheetBody>
           )}
         </Sheet>
         <Notices />

@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, Gauge } from 'lucide-react';
+import { ChevronDown, ChevronUp, Gauge, RefreshCw } from 'lucide-react';
 import { useLayoutEffect, useRef, type Ref } from 'react';
 import type { Plan } from '../../api/types';
 import { useI18n } from '../../i18n';
@@ -109,7 +109,7 @@ const unreadOf = (plans: Plan[] | undefined) => (plans ?? []).filter((plan) => p
 function Unread({ plans }: { plans: Plan[] | undefined }) {
   const { t } = useI18n();
   const names = unreadOf(plans).map(planName);
-  return names.length > 0 && <Ask text={t('pace.failed', { name: names.join(', ') })} button={t('common.retry')} />;
+  return names.length > 0 && <Ask text={t('pace.failed', { name: names.join(', ') })} button={t('common.try_again')} />;
 }
 
 function Ask({ text, button }: { text: string; button: string }) {
@@ -119,7 +119,7 @@ function Ask({ text, button }: { text: string; button: string }) {
     <div className="pace-ask">
       <Gauge size={18} aria-hidden />
       <p>{text}</p>
-      <Button busy={busy} onClick={() => void refresh()}>{button}</Button>
+      <Button icon={RefreshCw} busy={busy} onClick={() => void refresh()}>{button}</Button>
     </div>
   );
 }

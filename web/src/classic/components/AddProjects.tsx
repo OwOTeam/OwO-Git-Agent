@@ -3,9 +3,8 @@ import type { Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { useAddProjects } from '../../logic/projects';
 import { FolderField } from '../../features/FolderField';
-import { Found } from '../../features/Found';
+import { ProjectChoices } from '../../features/guide/ProjectChoices';
 import { Button, Dialog, Field } from './ui';
-import { Tick } from '../../parts/Tick';
 
 interface Props {
   sublimeMerge: boolean;
@@ -16,7 +15,7 @@ interface Props {
 export function AddProjects({ sublimeMerge, onClose, onAdded }: Props) {
   const { t } = useI18n();
   const state = useAddProjects(onAdded);
-  const { folder, setFolder, pick, found, fresh, chosen, toggle, scan, importSublime, add, busy } = state;
+  const { folder, setFolder, pick, fresh, chosen, scan, importSublime, add, busy } = state;
   return (
     <Dialog
       title={t('add.title')}
@@ -25,7 +24,7 @@ export function AddProjects({ sublimeMerge, onClose, onAdded }: Props) {
         fresh > 0 && (
           <>
             <Button onClick={onClose}>{t('common.cancel')}</Button>
-            <Button tone="primary" disabled={!chosen.size} busy={busy === 'add'} onClick={add}>
+            <Button tone="primary" disabled={!chosen.size || (busy !== null && busy !== 'add')} busy={busy === 'add'} onClick={add}>
               {t('add.confirm', { count: chosen.size })}
             </Button>
           </>
@@ -49,7 +48,7 @@ export function AddProjects({ sublimeMerge, onClose, onAdded }: Props) {
               onText={setFolder}
               onPick={pick}
             />
-            <Button type="submit" icon={FolderSearch} disabled={!folder.trim()} busy={busy === 'scan'}>
+            <Button type="submit" icon={FolderSearch} disabled={!folder.trim() || busy === 'add'} busy={busy === 'scan'}>
               {t('add.search')}
             </Button>
           </span>
@@ -58,27 +57,12 @@ export function AddProjects({ sublimeMerge, onClose, onAdded }: Props) {
       {sublimeMerge && (
         <div className="callout">
           <p>{t('add.sublime')}</p>
-          <Button icon={Import} busy={busy === 'sublime'} onClick={importSublime}>
+          <Button icon={Import} disabled={busy === 'add'} busy={busy === 'sublime'} onClick={importSublime}>
             {t('add.sublime_button')}
           </Button>
         </div>
       )}
-      <Found state={state}>
-        <div className="checklist" tabIndex={state.listFocus}>
-          {found?.map((item) => (
-            <label key={item.path}>
-              <Tick
-                type="checkbox"
-                checked={item.added || chosen.has(item.path)}
-                disabled={item.added}
-                onChange={() => toggle(item.path)}
-              />
-              <span className="mono">{item.path}</span>
-              {item.added && <span className="muted">{t('add.already')}</span>}
-            </label>
-          ))}
-        </div>
-      </Found>
+      <ProjectChoices state={state} />
     </Dialog>
   );
 }

@@ -75,7 +75,7 @@ export function useEditing({ project, path, staged, diff, allowed, onSaved }: Op
       confirm: t('common.save'),
     });
     if (!agreed) return;
-    await run('save', async () => {
+    await run({ name: 'save', project, operation: t('common.save') }, async () => {
       await replace(first, lines, fresh);
       // Whoever went on typing meanwhile has text that is not saved yet.
       const typed = drafts.get(key);
@@ -89,7 +89,7 @@ export function useEditing({ project, path, staged, diff, allowed, onSaved }: Op
         action: {
           label: t('common.undo'),
           run: () =>
-            void run('undo', async () => {
+            void run({ name: 'undo', project, operation: t('common.undo') }, async () => {
               await replace(first, fresh, lines);
               await onSaved();
             }),

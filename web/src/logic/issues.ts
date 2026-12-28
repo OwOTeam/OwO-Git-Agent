@@ -30,15 +30,16 @@ export function useEntries<T extends { number: number }>(all: T[]) {
 }
 
 /** Words that are not sent yet stay when something else is opened. */
-export function useComment(key: string, send: (words: string) => Promise<unknown>) {
+export function useComment(project: HubProps['project'], key: string, send: (words: string) => Promise<unknown>) {
   const [words, change] = useKept(`comment:${key}`, '');
+  const { t } = useI18n();
   const { busy, run } = useAction();
   return {
     words,
     change,
     busy: busy !== null,
     send: () =>
-      run('send', async () => {
+      run({ name: 'send', project, operation: t('hub.send_comment') }, async () => {
         await send(words);
         change('');
       }),
@@ -72,7 +73,7 @@ export function useIssues({ project }: HubProps) {
     change: (part: Partial<typeof draft>) => setDraft({ ...draft, ...part }),
     busy: busy !== null,
     create: () =>
-      run('create', async () => {
+      run({ name: 'create', project, operation: t('issue.create') }, async () => {
         const { number } = await api.post<{ number: number }>(base, draft);
         setDraft({ title: '', body: '' });
         setListState('open');
@@ -91,7 +92,7 @@ export function useIssue({ project }: HubProps, number: number, onChanged: () =>
   const { busy, run } = useAction();
   const base = `/projects/${project.id}/github/issues/${number}`;
   const detail = useResource(`${project.id}:${number}`, () => api.get<IssueDetail>(base), 60_000);
-  const comment = useComment(base, async (body) => {
+  const comment = useComment(project, base, async (body) => {
     await api.post(`${base}/comments`, { body });
     await detail.reload();
   });
@@ -101,7 +102,7 @@ export function useIssue({ project }: HubProps, number: number, onChanged: () =>
     busy,
     /** It can always be taken back, so nobody is asked before. */
     change: (verb: 'complete' | 'dismiss' | 'reopen') =>
-      run(verb, async () => {
+      run({ name: verb, project, operation: t(`issue.${verb}`) }, async () => {
         await api.post(`${base}/state`, { verb });
         await Promise.all([detail.reload(), onChanged()]);
         notify({ tone: 'ok', title: t(verb === 'reopen' ? 'issue.reopened' : 'issue.closed', { number }) });

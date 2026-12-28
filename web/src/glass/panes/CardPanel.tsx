@@ -35,7 +35,7 @@ export function CardPanel({ project, card, state }: { project: Project; card: Ca
             ) : card.stage === 'dropped' || !places.includes('dropped') ? (
               <span />
             ) : (
-              <Btn kind="quiet" onClick={drop}>
+              <Btn kind="remove" onClick={drop}>
                 {t('board.drop')}
               </Btn>
             )}

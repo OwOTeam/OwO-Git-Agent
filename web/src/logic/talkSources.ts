@@ -26,9 +26,10 @@ export function useTalkSources() {
   const decide = async (answers: Partial<Record<Agent, boolean>>, asked: boolean) => {
     const change: Partial<Settings> = {};
     for (const [agent, answer] of Object.entries(answers)) change[SETTING[agent as Agent]] = answer;
-    await saveSettings(change);
+    if (!await saveSettings(change)) return false;
     // Only now does the service know, too.
     announceTalks(asked);
+    return true;
   };
   return {
     sources,
@@ -43,8 +44,8 @@ export function useTalkSources() {
     decide,
     /** From the settings, one at a time. */
     change: async (agent: Agent, allow: boolean) => {
-      await decide({ [agent]: allow }, false);
-      notify({ tone: 'ok', title: t(allow ? 'sources.allowed' : 'sources.stopped', { names: AGENTS[agent] }) });
+      if (!await decide({ [agent]: allow }, false)) return;
+      notify({ tone: 'ok', replace: `sources:${agent}`, title: t(allow ? 'sources.allowed' : 'sources.stopped', { names: AGENTS[agent] }) });
     },
     /** Opens the question, wherever the user is. */
     ask: () => tools.open({ kind: 'consent' }),
@@ -66,8 +67,9 @@ export function useTalkQuestion({ found, decide }: TalkSources) {
     saving,
     answer: async (allow: boolean) => {
       setSaving(true);
-      await decide(Object.fromEntries(found.map(({ agent }) => [agent, allow && !left.includes(agent)])), true);
-      close();
+      const saved = await decide(Object.fromEntries(found.map(({ agent }) => [agent, allow && !left.includes(agent)])), true);
+      if (saved) close();
+      else setSaving(false);
     },
   };
 }

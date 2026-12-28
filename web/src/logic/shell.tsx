@@ -31,6 +31,7 @@ export interface Question {
   confirm: string;
   /** For actions that take something away. */
   danger?: boolean;
+  caution?: boolean;
   /** Nothing can get lost, so Return agrees. Otherwise it cancels. */
   easy?: boolean;
   /** A text to enter. */
@@ -47,11 +48,15 @@ export interface Answer {
 
 export const SECTIONS = ['general', 'models', 'usage', 'signing', 'skills', 'mcp', 'board', 'permissions', 'feedback', 'about'] as const;
 export type SettingsSection = (typeof SECTIONS)[number];
-export const settingsLabel = (section: SettingsSection) => section === 'feedback' ? 'feedback.title' : `settings.${section}`;
+export const settingsLabel = (section: SettingsSection) =>
+  section === 'skills' ? 'skills.tab' : section === 'feedback' ? 'feedback.title' : `settings.${section}`;
+
+type Failure = { project: string; operation: string };
+type Action = string | { name: string; project: Project; operation: string };
 
 export interface Shell {
   settings: Settings;
-  saveSettings: (change: Change<Settings>) => Promise<void>;
+  saveSettings: (change: Change<Settings>) => Promise<boolean>;
   /** After another window has changed something that matters now. */
   reloadSettings: () => Promise<void>;
   notices: Notice[];
@@ -61,7 +66,7 @@ export interface Shell {
   /** Unfolds the details of a message or folds them up. Meanwhile it does not go away. */
   unfold: (notice: Notice, open: boolean) => void;
   /** Reports a problem. With `again`, it offers to repeat what failed. */
-  fail: (error: unknown, again?: () => void, note?: string) => number | undefined;
+  fail: (error: unknown, again?: () => void, context?: string | Failure) => number | undefined;
   /** Asks in a dialog and resolves to true if the user agrees. */
   confirm: (question: Question) => Promise<boolean>;
   /** The same with something to enter or choose. `null` means cancelled. */
@@ -197,7 +202,7 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
   );
 
   const fail = useCallback(
-    (reason: unknown, again?: () => void, note?: string) => {
+    (reason: unknown, again?: () => void, context?: string | Failure) => {
       const error: ApiError = toApiError(reason);
       if (error.code === 'cancelled') return undefined;
       const trace = error.traceId && t('common.trace', { id: error.traceId });
@@ -206,12 +211,12 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
       const action = setup
         ? { label: t(label), run: () => openSettings(setup) }
         : again && PASSING.includes(error.code)
-          ? { label: t('common.retry'), run: again }
+          ? { label: t('common.try_again'), retry: true, run: again }
           : undefined;
       return notify({
         tone: 'problem',
         title: error.code === 'ai_local_only' ? t('permissions.local') : explain(error),
-        note,
+        ...(typeof context === 'string' ? { note: context } : context),
         detail: [error.detail, trace].filter(Boolean).join('\n\n'),
         action,
       });
@@ -300,9 +305,11 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
         await inTurn(async () => api.put<Settings>('/settings', changed(await api.get<Settings>('/settings'), change)));
         // The styles of both interfaces must not be loaded at the same time.
         if (next.interface !== settings.interface) location.reload();
+        return true;
       } catch (error) {
         onSettings(settings);
         fail(error);
+        return false;
       }
     },
     [fail, onSettings, settings],
@@ -364,19 +371,22 @@ export function useAction() {
   const failures = useRef(new Map<string, number>());
   const run = useCallback(
     /** `isDeed` is false for what loads by itself. */
-    async (name: string, action: () => Promise<unknown>, isDeed = true): Promise<boolean> => {
+    async (what: Action, action: () => Promise<unknown>, isDeed = true): Promise<boolean> => {
+      const name = typeof what === 'string' ? what : what.name;
+      const context = typeof what === 'string' ? undefined : { project: what.project.name, operation: what.operation };
+      const key = typeof what === 'string' ? name : JSON.stringify([what.project.id, name, what.operation]);
       setBusy(name);
       try {
         await action();
         if (isDeed) countDeed();
         // It worked now, so nobody should read that it did not.
-        const failure = failures.current.get(name);
+        const failure = failures.current.get(key);
         if (failure !== undefined) dismiss(failure);
-        failures.current.delete(name);
+        failures.current.delete(key);
         return true;
       } catch (error) {
-        const failure = fail(error, () => void run(name, action, isDeed));
-        if (failure !== undefined) failures.current.set(name, failure);
+        const failure = fail(error, () => void run(what, action, isDeed), context);
+        if (failure !== undefined) failures.current.set(key, failure);
         return false;
       } finally {
         setBusy(null);

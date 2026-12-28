@@ -1,4 +1,5 @@
 import { useCallback, useSyncExternalStore } from 'react';
+import type { Status } from '../api/types';
 import { keepsText } from '../lib/unsaved';
 
 interface Job {
@@ -49,10 +50,8 @@ export function useWriter(key: string) {
 }
 
 /** Merge messages belong to the pending merge, never to the next normal commit. */
-interface MessageContext {
+interface MessageContext extends Pick<Status, 'head' | 'merge_title'> {
   operation: { kind: string } | null;
-  head: string | null;
-  merge_title?: string;
 }
 
 export const draftOf = (id: string, status: MessageContext) =>

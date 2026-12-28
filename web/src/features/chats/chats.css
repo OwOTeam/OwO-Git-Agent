@@ -20,10 +20,6 @@
 .assistant form:has(> .chat-target[hidden]), .dock:has(.chat-target[hidden]) { display: none; }
 .assistant form:has(> .chat-target), .composer:has(> .chat-target) { grid-template-columns: minmax(0, 1fr); }
 
-/* The stop button takes the place of Send while an answer is coming in. */
-.assistant form:has(> .chat-target) > button[type="button"],
-.composer:has(> .chat-target) > .inline > .icon-btn { background: var(--p-alarm-soft); color: var(--p-alarm); }
-
 /* Who answers, and what an answer took */
 .source-line { margin: 6px 0 0; font-size: var(--p-small); overflow-wrap: anywhere; }
 .model-button { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; min-width: 0; max-width: 100%; }

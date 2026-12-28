@@ -245,7 +245,10 @@ export function usePlanForm(plan: Plan, onDone: () => void) {
         if ((taskAgent && lacksName(model)) || sessionValue === null || weekValue === null) return;
         if (isTaskAgent(agent)) {
           const before = settings.agent_models?.[agent] ?? null;
-          if (!sameContent(model, before)) await saveSettings((now) => ({ agent_models: withModel(now.agent_models, agent, model) }));
+          if (!sameContent(model, before)) {
+            const saved = await saveSettings((now) => ({ agent_models: withModel(now.agent_models, agent, model) }));
+            if (!saved) return;
+          }
         }
         const change: PlanChange = {};
         if (threshold !== initialThreshold) {

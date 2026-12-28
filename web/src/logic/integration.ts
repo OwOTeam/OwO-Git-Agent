@@ -34,7 +34,7 @@ export function useIntegration(project: Project, source: string, onDone: () => P
   const slow = useSlow(asks && rules.data === undefined && !rules.error);
 
   const start = (strategy: Strategy) =>
-    run(strategy, async () => {
+    run({ name: strategy, project, operation: t(strategy === 'rebase' ? 'integrate.onto' : 'integrate.into', { source }) }, async () => {
       const send = () => api.post<Outcome>(url, { source, strategy, autostash }, rehearsed(data!.seen));
       const { result } = await send().catch(async (reason) => {
         // What is on the screen is not what would happen now.
@@ -46,7 +46,7 @@ export function useIntegration(project: Project, source: string, onDone: () => P
       notify({ tone: done ? 'ok' : 'attention', title: done ? t('integrate.done', { source, target }) : t('integrate.stopped') });
     });
   const explain = () =>
-    run('explain', async () => {
+    run({ name: 'explain', project, operation: t('integrate.explain') }, async () => {
       await writer.start(async (show, signal) => {
         const text = await assist<string>(project, 'integration', { source, language }, show, signal);
         if (text) setExplanation(text);

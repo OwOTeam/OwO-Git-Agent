@@ -66,7 +66,7 @@ export function useBoardTrash(
         tone: why === 'unknown' ? 'info' : 'attention',
         title,
         text: t(`board.trash_blocked_${why}`),
-        action: { label: t('common.retry'), run: () => void bin(talks, title) },
+        action: { label: t('common.try_again'), retry: true, run: () => void bin(talks, title) },
       });
       return false;
     }

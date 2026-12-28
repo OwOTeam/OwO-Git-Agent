@@ -37,11 +37,25 @@ test('what a search came to is said where it can be seen', async ({ page, world,
   // So low that the list would begin outside of it.
   await page.setViewportSize({ width: 1360, height: 420 });
   await button(page, 'Take over from Sublime Merge').click();
-  await expect(answer(page, 'Found 12 projects, 11 are new. Choose and add.')).toBeInViewport({ ratio: 1 });
+  await expect(answer(page, 'Selected 11 / 11')).toBeInViewport({ ratio: 1 });
+  const add = button(page, 'Add 11 projects');
+  await expect(add).toBeInViewport({ ratio: 1 });
   await check(page, `${ui}-add-found-low`);
+  const position = await add.boundingBox();
+  await dialog(page).getByRole('checkbox', { name: 'shop-12', exact: true }).scrollIntoViewIfNeeded();
+  expect(await add.boundingBox()).toEqual(position);
   await page.setViewportSize({ width: 1360, height: 860 });
   await check(page, `${ui}-add-found`);
-  await dialog(page).getByRole('checkbox', { name: /shop-12/ }).uncheck();
+  await expect(dialog(page).locator('.guide-found legend')).toHaveCount(1);
+  const known = dialog(page).getByRole('checkbox', { name: /^shop-1\b.*already added/ });
+  await expect(known).toBeDisabled();
+  await button(page, 'Clear selection').click();
+  await expect(known).toBeChecked();
+  await expect(answer(page, 'Selected 0 / 11')).toBeVisible();
+  await expect(button(page, 'Add 0 projects')).toBeDisabled();
+  await button(page, 'Select all').click();
+  await expect(add).toBeEnabled();
+  await dialog(page).getByRole('checkbox', { name: 'shop-12', exact: true }).uncheck();
   await button(page, 'Add 10 projects').click();
   await expect(success(page)).toContainText('Added 10 projects: shop-2');
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -49,7 +63,7 @@ test('what a search came to is said where it can be seen', async ({ page, world,
   // The same for a folder. Nothing can be added, so there is no button for it.
   await openAdd(page);
   await search(page, world.projects);
-  await expect(answer(page, 'Found 12 projects, 1 is new. Choose and add.')).toBeVisible();
+  await expect(answer(page, 'Selected 1 / 1')).toBeVisible();
   await button(page, 'Add 1 project').click();
   await expect(success(page).filter({ hasText: 'Added shop-12' })).toBeVisible();
   await openAdd(page);
@@ -57,12 +71,12 @@ test('what a search came to is said where it can be seen', async ({ page, world,
   await expect(answer(page, 'All 12 projects are on your list already.')).toBeInViewport({ ratio: 1 });
   await expect(button(page, /^Add \d/)).toHaveCount(0);
   // Without anything to tick, the keyboard scrolls the list itself.
-  await expect(page.locator('.checklist, .checks')).toHaveAttribute('tabindex', '0');
+  await expect(dialog(page).locator('.guide-found')).toHaveAttribute('tabindex', '0');
   await check(page, `${ui}-add-all-known`);
 
   await call(page, 'DELETE', `/projects/${(await call(page, 'GET', '/projects')).projects[0].id}`);
   await search(page, first!.path);
-  await expect(answer(page, 'Found 1 project. Choose and add.')).toBeVisible();
+  await expect(answer(page, 'Selected 1 / 1')).toBeVisible();
 });
 
 test('an empty list of Sublime Merge is an answer, too', async ({ page, world }) => {
@@ -91,7 +105,7 @@ test('a project and its worktree are as new after adding as before', async ({ pa
   await open(page, world, [world.repo('other')]);
   await openAdd(page);
   await search(page, world.projects);
-  await expect(answer(page, 'Found 3 projects, 2 are new. Choose and add.')).toBeVisible();
+  await expect(answer(page, 'Selected 2 / 2')).toBeVisible();
   await button(page, 'Add 2 projects').click();
   await expect(success(page)).toContainText('Added 2 projects: shop, shop-fix');
 });
@@ -214,7 +228,7 @@ test('a folder can be picked, and is searched at once', async ({ page, world, ui
   await expect(dialog(page).getByRole('textbox', { name: 'Folder' })).toHaveValue('~/code');
   await choose(page).click();
   await expect(dialog(page).getByRole('textbox', { name: 'Folder' })).toHaveValue(join(world.projects, 'group'));
-  await expect(answer(page, 'Found 1 project. Choose and add.')).toBeVisible();
+  await expect(answer(page, 'Selected 1 / 1')).toBeVisible();
   expect(await begun(page)).toEqual(['~/code', '~/code']);
   await check(page, `${ui}-pick-add`);
   await button(page, 'Add 1 project').click();
@@ -314,14 +328,15 @@ test('a slow search does not take the place of a later one', async ({ page, worl
   await openAdd(page);
   await search(page, world.projects);
   await button(page, 'Take over from Sublime Merge').click();
-  const words = 'Found 1 project. Choose and add.';
+  const words = 'Selected 1 / 1';
   await expect(answer(page, words)).toBeVisible();
   const late = page.waitForResponse('**/discover/folder');
   release();
   await (await late).finished();
   await page.waitForTimeout(300);
   await expect(answer(page, words)).toBeVisible();
-  await expect(dialog(page).getByText(blog.path)).toHaveCount(0);
+  await expect(dialog(page).getByRole('checkbox', { name: 'shop', exact: true })).toBeChecked();
+  await expect(dialog(page).getByTitle(blog.path)).toHaveCount(0);
 });
 
 for (const [where, picks] of [['a browser', undefined], ['an older window', null]] as const) {

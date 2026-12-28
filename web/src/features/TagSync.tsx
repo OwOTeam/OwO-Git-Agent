@@ -62,7 +62,7 @@ export function TagSummary({ state }: { state: Tags }) {
             <span>{checked_at ? t('tag.answer_of', { ago: ago(checked_at) }) : t('tag.never_answered')}</span>
             <span>
               <Button icon={RefreshCw} busy={busy === 'check'} onClick={state.check}>
-                {t('common.retry')}
+                {t('common.try_again')}
               </Button>
             </span>
           </span>

@@ -41,7 +41,7 @@ export function useFollow(kind: HookKind = 'follow') {
       run(agent, async () => {
         await api.put(`/agents/${agent}/${kind === 'follow' ? 'hook' : 'hold'}`, { on });
         announceHooks();
-        notify({ tone: 'ok', title: t(`${kind}.${on ? 'connected' : 'disconnected'}`, { name: AGENT_NAMES[agent] }) });
+        notify({ tone: 'ok', replace: `${kind}:${agent}`, title: t(`${kind}.${on ? 'connected' : 'disconnected'}`, { name: AGENT_NAMES[agent] }) });
       }),
     follow: (project: string, on: boolean) =>
       run(project, async () => {

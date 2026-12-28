@@ -25,6 +25,7 @@ import { useShell } from '../logic/shell';
 import { useSidebarMenus } from '../logic/sidebarMenus';
 import { useFamily } from '../logic/trees';
 import { useUpdate } from '../logic/update';
+import { CloseButton } from '../parts/CloseButton';
 import { Gliding } from '../parts/Gliding';
 import { ProjectStates } from '../parts/ProjectStates';
 import { inset } from '../parts/inset';
@@ -108,7 +109,7 @@ export function Side({
           data-news={fresh ?? undefined}
           onClick={() => openSettings('general')}
         />
-        <IconBtn icon={X} label={t('sidebar.close')} className="narrow" onClick={onClose} />
+        <CloseButton label={t('sidebar.close')} className="narrow" onClick={onClose} />
       </div>
       <div className="find" data-tour="find">
         <Icon of={Search} />

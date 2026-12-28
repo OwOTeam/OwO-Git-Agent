@@ -40,7 +40,7 @@ export function useRuns({ project, repository, status }: HubProps) {
     branches,
     busy,
     start: (workflow: Workflow, on: string) =>
-      run('start', async () => {
+      run({ name: 'start', project, operation: t('run.start_title') }, async () => {
         const { run: id } = await api.post<{ run: number }>(`${base}/workflows/${workflow.id}/start`, { branch: on });
         notify({ tone: 'ok', title: t('run.started', { workflow: workflow.name }) });
         await list.reload();
@@ -80,7 +80,7 @@ export function useRun({ project }: HubProps, id: number, onChanged: () => Promi
     busy,
     canRerunFailed: jobs.some((item) => item.state === 'failed' || item.state === 'cancelled'),
     rerun: (onlyFailed: boolean) =>
-      run(onlyFailed ? 'failed' : 'all', async () => {
+      run({ name: onlyFailed ? 'failed' : 'all', project, operation: t(onlyFailed ? 'run.rerun_failed' : 'run.rerun') }, async () => {
         await api.post(`${base}/runs/${id}/rerun`, { only_failed: onlyFailed });
         await again('run.rerun_done');
       }),
@@ -89,10 +89,10 @@ export function useRun({ project }: HubProps, id: number, onChanged: () => Promi
         title: t('run.cancel_title'),
         lines: [t('run.cancel_text')],
         confirm: t('run.cancel'),
-        danger: true,
+        caution: true,
       });
       if (!agreed) return;
-      await run('cancel', async () => {
+      await run({ name: 'cancel', project, operation: t('run.cancel') }, async () => {
         await api.post(`${base}/runs/${id}/cancel`);
         await again('run.cancel_done');
       });

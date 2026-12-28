@@ -71,8 +71,9 @@ export function useRuleChange({ project, branch, job, onClose, onDone, onNext }:
   const taken = draft !== null && (form.data?.names ?? []).includes(draft.name.trim());
   // Saving a ruleset without rules would end the protection without saying so.
   const bare = draft !== null && asksNothing(draft.wish) && !form.data?.others.length;
+  const step = job.does === 'switch' ? (job.on ? 'on' : 'off') : job.does;
   const save = () =>
-    run('save', async () => {
+    run({ name: 'save', project, operation: t(`rule_change.go_${step}`) }, async () => {
       let done: RulesDone;
       try {
         done = await api.post<RulesDone>(`${base}/change`, { branch, plan, seen: preview.data!.seen });
@@ -86,7 +87,12 @@ export function useRuleChange({ project, branch, job, onClose, onDone, onNext }:
       const back = done.kept && { label: t(plan!.does === 'delete' ? 'rule_change.restore' : 'rule_change.back'), run: () => onNext({ does: 'restore', kept: done.kept! }) };
       if (!done.as_shown) notify({ tone: 'attention', title: t('rule_change.other_than_shown', { name }), action: back || undefined });
       else if (!done.works) notify({ tone: 'attention', title: t('rule_change.not_at_work', { name, branch }) });
-      else notify({ tone: 'ok', title: t(`rule_change.done_${plan!.does === 'switch' ? (plan!.on ? 'on' : 'off') : plan!.does}`, { name }), action: (plan!.does === 'delete' && back) || undefined });
+      else notify({
+        tone: 'ok',
+        replace: job.does === 'switch' ? `rule:${project.id}:${job.set}` : undefined,
+        title: t(`rule_change.done_${step}`, { name }),
+        action: (job.does === 'delete' && back) || undefined,
+      });
       onClose();
       await onDone();
     });

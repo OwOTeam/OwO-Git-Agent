@@ -1,4 +1,4 @@
-import { Copy, Maximize2, TriangleAlert } from 'lucide-react';
+import { Copy, Maximize2, RefreshCw, TriangleAlert } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { useI18n } from '../../i18n';
 import { lookOf, type Look } from '../../lib/figures/colours';
@@ -104,9 +104,9 @@ export default function Drawing({ text, source, changed }: Props) {
         {written}
         <div className="figure__do">
           {held && <Button onClick={() => setAsked(true)}>{t('figure.draw')}</Button>}
-          {retry && <Button onClick={again}>{t('common.retry')}</Button>}
+          {retry && <Button icon={RefreshCw} onClick={again}>{t('common.try_again')}</Button>}
           {retry && drawn.reason === 'missing' && <Button onClick={() => location.reload()}>{t('menu.reload')}</Button>}
-          <Button kind="quiet" icon={Copy} onClick={copyIt}>
+          <Button icon={Copy} onClick={copyIt}>
             {t('figure.copy')}
           </Button>
         </div>

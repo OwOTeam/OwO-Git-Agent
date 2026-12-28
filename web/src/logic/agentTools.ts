@@ -29,7 +29,7 @@ export function useAgentTools() {
       run(agent, async () => {
         await (on ? api.put(`/agents/${agent}/tools`, {}) : api.remove(`/agents/${agent}/tools`));
         await tools.reload();
-        notify({ tone: 'ok', title: t(on ? 'plan.tools_on' : 'plan.tools_off', { name: TOOL_AGENT_NAMES[agent] }) });
+        notify({ tone: 'ok', replace: `tools:${agent}`, title: t(on ? 'plan.tools_on' : 'plan.tools_off', { name: TOOL_AGENT_NAMES[agent] }) });
       }),
     /** Gives the user ten minutes to answer, instead of what the agent does by itself. */
     waitLonger: (agent: Program) =>

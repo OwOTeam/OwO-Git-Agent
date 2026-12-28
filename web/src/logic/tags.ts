@@ -125,7 +125,7 @@ export function useTags(project: Project, status: Status, refresh: () => Promise
   /** What was published stays as it is: others may have it already. */
   const isPublished = ({ state }: TagRow) => state === 'same' || state === 'different';
   const create = () =>
-    run('create', async () => {
+    run({ name: 'create', project, operation: t('tag.create') }, async () => {
       const label = name.trim();
       const done = await rehearse({
         plan: { does: 'tag', name: label, target: null, message },
@@ -191,8 +191,8 @@ export function useTags(project: Project, status: Status, refresh: () => Promise
     return true;
   };
   const check = useCallback(
-    () => void run('check', () => Promise.all([remotes.reload(), server.reload()])),
-    [run, remotes.reload, server.reload],
+    () => void run({ name: 'check', project, operation: t('tag.sync_state') }, () => Promise.all([remotes.reload(), server.reload()])),
+    [project, t, run, remotes.reload, server.reload],
   );
   return {
     project,
@@ -228,18 +228,18 @@ export function useTags(project: Project, status: Status, refresh: () => Promise
     canBecomeDefault,
     ready,
     create,
-    push: (name: string) => run(`push:${name}`, () => push([name])),
-    bring: (name: string) => run(`fetch:${name}`, () => bring([name])),
+    push: (name: string) => run({ name: `push:${name}`, project, operation: t('tag.push_label', { tag: name }) }, () => push([name])),
+    bring: (name: string) => run({ name: `fetch:${name}`, project, operation: t('tag.fetch_label', { tag: name }) }, () => bring([name])),
     /** First what cannot break anything. Stops where the user says no. True if all of it was done. */
     sync: async ({ fetched, pushed }: { fetched: string[]; pushed: string[] }) => {
       let done = false;
-      await run('sync', async () => {
+      await run({ name: 'sync', project, operation: t('tag.sync') }, async () => {
         done = (!fetched.length || (await bring(fetched))) && (!pushed.length || (await push(pushed)));
       });
       return done;
     },
     signTag: (tag: Tag) =>
-      run(`sign:${tag.name}`, async () => {
+      run({ name: `sign:${tag.name}`, project, operation: t('tag.sign') }, async () => {
         const done = await rehearse({
           plan: { does: 'sign_tag', name: tag.name },
           question: {
@@ -262,7 +262,7 @@ export function useTags(project: Project, status: Status, refresh: () => Promise
         danger: true,
       });
       if (!agreed) return;
-      await run(`delete:${tag.name}`, async () => {
+      await run({ name: `delete:${tag.name}`, project, operation: t('tag.delete_label', { tag: tag.name }) }, async () => {
         const deleted = await api.post<TagObject>(`${base}/delete`, { name: tag.name });
         await refresh();
         notify({
@@ -270,7 +270,7 @@ export function useTags(project: Project, status: Status, refresh: () => Promise
           title: t('tag.deleted', { tag: tag.name }),
           action: {
             label: t('common.undo'),
-            run: () => void api.post(`${base}/restore`, deleted).then(refresh).catch(fail),
+            run: () => void api.post(`${base}/restore`, deleted).then(refresh).catch((error) => fail(error, undefined, { project: project.name, operation: t('common.undo') })),
           },
         });
       });

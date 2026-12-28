@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, toApiError } from '../api/client';
-import { rehearsed, type OperationStep, type Forecast } from '../api/forecast';
+import { rehearsed, type Decision, type Forecast, type OperationStep, type Pending, type StepRequest } from '../api/forecast';
 import type { Outcome, Project, Status, Summary } from '../api/types';
 import { useI18n } from '../i18n';
 import { announce, useChanged } from '../lib/changed';
@@ -114,14 +114,14 @@ export function useProject(
 
   const reasons = syncAvailability(t, data ?? (status.error ? null : undefined));
   const fetch = () =>
-    run('fetch', async () => {
+    run({ name: 'fetch', project, operation: t('sync.fetch') }, async () => {
       if (reasons.fetch) return;
       const { last } = await fetchOf(project, { again: fetch }).finally(refresh);
       const said = words.success(last, project.name);
       if (said) notify(said);
     });
   const pull = () =>
-    run('pull', async () => {
+    run({ name: 'pull', project, operation: t('sync.pull') }, async () => {
       if (reasons.pull) return;
       try {
         const done = await take(project, data?.branch ?? '', data?.upstream ?? '', { again: pull });
@@ -135,7 +135,7 @@ export function useProject(
       }
     });
   const push = () =>
-    run('push', async () => {
+    run({ name: 'push', project, operation: t('sync.push') }, async () => {
       if (reasons.push) return;
       const done = await send({ replace: true, again: push, fetch }).finally(refresh);
       if (done) notify(words.success(done.last, project.name) ?? { tone: 'ok', title: t('sync.pushed') });
@@ -171,16 +171,6 @@ export function useProject(
 }
 
 export type ProjectState = ReturnType<typeof useProject>;
-
-interface Pending {
-  paths: string[];
-  version: string;
-}
-
-interface Decision {
-  pending: Pending;
-  stage: boolean;
-}
 
 /** A merge or rebase that waits for the user. */
 export function useOperation(project: Project, status: Status, refresh: () => Promise<void>) {
@@ -226,9 +216,9 @@ export function useOperation(project: Project, status: Status, refresh: () => Pr
     }
     let decision: Decision | null = null;
     for (let round = 1; ; round++) {
-      const body = { step: name, message, decision };
+      const body: StepRequest = { step: name, message, decision };
       try {
-        const forecast = await api.post<Forecast & { pending?: Pending }>(`${base}/forecast`, { does: 'step', ...body });
+        const forecast = await api.post<Forecast>(`${base}/forecast`, { does: 'step', ...body });
         if (forecast.pending && !decision) {
           decision = await review(forecast.pending);
           if (!decision) return null;
@@ -269,7 +259,7 @@ export function useOperation(project: Project, status: Status, refresh: () => Pr
     }
   };
   const step = (name: OperationStep) =>
-    run(name, async () => {
+    run({ name, project, operation: name === 'continue' ? finish : t(`operation.${name}`) }, async () => {
       try {
         const done = await perform(name);
         if (!done) return;

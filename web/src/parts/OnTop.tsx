@@ -65,7 +65,7 @@ function topOf(box: HTMLElement): number {
 /** The button that closes the window, if the messages would lie on it from `top` on. */
 function covers(box: HTMLElement, top: number) {
   const around = box.closest('dialog') ?? openPanel();
-  const button = around?.querySelector<HTMLElement>('[data-close], .sheet-h > button');
+  const button = around?.querySelector<HTMLElement>('[data-close]');
   if (!button) return null;
   const close = restingPlace(button);
   const meets = close.right > box.offsetLeft && close.bottom + GAP > top && close.top < top + box.offsetHeight + GAP;

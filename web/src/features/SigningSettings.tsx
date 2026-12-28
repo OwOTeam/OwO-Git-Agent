@@ -1,4 +1,4 @@
-import { BadgeCheck, Check, Copy, KeyRound, LogIn, LogOut, TriangleAlert } from 'lucide-react';
+import { BadgeCheck, Check, Copy, KeyRound, LogIn, LogOut, Plus, Trash2, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { useI18n } from '../i18n';
 import { useCopy } from '../logic/copy';
@@ -235,7 +235,7 @@ export function Account({ state }: { state: State }) {
       </Button>
     ),
     token: (
-      <Button kind="quiet" busy={busy === 'forget'} onClick={() => void state.forgetToken()}>
+      <Button kind="remove" icon={Trash2} busy={busy === 'forget'} onClick={() => void state.forgetToken()}>
         {t('github.sign_out')}
       </Button>
     ),
@@ -276,7 +276,7 @@ export function Account({ state }: { state: State }) {
             <>
               <Note>{t('github.key_missing')}</Note>
               <div className={names.row}>
-                <Button kind="primary" icon={Check} busy={busy === 'send'} onClick={state.sendKey}>
+                <Button icon={Plus} busy={busy === 'send'} onClick={state.sendKey}>
                   {t('github.send')}
                 </Button>
               </div>

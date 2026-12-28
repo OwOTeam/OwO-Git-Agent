@@ -63,8 +63,8 @@ export function useResolver(project: Project, path: string, refresh: () => Promi
   const [suggestion, setSuggestion] = useKept<ConflictSuggestion | null>(`suggestion:${place}`, null);
 
   const blocks = (file.data?.segments ?? []).filter((segment) => segment.type === 'conflict');
-  const resolve = (name: string, body: object) =>
-    run(name, async () => {
+  const resolve = (name: string, body: object, operation = t('conflict.save')) =>
+    run({ name, project, operation }, async () => {
       await api.post(`${base}/resolve`, { path, ...body });
       setTexts({});
       setSuggestion(null);
@@ -74,12 +74,12 @@ export function useResolver(project: Project, path: string, refresh: () => Promi
         title: t('conflict.resolved', { path }),
         action: {
           label: t('common.undo'),
-          run: () => void api.post(`${base}/reopen`, { path }).then(refresh).catch(fail),
+          run: () => void api.post(`${base}/reopen`, { path }).then(refresh).catch((error) => fail(error, undefined, { project: project.name, operation: t('common.undo') })),
         },
       });
     });
   const suggest = () =>
-    run('suggest', async () => {
+    run({ name: 'suggest', project, operation: t('conflict.suggest') }, async () => {
       await writer.start(async (show, signal) => {
         const result = await assist<ConflictSuggestion>(project, 'conflict', { path, language }, show, signal);
         if (!result) return;
@@ -117,7 +117,7 @@ export function useResolver(project: Project, path: string, refresh: () => Promi
         danger: removes,
         easy: whole === 'as_is',
       });
-      if (agreed) await resolve(whole, { whole, version: file.data?.version || null });
+      if (agreed) await resolve(whole, { whole, version: file.data?.version || null }, label);
     },
     suggest,
     suggestion,

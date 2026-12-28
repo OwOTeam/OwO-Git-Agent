@@ -141,7 +141,7 @@ export function useRemoveProject(onChanged: () => Promise<void>, onDone?: () => 
       danger: true,
     });
     if (!agreed) return;
-    await run('remove', async () => {
+    await run({ name: 'remove', project, operation: t('project.remove') }, async () => {
       const removed = await api.remove<Project>(`/projects/${project.id}`);
       await onChanged();
       onDone?.();
@@ -150,7 +150,7 @@ export function useRemoveProject(onChanged: () => Promise<void>, onDone?: () => 
         title: t('project.removed', { project: project.name }),
         action: {
           label: t('common.undo'),
-          run: () => void api.post('/projects/restore', removed).then(onChanged).catch(fail),
+          run: () => void api.post('/projects/restore', removed).then(onChanged).catch((error) => fail(error, undefined, { project: project.name, operation: t('common.undo') })),
         },
       });
     });
@@ -161,6 +161,7 @@ export function useRemoveProject(onChanged: () => Promise<void>, onDone?: () => 
 /** Name, group, pin and AI permission of a project. */
 export function useProjectSettings(project: Project, onChanged: () => Promise<void>, onClose: () => void) {
   const { busy, run } = useAction();
+  const { t } = useI18n();
   const removal = useRemoveProject(onChanged, onClose);
   const { changeProject } = useShell();
   // Only what was changed here is saved. Another window may have changed the
@@ -172,7 +173,7 @@ export function useProjectSettings(project: Project, onChanged: () => Promise<vo
   const draft = { ...opened, ai_policy, agent_policy, ...changes };
 
   const save = () =>
-    run('save', async () => {
+    run({ name: 'save', project, operation: t('project.settings') }, async () => {
       const tidy = { ...changes };
       if (tidy.name !== undefined) tidy.name = tidy.name.trim();
       if (tidy.group !== undefined) tidy.group = tidy.group.trim();
@@ -185,7 +186,7 @@ export function useProjectSettings(project: Project, onChanged: () => Promise<vo
     valid: draft.name.trim() !== '',
     save,
     remove: () => removal.remove(project),
-    openFolder: () => run('folder', () => api.post(`/projects/${project.id}/folder`)),
+    openFolder: () => run({ name: 'folder', project, operation: t('project.open_folder') }, () => api.post(`/projects/${project.id}/folder`)),
     busy: busy ?? removal.busy,
   };
 }

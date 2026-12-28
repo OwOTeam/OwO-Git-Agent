@@ -42,7 +42,7 @@ export function MissingTool({ system, busy, onLook }: MissingToolProps) {
       )}
       <div className={names.row}>
         <Button icon={RefreshCw} busy={busy} onClick={onLook}>
-          {t('github.look_again')}
+          {t('common.try_again')}
         </Button>
         <OutLink href={TOOL}>{t('github.tool_page')}</OutLink>
         {system === 'linux' && <OutLink href={TOOL_ON_LINUX}>{t('github.tool_on_linux')}</OutLink>}

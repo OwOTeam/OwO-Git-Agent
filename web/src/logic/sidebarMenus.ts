@@ -94,7 +94,7 @@ function useProjectMenu({ onEdit, onSelect, onChanged, summaries }: ProjectMenuP
   const fetchOf = useFetchOf();
   const take = usePullOf();
   const send = usePushOf();
-  const save = (project: Project, change: Partial<Project>) => run('save', () => changeProject(project, change));
+  const save = (project: Project, change: Partial<Project>) => run({ name: 'save', project, operation: t('project.settings') }, () => changeProject(project, change));
   // The project is not always the one that is open, so the question names it.
   const go = {
     fetch: (project: Project, ways: Ways) => fetchOf(project, ways),
@@ -108,7 +108,7 @@ function useProjectMenu({ onEdit, onSelect, onChanged, summaries }: ProjectMenuP
     },
   };
   const contact = (project: Project, name: SyncKind, done: string, known?: Status | Summary): Promise<boolean> =>
-    run(name, async () => {
+    run({ name, project, operation: t(`sync.${name}`) }, async () => {
       try {
         const status = name === 'fetch' && known ? known : await readStatus(project);
         const reason = syncAvailability(t, status)[name];
@@ -142,7 +142,7 @@ function useProjectMenu({ onEdit, onSelect, onChanged, summaries }: ProjectMenuP
       {
         label: t('project.open_folder'),
         icon: FolderOpen,
-        run: () => void run('folder', () => api.post(`/projects/${project.id}/folder`)),
+        run: () => void run({ name: 'folder', project, operation: t('project.open_folder') }, () => api.post(`/projects/${project.id}/folder`)),
       },
       {
         label: t('terminal.open'),

@@ -1,8 +1,6 @@
-import { X } from 'lucide-react';
 import { useId, type ReactNode } from 'react';
-import { useI18n } from '../i18n';
+import { CloseButton } from '../parts/CloseButton';
 import { useModal } from '../parts/useModal';
-import { IconBtn } from './kit';
 
 interface Props {
   title: string;
@@ -22,7 +20,6 @@ interface Props {
 
 /** In the middle of the screen. The head and the buttons stay, the rest scrolls. */
 export function Window({ title, wide, middle, stays, describedBy, mark, onClose, footer, children }: Props) {
-  const { t } = useI18n();
   const modal = useModal({ onClose, stays, saves: Boolean(footer) });
   const heading = useId();
   return (
@@ -37,7 +34,7 @@ export function Window({ title, wide, middle, stays, describedBy, mark, onClose,
           {title}
         </h2>
         {mark}
-        <IconBtn icon={X} data-close label={t('common.close')} onClick={onClose} />
+        <CloseButton onClick={onClose} />
       </header>
       <div className="window-b scroll stack">{children}</div>
       {footer && <footer className="window-f">{footer}</footer>}

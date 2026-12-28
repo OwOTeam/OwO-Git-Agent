@@ -152,8 +152,9 @@ export function usePackQuestion(project: Project, close: () => void) {
     /** Not in this project, or nowhere. */
     refuse: (nowhere: boolean) =>
       run('refuse', async () => {
-        if (nowhere) await saveSettings({ offer_skill_pack: false });
-        else await changeProject(project, { skill_pack: false });
+        if (nowhere) {
+          if (!await saveSettings({ offer_skill_pack: false })) return;
+        } else await changeProject(project, { skill_pack: false });
         notify({ tone: 'ok', title: t(nowhere ? 'pack.refused' : 'pack.refused_here') });
         close();
       }),

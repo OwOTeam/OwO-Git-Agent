@@ -1,9 +1,10 @@
-import { CaseSensitive, ChevronDown, ChevronUp, Search, X } from 'lucide-react';
+import { CaseSensitive, ChevronDown, ChevronUp, Search } from 'lucide-react';
 import { useEffect, useRef, type KeyboardEvent, type RefObject } from 'react';
 import { useI18n } from '../../i18n';
 import { shortcut } from '../../lib/platform';
 import { useOpenFind } from '../../logic/find';
 import { useFindBar } from '../../logic/useFindBar';
+import { CloseButton } from '../../parts/CloseButton';
 import { useKit } from '../../parts/kit';
 import { Unfold } from '../../parts/Unfold';
 import './find.css';
@@ -98,7 +99,7 @@ function BarBody({ find }: { find: ReturnType<typeof useFindBar> }) {
         />
         <IconButton icon={ChevronUp} label={t('find.previous')} disabled={find.total === 0} onClick={find.previous} />
         <IconButton icon={ChevronDown} label={t('find.next')} disabled={find.total === 0} onClick={find.next} />
-        <IconButton icon={X} label={t('find.close')} onClick={find.close} />
+        <CloseButton label={t('find.close')} onClick={find.close} />
       </div>
     </div>
   );

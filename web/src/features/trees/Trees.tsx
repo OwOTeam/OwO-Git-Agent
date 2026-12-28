@@ -23,7 +23,7 @@ export function Trees({ project }: { project: Project }) {
     <>
       <div className="trees-head">
         <p className={names.muted}>{t('trees.text')}</p>
-        <Button icon={Plus} kind="primary" onClick={() => tools.open({ kind: 'new_tree', project })}>
+        <Button icon={Plus} onClick={() => tools.open({ kind: 'new_tree', project })}>
           {t('trees.new')}
         </Button>
       </div>

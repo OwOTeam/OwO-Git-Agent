@@ -100,7 +100,7 @@ export function useUpdateSubmodules(project: Project, paths: string[] | null, ba
   };
 
   const go = () =>
-    run('update', async () => {
+    run({ name: 'update', project, operation: t('submodules.update') }, async () => {
       setChanged(false);
       try {
         const { result: done } = await watched(project, 'submodule', () =>
@@ -114,6 +114,7 @@ export function useUpdateSubmodules(project: Project, paths: string[] | null, ba
           } else {
             notify({
               tone: 'problem',
+              project: project.name, operation: t('submodules.update'),
               title: t('submodules.update_failed', { count: bad.length }),
               text: t('submodules.done', { count: done.length - bad.length }),
               detail: bad.map((one) => `${one.path} · ${t(`error.${one.error}`)}`).join('\n'),
@@ -196,7 +197,7 @@ export function useVisitModule(onSelect: (id: string) => void) {
   const family = useFamily();
   const { reloadProjects, notify } = useShell();
   const { busy, run } = useAction();
-  const visit = (project: Project, path: string) => run(path, async () => {
+  const visit = (project: Project, path: string) => run({ name: path, project, operation: t('submodules.open_name', { path }) }, async () => {
     const made = await addFrom(`${at(project)}/open`, { path }, family.has);
     if (!family.has(made.id)) {
       await reloadProjects();

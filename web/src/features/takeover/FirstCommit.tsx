@@ -19,11 +19,11 @@ type State = ReturnType<typeof useFirstCommit>;
 /** One thing at a time: what to ignore, what to commit, and what comes next. */
 export function FirstCommit({ project, onClose }: Props) {
   const { t } = useI18n();
-  const { Button, Loading, Problem, Window } = useKit();
+  const { Loading, Problem, Window } = useKit();
   const state = useFirstCommit(project);
   if (state.loading || state.error) {
     return (
-      <Window title={t('takeover.first')} onClose={onClose} footer={<Button onClick={onClose}>{t('common.close')}</Button>}>
+      <Window title={t('takeover.first')} onClose={onClose}>
         {state.error ? <Problem error={state.error} onRetry={() => void state.reload()} /> : <Loading label={t('takeover.reading')} />}
       </Window>
     );
@@ -80,16 +80,15 @@ function Files({ state, onClose }: { state: State; onClose: () => void }) {
   const { files, repositories } = state;
   const entries = useMemo(() => files.map((path) => ({ path })), [files]);
   const count = files.length;
-  const later = <Button onClick={onClose}>{t(count ? 'takeover.later' : 'common.close')}</Button>;
   return (
     <Window
       title={t('takeover.first')}
       stays
       onClose={onClose}
       footer={
-        <>
-          {later}
-          {count > 0 && (
+        count > 0 && (
+          <>
+            <Button onClick={onClose}>{t('takeover.later')}</Button>
             <Button
               kind="primary"
               disabled={!state.message.trim()}
@@ -98,8 +97,8 @@ function Files({ state, onClose }: { state: State; onClose: () => void }) {
             >
               {t('takeover.commit', { count, number: number(count) })}
             </Button>
-          )}
-        </>
+          </>
+        )
       }
     >
       <p>{t(count ? 'takeover.first_text' : 'takeover.empty')}</p>
@@ -144,19 +143,16 @@ function Done({ project, onClose }: Props) {
       stays
       onClose={onClose}
       footer={
-        <>
-          <Button onClick={onClose}>{t('common.close')}</Button>
-          <Button
-            kind="primary"
-            icon={GitFork}
-            onClick={() => {
-              onClose();
-              openTab(project, 'github');
-            }}
-          >
-            {t('takeover.publish')}
-          </Button>
-        </>
+        <Button
+          kind="primary"
+          icon={GitFork}
+          onClick={() => {
+            onClose();
+            openTab(project, 'github');
+          }}
+        >
+          {t('takeover.publish')}
+        </Button>
       }
     >
       <p>{t('takeover.done_text')}</p>

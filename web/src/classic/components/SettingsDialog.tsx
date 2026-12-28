@@ -56,11 +56,11 @@ export function SettingsDialog({ list, section, onSection, onClose }: Props) {
             aria-selected={section === name}
             onClick={() => onSection(name)}
           >
-            {t(name === 'skills' ? 'skills.tab' : settingsLabel(name))}
+            {t(settingsLabel(name))}
           </button>
         ))}
       </div>
-      <div ref={body} role="tabpanel" aria-label={t(section === 'skills' ? 'skills.tab' : settingsLabel(section))} className="settings">
+      <div ref={body} role="tabpanel" aria-label={t(settingsLabel(section))} className="settings">
         {section === 'general' && <General />}
         {section === 'models' && <AiServices />}
         {section === 'usage' && <UsageSettings />}

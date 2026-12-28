@@ -46,7 +46,7 @@ export function SettingsTabs() {
           tabIndex={id === chosen ? 0 : -1}
           onClick={() => openSettings(id)}
         >
-          {t(id === 'skills' ? 'skills.tab' : settingsLabel(id))}
+          {t(settingsLabel(id))}
         </button>
       ))}
     </div>
@@ -62,7 +62,7 @@ export function SettingsPanel({ list }: { list: ProjectList }) {
     if (selected && !settingsTarget) panel.current?.parentElement?.scrollTo(0, 0);
   }, [selected, settingsTarget]);
   return (
-    <div ref={panel} id="settings-panel" role="tabpanel" aria-label={t(section === 'skills' ? 'skills.tab' : settingsLabel(section))} className="stack">
+    <div ref={panel} id="settings-panel" role="tabpanel" aria-label={t(settingsLabel(section))} className="stack">
       {selected === 'general' && <General />}
       {section === 'models' && <AiServices />}
       {section === 'usage' && <UsageSettings />}

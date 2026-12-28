@@ -51,8 +51,9 @@ export function useLeaks(project: Project) {
     if (!running) void announce(id);
   }, [running, id]);
 
+  const actions = { open: 'leaks.open_again', later: 'leaks.later', replaced: 'leaks.mark_replaced', not_secret: 'leaks.mark_not_secret' };
   const answer = (leak: Leak, given: LeakAnswer) =>
-    run(leak.id, async () => {
+    run({ name: leak.id, project, operation: t(actions[given]) }, async () => {
       const before = leak.answer;
       await save(project, leak, given);
       await announce(id);
@@ -64,11 +65,11 @@ export function useLeaks(project: Project) {
       notify({
         tone: 'ok',
         title: t(`leaks.saved_${given}`),
-        action: { label: t('common.undo'), run: () => void undo().catch(fail) },
+        action: { label: t('common.undo'), run: () => void undo().catch((error) => fail(error, undefined, { project: project.name, operation: t('common.undo') })) },
       });
     });
   const again = () =>
-    run('check', async () => {
+    run({ name: 'check', project, operation: t('leaks.again') }, async () => {
       await api.post(`${at(project)}/check`);
       setLooking(true);
       await reload();
@@ -107,6 +108,7 @@ export function useProtection(project: Project) {
 
 /** The red line above a project with secrets that were pushed. */
 export function useLeakBar(project: Project) {
+  const { t } = useI18n();
   const tools = useTools();
   const { busy, run } = useAction();
   return {
@@ -114,7 +116,7 @@ export function useLeakBar(project: Project) {
     busy: busy === 'later',
     /** Until tomorrow. The mark in the list of projects stays. */
     later: () =>
-      run('later', async () => {
+      run({ name: 'later', project, operation: t('leaks.later') }, async () => {
         const { leaks } = await api.get<LeaksView>(at(project));
         const urgent = leaks.filter((leak) => groupOf(leak) === 'urgent' && leak.answer === 'open');
         for (const leak of urgent) await save(project, leak, 'later');

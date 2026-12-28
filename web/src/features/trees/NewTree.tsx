@@ -39,7 +39,7 @@ export function NewTree({ project, first, onClose }: { project: Project; first?:
             busy={state.busy === 'create'}
             onClick={() => void state.create()}
           >
-            {t('trees.create')}
+            {t('trees.create_worktree')}
           </Button>
         </>
       }

@@ -83,7 +83,7 @@ export function LeakItem({ project, leak, busy, onAnswer }: Props) {
             <Button kind="quiet" busy={busy} onClick={() => onAnswer('not_secret')}>
               {t('leaks.mark_not_secret')}
             </Button>
-            <Button icon={Copy} kind="quiet" onClick={() => void copyNote(leak)}>
+            <Button icon={Copy} onClick={() => void copyNote(leak)}>
               {t('leaks.copy')}
             </Button>
           </>

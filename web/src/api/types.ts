@@ -134,6 +134,7 @@ export interface Status {
   unstaged: FileChange[];
   conflicts: ConflictEntry[];
   operation: Operation | null;
+  merge_title?: string;
   /** The project names some. Whether they are there takes longer to find out. */
   submodules: boolean;
 }

@@ -1,4 +1,4 @@
-import { History, MessageCircle, SendHorizontal, Square, SquarePen, X } from 'lucide-react';
+import { History, MessageCircle, Plus, SendHorizontal, Square } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { CodeText } from '../../features/code';
 import { WritingField } from '../../features/WritingField';
@@ -10,6 +10,7 @@ import { ModelButton, SourceLine } from '../../features/chats/ModelPicker';
 import { Progress } from '../../features/chats/Progress';
 import { useI18n } from '../../i18n';
 import { useAssistant } from '../../logic/assistant';
+import { CloseButton } from '../../parts/CloseButton';
 import { Button, Claim, IconButton } from './ui';
 
 export function Assistant({ project, onClose }: { project: Project; onClose: () => void }) {
@@ -30,7 +31,7 @@ export function Assistant({ project, onClose }: { project: Project; onClose: () 
           <MessageCircle size={18} aria-hidden />
           <span>{listed ? t('chats.title') : (current?.title ?? t('assistant.title'))}</span>
         </h2>
-        <IconButton icon={SquarePen} label={t('chats.new')} disabled={answer !== null} onClick={start} />
+        <IconButton icon={Plus} label={t('chats.new')} disabled={answer !== null} onClick={start} />
         <IconButton
           icon={History}
           label={t('chats.title')}
@@ -38,7 +39,7 @@ export function Assistant({ project, onClose }: { project: Project; onClose: () 
           disabled={answer !== null}
           onClick={() => setListed(!listed)}
         />
-        <IconButton icon={X} label={t('common.close')} onClick={onClose} />
+        <CloseButton label={t('common.close')} onClick={onClose} />
       </header>
       <div className="assistant__messages" tabIndex={0} role="region" aria-label={t('assistant.short')}>
         {listed && <ChatList assistant={assistant} />}
@@ -99,7 +100,7 @@ export function Assistant({ project, onClose }: { project: Project; onClose: () 
             {t('assistant.send')}
           </Button>
         ) : (
-          <Button icon={Square} onClick={stop}>
+          <Button tone="caution" icon={Square} onClick={stop}>
             {t('assistant.stop')}
           </Button>
         )}

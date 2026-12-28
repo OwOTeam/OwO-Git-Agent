@@ -1537,7 +1537,7 @@
   },
   "/projects/{id}/discard": {
    "post": {
-    "summary": "Discard changes and keep a backup",
+    "summary": "Discard changes, check for overlaps or undo a discard",
     "operationId": "postProjectsIdDiscard",
     "parameters": [
      {
@@ -1575,6 +1575,41 @@
           "items": {
            "type": "string"
           }
+         },
+         "with_undo": {
+          "type": "boolean",
+          "default": false,
+          "description": "Include both backup and trash in a discard response"
+         },
+         "undo": {
+          "type": [
+           "object",
+           "null"
+          ],
+          "description": "Restore instead of discarding. Use the identifiers returned for the selected paths",
+          "additionalProperties": false,
+          "properties": {
+           "backup": {
+            "type": [
+             "string",
+             "null"
+            ],
+            "description": "Commit holding tracked changes, if any"
+           },
+           "trash": {
+            "type": [
+             "integer",
+             "null"
+            ],
+            "minimum": 0,
+            "description": "Folder number for untracked files, if any"
+           },
+           "apply": {
+            "type": "boolean",
+            "default": false,
+            "description": "Check only unless true. Restore only if no path is blocked"
+           }
+          }
          }
         }
        }
@@ -1587,31 +1622,74 @@
       "content": {
        "application/json": {
         "schema": {
-         "type": "object",
-         "additionalProperties": false,
-         "required": [
-          "moved_to",
-          "submodules"
-         ],
-         "properties": {
-          "moved_to": {
-           "anyOf": [
-            {
-             "type": "string"
+         "oneOf": [
+          {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "moved_to",
+            "submodules"
+           ],
+           "properties": {
+            "moved_to": {
+             "anyOf": [
+              {
+               "type": "string"
+              },
+              {
+               "type": "null"
+              }
+             ]
             },
-            {
-             "type": "null"
+            "submodules": {
+             "type": "array",
+             "items": {
+              "type": "string"
+             },
+             "description": "They stay as they are. See `/submodules/update`"
+            },
+            "backup": {
+             "type": [
+              "string",
+              "null"
+             ],
+             "description": "Commit holding tracked changes, if any"
+            },
+            "trash": {
+             "type": [
+              "integer",
+              "null"
+             ],
+             "minimum": 0,
+             "description": "Folder number for untracked files, if any"
             }
-           ]
-          },
-          "submodules": {
-           "type": "array",
-           "items": {
-            "type": "string"
            },
-           "description": "They stay as they are. See `/submodules/update`"
+           "dependentRequired": {
+            "backup": [
+             "trash"
+            ],
+            "trash": [
+             "backup"
+            ]
+           }
+          },
+          {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "blocked"
+           ],
+           "properties": {
+            "blocked": {
+             "type": "array",
+             "items": {
+              "type": "string"
+             },
+             "description": "Overlapping paths. If nonempty no file is restored"
+            }
+           }
           }
-         }
+         ]
         }
        }
       }
@@ -2448,6 +2526,30 @@
            "skip",
            "abort"
           ]
+         },
+         "message": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Non-blank commit message, only when continuing a merge"
+         },
+         "decision": {
+          "anyOf": [
+           {
+            "$ref": "#/components/schemas/ResolutionDecision"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "accepted": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "Identifiers of secrets and submodule changes approved by the user"
          }
         }
        }
@@ -18521,6 +18623,10 @@
      "submodules": {
       "type": "boolean",
       "description": "The project names some. Whether they are there is in `/submodules`"
+     },
+     "merge_title": {
+      "type": "string",
+      "description": "The first line of MERGE_MSG, when available during a merge"
      }
     }
    },
@@ -28330,6 +28436,44 @@
      }
     }
    },
+   "PendingResolutions": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "paths",
+     "version"
+    ],
+    "properties": {
+     "paths": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "version": {
+      "type": "string",
+      "description": "Identifies these paths and their contents in this repository state"
+     }
+    },
+    "description": "Unstaged changes to resolved files, even when previews are off"
+   },
+   "ResolutionDecision": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "pending",
+     "stage"
+    ],
+    "properties": {
+     "pending": {
+      "$ref": "#/components/schemas/PendingResolutions"
+     },
+     "stage": {
+      "type": "boolean",
+      "description": "Stage the listed resolutions before continuing. False keeps only the staged versions in the commit"
+     }
+    }
+   },
    "Forecast": {
     "type": "object",
     "additionalProperties": false,
@@ -28357,7 +28501,7 @@
         "type": "null"
        }
       ],
-      "description": "Null if the user switched previews off for this operation"
+      "description": "Null if there is nothing to do, previews are off or a decision on unstaged resolutions is still needed"
      },
      "to": {
       "type": "array",
@@ -28365,6 +28509,9 @@
       "items": {
        "$ref": "#/components/schemas/Target"
       }
+     },
+     "pending": {
+      "$ref": "#/components/schemas/PendingResolutions"
      }
     }
    },
@@ -28537,6 +28684,23 @@
          "continue",
          "skip",
          "abort"
+        ]
+       },
+       "message": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "Non-blank commit message, only when continuing a merge"
+       },
+       "decision": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/ResolutionDecision"
+         },
+         {
+          "type": "null"
+         }
         ]
        }
       }

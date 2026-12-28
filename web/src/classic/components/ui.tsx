@@ -1,8 +1,9 @@
-import { EqualApproximately, Loader2, PlugZap, X, type LucideIcon } from 'lucide-react';
+import { EqualApproximately, Loader2, PlugZap, RefreshCw, type LucideIcon } from 'lucide-react';
 import { useId, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import type { ApiError } from '../../api/client';
 import { useI18n } from '../../i18n';
 import type { Reached } from '../../lib/transfers';
+import { CloseButton } from '../../parts/CloseButton';
 import { Ring } from '../../parts/Ring';
 import { useReplaced } from '../../parts/useBrings';
 import { useModal } from '../../parts/useModal';
@@ -61,7 +62,6 @@ interface DialogProps {
 }
 
 export function Dialog({ title, onClose, size = 'medium', stays, describedBy, mark, footer, children }: DialogProps) {
-  const { t } = useI18n();
   const heading = useId();
   const modal = useModal({ onClose, stays, saves: Boolean(footer) });
   return (
@@ -69,7 +69,7 @@ export function Dialog({ title, onClose, size = 'medium', stays, describedBy, ma
       <header className="dialog__header">
         <h2 id={heading}>{title}</h2>
         {mark}
-        <IconButton icon={X} data-close label={t('common.close')} onClick={onClose} />
+        <CloseButton onClick={onClose} />
       </header>
       <div className="dialog__body">{children}</div>
       {footer && <footer className="dialog__footer">{footer}</footer>}
@@ -121,7 +121,7 @@ export function Problem({ error, onRetry }: { error: ApiError; onRetry?: () => v
     <div className="state state--problem" role="alert">
       <p className="state__title">{explain(error)}</p>
       {error.detail && <pre className="raw">{error.detail}</pre>}
-      {onRetry && <Button onClick={onRetry}>{t('common.retry')}</Button>}
+      {onRetry && <Button icon={RefreshCw} onClick={onRetry}>{t('common.try_again')}</Button>}
     </div>
   );
 }

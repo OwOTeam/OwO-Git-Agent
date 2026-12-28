@@ -1,4 +1,4 @@
-import { Check, Pencil } from 'lucide-react';
+import { Check, Pencil, Square } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { WritingField } from './WritingField';
 import type { Project } from '../api/types';
@@ -96,7 +96,7 @@ function RewriteWindow({ project, selected, skipped = 0, onUse, onClose }: Windo
         </Field>
         <div className={names.row}>
           {running ? (
-            <Button onClick={state.stop}>{t('assistant.stop')}</Button>
+            <Button kind="caution" icon={Square} onClick={state.stop}>{t('assistant.stop')}</Button>
           ) : (
             <Button type="submit" icon={Pencil} disabled={!wish.trim()}>
               {t(result ? 'rewrite.again' : 'rewrite.ask')}

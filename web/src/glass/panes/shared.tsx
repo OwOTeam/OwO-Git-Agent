@@ -67,7 +67,7 @@ export function Diff({ diff, part, editing, large, onRemark }: DiffProps) {
               {editing?.part == null && (
                 <div className="part-do">
                   {editing && (
-                    <Btn small kind="quiet" icon={Pencil} title={t('edit.hint')} onClick={() => editing.start(at)}>
+                    <Btn small icon={Pencil} title={t('edit.hint')} onClick={() => editing.start(at)}>
                       {t('edit.start')}
                     </Btn>
                   )}

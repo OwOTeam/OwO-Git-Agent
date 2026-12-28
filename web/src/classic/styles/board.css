@@ -14,7 +14,6 @@
 .board__columns { --p-lane-count: 5; display: grid; grid-template-columns: repeat(var(--p-lane-count), minmax(0, 1fr)); gap: var(--space-md); align-items: start; }
 .board__columns > .board__column { display: flex; flex-direction: column; }
 .board__column > .lane-title { top: 0; }
-.dialog__body:has(.board__part) + .dialog__footer > .push-left.button--quiet { color: var(--color-danger-ink); }
 .board__column { display: grid; gap: var(--space-sm); min-width: 0; padding: var(--space-sm); border: 1px solid transparent; border-radius: var(--radius-md); background: var(--color-surface-container-highest); }
 .board__column--over { border-color: var(--color-focus-ring); }
 .board__column h2 { padding: var(--space-xs) var(--space-sm); font-size: var(--font-size-body); }

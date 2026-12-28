@@ -146,14 +146,14 @@ export function useWiki(project: Project, status: Status, refresh: () => Promise
     link: (from: string) =>
       links(from, lists, (address) => findPage(address, from, pages, data?.url ?? null, lists.project)),
     chooseFolder: (folder: string) =>
-      run('folder', () => changeProject(project, { wiki: folder })),
+      run({ name: 'folder', project, operation: t('wiki.folder') }, () => changeProject(project, { wiki: folder })),
     /** Name of the page that is being created, or null. */
     creating,
     startCreating: (name = '') => setCreating(name),
     setName: setCreating,
     stopCreating: () => setCreating(null),
     create: (name: string) =>
-      run('create', async () => {
+      run({ name: 'create', project, operation: t('wiki.create') }, async () => {
         const title = name.trim().split('/').at(-1)!.replace(/\.\w+$/, '');
         const text = /\.html?$/i.test(name) ? `<h1>${title}</h1>\n<p></p>\n` : `# ${title}\n`;
         const { path } = await api.post<{ path: string }>(`${base}/pages`, { place, name, text });
@@ -161,7 +161,7 @@ export function useWiki(project: Project, status: Status, refresh: () => Promise
         open(path);
       }),
     rename: (from: WikiPage, name: string) =>
-      run('rename', async () => {
+      run({ name: 'rename', project, operation: t('wiki.rename') }, async () => {
         const { path } = await api.post<{ path: string }>(`${base}/pages/rename`, { place, path: from.path, name });
         await reload();
         open(path);
@@ -174,7 +174,7 @@ export function useWiki(project: Project, status: Status, refresh: () => Promise
         danger: true,
       });
       if (!agreed) return;
-      await run('delete', async () => {
+      await run({ name: 'delete', project, operation: t('wiki.delete') }, async () => {
         const text = await (await read(item.path)).text();
         await api.post(`${base}/pages/delete`, { place, path: item.path, text });
         choose(null);
@@ -183,7 +183,7 @@ export function useWiki(project: Project, status: Status, refresh: () => Promise
         notify({
           tone: 'ok',
           title: t('wiki.deleted', { page: item.title }),
-          action: { label: t('common.undo'), run: () => void undo().catch(fail) },
+          action: { label: t('common.undo'), run: () => void undo().catch((error) => fail(error, undefined, { project: project.name, operation: t('common.undo') })) },
         });
       });
     },
@@ -192,7 +192,7 @@ export function useWiki(project: Project, status: Status, refresh: () => Promise
     canCommit: Boolean(data?.changed.length) && words.trim() !== '',
     /** A wiki on GitHub is there to be read, so it is sent right away. */
     commit: () =>
-      run('commit', async () => {
+      run({ name: 'commit', project, operation: t('wiki.commit') }, async () => {
         const accepted = await check(project, { before: 'commit_wiki', place });
         if (!accepted) return;
         const publish = place === 'github';
@@ -227,13 +227,13 @@ export function useWiki(project: Project, status: Status, refresh: () => Promise
         });
       }),
     sync: () =>
-      run('sync', async () => {
+      run({ name: 'sync', project, operation: t('wiki.sync') }, async () => {
         if (await sync()) notify({ tone: 'ok', title: t('wiki.synced') });
       }),
     conflict,
     /** The wiki becomes a project, with all tools for a conflict. */
     openAsProject: () =>
-      run('project', async () => {
+      run({ name: 'project', project, operation: t('wiki.open_as_project') }, async () => {
         await addToOpen(conflict!);
         setConflict(null);
         await onChanged();
@@ -248,6 +248,7 @@ export function useWikiText(project: Project, state: WikiState, page: WikiPage) 
   const { place } = state;
   return useText(
     {
+      project,
       key: wikiKey(project, place, page.path),
       read: () => state.read(page.path),
       save: (old, fresh) => api.put(`${base}/pages`, { place, path: page.path, old, new: fresh }),

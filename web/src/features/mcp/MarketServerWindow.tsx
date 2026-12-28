@@ -21,7 +21,6 @@ export function MarketServerWindow({ server, state, onClose }: { server: ToolSer
       footer={
         <>
           <RemoveButton server={server} state={state} onGone={onClose} />
-          {form.tools && <Button onClick={onClose}>{t('common.close')}</Button>}
           <Button
             kind="primary"
             busy={form.busy}

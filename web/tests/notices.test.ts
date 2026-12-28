@@ -57,7 +57,7 @@ test('failures of different actions or projects are told apart, keeping the orig
 for (const { id } of LANGUAGES) {
   test(`switching an agent twice shows only its current state in ${id}`, () => {
     const reading = (n: number, names: string, on: boolean) =>
-      notice(n, { title: translate(id, on ? 'sources.allowed' : 'sources.stopped', { names }) });
+      notice(n, { replace: `sources:${names}`, title: translate(id, on ? 'sources.allowed' : 'sources.stopped', { names }) });
     const list = [reading(1, 'Codex', false), reading(2, 'Claude', false)];
     const result = withNew(list, reading(3, 'Codex', true));
     expect(rows(result)).toBe('3 2');
@@ -65,6 +65,18 @@ for (const { id } of LANGUAGES) {
     expect(rows(withNew(result, reading(4, 'Codex', false)))).toBe('4 2');
   });
 }
+
+test('only an explicit replacement follows a switch across languages', () => {
+  const replace = 'sources:codex';
+  const off = translate('en', 'sources.stopped', { names: 'Codex' });
+  const on = translate('en', 'sources.allowed', { names: 'Codex' });
+  const other = translate('de', 'sources.allowed', { names: 'Codex' });
+  const messages = withNew([notice(1, { title: off })], notice(2, { title: on }));
+  expect(rows(messages)).toBe('1 2');
+  const tagged = withNew(messages, notice(3, { title: off, replace }));
+  expect(rows(tagged)).toBe('1 2 3');
+  expect(rows(withNew(tagged, notice(4, { title: other, replace })))).toBe('1 2 4');
+});
 
 test('same labels do not merge unrelated switches', () => {
   const first = notice(1, { title: 'Off', replace: 'first' });

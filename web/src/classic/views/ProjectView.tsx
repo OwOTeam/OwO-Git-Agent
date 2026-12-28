@@ -229,7 +229,7 @@ function OperationBar({ project, status, refresh }: { project: Project; status: 
         <strong>{operation.title}</strong> {operation.progress} · {operation.state}
       </p>
       <div className="inline">
-        <Button busy={operation.busy === 'abort'} onClick={operation.abort}>
+        <Button tone="remove" busy={operation.busy === 'abort'} onClick={operation.abort}>
           {t('operation.abort')}
         </Button>
         {operation.canSkip && (

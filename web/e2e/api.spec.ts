@@ -1,6 +1,7 @@
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { useBoard } from './api-board';
+import { useDiscard, useMerge } from './api-changes';
 import {
   useBranchRules,
   useFolders,
@@ -104,7 +105,7 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   expect([stale.status, stale.data.code]).toEqual([409, '30207_file_changed']);
   await on('post', '/hunk', {}, { path: 'greeting.txt', fingerprint: diff.data.hunks[0].fingerprint, unstage: false });
   await on('post', '/unstage', {}, { paths: ['greeting.txt'] });
-  await on('post', '/discard', {}, { tracked: ['greeting.txt'], untracked: ['new.txt'] });
+  await useDiscard(on, repo);
   repo.write('kept.txt', '1\n');
   await on('post', '/stage', {}, { paths: ['kept.txt'] });
   await on('post', '/assist/commit-message', {}, { language: 'de' });
@@ -132,16 +133,7 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   await on('get', '/integrate', { source: 'main' });
   await on('get', '/integrate/diff', { source: 'main', path: 'greeting.txt' });
   await on('post', '/assist/integration', {}, { source: 'main', language: 'en' });
-  await on('post', '/integrate', {}, { source: 'main', strategy: 'merge' });
-  await on('get', '/conflicts');
-  const file = await on('get', '/conflicts/file', { path: 'greeting.txt' });
-  model.reply = JSON.stringify({ summary: 's', checks: [], conflicts: [{ number: 1, choice: 'both', content: '', reason: 'r', confidence: 'high' }] });
-  await on('post', '/assist/conflict', {}, { path: 'greeting.txt', language: 'en' });
-  model.reply = 'ok';
-  await on('post', '/conflicts/resolve', {}, { path: 'greeting.txt', resolution: { texts: { 0: 'both\n' }, version: file.data.version } });
-  await on('post', '/conflicts/reopen', {}, { path: 'greeting.txt' });
-  await on('post', '/conflicts/resolve', {}, { path: 'greeting.txt', whole: 'ours' });
-  await on('post', '/operation', {}, { step: 'continue' });
+  await useMerge(on, repo, model);
   const asked = await on('post', '/assist/chat', {}, { text: 'What is this?', language: 'en' });
   const { chat } = asked.data.result;
   expect(chat).toMatchObject({ title: 'What is this?', messages: 2, archived: false });

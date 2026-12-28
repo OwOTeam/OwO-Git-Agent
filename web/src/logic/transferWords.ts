@@ -167,7 +167,7 @@ export function useTransferWords() {
         if (one.end.outcome === 'done' || one.end.outcome === 'arrived') return success(one, project);
         const reason = t(`error.${one.end.error ?? 'unexpected'}`);
         const plain = {
-          tone: 'problem', title: reason, note: project, detail: one.end.detail,
+          tone: 'problem', title: reason, project, operation: operation(one), detail: one.end.detail,
           text: one.kind === 'publish' ? t('transfer.publish_kept')
             : one.kind === 'submodule' && one.end.updated ? t('submodules.done', { count: one.end.updated })
             : one.kind === 'tag' && one.end.updated ? t('transfer.tags_kept') : undefined,

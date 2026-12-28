@@ -1,4 +1,4 @@
-import { ArrowUp, History, SquarePen, Square } from 'lucide-react';
+import { ArrowUp, History, Plus, Square } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { CodeText } from '../../features/code';
 import { WritingField } from '../../features/WritingField';
@@ -31,7 +31,7 @@ export function Ask() {
         <div className="heading">
           <h2>{listed ? t('chats.title') : (current?.title ?? t('assistant.title'))}</h2>
           <span className="end">
-            <IconBtn icon={SquarePen} label={t('chats.new')} disabled={answer !== null} onClick={start} />
+            <IconBtn icon={Plus} label={t('chats.new')} disabled={answer !== null} onClick={start} />
             <IconBtn
               icon={History}
               label={t('chats.title')}
@@ -109,7 +109,9 @@ export function Ask() {
                 <Icon of={ArrowUp} />
               </button>
             ) : (
-              <IconBtn icon={Square} label={t('assistant.stop')} onClick={stop} />
+              <Btn kind="caution" icon={Square} onClick={stop}>
+                {t('assistant.stop')}
+              </Btn>
             )}
           </div>
           <ModelButton project={assistant.project} disabled={answer !== null} />

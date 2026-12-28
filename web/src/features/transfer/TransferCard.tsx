@@ -6,7 +6,6 @@ import {
   Clock,
   Minus,
   RefreshCw,
-  X,
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -17,6 +16,7 @@ import { hasSyncButton, isLate, partOf, reached, segmentAt } from '../../lib/tra
 import type { Notice } from '../../logic/shell';
 import { useTransfers } from '../../logic/transfers';
 import { useTransferWords } from '../../logic/transferWords';
+import { CloseButton } from '../../parts/CloseButton';
 import { useKit } from '../../parts/kit';
 import { Ring } from '../../parts/Ring';
 import { Unfold } from '../../parts/Unfold';
@@ -111,7 +111,7 @@ function TransferCard({ shown, className, picture, inWindow = false }: Looks & {
             {several && one && <IconButton icon={ChevronLeft} label={t('transfer.back')} onClick={() => choose(null)} />}
             {(one ? hasSyncButton(one.kind) : shown.every(({ kind }) => hasSyncButton(kind))) &&
               <IconButton icon={Minus} label={t('transfer.small')} onClick={() => put('small')} />}
-            <IconButton icon={X} label={t('transfer.hide')} onClick={() => put('closed')} />
+            <CloseButton label={t('transfer.hide')} onClick={() => put('closed')} />
           </div>
         )}
       </div>
@@ -170,7 +170,7 @@ function Details({ one }: { one: Transfer }) {
         <small>{hint}</small>
         {showStop && (
           <Button
-            kind={late || !hasSyncButton(one.kind) ? 'caution' : undefined}
+            kind="caution"
             busy={busy || one.stopping}
             disabled={!one.can_stop}
             onClick={() => {

@@ -78,7 +78,7 @@ export function useProviderForm(provider: Provider, onSaved: () => Promise<void>
       run('save', async () => {
         await store();
         if (!inUse) {
-          await saveSettings({ default_provider: provider.id });
+          if (!await saveSettings({ default_provider: provider.id })) return;
           // saveSettings reports errors and rolls back the optimistic choice.
           if ((await api.get<Settings>('/settings')).default_provider !== provider.id) return;
         }

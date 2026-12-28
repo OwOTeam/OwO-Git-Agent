@@ -1,4 +1,4 @@
-import { FolderGit2, FolderPlus } from 'lucide-react';
+import { FolderGit2, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useI18n } from '../i18n';
 import { useMedia } from '../lib/useMedia';
@@ -102,7 +102,7 @@ export function Main({ workspace }: { workspace: Workspace }) {
             {workspace.loaded && (
               <Empty heading icon={FolderGit2} title={t('welcome.title')}>
                 <p className="muted">{t(workspace.sublimeMerge ? 'welcome.sublime' : 'welcome.text')}</p>
-                <Button tone="primary" icon={FolderPlus} onClick={() => setDialog('add')}>
+                <Button icon={Plus} onClick={() => setDialog('add')}>
                   {t('sidebar.add')}
                 </Button>
               </Empty>

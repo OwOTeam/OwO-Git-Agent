@@ -22,19 +22,20 @@ export function NewestSubmodule({ project, one }: { project: Project; one: Submo
       stays={busy !== null}
       onClose={leave}
       footer={
-        <>
-          <Button onClick={leave}>{t(newest && nothing ? 'common.close' : 'common.cancel')}</Button>
-          {!newest && (
-            <Button kind="primary" busy={busy === 'ask'} onClick={() => void ask()}>
-              {t('submodules.newest_ask')}
-            </Button>
-          )}
-          {newest && !nothing && (
-            <Button kind="primary" busy={busy === 'go'} onClick={() => void go()}>
-              {t('submodules.newest_go')}
-            </Button>
-          )}
-        </>
+        (!newest || !nothing) && (
+          <>
+            <Button onClick={leave}>{t('common.cancel')}</Button>
+            {newest ? (
+              <Button kind="primary" busy={busy === 'go'} onClick={() => void go()}>
+                {t('submodules.newest_go')}
+              </Button>
+            ) : (
+              <Button kind="primary" busy={busy === 'ask'} onClick={() => void ask()}>
+                {t('submodules.newest_ask')}
+              </Button>
+            )}
+          </>
+        )
       }
     >
       {newest ? <Found newest={newest} nothing={nothing} /> : <Asking one={one} />}

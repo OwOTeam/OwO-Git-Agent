@@ -107,7 +107,7 @@ function Asked({ question }: { question: NonNullable<Shell['question']> }) {
     <Dialog
       title={question.title}
       size={hasPictures(question.forecast?.rehearsal) ? 'wide' : question.forecast ? 'medium' : 'small'}
-      stays={question.danger}
+      stays={question.danger || question.caution}
       onClose={state.cancel}
       footer={
         <>
@@ -117,7 +117,7 @@ function Asked({ question }: { question: NonNullable<Shell['question']> }) {
           <Button
             type="submit"
             form="question"
-            tone={question.danger ? 'danger' : 'primary'}
+            tone={question.caution ? 'caution' : question.danger ? 'danger' : 'primary'}
             disabled={!state.ready}
             data-focus={question.easy && !question.input ? '' : undefined}
           >

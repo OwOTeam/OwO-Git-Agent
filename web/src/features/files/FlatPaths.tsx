@@ -73,7 +73,7 @@ export function FlatPaths<File extends PathFile>({ files, selected, onSelect, no
           );
         })}
       </Gliding>
-      {left > 0 && <Button onClick={more}>{t('files.more', { count: left })}</Button>}
+      {left > 0 && <Button kind="quiet" onClick={more}>{t('files.more', { count: left })}</Button>}
     </>
   );
 }

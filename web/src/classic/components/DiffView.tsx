@@ -42,7 +42,7 @@ export function DiffView({ diff, hunkAction, editing, large, onRemark }: Props) 
               {editing?.part == null && (
                 <div className="diff__actions">
                   {editing && (
-                    <Button tone="quiet" icon={Pencil} title={t('edit.hint')} onClick={() => editing.start(at)}>
+                    <Button icon={Pencil} title={t('edit.hint')} onClick={() => editing.start(at)}>
                       {t('edit.start')}
                     </Button>
                   )}

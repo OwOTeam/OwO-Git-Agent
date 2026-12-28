@@ -19,7 +19,7 @@ const STEPS = ['replace', 'used', 'settings'] as const;
 /** Secrets in all that was ever committed, and what to do about them. */
 export function Leaks({ project }: { project: Project }) {
   const { t, ago, number } = useI18n();
-  const { Button, Disclose, Empty, Loading, Problem, names } = useKit();
+  const { IconButton, Disclose, Empty, Loading, Problem, names } = useKit();
   const { view, running, busy, answer, again } = useLeaks(project);
   const { data } = view;
   const unread = useMemo(() => (data?.unread ?? []).map((path) => ({ path })), [data?.unread]);
@@ -70,9 +70,7 @@ export function Leaks({ project }: { project: Project }) {
             .filter(Boolean)
             .join(' · ')}
         </span>
-        <Button icon={RefreshCw} kind="quiet" busy={busy === 'check' || running} onClick={() => void again()}>
-          {t('leaks.again')}
-        </Button>
+        <IconButton icon={RefreshCw} label={t('leaks.again')} busy={busy === 'check' || running} onClick={() => void again()} />
       </div>
     </div>
   );
@@ -142,7 +140,7 @@ function Group({ project, leaks, busy, onAnswer }: GroupProps) {
         ))}
       </Gliding>
       {shown.length < leaks.length && (
-        <Button onClick={() => setAll(true)}>
+        <Button kind="quiet" onClick={() => setAll(true)}>
           {t('leaks.show_all', { count: leaks.length })}
         </Button>
       )}

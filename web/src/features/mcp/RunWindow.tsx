@@ -28,9 +28,7 @@ export function RunWindow({ server, state, fresh, onClose }: Props) {
       stays={busy}
       onClose={onClose}
       footer={
-        tools ? (
-          <Button onClick={onClose}>{t('common.close')}</Button>
-        ) : busy ? (
+        tools ? null : busy ? (
           <>
             <Button onClick={onClose}>{t('mcp.in_background')}</Button>
             <Button kind="caution" icon={Square} busy={state.busy === 'stop'} onClick={() => void state.stop(server)}>

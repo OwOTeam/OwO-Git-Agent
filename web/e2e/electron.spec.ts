@@ -123,7 +123,7 @@ test('the user picks a folder in the window of the system, and the page learns o
   await expect(field).toHaveValue(join(shop.path, 'not/yet'));
   await choose.click();
   await expect(field).toHaveValue(join(world.projects, 'group'));
-  await expect(page.getByText('Found 1 project. Choose and add.')).toBeVisible();
+  await expect(page.getByText('Selected 1 / 1')).toBeVisible();
   const options = { defaultPath: shop.path, properties: ['openDirectory', 'createDirectory'], inside: true };
   expect(await asked()).toEqual([options, options]);
 

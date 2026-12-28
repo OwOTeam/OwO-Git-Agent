@@ -8,17 +8,16 @@
 .terminal__handle:focus-visible { outline: 0; }
 .terminal__bar { display: flex; gap: 4px; align-items: center; min-width: 0; padding: 4px var(--p-gap); }
 .terminal__tabs { display: flex; gap: 4px; min-width: 0; overflow-x: auto; }
-.terminal__tabs button, .terminal__end { flex: none; min-height: 28px; padding: 0 12px; border: 0; border-radius: var(--p-radius-small); background: none; color: var(--p-muted); font-size: var(--p-small); }
+.terminal__tabs button { flex: none; min-height: 28px; padding: 0 12px; border: 0; border-radius: var(--p-radius-small); background: none; color: var(--p-muted); font-size: var(--p-small); }
 .terminal__tabs button[aria-selected='true'] { background: var(--p-pick); color: var(--p-ink); font-weight: 600; }
 .terminal__tabs button { max-inline-size: 15rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .terminal__new { display: flex; align-items: center; gap: 2px; }
 .terminal__shell-menu { max-block-size: min(45vh, 30rem); max-inline-size: min(80vw, 22rem); overflow: auto; }
 .terminal__shell-menu button { overflow-wrap: anywhere; }
 .terminal__space { flex: 1; }
-.terminal__end { color: var(--p-accent-ink); }
 /* The bar of the library reaches a little too far down. Without the clip the whole page could scroll. */
 .terminal__screen { overflow: clip; min-width: 0; min-height: 0; padding: 4px 0 4px var(--p-gap); background: var(--p-field); color: var(--p-ink); font: 400 var(--p-code)/1.4 var(--p-mono); }
-@media (pointer: coarse) { .terminal__tabs button, .terminal__end { min-height: var(--p-control-height); } }
+@media (pointer: coarse) { .terminal__tabs button { min-height: var(--p-control-height); } }
 @media (forced-colors: active) { .terminal__tabs button[aria-selected='true'] { outline: 2px solid Highlight; outline-offset: -2px; } }
 /* The library would write this into a style element, which is not allowed here */
 .terminal__screen .scrollbar > .slider { border: solid transparent; border-width: 0 5px 0 4px; border-radius: 999px; background: var(--thumb) padding-box; }

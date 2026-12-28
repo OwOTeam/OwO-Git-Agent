@@ -274,19 +274,18 @@ html[data-desktop] dialog:modal, html[data-desktop] dialog::backdrop { inset-blo
 .strip-key { flex: none; width: 12px; height: 12px; border: 1px solid var(--p-control); border-radius: 3px; background: var(--kind); }
 @media (forced-colors: active) { .strip > span, .strip-key { forced-color-adjust: none; } }
 
-/* The old Window, Sheet and Dialog headers still supply their own icon button. */
-.close-button, :is(.window-h, .dialog__header, .sheet-h) > button:last-child {
+.close-button {
   display: inline-grid; flex: none; place-items: center; width: var(--p-control-height); height: var(--p-control-height);
   padding: 0; border: 0; border-radius: var(--p-radius-button); color: var(--p-ink); background: transparent;
 }
-.close-button:hover, .dialog__header > button:last-child:hover { background: var(--p-hover); }
+.close-button:hover { background: var(--p-hover); }
 
 /* Fade only the last 16px of padding. At the end even the final line is above it. */
 .sheet-b, .window-b, .dialog__body:not(:has(> .settings)), .dialog__body > .settings {
   scroll-padding-bottom: 20px;
   mask-image: linear-gradient(to top, transparent, currentColor 16px);
 }
-.sheet-b, .window-b:not(:has(+ .window-f)), .dialog__body:not(:has(+ .dialog__footer, > .settings)), .dialog__body > .settings {
+:is(.sheet-b, .window-b):not(:has(+ .window-f)), .dialog__body:not(:has(+ .dialog__footer, > .settings)), .dialog__body > .settings {
   border-bottom: 1px solid var(--p-line);
   mask-image: linear-gradient(to top, currentColor 1px, transparent 1px, currentColor 16px);
 }

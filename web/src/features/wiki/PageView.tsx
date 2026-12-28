@@ -57,7 +57,7 @@ export function PageView({ project, state, page }: Props) {
         {text.changed && <Tag tone="warning">{t('file.unsaved')}</Tag>}
         <div className="file-page__do">
           <EditActions state={text} project={project} path={page.path}>
-            <Button kind="quiet" icon={Pencil} onClick={() => setRenaming(!renaming)}>
+            <Button icon={Pencil} onClick={() => setRenaming(!renaming)}>
               {t('wiki.rename')}
             </Button>
             <Button kind="remove" icon={Trash2} busy={state.busy === 'delete'} onClick={() => void state.remove(page)}>

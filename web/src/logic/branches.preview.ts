@@ -54,7 +54,7 @@ export function useApplyCommit(project: Project) {
   const rehearse = useRehearsed(project);
   const { notify } = useShell();
   const { run } = useAction();
-  return (does: Apply, commit: Commit) => run(does, async () => {
+  return (does: Apply, commit: Commit) => run({ name: does, project, operation: t(`git.${does}`) }, async () => {
     const body = { commit: commit.id };
     try {
       const answer = await rehearse({

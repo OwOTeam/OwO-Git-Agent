@@ -72,7 +72,7 @@ export function usePulls({ project, repository, status, refresh }: HubProps) {
     },
     busy: busy !== null,
     create: () =>
-      run('create', async () => {
+      run({ name: 'create', project, operation: t('pull.create') }, async () => {
         if (createReason) return;
         const made = await create();
         if (!made) return;
@@ -105,7 +105,7 @@ export function usePull(hub: HubProps, number: number, onChanged: () => Promise<
   // Asked again as soon as something that rules look at is different.
   const facts = blocked && JSON.stringify([project.id, number, pull.commit, pull.review, pull.check_list.map((check) => check.state)]);
   const rules = useResource(facts || null, () => api.get<RulesAhead>(`${base}/rules`));
-  const comment = useComment(base, async (body) => {
+  const comment = useComment(project, base, async (body) => {
     await api.post(`/projects/${project.id}/github/issues/${number}/comments`, { body });
     await detail.reload();
   });
@@ -135,7 +135,7 @@ export function usePull(hub: HubProps, number: number, onChanged: () => Promise<
         danger: pull.merge === 'unstable',
       });
       if (!agreed) return;
-      await run('merge', async () => {
+      await run({ name: 'merge', project, operation: t('pull.merge') }, async () => {
         const body = { method, commit: pull.commit, delete_branch: deleteBranch };
         try {
           await api.post(`${base}/merge`, body);
@@ -149,13 +149,13 @@ export function usePull(hub: HubProps, number: number, onChanged: () => Promise<
       });
     },
     setOpen: (open: boolean) =>
-      run('state', async () => {
+      run({ name: 'state', project, operation: t(open ? 'pull.reopen' : 'pull.close') }, async () => {
         await api.post(`${base}/state`, { open });
         await again();
         notify({ tone: 'ok', title: t(open ? 'pull.reopened' : 'pull.closed', { number }) });
       }),
     ready: () =>
-      run('ready', async () => {
+      run({ name: 'ready', project, operation: t('pull.ready') }, async () => {
         await api.post(`${base}/ready`);
         await again();
       }),

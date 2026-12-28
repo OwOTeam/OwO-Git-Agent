@@ -131,7 +131,7 @@ export function useTreeActions() {
   };
   /** Says first what would be gone. If that changes meanwhile, it asks again. */
   const remove = (home: Project, tree: TreePlace) =>
-    run(`remove:${tree.id}`, async () => {
+    run({ name: `remove:${tree.id}`, project: home, operation: t('trees.remove_action', { name: tree.name }) }, async () => {
       for (let round = 1; ; round++) {
         const look = await api.get<Farewell>(`${base(home)}/${tree.id}/farewell`);
         if (!(await confirm(question(tree, look)))) return;
@@ -148,7 +148,7 @@ export function useTreeActions() {
       notify({ tone: 'ok', title: t('trees.removed', { name: tree.name }) });
     });
   const lock = (home: Project, tree: TreePlace) =>
-    run(`lock:${tree.id}`, async () => {
+    run({ name: `lock:${tree.id}`, project: home, operation: t('trees.lock') }, async () => {
       const answer = await ask({
         title: t('trees.lock_title', { name: tree.name }),
         lines: [t('trees.lock_text')],
@@ -161,13 +161,13 @@ export function useTreeActions() {
       await changed(home);
     });
   const unlock = (home: Project, tree: TreePlace) =>
-    run(`lock:${tree.id}`, async () => {
+    run({ name: `lock:${tree.id}`, project: home, operation: t('trees.unlock') }, async () => {
       await api.put(`${base(home)}/${tree.id}/lock`, { reason: null });
       await changed(home);
     });
   /** Only takes the entries out of the records of Git. The history of submodules can be in there. */
   const forget = (home: Project, gone: TreePlace[]) =>
-    run('forget', async () => {
+    run({ name: 'forget', project: home, operation: t('trees.forget') }, async () => {
       for (let round = 1; ; round++) {
         const look = await api.post<Oblivion>(`${base(home)}/forget/look`, { trees: gone.map((tree) => tree.id) });
         const meant = gone.filter((tree) => look.trees.includes(tree.id));
@@ -313,7 +313,7 @@ export function useNewTree(project: Project, first: TreeStart | undefined, onDon
     putInto: (place: string) => setOwn(inFolder(place, folder)),
     ready: wanted !== '' && folder.trim() !== '',
     create: () =>
-      run('create', async () => {
+      run({ name: 'create', project, operation: t('trees.new') }, async () => {
         const made = await api.post<Project>(`${base}/trees`, { folder: folder.trim(), start: what() });
         await Promise.all([reloadProjects(), announce(project.id)]);
         onDone();

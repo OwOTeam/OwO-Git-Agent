@@ -75,7 +75,7 @@ function Asked({ question }: { question: NonNullable<Shell['question']> }) {
       <Btn
         type="submit"
         form={id}
-        kind={question.danger ? 'danger' : 'primary'}
+        kind={question.caution ? 'caution' : question.danger ? 'danger' : 'primary'}
         disabled={!state.ready}
         data-focus={question.easy && !question.input ? '' : undefined}
       >
@@ -99,7 +99,7 @@ function Asked({ question }: { question: NonNullable<Shell['question']> }) {
     <Window
       title={question.title}
       middle={question.forecast && hasPictures(question.forecast.rehearsal)}
-      stays={question.danger}
+      stays={question.danger || question.caution}
       onClose={state.cancel}
       footer={buttons}
     >

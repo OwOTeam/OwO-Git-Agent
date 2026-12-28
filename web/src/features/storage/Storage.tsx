@@ -16,7 +16,7 @@ const FIRST_FILES = 8;
 /** What a project takes up on the disk, and what does. Only looks. */
 export function Storage({ project }: { project: Project }) {
   const { t, ago } = useI18n();
-  const { Button, Loading, Note, Problem, names } = useKit();
+  const { IconButton, Loading, Note, Problem, names } = useKit();
   const { counted, level, error, open, counting, countAgain } = useStorage(project);
   const { data } = counted;
   if (!data) {
@@ -38,9 +38,7 @@ export function Storage({ project }: { project: Project }) {
       <Worktrees project={project} trees={data.worktrees} />
       <div className="storage__end">
         <span className={names.muted}>{t('storage.counted', { ago: ago(data.counted_at) })}</span>
-        <Button icon={RefreshCw} kind="quiet" busy={counting} onClick={() => void countAgain()}>
-          {t('storage.again')}
-        </Button>
+        <IconButton icon={RefreshCw} label={t('storage.again')} busy={counting} onClick={() => void countAgain()} />
       </div>
     </div>
   );

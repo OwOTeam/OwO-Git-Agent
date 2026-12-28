@@ -73,7 +73,7 @@ export function useReleases({ project, status }: HubProps) {
     });
   const send = async (publish: boolean) => {
     if (!draft || (draft.id === null && tagPushReason) || (publish && !(await askToPublish(draft.tag)))) return;
-    await run(publish ? 'publish' : 'save', async () => {
+    await run({ name: publish ? 'publish' : 'save', project, operation: t(publish ? 'release.publish' : 'release.save_draft') }, async () => {
       const body = words(draft, !publish);
       const saved =
         draft.id === null
@@ -110,7 +110,7 @@ export function useReleases({ project, status }: HubProps) {
     stop: () => void leave(),
     busy,
     suggest: () =>
-      run('notes', async () => {
+      run({ name: 'notes', project, operation: t('release.notes') }, async () => {
         if (!draft || tagPushReason) return;
         const found = await withTag(draft.tag, () =>
           api.post<{ title: string; notes: string }>(`${base}/notes`, { tag: draft.tag }),
@@ -127,7 +127,7 @@ export function useReleases({ project, status }: HubProps) {
     publish: () => send(true),
     publishDraft: async (item: Release) => {
       if (!(await askToPublish(item.tag))) return;
-      await run('publish', async () => {
+      await run({ name: 'publish', project, operation: t('release.publish') }, async () => {
         await api.put(`${base}/${item.id}`, words(item, false));
         await show(item.id);
         notify({ tone: 'ok', title: t('release.published', { tag: item.tag }) });
@@ -141,7 +141,7 @@ export function useReleases({ project, status }: HubProps) {
         danger: true,
       });
       if (!agreed) return;
-      await run('delete', async () => {
+      await run({ name: 'delete', project, operation: t('release.delete') }, async () => {
         await api.remove(`${base}/${item.id}`);
         choose(null);
         await list.reload();
@@ -149,7 +149,7 @@ export function useReleases({ project, status }: HubProps) {
       });
     },
     attach: (item: Release, files: File[]) =>
-      run('attach', async () => {
+      run({ name: 'attach', project, operation: t('release.attach') }, async () => {
         for (const file of files) await api.upload(`${base}/${item.id}/assets`, file, { name: file.name });
         await list.reload();
         notify({ tone: 'ok', title: t('release.attached', { count: files.length }) });

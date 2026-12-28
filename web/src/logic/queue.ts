@@ -68,7 +68,7 @@ export function useQueue() {
           lines: [t('queue.stop_text')],
           items: [command],
           confirm: t('queue.stop'),
-          danger: true,
+          caution: true,
         });
         if (!agreed) return;
       }

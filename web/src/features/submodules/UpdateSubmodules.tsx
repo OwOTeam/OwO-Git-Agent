@@ -1,4 +1,4 @@
-import { CheckCheck, Globe, HardDrive, ShieldCheck } from 'lucide-react';
+import { CheckCheck, Globe, HardDrive, RefreshCw, ShieldCheck } from 'lucide-react';
 import type { Submodule, Updated } from '../../api/submodules';
 import type { Project } from '../../api/types';
 import { useI18n, type Translate } from '../../i18n';
@@ -30,14 +30,19 @@ export function UpdateSubmodules({ project, paths, back }: Props) {
       stays={busy}
       onClose={state.leave}
       footer={
-        <>
-          <Button onClick={state.leave}>{t(some && !busy ? 'common.cancel' : 'common.close')}</Button>
-          {some && (
-            <Button kind="primary" busy={busy} onClick={() => void state.go()}>
-              {failed.length ? t('common.retry') : t('submodules.go', { count: ready.length })}
+        some && (
+          <>
+            {!busy && <Button onClick={state.leave}>{t('common.cancel')}</Button>}
+            <Button
+              kind={failed.length ? undefined : 'primary'}
+              icon={failed.length ? RefreshCw : undefined}
+              busy={busy}
+              onClick={() => void state.go()}
+            >
+              {failed.length ? t('common.try_again') : t('submodules.go', { count: ready.length })}
             </Button>
-          )}
-        </>
+          </>
+        )
       }
     >
       <div className="submodules-update">

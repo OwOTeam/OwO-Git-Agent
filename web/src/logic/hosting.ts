@@ -137,7 +137,7 @@ export function usePublish(project: Project, onDone: () => Promise<void>) {
         confirm: t(!secret ? 'hub.create_public' : push ? 'hub.create' : 'hub.create_only'),
       });
       if (!agreed) return;
-      await run(push ? 'push' : 'create', async () => {
+      await run({ name: push ? 'push' : 'create', project, operation: t(push ? 'hub.create' : 'hub.create_only') }, async () => {
         const accepted = push ? await check(project, { before: 'push' }) : [];
         if (!accepted) return;
         const body = { ...draft, owner, name, push, accepted };

@@ -52,6 +52,7 @@ export function useRuleText(project: Project, file: RuleFile) {
   const { place, path } = file;
   return useText(
     {
+      project,
       key: `rules:${project.id}:${place}:${path}`,
       still: true,
       read: async () => {
@@ -81,7 +82,7 @@ export function useForget(project: Project) {
   const { confirm, notify } = useShell();
   const { busy, run } = useAction();
   const forget = (paths: string[]) =>
-    run('forget', async () => {
+    run({ name: 'forget', project, operation: t('ignore.forget') }, async () => {
       const ask = (dry: boolean) => api.post<{ paths: string[] }>(`${at(project)}/untrack`, { paths, dry });
       const { paths: found } = await ask(true);
       const agreed = await confirm({
@@ -118,7 +119,7 @@ export function useIgnoreFile(project: Project, path: string, onDone: () => void
     api.post<RuleTrial>(`${at(project)}/trial`, { place: place!.place, path: place!.path, text: rule!.text }),
   );
   const save = () =>
-    run('ignore', async () => {
+    run({ name: 'ignore', project, operation: t('ignore.do') }, async () => {
       if (!place || !rule) return;
       const change = (old: string, fresh: string) =>
         api.put(at(project), { place: place.place, path: place.path, old, new: fresh }).finally(() => announce(project.id));
@@ -127,7 +128,7 @@ export function useIgnoreFile(project: Project, path: string, onDone: () => void
       notify({
         tone: 'ok',
         title: t('ignore.saved', { rule: rule.rule }),
-        action: { label: t('common.undo'), run: () => void change(rule.text, place.text).catch(fail) },
+        action: { label: t('common.undo'), run: () => void change(rule.text, place.text).catch((error) => fail(error, undefined, { project: project.name, operation: t('common.undo') })) },
       });
     });
   return {

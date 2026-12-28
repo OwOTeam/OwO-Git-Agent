@@ -31,7 +31,7 @@ export function CommitScene({ step, beat: moment, still }: SceneProps) {
           <h3>
             {t('changes.unstaged')} <span className={names.muted}>{isStaged ? 0 : count}</span>
             <span className="film-end" data-at="stage">
-              <Button kind="quiet" disabled={isStaged}>
+              <Button icon={Plus} disabled={isStaged}>
                 {t('changes.stage_all')}
               </Button>
             </span>

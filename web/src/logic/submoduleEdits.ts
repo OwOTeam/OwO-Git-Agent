@@ -54,7 +54,7 @@ export function useNewSubmodule(project: Project, back: boolean) {
   const folder = own ?? folderFrom(url);
   const leave = () => (back ? open({ kind: 'submodules', project }) : close());
   const add = () =>
-    run('add', async () => {
+    run({ name: 'add', project, operation: t('submodules.add') }, async () => {
       setChanged(false);
       const wanted = { url: url.trim(), seen: offer!.address!.url, path: folder.trim(), branch: branch.trim() || null };
       try {
@@ -98,7 +98,7 @@ export function useSubmoduleAddress(project: Project, one: Submodule) {
   const leave = () => open({ kind: 'submodules', project });
   const same = url.trim() === one.declared;
   const save = () =>
-    run('save', async () => {
+    run({ name: 'save', project, operation: t('submodules.address_change') }, async () => {
       setChanged(false);
       try {
         await api.put(`${at(project)}/address`, { path: one.path, url: url.trim(), seen: offer!.address!.url });
@@ -133,7 +133,7 @@ export function useNewest(project: Project, one: Submodule) {
     }
   };
   const ask = () =>
-    run('ask', () =>
+    run({ name: 'ask', project, operation: t('submodules.newest') }, () =>
       orBack(async () => {
         setNewest(await api.post<Newest>(`${at(project)}/newest`, { path: one.path, url: one.address!.url }));
         // The commits in between can be told now, in the list as well.
@@ -141,7 +141,7 @@ export function useNewest(project: Project, one: Submodule) {
       }),
     );
   const go = () =>
-    run('go', () =>
+    run({ name: 'go', project, operation: t('submodules.newest_go') }, () =>
       orBack(async () => {
         const { open: from, commit: to } = newest!;
         const { kept } = await api.post<{ kept: boolean }>(`${at(project)}/advance`, { path: one.path, from, to });
@@ -176,7 +176,7 @@ export function useRemoveSubmodule(project: Project) {
     };
   };
   const remove = (path: string) =>
-    run(path, async () => {
+    run({ name: path, project, operation: t('submodules.remove') }, async () => {
       for (let round = 1; ; round++) {
         const look = await api.get<Parting>(`${at(project)}/farewell`, { path });
         if (!(await confirm(question(path, look)))) return;

@@ -97,9 +97,13 @@
 .prose-text a[data-gone] { color: inherit; text-decoration: none; }
 .prose-text span[data-gone] { color: var(--v-muted); font-size: var(--v-small); }
 /* One row: which wiki on the left, what to do with it on the right */
-.wiki-bar { display: flex; gap: var(--v-gap-small); align-items: center; justify-content: space-between; min-width: 0; }
+.wiki-bar { container: wiki-bar / inline-size; display: flex; gap: var(--v-gap-small); align-items: center; justify-content: space-between; min-width: 0; }
 .wiki-bar > :first-child { flex: 0 1 auto; min-width: 0; }
 .wiki-bar__do { display: flex; flex: none; gap: 4px; align-items: center; }
+/* Make room for sync and the GitHub link without hiding either source. */
+@container wiki-bar (max-width: 360px) {
+  .wiki-bar__do:has(> :nth-child(2)) .wiki-bar__new { display: none; }
+}
 /* The way through a wiki. Names of groups are quiet, pages below them line up with the name */
 .toc { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
 .toc__row { display: flex; gap: 6px; align-items: center; min-width: 0; min-height: calc(var(--v-control-height) - 2px); padding-block: 4px; padding-inline: calc(8px + max(var(--depth), 1) * 20px) 10px; border-radius: var(--v-radius-small); cursor: pointer; user-select: none; }

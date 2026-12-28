@@ -9,6 +9,7 @@ import { useAction, useShell } from './shell';
 
 /** What applies to a project, for the hints next to "commit" and "tag". */
 export function useProjectSigning(project: Project) {
+  const { t } = useI18n();
   const { section } = useShell();
   const { busy, run } = useAction();
   // Closing the settings may have changed it.
@@ -20,7 +21,7 @@ export function useProjectSigning(project: Project) {
     busy: busy !== null,
     /** For a project whose own settings win over the general ones. */
     turnOnHere: () =>
-      run('here', async () => {
+      run({ name: 'here', project, operation: t('signing.turn_on_here') }, async () => {
         const change = { scope: 'project', key: data!.key, sign_commits: true, sign_tags: true };
         await api.put(`/signing?project=${project.id}`, change);
         await signing.reload();
@@ -145,6 +146,7 @@ export function useSigning() {
           title: t('github.forget_title'),
           lines: [t('github.forget_text'), t('github.log_out_keeps')],
           confirm: t('github.sign_out'),
+          danger: true,
         });
         if (agreed) await api.remove('/github/token').then(github.reload);
       }),

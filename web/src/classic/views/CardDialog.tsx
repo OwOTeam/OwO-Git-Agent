@@ -37,7 +37,7 @@ export function CardDialog({ project, card, state }: { project: Project; card: C
           ) : (
             card.stage !== 'dropped' &&
             places.includes('dropped') && (
-              <Button tone="quiet" className="push-left" onClick={drop}>
+              <Button tone="remove" className="push-left" onClick={drop}>
                 {t('board.drop')}
               </Button>
             )

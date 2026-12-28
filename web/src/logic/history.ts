@@ -1,6 +1,7 @@
 import { createContext, createRef, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { api, toApiError } from '../api/client';
 import type { Commit, CommitDetail, CommitPage, FileDiff, Project, Remote, Status } from '../api/types';
+import { useI18n } from '../i18n';
 import { layoutGraph } from '../lib/graph';
 import { useChanged } from '../lib/changed';
 import { sameContent, useResource } from '../lib/useResource';
@@ -45,6 +46,7 @@ export function useFileHistory(project: Project, path: string, source: string | 
 
 /** Commits page by page, with search and the lines of the graph. */
 export function useHistory(project: Project, status: Status, { all, setAll }: HistoryParts) {
+  const { t } = useI18n();
   const { busy, run } = useAction();
   const [typed, setTyped] = useState('');
   const [search, setSearch] = useState('');
@@ -95,7 +97,7 @@ export function useHistory(project: Project, status: Status, { all, setAll }: Hi
   const graph = useMemo(() => (search ? null : layoutGraph(commits)), [commits, search]);
   const cursor = more ? more.next_cursor : first.data?.next_cursor;
   const loadMore = () =>
-    run('more', async () => {
+    run({ name: 'more', project, operation: t('history.more') }, async () => {
       try {
         const page = await load(cursor);
         setMore({ ...page, after, commits: [...(more?.commits ?? []), ...page.commits] });

@@ -264,7 +264,6 @@ test('the colour of a run says how it ended', async ({ page, world, outside, ui 
   const ends = await list.locator('.tag, .badge').evaluateAll((labels) => labels.map((label) => Math.round(label.getBoundingClientRect().right)));
   expect(ends).toHaveLength(9);
   expect(Math.max(...ends) - Math.min(...ends)).toBeLessThanOrEqual(1);
-  // The grey ones were once as large as the head of the page.
   const heights = await list.locator('.tag, .badge').evaluateAll((labels) => labels.map((label) => Math.round(label.getBoundingClientRect().height)));
   expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1);
   for (const scheme of ['light', 'dark'] as const) {
@@ -279,7 +278,6 @@ test('the colour of a run says how it ended', async ({ page, world, outside, ui 
     expect(await colourOf(label(row('ended: null'), 'running'))).toBe('blue');
     // Somebody has to act, which is not the same as standing in line.
     for (const end of ['waiting', 'action_required']) expect(await colourOf(label(row(`ended: ${end}`), 'needs approval'))).toBe('orange');
-    // Jobs and their steps look the same.
     const jobs = page.getByRole('list', { name: 'Jobs' });
     expect(await colourOf(jobs.getByText('failed', { exact: true }).first())).toBe('red');
     expect(await colourOf(jobs.getByText('passed', { exact: true }).first())).toBe('green');
@@ -288,6 +286,8 @@ test('the colour of a run says how it ended', async ({ page, world, outside, ui 
   await row('ended: null').click();
   expect(await colourOf(page.getByRole('button', { name: 'Stop the run' }))).toBe('orange');
   await check(page, `${ui}-hub-running`);
+  await page.getByRole('button', { name: 'Stop the run' }).click();
+  expect(await colourOf(page.getByRole('dialog').getByRole('button', { name: 'Stop the run' }))).toBe('orange');
 });
 
 test('publishes a release for a tag that is pushed first', async ({ page, world, outside }) => {

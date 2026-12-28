@@ -13,7 +13,7 @@ export function useHook(project: Project) {
   const at = `/projects/${project.id}/secrets/hook`;
   const hook = useResource(at, () => api.get<Hook>(at));
   const change = (on: boolean) =>
-    run('hook', async () => {
+    run({ name: 'hook', project, operation: t(on ? 'hook.on' : 'hook.off') }, async () => {
       const agreed = await confirm({
         title: t(on ? 'hook.on_title' : 'hook.off_title'),
         lines: [t(on ? 'hook.on_text' : 'hook.off_text')],
@@ -22,7 +22,7 @@ export function useHook(project: Project) {
       });
       if (!agreed) return;
       await api.put(at, { on }).finally(hook.reload);
-      notify({ tone: 'ok', title: t(on ? 'hook.is_on' : 'hook.is_off') });
+      notify({ tone: 'ok', replace: `hook:${project.id}`, title: t(on ? 'hook.is_on' : 'hook.is_off') });
     });
   return { hook: hook.data, busy: busy === 'hook', change };
 }

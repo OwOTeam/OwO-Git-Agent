@@ -99,7 +99,7 @@
 
 | 方法与路径 | 内容 |
 | --- | --- |
-| `GET /status` | 分支、上游、改动、冲突、进行中的操作；`has_remotes` 表示至少配置了一个远程仓库，`upstream_gone` 表示本地已知道跟踪的分支不存在。`submodules` 说明项目里有没有子模块。改动里的子模块带 `submodule: { commit, changes, untracked }` |
+| `GET /status` | 分支、上游、改动、冲突、进行中的操作。合并时若能读到默认标题，`merge_title` 是合并说明的首行。`has_remotes` 表示至少配置了一个远程仓库，`upstream_gone` 表示本地已知道跟踪的分支不存在。`submodules` 说明项目里有没有子模块。改动里的子模块带 `submodule: { commit, changes, untracked }` |
 | `GET /files` | `{ files, truncated }`：Git 跟踪的和没被忽略的文件，最多 50,000 个 |
 | `GET /diff?path&staged&untracked` | 一个文件的差异。是子模块时 `submodule` 为 `{ path, from, to }`，其他差异接口也一样；中间的提交用 `/submodules/commits` 读 |
 | `GET /content?path&place&commit` | 一个版本的原始字节，类型总是 `application/octet-stream`。`place` 为 `folder`、`staged` 或 `commit`；上限 100 MB，超过返回 `too_large`，没有这个文件返回 `file_missing` |
@@ -109,7 +109,7 @@
 | `POST /edit` | `{ path, first, old, new }`：把从第 `first` 行起的 `old` 换成 `new`，行内不含换行符。文件里不是 `old` 时返回 `file_changed` |
 | `POST /stage`、`POST /unstage` | `{ paths }` |
 | `POST /hunk` | `{ path, fingerprint, unstage }`；内容已变时返回 `git_outdated_view` |
-| `POST /discard` | `{ tracked, untracked }` → `{ moved_to, submodules }`。`submodules` 是其中的子模块，它们不会变，要用 `/submodules/update` |
+| `POST /discard` | `{ tracked, untracked, with_undo?, undo? }` → `{ moved_to, submodules, backup?, trash? }`，撤销时返回 `{ blocked }`。`submodules` 是其中的子模块，它们不会变，要用 `/submodules/update` |
 | `GET /commits?all&search&path&cursor&limit` | `{ commits, next_cursor }`，每页最多 200 |
 | `GET /commit-count?all` | `{ commits, shallow }`：上面的列表不搜索时一共有多少个提交。`shallow` 表示是浅克隆，实际至少这么多 |
 | `POST /commits` | `{ message, amend, accepted }` → `{ id }`。`accepted` 是用户看过并同意的：`/secrets/check` 的和 `/submodules/turns` 的编号 |
@@ -120,13 +120,13 @@
 | `POST /branches/delete` | `{ name, force }` |
 | `POST /fetch`、`POST /pull` | pull 只快进，两边都有新提交时返回 `git_diverged`。有几个远程时逐个获取，一个失败时其余的继续。进行到哪了，见[正在传的](#正在传的) |
 | `POST /push` | `{ mode: "normal" \| "force_with_lease" }` |
-| `POST /forecast` | `{ does, … }` → `{ seen, nothing, rehearsal, to }`：演练一个操作，不改动仓库。`nothing` 表示什么都不会发生；`rehearsal` 为 `null` 表示用户关掉了这种演练；`to` 是推送的目标，一个地址一项：`{ remote, url, branches, github, public, rules }`，不推送时为空；`public` 为 `null` 表示查不到。`rules` 是 GitHub 的规则会怎样，每个分支一项：`{ branch, told, obstacles }`，标签的 `branch` 为空。每一条的 `verdict` 为 `blocked`、`maybe` 或 `excepted`；`told` 为 `nothing` 表示 4 秒内没有查到，`part` 表示这个账号看不全。只是提醒，不影响执行。演练里的 `submodules` 是之后会换提交的子模块，`unpushed` 是别人还下载不到的子模块提交；后者在关掉推送的演练时也会给 |
+| `POST /forecast` | `{ does, … }` → `{ seen, nothing, rehearsal, to, pending? }`：演练一个操作，不改动仓库。`nothing` 表示什么都不会发生；没有操作、用户关掉这种演练或还没决定如何处理未暂存的冲突结果时，`rehearsal` 为 `null`；`to` 是推送的目标，一个地址一项：`{ remote, url, branches, github, public, rules }`，不推送时为空；`public` 为 `null` 表示查不到。`rules` 是 GitHub 的规则会怎样，每个分支一项：`{ branch, told, obstacles }`，标签的 `branch` 为空。每一条的 `verdict` 为 `blocked`、`maybe` 或 `excepted`；`told` 为 `nothing` 表示 4 秒内没有查到，`part` 表示这个账号看不全。只是提醒，不影响执行。演练里的 `submodules` 是之后会换提交的子模块，`unpushed` 是别人还下载不到的子模块提交；后者在关掉推送的演练时也会给 |
 | `GET /readers` | 谁看得到从这个项目推送的内容：`local`（没有远程）、`private`、`unknown`（查不到）或 `public` |
 | `GET /integrate?source` | 预演 merge 和 rebase，返回 `seen` 和合入后的文件改动 `merge_files` |
 | `GET /integrate/diff?source&path&old_path` | 相对当前提交的合入差异，重命名时带原路径，可用 `X-Rehearsed` 核对预演状态 |
 | `GET /integrate/rules?source` | 之后推送时，GitHub 的分支规则会不会挡：`{ branch, told, merge, rebase }`，后两项各是一份 `obstacles`，和 `/forecast` 的相同；快进看 `merge`。推送不去 GitHub 时为 `null`。要问 GitHub，所以和预演分开 |
 | `POST /integrate` | `{ source, strategy, autostash }` → `{ result: "done" \| "conflicts" }` |
-| `POST /operation` | `{ step: "continue" \| "skip" \| "abort" }` → 同上 |
+| `POST /operation` | `{ step: "continue" \| "skip" \| "abort", message?, decision?, accepted? }` → 同上 |
 | `GET /conflicts` | 操作、两侧说明、冲突文件 |
 | `GET /conflicts/file?path` | 拆分后的冲突块和 `version`。是子模块时没有冲突块，`submodule` 为 `{ ours, theirs, open }`：两边各自的提交，和文件夹里现在打开的那个；移除了或没下载就是 `null` |
 | `POST /conflicts/resolve` | `{ path, resolution: { texts, version } }` 或 `{ path, whole: "ours" \| "theirs" \| "delete" \| "as_is", version? }`；文件和 `version` 不同时返回 `file_changed`。对子模块只改项目记录的提交，`as_is` 记录现在打开的那个 |
@@ -135,6 +135,17 @@
 | `POST /stashes/{index}/apply` | 取回 → `{ result }` |
 | `DELETE /stashes/{index}` | 删除，保留备份 |
 | `GET /backups`、`POST /backups/{backup}/restore` | 列表附带本地分支是否存在 `branch_exists` 和最近 20 份的文件 `files`（未确认时为 `null`），按文件的 `commit`、`path` 读取差异 |
+
+**继续操作**
+
+先向 `/forecast` 发送 `{ does: "step", step: "continue", message?, decision? }`。只有完成合并时可以传 `message`，传了就不能为空白。
+继续合并、变基或摘取时，如果有冲突文件已解决但还有未暂存的修改，即使关闭演练也会收到 `pending: { paths, version }`。让用户选择后，把原样的 `pending` 放入 `decision: { pending, stage }` 再演练一次。`stage: true` 先暂存这些文件，`false` 只提交暂存版。
+确认后向 `/operation` 发送同样的 `step`、`message`、`decision`，把最后一次演练的 `seen` 填入 `X-Rehearsed`，`accepted` 和提交时相同。缺少必要的选择会返回 `git_outdated_view`，文件清单或版本变了会返回 `git_state_changed`。
+
+**撤销放弃**
+
+放弃时传 `with_undo: true`，响应会多出 `backup`（已跟踪文件的备份提交）和 `trash`（新文件的存放目录编号），没有对应内容时值为 `null`。
+向 `/discard` 发送原来的路径清单和 `undo: { backup, trash }`，先检查哪些路径无法恢复。确认后在 `undo` 中加上 `apply: true`，服务重新检查，只有 `blocked` 为空才恢复所选文件。
 
 ### 回看和改写（前缀 `/projects/{id}`）
 

@@ -16,7 +16,7 @@ const FIRST_GROUPS = 10;
 /** Which packages of other people a project uses. Only looks, and only at its own files. */
 export function Packages({ project }: { project: Project }) {
   const { t, number } = useI18n();
-  const { Button, Loading, Note, Problem, names } = useKit();
+  const { Button, IconButton, Loading, Note, Problem, names } = useKit();
   const { read, hits, filter, setFilter, wanted, busy, again } = usePackages(project);
   const [shown, setShown] = useState(FIRST_GROUPS);
   const { data, error } = read;
@@ -63,9 +63,7 @@ export function Packages({ project }: { project: Project }) {
       )}
       <div className="packages__end">
         <span className={names.muted}>{t('packages.local')}</span>
-        <Button icon={RefreshCw} kind="quiet" busy={busy} onClick={() => void again()}>
-          {t('packages.again')}
-        </Button>
+        <IconButton icon={RefreshCw} label={t('packages.again')} busy={busy} onClick={() => void again()} />
       </div>
     </div>
   );

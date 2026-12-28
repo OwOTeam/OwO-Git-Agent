@@ -24,7 +24,7 @@ export function useBranchOff() {
     if (!answer) return;
     const name = answer.text;
     const body = { name, start };
-    await run('branch', async () => {
+    await run({ name: 'branch', project, operation: t('git.branch_title') }, async () => {
       try {
         const done = await rehearse(project, {
           plan: { does: 'branch', ...body },

@@ -222,10 +222,12 @@ export function TransfersProvider({ projects, summaries, children }: Props) {
         await load();
       } catch (reason) {
         // It has just ended by itself, and its own message says so.
-        if (toApiError(reason).code !== 'transfer_settled') fail(reason);
+        if (toApiError(reason).code !== 'transfer_settled') {
+          fail(reason, undefined, { project: nameOf(transfer.project), operation: words.stop(transfer) });
+        }
       }
     },
-    [fail, load],
+    [fail, load, nameOf, words],
   );
 
   const value = useMemo<Transfers>(

@@ -1,11 +1,9 @@
-import { X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { useI18n } from '../i18n';
 import { guard } from '../lib/beside';
 import { onTrayLeave } from '../lib/trayLeave';
 import { listIsOpen } from '../lib/windows';
+import { CloseButton } from '../parts/CloseButton';
 import { land } from './focus';
-import { IconBtn } from './kit';
 import { measureOnce } from './motion';
 
 interface Props<T extends string> {
@@ -24,7 +22,6 @@ interface Props<T extends string> {
 
 /** Comes down from the top and goes back up. Only one at a time. */
 export function Sheet<T extends string>({ open, titles, bar, saves, onClose, fallback, children }: Props<T>) {
-  const { t } = useI18n();
   const heading = useRef<HTMLHeadingElement>(null);
   const opener = useRef<Element | null>(null);
   const sheet = useRef<HTMLElement>(null);
@@ -91,11 +88,16 @@ export function Sheet<T extends string>({ open, titles, bar, saves, onClose, fal
           <h2 id="sheet-title" ref={heading} tabIndex={-1}>
             {content?.title}
           </h2>
-          <IconBtn icon={X} label={t('common.close')} onClick={onClose} />
+          <CloseButton onClick={onClose} />
         </div>
         {content?.bar}
-        <div className="sheet-b scroll stack">{content?.children}</div>
+        {content?.children}
       </section>
     </>
   );
+}
+
+/** A panel can put its fixed footer after the scrolling body. */
+export function SheetBody({ children }: { children: ReactNode }) {
+  return <div className="sheet-b scroll stack">{children}</div>;
 }

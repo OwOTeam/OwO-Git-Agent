@@ -4,6 +4,7 @@ import {
   EqualApproximately,
   Loader2,
   PlugZap,
+  RefreshCw,
   TriangleAlert,
   type LucideIcon,
 } from 'lucide-react';
@@ -169,7 +170,7 @@ export function Problem({ error, onRetry }: { error: ApiError; onRetry?: () => v
         <RawText text={error.detail} />
         {onRetry && (
           <span>
-            <Btn onClick={onRetry}>{t('common.retry')}</Btn>
+            <Btn icon={RefreshCw} onClick={onRetry}>{t('common.try_again')}</Btn>
           </span>
         )}
       </div>
@@ -230,8 +231,8 @@ export function FullProblem({ error, onRetry }: { error: ApiError; onRetry?: () 
         <Empty heading icon={CloudOff} title={explain(error)}>
           {error.detail && <pre className="raw">{error.detail}</pre>}
           {onRetry && (
-            <Btn kind="primary" onClick={onRetry}>
-              {t('common.retry')}
+            <Btn icon={RefreshCw} onClick={onRetry}>
+              {t('common.try_again')}
             </Btn>
           )}
         </Empty>

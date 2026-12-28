@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
+import type { DiscardedWithUndo, DiscardRequest, UndoResult } from '../api/discard';
 import type { FileChange, FileDiff, Hunk, Project, Status } from '../api/types';
 import { useI18n } from '../i18n';
 import { useChanged } from '../lib/changed';
@@ -27,10 +28,11 @@ let wanted: (Selection & { project: string }) | null = null;
 
 /** Shows what changed in a file: here, as long as it is not committed, and otherwise its history. */
 export function useShowChange(project: Project) {
+  const { t } = useI18n();
   const tools = useTools();
   const { run } = useAction();
   return (path: string) =>
-    run('show', async () => {
+    run({ name: 'show', project, operation: t('tab.changes') }, async () => {
       const { staged, unstaged } = await api.get<Status>(`/projects/${project.id}/status`);
       const isIn = (files: FileChange[]) => files.some((file) => file.path === path);
       if (!isIn(unstaged) && !isIn(staged)) return tools.open({ kind: 'file', project, path, view: 'history' });
@@ -72,8 +74,8 @@ export function useChanges(project: Project, status: Status, refresh: () => Prom
 
   useChanged(project.id, diff.reload);
 
-  const act = (name: string, action: () => Promise<unknown>) =>
-    run(name, async () => {
+  const act = (name: string, operation: string, action: () => Promise<unknown>) =>
+    run({ name, project, operation }, async () => {
       await action();
       await refresh();
     });
@@ -89,7 +91,7 @@ export function useChanges(project: Project, status: Status, refresh: () => Prom
       confirm: t(`changes.${name}`),
     });
     if (!agreed) return;
-    await act(name, () => {
+    await act(name, t(`changes.${name}`), () => {
       // A rename is two entries for Git, so both names have to move.
       const paths = files.flatMap((item) => (item.old_path ? [item.old_path, item.path] : [item.path]));
       return api.post(`${base}/${name}`, { paths });
@@ -103,11 +105,11 @@ export function useChanges(project: Project, status: Status, refresh: () => Prom
     if (!files.length) return void submodulesToo();
     const paths = (wanted: boolean) =>
       files.filter((item) => (item.kind === 'untracked') === wanted).map((item) => item.path);
-    const chosen = { tracked: paths(false), untracked: paths(true) };
+    const chosen: DiscardRequest = { tracked: paths(false), untracked: paths(true) };
     const endpoint = `${base}/discard`;
     const undo = (backup: string | null, trash: number | null) =>
-      run('undo-discard', async () => {
-        const request = (apply: boolean) => api.post<{ blocked: string[] }>(endpoint, { ...chosen, undo: { backup, trash, apply } });
+      run({ name: 'undo-discard', project, operation: t('changes.undo_discard') }, async () => {
+        const request = (apply: boolean) => api.post<UndoResult>(endpoint, { ...chosen, undo: { backup, trash, apply } });
         let { blocked } = await request(false);
         if (!blocked.length) {
           const yes = await confirm({
@@ -123,14 +125,14 @@ export function useChanges(project: Project, status: Status, refresh: () => Prom
           notify({
             tone: 'attention', title: t('changes.undo_blocked'), text: t('changes.undo_solve'),
             detail: blocked.join('\n'), open: true, stays: true,
-            action: { label: t('common.retry'), run: () => void undo(backup, trash) },
+            action: { label: t('common.try_again'), retry: true, run: () => void undo(backup, trash) },
           });
           return;
         }
         await refresh();
         notify({ tone: 'ok', title: t('backup.restored') });
       });
-    await run('discard', async () => {
+    await run({ name: 'discard', project, operation: t('changes.discard') }, async () => {
       const details = await discardDetails(t, base, files, status);
       if (submodules.length) details.lines.push(t('changes.discard_submodules', { count: submodules.length }));
       const agreed = await confirm({
@@ -140,9 +142,7 @@ export function useChanges(project: Project, status: Status, refresh: () => Prom
         danger: true,
       });
       if (!agreed) return;
-      const { moved_to, backup, trash } = await api.post<{
-        moved_to: string | null; backup: string | null; trash: number | null;
-      }>(endpoint, { ...chosen, with_undo: true });
+      const { moved_to, backup, trash } = await api.post<DiscardedWithUndo>(endpoint, { ...chosen, with_undo: true });
       notify({
         tone: 'ok',
         title: t('changes.discarded'),
@@ -164,7 +164,7 @@ export function useChanges(project: Project, status: Status, refresh: () => Prom
       confirm: t(`changes.${name}`),
     });
     if (!agreed) return;
-    await act(hunk.fingerprint, () =>
+    await act(hunk.fingerprint, t(`changes.${name}_hunk`), () =>
       api.post(`${base}/hunk`, { path, fingerprint: hunk.fingerprint, unstage: staged }),
     );
   };
@@ -264,7 +264,7 @@ export function useCommit(project: Project, status: Status, refresh: () => Promi
       if (message === borrowed.current) setMessage('');
       borrowed.current = null;
     } else if (!message.trim()) {
-      void run('last', async () => {
+      void run({ name: 'last', project, operation: t('commit.button_amend') }, async () => {
         const last = await api.get<{ message: string }>(`/projects/${project.id}/commits/HEAD`);
         if (!amending.current) return;
         borrowed.current = last.message;
@@ -273,7 +273,7 @@ export function useCommit(project: Project, status: Status, refresh: () => Promi
     }
   };
   const suggest = () =>
-    run('suggest', async () => {
+    run({ name: 'suggest', project, operation: t('usage.feature_commit_message') }, async () => {
       const before = message;
       await writer.start(async (show, signal) => {
         const text = await assist<string>(project, 'commit-message', { language: settings.commit_language }, show, signal);
@@ -312,7 +312,7 @@ export function useCommit(project: Project, status: Status, refresh: () => Promi
   const ready = message.trim() !== '' && (status.staged.length > 0 || amend) && !status.operation && !blocked && !writer.writing;
   const commit = async () => {
     if (!ready || busy) return;
-    await run('commit', async () => {
+    await run({ name: 'commit', project, operation: t(amend ? 'commit.button_amend' : 'commit.confirm') }, async () => {
       const agreed = await agree({
         title: t(amend ? 'commit.amend_title' : 'commit.title', { branch: status.branch ?? 'HEAD' }),
         lines: [message.trim().split('\n')[0]!],

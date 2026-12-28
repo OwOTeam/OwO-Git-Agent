@@ -61,7 +61,7 @@ export function useFindings(
   }
 
   const notSecret = (finding: Finding) =>
-    run(finding.id, async () => {
+    run({ name: finding.id, project, operation: t('secrets.not_secret') }, async () => {
       const { id, path, kind } = finding;
       await api.post(`${at(project)}/marks`, { marks: [{ id, path, kind }] });
       setFound(await look(project, before));
@@ -72,7 +72,7 @@ export function useFindings(
       notify({
         tone: 'ok',
         title: t('secrets.marked'),
-        action: { label: t('common.undo'), run: () => void undo().catch(fail) },
+        action: { label: t('common.undo'), run: () => void undo().catch((error) => fail(error, undefined, { project: project.name, operation: t('common.undo') })) },
       });
     });
 
@@ -82,7 +82,7 @@ export function useFindings(
   };
   /** Takes a file out of this commit. The file itself stays as it is. */
   const leaveOut = (path: string) =>
-    run(path, async () => {
+    run({ name: path, project, operation: t('secrets.leave_out') }, async () => {
       await unstage(path);
       const { staged } = await api.get<Status>(`/projects/${project.id}/status`);
       if (staged.length || before.before === 'amend') return setFound(await look(project, before));
@@ -90,7 +90,7 @@ export function useFindings(
       notify({ tone: 'ok', title: t('secrets.nothing_left') });
     });
   const ignore = (path: string) =>
-    run(path, async () => {
+    run({ name: path, project, operation: t('secrets.ignore') }, async () => {
       await unstage(path);
       finish(null);
       open({ kind: 'ignore_file', project, path });

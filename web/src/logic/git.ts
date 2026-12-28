@@ -26,8 +26,8 @@ export function useGit(project: Project) {
     const stopped = (outcome as Outcome | undefined)?.result === 'conflicts';
     notify({ tone: stopped ? 'attention' : 'ok', title: stopped ? t('integrate.stopped') : done });
   };
-  const act = (name: string, action: () => Promise<unknown>, done: string) =>
-    run(name, () =>
+  const act = (name: string, operation: string, action: () => Promise<unknown>, done: string) =>
+    run({ name, project, operation }, () =>
       action()
         .then((outcome) => say(outcome, done))
         .finally(() => announce(project.id)),
@@ -39,7 +39,7 @@ export function useGit(project: Project) {
     { path, body = plan, done, nothing }: { path: string; body?: object; done: string; nothing?: string },
   ): Promise<boolean> => {
     let worked = false;
-    await run(plan.does, async () => {
+    await run({ name: plan.does, project, operation: question.confirm }, async () => {
       try {
         const answer = await rehearse({
           plan,
@@ -116,7 +116,7 @@ export function useGit(project: Project) {
     });
     if (!answer || answer.text === branch.name) return;
     const body = { name: branch.name, new_name: answer.text };
-    await act('rename', () => api.post(`${base}/branches/rename`, body), t('git.renamed', { branch: answer.text }));
+    await act('rename', t('git.rename_title'), () => api.post(`${base}/branches/rename`, body), t('git.renamed', { branch: answer.text }));
   };
   /** `remotes` are the remote branches that can be followed. */
   const follow = async (branch: Branch, remotes: Branch[]) => {
@@ -136,7 +136,7 @@ export function useGit(project: Project) {
     });
     if (!answer) return;
     const body = { name: branch.name, upstream: answer.option || null };
-    await act('upstream', () => api.post(`${base}/branches/upstream`, body), t('git.upstream_done'));
+    await act('upstream', t('git.upstream'), () => api.post(`${base}/branches/upstream`, body), t('git.upstream_done'));
   };
   const removeRemoteBranch = (branch: Branch) =>
     carry(
@@ -176,13 +176,13 @@ export function useGit(project: Project) {
     if (!named) return;
     const answer = await askRemote(t('remote.add_title', { name: named.text }));
     if (!answer) return;
-    await act('remote', () => api.post(`${base}/remotes`, { name: named.text, url: answer.text }), t('remote.added'));
+    await act('remote', t('remote.add'), () => api.post(`${base}/remotes`, { name: named.text, url: answer.text }), t('remote.added'));
   };
   const changeRemote = async (remote: Remote) => {
     const answer = await askRemote(t('remote.change_title', { name: remote.name }), remote);
     if (!answer || answer.text === remote.url) return;
     const body = { name: remote.name, new_name: remote.name, url: answer.text };
-    await act('remote', () => api.post(`${base}/remotes/change`, body), t('remote.changed'));
+    await act('remote', t('remote.change'), () => api.post(`${base}/remotes/change`, body), t('remote.changed'));
   };
   const renameRemote = async (remote: Remote) => {
     const answer = await ask({
@@ -194,7 +194,7 @@ export function useGit(project: Project) {
     });
     if (!answer || answer.text === remote.name) return;
     const body = { name: remote.name, new_name: answer.text, url: null };
-    await act('remote', () => api.post(`${base}/remotes/change`, body), t('remote.changed'));
+    await act('remote', t('remote.rename_title', { name: remote.name }), () => api.post(`${base}/remotes/change`, body), t('remote.changed'));
   };
   const removeRemote = async (remote: Remote) => {
     const agreed = await confirm({
@@ -205,7 +205,7 @@ export function useGit(project: Project) {
       danger: true,
     });
     if (agreed)
-      await act('remote', () => api.post(`${base}/remotes/remove`, { name: remote.name }), t('remote.removed'));
+      await act('remote', t('remote.remove_action', { name: remote.name }), () => api.post(`${base}/remotes/remove`, { name: remote.name }), t('remote.removed'));
   };
   const prune = (remote: Remote) =>
     carry(

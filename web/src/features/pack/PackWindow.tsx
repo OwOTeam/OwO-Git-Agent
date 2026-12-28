@@ -25,9 +25,7 @@ export function PackWindow({ project, onClose }: Props) {
       onClose={onClose}
       footer={
         <>
-          {state.installed ? (
-            <Button onClick={onClose}>{t('common.close')}</Button>
-          ) : (
+          {!state.installed && (
             <>
               <Button kind="quiet" disabled={state.busy} onClick={() => void state.refuse(true)}>
                 {t('pack.never')}

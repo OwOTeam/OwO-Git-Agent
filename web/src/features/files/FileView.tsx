@@ -1,4 +1,4 @@
-import { FileQuestion, X } from 'lucide-react';
+import { FileQuestion } from 'lucide-react';
 import { useMemo, useRef } from 'react';
 import type { Project } from '../../api/types';
 import { useI18n } from '../../i18n';
@@ -7,6 +7,7 @@ import type { ChangedFile } from '../../logic/content';
 import { useProjectFile } from '../../logic/files';
 import { NoFind, useFindable } from '../../logic/find';
 import { FileIcon } from '../../parts/FileIcon';
+import { CloseButton } from '../../parts/CloseButton';
 import { useKit } from '../../parts/kit';
 import { FindBar, FindButton, FindLoading } from '../find/FindBar';
 import { Reason } from '../ignore/Reason';
@@ -25,7 +26,7 @@ interface Props {
 /** One file of the project: to read, and to change if it is text. */
 export function FileView({ project, path, heading, onClose }: Props) {
   const { t, size } = useI18n();
-  const { Button, Empty, Page, Tag, names } = useKit();
+  const { Empty, Page, Tag, names } = useKit();
   const state = useProjectFile(project, path);
   const { data, error } = state.file;
   const body = useRef<HTMLDivElement>(null);
@@ -54,9 +55,7 @@ export function FileView({ project, path, heading, onClose }: Props) {
           <div className="file-page__do">
             {text && <EditActions {...{ state, project, path }} />}
             {data && (format || text) && <FindButton slot="file" />}
-            <Button kind="quiet" icon={X} label={t('file.close', { path })} onClick={onClose}>
-              {t('common.close')}
-            </Button>
+            <CloseButton label={t('file.close', { path })} onClick={onClose} />
           </div>
           <Reason project={project} path={path} />
         </header>

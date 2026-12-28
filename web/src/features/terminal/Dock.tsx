@@ -1,10 +1,11 @@
-import { Plus, X } from 'lucide-react';
+import { Plus, Square } from 'lucide-react';
 import { useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { onTabKeys } from '../../lib/tabKeys';
 import { useTerminals } from '../../logic/terminals';
 import { useTools } from '../../logic/tools';
+import { CloseButton } from '../../parts/CloseButton';
 import { useKit } from '../../parts/kit';
 import { part } from '../../parts/part';
 import { useTabRow } from '../../parts/useTabRow';
@@ -29,7 +30,7 @@ export function TerminalDock({ project, inert }: { project: Project; inert?: boo
 
 function Dock({ project, inert, onClose }: { project: Project; inert?: boolean; onClose: () => void }) {
   const { t } = useI18n();
-  const { IconButton } = useKit();
+  const { Button, IconButton } = useKit();
   const { all, current, choose, add, close, base, busy, shells } = useTerminals(project, onClose);
   const tabs = useTabRow(current?.id ?? '');
   const [height, setHeight] = useState(() => limited(Number(localStorage.getItem(KEY)) || FIRST));
@@ -88,11 +89,11 @@ function Dock({ project, inert, onClose }: { project: Project; inert?: boolean; 
         </div>
         <span className="terminal__space" />
         {current && (
-          <button type="button" className="terminal__end" onClick={() => void close(current.id)}>
+          <Button kind="caution" icon={Square} onClick={() => void close(current.id)}>
             {t('terminal.end')}
-          </button>
+          </Button>
         )}
-        <IconButton icon={X} label={t('terminal.hide')} onClick={onClose} />
+        <CloseButton label={t('terminal.hide')} onClick={onClose} />
       </header>
       {current && (
         <Screen

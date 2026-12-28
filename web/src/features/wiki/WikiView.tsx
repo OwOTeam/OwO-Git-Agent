@@ -1,4 +1,4 @@
-import { BookOpen, CloudDownload, FilePlus2, Send, TriangleAlert } from 'lucide-react';
+import { BookOpen, CloudDownload, Plus, Send, TriangleAlert } from 'lucide-react';
 import type { Project, Status } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { useWiki, type WikiState } from '../../logic/wiki';
@@ -38,7 +38,7 @@ export function WikiView({ project, status, refresh, onChanged }: Props) {
     }
     return (
       <Empty icon={BookOpen} title={t('wiki.empty')}>
-        <Button kind="primary" icon={FilePlus2} busy={state.busy === 'create'} onClick={() => void state.create('Home').then((ok) => { if (ok) showRight(); })}>
+        <Button kind="primary" icon={Plus} busy={state.busy === 'create'} onClick={() => void state.create('Home').then((ok) => { if (ok) showRight(); })}>
           {t('wiki.create_home')}
         </Button>
       </Empty>

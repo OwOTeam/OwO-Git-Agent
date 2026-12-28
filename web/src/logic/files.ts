@@ -90,6 +90,7 @@ export type FilesState = ReturnType<typeof useFiles>;
 
 /** Reads and saves a text, wherever it lies. */
 export interface TextPlace {
+  project: Project;
   /** Different for every text. */
   key: string;
   read: () => Promise<Blob>;
@@ -160,7 +161,7 @@ export function useText(place: TextPlace, onSaved: () => Promise<unknown>) {
   const save = () => {
     // The keys work without the button.
     if (busy || !draft || draft.text === unify(draft.original)) return Promise.resolve(false);
-    return run('save', async () => {
+    return run({ name: 'save', project: place.project, operation: t('common.save') }, async () => {
       if (place.agree && !(await place.agree(draft.text))) return;
       try {
         await send(draft.original, draft.text);
@@ -184,7 +185,7 @@ export function useText(place: TextPlace, onSaved: () => Promise<unknown>) {
           run: () =>
             void send(text, original)
               .then(() => Promise.all([file.reload(), onSaved()]))
-              .catch(fail),
+              .catch((error) => fail(error, undefined, { project: place.project.name, operation: t('common.undo') })),
         },
       });
     });
@@ -230,7 +231,7 @@ export function useText(place: TextPlace, onSaved: () => Promise<unknown>) {
     keepMine: () =>
       // Saving waits for this, or it would be refused once more.
       run(
-        'save',
+        { name: 'save', project: place.project, operation: t('file.reload') },
         async () => {
           await file.reload();
           const fresh = await place.read().then((blob) => blob.arrayBuffer()).then(readText);
@@ -247,6 +248,7 @@ export type TextState = ReturnType<typeof useText>;
 export function useProjectFile(project: Project, path: string) {
   return useText(
     {
+      project,
       key: `file:${project.id}:${path}`,
       read: () => readFile(project, { path, place: 'folder' }),
       save: (old, fresh) => api.post(`/projects/${project.id}/edit`, { path, first: 1, old, new: fresh }),

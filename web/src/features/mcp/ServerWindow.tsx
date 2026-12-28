@@ -20,7 +20,6 @@ export function ServerWindow({ server, state, onClose }: { server: ToolServer | 
       footer={
         <>
           {server && <RemoveButton server={server} state={state} onGone={onClose} />}
-          {form.tools && <Button onClick={onClose}>{t('common.close')}</Button>}
           <Button kind="primary" busy={form.busy} disabled={!form.valid} onClick={() => void form.save()}>
             {t('servers.save')}
           </Button>

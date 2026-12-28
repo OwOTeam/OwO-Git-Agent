@@ -1,4 +1,4 @@
-import { FilePlus2, FolderSearch, ShieldCheck, Undo2, type LucideIcon } from 'lucide-react';
+import { FilePlus2, FolderSearch, Plus, ShieldCheck, Undo2, type LucideIcon } from 'lucide-react';
 import { useI18n } from '../../i18n';
 import type { Workspace } from '../../logic/Root';
 import { useTakeOver, useTakeover } from '../../logic/takeover';
@@ -111,7 +111,7 @@ function Obstacle({ code, repositories, busy, onAdd }: ObstacleProps) {
               <li key={path}>{path}</li>
             ))}
           </ul>
-          <Button busy={busy} onClick={() => onAdd(repositories)}>
+          <Button icon={Plus} busy={busy} onClick={() => onAdd(repositories)}>
             {t('takeover.add_instead', { count: repositories.length })}
           </Button>
         </div>

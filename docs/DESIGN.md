@@ -2721,14 +2721,15 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 ### 5.130 让智能体集中看到并管好几家的额度（FR-181）
 
 - **只读工具 `quotas`**（`workspace/quotas.rs`），没有参数，加入 `TOOLS` 和 `FREE_TOOLS`，外部智能体、本程序派出的任务和“问 AI”都能用。
-  - **外部智能体在任何文件夹里都能看**（`quotas_outside`，所有者 2026-12-27 定）：额度是使用者自己的，跟项目无关，所以文件夹不在项目列表里、那个项目不允许云端模型时也照样回答，清单里只写“看了订阅额度”，不写项目和文件夹。按了“暂停外部智能体”就拒绝。其他工具照旧只给列表里允许云端模型的项目。以前带队的智能体开在上一级文件夹里就查不到，没法守住保留线。
+  - **外部智能体在任何文件夹里都能看**（`quotas_outside`，所有者 2026-12-27 定）：额度是使用者自己的，跟项目无关，所以文件夹不在项目列表里、那个项目不允许云端模型时也照样回答，清单里只写“看了订阅额度”，不写项目和文件夹。按了“暂停外部智能体”就拒绝。读取项目内容仍须取得许可（5.140、5.142）。以前带队的智能体开在上一级文件夹里就查不到，没法守住保留线。
   - 每个装在这台电脑上的智能体一条：`name`、`state`、`read_at` 和 `limits`（每项含 `length`、`scope`、`left_percent`、`resets_at`（RFC 3339 带时区 `Z`）、`lasts`）。不给账号、邮箱、金额、credits 和读数历史。
   - `lasts` 由 `Outlook::lasts` 翻译成 `enough`、`tight`、`runs_out_early`、`used_up`、`unclear`。读不到、没登录、不是订阅、走网关、没有上报、没查过时写明 `state`（`unreadable`、`signed_out`、`not_subscription`、`gateway`、`no_limits`、`unclear`），不写成 0，也不漏掉。
   - 复用 `Workspace::plans(false)` 的缓存与锁，不另起程序；同时请求只查一次。`Plans::tried` 记下上次尝试时间，失败或超时后不会连续重查。工具最多等 20 秒（电脑忙时启动那两个程序要很久），超时或失败时返回旧读数，标明 `state: "stale"`、`why` 和 `read_at`。从没查过的写 `unclear` 和 `never_read`，不替用户启动它；在“设置 → AI 服务”里点一次“重新查询”就有了。
-- **给自己留多少**（`domain/plan.rs`、`store/more.rs`）：Claude Code、Codex 和 Antigravity 各设两项，5 小时（默认 10%）和每周（默认 5%），整数 0 到 90，0 表示不留。和只管提醒的 `threshold` 分开，文案写明智能体该在这里停手、但不强制，也不会替用户停掉在别处运行的智能体。Antigravity 的设置窗口没有模型和档位，也没有派任务按钮，工具开关沿用 MCP 页的 `useAgentTools`。
+- **给自己留多少**（`domain/plan.rs`、`store/more.rs`）：Claude Code、Codex 和 Antigravity 各设两项，5 小时（默认 10%）和每周（默认 5%），整数 0 到 90，0 表示不留。保留线和只管提醒的 `threshold` 分开。到线后可暂停派活、续做和已接入的终端命令，也可只提醒或临时放行到重置。终端钩子只能拒绝命令，不能结束整个对话（5.141）。Antigravity 的设置窗口没有模型和档位，也没有派任务按钮，工具开关沿用 MCP 页的 `useAgentTools`。
   - 存在 `plans.more.json`（ADR-0059），`plans.json` 结构不变（只多一个 `antigravity` 键，旧版本照样读得了）；等于默认值时不存，读取时回到默认值。`PUT /plans/{agent}` 接受 `Program`（`claude`、`codex`、`antigravity`），只传改了的字段，越界用 `bad_request` 拒绝。
-  - `quotas` 的 5 小时和每周条目带上 `keep` 和 `reached`（`left <= keep`）；其他长度不带。Antigravity 也列在 `quotas` 里，按组名填 `scope`。
-- **技能包**新增 `references/quota.md`（英文，不超过 3,500 字节），`SKILL.md` 只补工具表一行和指向它的一句：带队的派活前和每做完一块看一次 `quotas`、把保留线写进任务、看 `lasts`、快到线时停在完整一步（5 小时的等重置，每周的停下来问），超过订阅转 credits 前先问，Antigravity 已在 `quotas` 里，同一组共用一份额度。
+  - `quotas` 的 5 小时和每周条目带上 `keep` 和 `reached`，其他长度不带。只有未分组、读数有效、保留比例大于零且剩余不超过保留比例时才算到线。Antigravity 目前只有分组读数，按组名填 `scope`。
+  - 每家用 `stops_tasks`、`stops_terminal` 说明哪些地方执行保留线，`allowed_until` 说明临时放行到何时。
+- **技能包**的 `references/quota.md` 要求带队和接活的智能体在开工前和每做完一块后查看 `quotas`，估算下一块的用量。收到额度拒绝就停下并交代进度，临时放行由用户在程序里决定（5.141）。
 
 ### 5.131 看文件时用 `Ctrl+F` 查找（FR-182）
 

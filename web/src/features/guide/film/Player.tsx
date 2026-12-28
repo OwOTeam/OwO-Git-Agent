@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, ChevronsRight, Pause, Play, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronsRight, Pause, Play } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../../i18n';
 import { useMotionIsOn } from '../../../lib/appearance';
@@ -8,6 +8,7 @@ import { remember, rememberSeen } from '../../../lib/watched';
 import { useTopWindow } from '../../../lib/windows';
 import { useFilm } from '../../../logic/film';
 import { useGuide, type Showing } from '../../../logic/guide';
+import { CloseButton } from '../../../parts/CloseButton';
 import { useKit } from '../../../parts/kit';
 import { Pointer } from './parts';
 import { SCENES } from './scenes';
@@ -97,7 +98,7 @@ export function Player({ showing, onSkip }: Props) {
 
   const Scene = SCENES[chapter.id];
   const key = `${chapter.id} ${round}`;
-  const leaves = kind === 'chosen' ? 'film.to_list' : way === 'guide' ? 'guide.skip' : 'film.close';
+  const leaves = kind === 'chosen' ? 'film.to_list' : way === 'guide' ? 'guide.skip' : null;
   return (
     <div ref={box} className="film-player">
       <header className="film-head">
@@ -106,9 +107,7 @@ export function Player({ showing, onSkip }: Props) {
           {NAME} <small>({EDITION})</small>
         </strong>
         {kind !== 'one' && <span className={names.muted}>{t(kind === 'basic' ? 'film.basics' : 'film.extras')}</span>}
-        <Button kind="quiet" icon={X} onClick={onSkip}>
-          {t(leaves)}
-        </Button>
+        {leaves ? <Button kind="quiet" onClick={onSkip}>{t(leaves)}</Button> : <CloseButton onClick={onSkip} />}
       </header>
       <div className="film-main">
         {/* Polite: whoever listens hears the sentence to its end before the next one. */}

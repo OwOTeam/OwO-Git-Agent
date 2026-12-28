@@ -1,4 +1,4 @@
-import { Copy, Ellipsis, GitBranchPlus } from 'lucide-react';
+import { Copy, Ellipsis, Plus } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Commit, CommitDetail, Label, Project, Status } from '../../api/types';
 import { api } from '../../api/client';
@@ -39,7 +39,7 @@ export function CommitFacts({ project, status, detail, subject, body, checked, o
         <h2 data-copyable>{subject}</h2>
         <div className="commit-head__actions">
           <Button
-            icon={GitBranchPlus}
+            icon={Plus}
             disabled={Boolean(status.operation)}
             onClick={() => void git.branchFrom(commit.id, commit.id.slice(0, 8))}
           >

@@ -130,7 +130,7 @@ function Actions({ part: { id, move, discard, movable, fixed }, path, file, canM
     <>
       {file && discard && (
         <span className="change-part__discard">
-          <IconButton icon={Trash2} label={t('changes.discard_file', { path })} title={t('changes.discard')} tabIndex={tabIndex} onClick={() => void discard(file)} />
+          <IconButton kind="remove" icon={Trash2} label={t('changes.discard_file', { path })} title={t('changes.discard')} tabIndex={tabIndex} onClick={() => void discard(file)} />
         </span>
       )}
       {canMove && (

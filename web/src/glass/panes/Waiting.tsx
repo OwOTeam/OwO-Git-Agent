@@ -27,7 +27,7 @@ export function Waiting({ project, status, refresh }: PaneProps) {
               {t('operation.skip')}
             </Btn>
           )}
-          <Btn busy={operation.busy === 'abort'} onClick={operation.abort}>
+          <Btn kind="remove" busy={operation.busy === 'abort'} onClick={operation.abort}>
             {t('operation.abort')}
           </Btn>
         </div>

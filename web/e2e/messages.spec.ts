@@ -46,6 +46,9 @@ for (const scheme of ['light', 'dark'] as const) {
     await create.click();
     const failed = page.locator('.toast, .notice').filter({ has: page.locator('.raw') });
     await expect(failed).toHaveAttribute('role', 'alert');
+    await expect(failed).toContainText('shop · New branch');
+    await failed.getByRole('button', { name: 'Try again' }).click();
+    await expect(failed).toContainText('shop · New branch');
     await settled(page);
     expect(await colourOf(failed)).toBe('red');
     await check(page, `${ui}-message-bad-${scheme}`);
@@ -97,7 +100,7 @@ test('a message stays in place but waits behind a window', async ({ page, world,
   await page.getByRole('button', { name: 'Stage all' }).click();
   const place = await inItsPlace(page, /./);
   await openView(page, 'History');
-  expect(await inItsPlace(page, /./)).toBe(place);
+  expect(await inItsPlace(page, /code · Stage/)).toBe(place);
   await page.getByRole('button', { name: 'Settings' }).first().click();
   for (const tab of ['General', 'About']) {
     await page.getByRole('tab', { name: tab }).click();
@@ -146,13 +149,33 @@ test('turning a switch back replaces its previous message inside settings', asyn
   const settings = page.getByRole('dialog', { name: 'Settings', exact: true });
   await settings.getByRole('tab', { name: 'Board' }).click();
   const box = settings.getByRole('switch', { name: /Codex/ });
-  await box.uncheck();
+  await box.click();
+  await page.getByRole('button', { name: 'Stop reading and clear totals' }).click();
   const message = page.locator('.on-top [role=status]');
   await expect(message).toContainText('Conversations with Codex are no longer read');
-  await box.press('Space');
+  await box.click();
   await expect(message).toContainText('Conversations with Codex may be read now');
   await inItsPlace(page, 'Conversations with Codex may be read now');
   await expect(message).toHaveCount(0, { timeout: 3_500 });
+});
+
+test('a failed settings save keeps the old conversation choice without claiming success', async ({ page, world }) => {
+  const repo = world.repo('shop');
+  codexTalk(world, repo, 'a', { request: 'Read the file', reply: 'Read it.' });
+  await open(page, world, [repo]);
+  await page.keyboard.press('Control+,');
+  const settings = page.getByRole('dialog', { name: 'Settings', exact: true });
+  await settings.getByRole('tab', { name: 'Board' }).click();
+  const box = settings.getByRole('switch', { name: /Codex/ });
+  await expect(box).toBeChecked();
+  await page.route('**/settings', (route) =>
+    route.request().method() === 'PUT' ? route.fulfill({ status: 500, json: { code: 'io_failed' } }) : route.continue(),
+  );
+  await box.click();
+  await page.getByRole('button', { name: 'Stop reading and clear totals' }).click();
+  await expect(page.locator('.on-top [role=alert]')).toContainText('A file could not be read or written');
+  await expect(box).toBeChecked();
+  await expect(page.locator('.on-top [role=status]')).toHaveCount(0);
 });
 
 test('a new message comes below the others, and none of them moves', async ({ page, world }) => {

@@ -2,6 +2,7 @@ import { createContext, useContext, useMemo, useState, type ReactNode } from 're
 import { api } from '../api/client';
 import type { Outlook, Preparation, Suggestion } from '../api/takeover';
 import type { FileChange, Project, Status } from '../api/types';
+import { useI18n } from '../i18n';
 import { announce, useChanged } from '../lib/changed';
 import { useKept } from '../lib/kept';
 import { withRules } from '../lib/rules';
@@ -110,6 +111,7 @@ const FIRST_MESSAGE = 'Initial commit';
 
 /** What to ignore, then what to commit, and what comes after it. */
 export function useFirstCommit(project: Project) {
+  const { t } = useI18n();
   const { busy, run } = useAction();
   const check = useSecretCheck();
   const base = `/projects/${project.id}`;
@@ -145,7 +147,7 @@ export function useFirstCommit(project: Project) {
     chosen,
     skip: () => setDecided(true),
     ignore: () =>
-      run('ignore', async () => {
+      run({ name: 'ignore', project, operation: t('takeover.ignore', { count: chosen.length }) }, async () => {
         const old = prepared.data!.rules;
         const fresh = withRules(
           old,
@@ -161,7 +163,7 @@ export function useFirstCommit(project: Project) {
     message,
     setMessage,
     commit: () =>
-      run('commit', async () => {
+      run({ name: 'commit', project, operation: t('takeover.commit', { number: files.length }) }, async () => {
         try {
           await api.post(`${base}/stage`, { paths: loose });
           const accepted = await check(project, { before: 'commit' });

@@ -58,7 +58,7 @@ test('finds the tool of GitHub as soon as it is there', async ({ page, world, ou
   const guide = page.getByRole('link', { name: 'Guide for Linux' });
   await expect(guide).toHaveAttribute('href', 'https://github.com/cli/cli/blob/trunk/docs/install_linux.md');
   await expect(page.getByRole('button', { name: 'Copy command' })).toHaveCount(0);
-  const again = page.getByRole('button', { name: 'Look again' });
+  const again = page.getByRole('button', { name: 'Try again' });
   await again.click();
   await expect(page.getByText('The tool of GitHub was not found this time either')).toBeVisible();
   // The program only looks. It never installs anything.

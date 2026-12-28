@@ -26,13 +26,13 @@ export function useBranches(project: Project, status: Status, refresh: () => Pro
     15_000,
   );
   useChanged(project.id, branches.reload);
-  const act = (id: string, action: () => Promise<unknown>) =>
-    run(id, async () => {
+  const act = (id: string, operation: string, action: () => Promise<unknown>) =>
+    run({ name: id, project, operation }, async () => {
       await action();
       await refresh();
     });
   const create = () =>
-    act('create', async () => {
+    act('create', t('git.branch_title'), async () => {
       const wanted = name.trim();
       const start = status.branch ?? status.head?.slice(0, 8) ?? '';
       const done = await rehearse({
@@ -43,9 +43,9 @@ export function useBranches(project: Project, status: Status, refresh: () => Pro
       if (done) setName('');
     });
   const change = useSwitchBranch(project, status);
-  const switchTo = (branch: Branch) => act(branch.name, () => change(branch));
+  const switchTo = (branch: Branch) => act(branch.name, t('branch.switch_to', { branch: branch.name }), () => change(branch));
   const remove = (branch: Branch) =>
-    act('delete', async () => {
+    act('delete', t('branch.delete_label', { branch: branch.name }), async () => {
       const done = await rehearse({
         plan: { does: 'delete_branch', name: branch.name },
         question: {
@@ -87,8 +87,8 @@ export function useStashes(project: Project, status: Status, refresh: () => Prom
   const base = `/projects/${project.id}/stashes`;
   const stashes = useResource(`${project.id}:${status.stashes}:${status.head}`, () => api.get<Stash[]>(base));
   useChanged(project.id, stashes.reload);
-  const act = (id: string, action: () => Promise<unknown>) =>
-    run(id, async () => {
+  const act = (id: 'drop' | 'push' | 'pop', action: () => Promise<unknown>) =>
+    run({ name: id, project, operation: t(`stash.action_${id}`) }, async () => {
       try {
         await action();
       } finally {
@@ -204,7 +204,7 @@ export function useBackups(project: Project, status: Status, refresh: () => Prom
   const restore = async (backup: BackupView) => {
     select(backup.id);
     if (needsSwitch(backup)) {
-      await run(backup.id, async () => {
+      await run({ name: backup.id, project, operation: t('operation_kind.switch') }, async () => {
         if (await change({ name: backup.branch, remote: false })) await refresh();
       });
       return;
@@ -216,7 +216,7 @@ export function useBackups(project: Project, status: Status, refresh: () => Prom
       confirm: t('backup.restore'),
     });
     if (!agreed) return;
-    await run(backup.id, async () => {
+    await run({ name: backup.id, project, operation: t('backup.action_restore') }, async () => {
       await api.post(`${base}/${backup.id}/restore`);
       await refresh();
       notify({ tone: 'ok', title: t('backup.restored') });

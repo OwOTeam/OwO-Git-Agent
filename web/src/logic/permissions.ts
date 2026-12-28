@@ -15,7 +15,7 @@ export function usePermissions(project: Project) {
   const { busy, run } = useAction();
   const [pending, setPending] = useState<Choice | null>(null);
   const save = (choice: Choice) =>
-    run('permission', async () => {
+    run({ name: 'permission', project, operation: t('permissions.open') }, async () => {
       setPending(choice);
       try {
         await changeProject(project, choice);

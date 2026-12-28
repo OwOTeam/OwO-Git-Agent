@@ -14,7 +14,7 @@ export function useOpenSubmodule(project: Project) {
   const family = useFamily();
   const { busy, run } = useAction();
   const open = (path: string) =>
-    run(path, async () => {
+    run({ name: path, project, operation: t('submodules.open_name', { path }) }, async () => {
       const made = await addFrom(`${at(project)}/open`, { path }, family.has);
       close();
       await family.go(made);

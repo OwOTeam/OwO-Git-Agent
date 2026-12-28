@@ -44,6 +44,7 @@ export function ProviderKeys({ provider, onSaved }: Props) {
               <span className="provider-keys__actions">
                 <IconButton icon={Pencil} label={t('models.key_change', { name: name(key) })} onClick={() => edit(key)} />
                 <IconButton
+                  kind="remove"
                   icon={Trash2}
                   label={t('models.key_remove', { name: name(key) })}
                   busy={busy === key.id}

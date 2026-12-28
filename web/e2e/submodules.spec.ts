@@ -143,8 +143,10 @@ test('what is changed inside a submodule is not staged or thrown away outside', 
   await expect(page.getByText('Changes inside a submodule are committed there')).toBeVisible();
   await undo.click();
   await expect(dialog(page)).toContainText('1 file in it has uncommitted changes: icon.txt');
-  // The one in the corner has the same name.
-  await dialog(page).getByRole('contentinfo').getByRole('button', { name: 'Close' }).click();
+  const close = dialog(page).getByRole('button', { name: 'Close', exact: true });
+  await expect(close).toHaveText('');
+  await expect(close).toHaveAttribute('data-close', 'true');
+  await close.click();
   expect(inside.read('icon.txt')).toBe('mine\n');
 
   // With another commit open, it goes back to the recorded one.
