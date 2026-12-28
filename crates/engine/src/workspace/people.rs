@@ -23,6 +23,9 @@ pub struct CommitCount {
 /// Points in time in seconds, shared with whoever asked before.
 type Times = Arc<Vec<i64>>;
 
+/// The people who were counted, for this state of the history and these days.
+type Counted = (String, Zone, Contributors);
+
 /// What was counted last, each with the state of the history it belongs to.
 #[derive(Default)]
 pub(super) struct Counts {
@@ -30,7 +33,7 @@ pub(super) struct Counts {
     commits: Mutex<HashMap<(String, bool), (String, CommitCount)>>,
     /// Keep the default count and the last local calendar separately. Opening
     /// the chart should not displace the count used above the history.
-    people: Mutex<HashMap<(String, bool), (String, Zone, Contributors)>>,
+    people: Mutex<HashMap<(String, bool), Counted>>,
     /// Whoever asks for the same people meanwhile waits for the first answer
     /// instead of counting them again.
     people_locks: Named,
