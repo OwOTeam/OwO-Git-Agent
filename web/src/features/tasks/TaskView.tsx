@@ -3,7 +3,7 @@ import type { Project, Task, TaskStep } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { AGENT_NAMES } from '../../logic/agents';
 import { isClosed, useTask, useTaskDiff, type TaskControl } from '../../logic/tasks';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useKit } from '../../parts/kit';
 import { RESULTS, STEPS } from '../../parts/results';
 import { isAsChosen, lacksName } from '../../lib/agentModels';
@@ -16,6 +16,7 @@ import { Difference } from '../submodules/StepView';
 import { ModelPanel } from './ModelPanel';
 import { TaskBox } from './TaskBox';
 import { TaskMark } from './TasksView';
+import { useQuestionInSight } from './useQuestionInSight';
 import { stoppedAtReserve } from '../../lib/reserve';
 import { TaskReserve } from '../Reserve';
 import { Unfold } from '../../parts/Unfold';
@@ -25,17 +26,28 @@ const CHECKS = { done: RESULTS.passed, failed: RESULTS.failed, refused: RESULTS.
 
 /** The course of a task, its result, and what can be done with it. */
 export function TaskView({ project, id, onChanged }: { project: Project; id: string; onChanged: () => Promise<void> }) {
-  const { t, compact } = useI18n();
-  const { Button, Loading, Problem, Tag, names } = useKit();
+  const { Loading, Problem } = useKit();
   const control = useTask(project, id, onChanged);
-  const { task, active, busy } = control;
+  const { task } = control;
   if (!task.data) return task.error ? <Problem error={task.error} onRetry={task.reload} /> : <Loading />;
-  const { data } = task;
+  // Another task begins at its own top.
+  return <Course key={id} project={project} data={task.data} control={control} />;
+}
+
+const isOpen = (step: TaskStep) => (step.kind === 'request' || step.kind === 'git') && step.allowed === null;
+
+function Course({ project, data, control }: { project: Project; data: Task; control: TaskControl }) {
+  const { t, compact } = useI18n();
+  const { Button, Loading, Tag, names } = useKit();
+  const { active, busy } = control;
+  const view = useRef<HTMLDivElement>(null);
+  const question = data.steps.findIndex(isOpen);
+  useQuestionInSight(view, question < 0 ? null : String(question));
   const closed = isClosed(data.state);
   const lastSaid = data.steps.findLastIndex((step) => step.kind === 'agent');
   const used = data.tokens.input + data.tokens.cached + data.tokens.cache_write + data.tokens.output;
   return (
-    <div className="task">
+    <div ref={view} className="task">
       <header className="task__head">
         <div className="task__title">
           <h2 data-copyable>{data.title}</h2>
@@ -67,7 +79,7 @@ export function TaskView({ project, id, onChanged }: { project: Project; id: str
       </header>
       <ol className="task__steps" aria-label={t('task.course')} aria-live="polite">
         {data.steps.map((step, at) => (
-          <li key={at} className={`task__step task__step--${step.kind}`}>
+          <li key={at} className={`task__step task__step--${step.kind}`} data-asks={at === question || undefined}>
             <Step project={project} step={step} task={data} control={control} last={!active && at === lastSaid} />
           </li>
         ))}
