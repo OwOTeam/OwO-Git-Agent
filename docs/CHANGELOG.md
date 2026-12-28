@@ -4,7 +4,7 @@
 
 ## [1.0.0] - 2026-12-28
 
-代号 **Big Bang**，第一个公开版本。OwO! Git Agent 是在自己电脑上运行的 Git 客户端：一处管理所有项目，动手之前先看结果，也可以让 AI、Claude Code 和 Codex 帮忙。[安装方法](https://github.com/OwOTeam/OwO-Git-Agent#下载安装)。
+代号 **Big Bang**，第一个公开版本。OwO! Git Agent 是在自己电脑上运行的 Git 客户端：一处管理所有项目，动手之前先看结果，也可以让 AI、Claude Code 和 Codex 帮忙。[安装方法](https://github.com/OwOTeam/OwO-Git-Agent#安装)。
 
 *An English summary is at the end.*
 
@@ -149,7 +149,7 @@
 - 尚未从真实的 MCP 市场目录添加并运行服务器；GitHub 也未明确说明是否允许桌面程序直接查询其目录。
 - 1.0.0 是第一个公开版本，自动更新只在自动测试里走过完整流程。对话记录里的输出 token 是不是最终值、Codex 记录的 `source`/`originator` 分类、手机宽度、读屏软件、Safari 和 Firefox 尚未核对或测试。
 - Linux 上已经用真实的 Claude Code 或 Codex 走过互看对话、互相问一句、到线停下、读代码前询问和 Git 的“先问我”。互相问一句用真实订阅试过 Codex 问 Codex，向 Claude Code 提问还没试。Codex 的到线停下和“先问我”还没试，钩子须在 Codex 里手动确认。
-- 还没用真的在线 API 或本地模型派任务。这些流程还没在 Windows 真机上试过，托盘菜单也还没在真实桌面上点过。
+- 派任务还没用真的在线 API 试过。用自己网关里的模型，2026-12-28 在 Windows 11 上派过一次小任务：批准、运行命令、停止和接着说都走得通，但那个模型没把事情做对。互看对话、互相问一句、到线停下和 Git 的“先问我”还没在 Windows 真机上试过。托盘菜单在 Windows 11 上点过。
 - 完整限制见[设计文档](https://github.com/OwOTeam/OwO-Git-Agent/blob/main/docs/DESIGN.md)第 9 节。
 
 ### English summary
