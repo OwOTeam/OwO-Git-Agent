@@ -85,6 +85,11 @@ impl Cache {
         lock(&self.0).revision
     }
 
+    // Refresh the list without invalidating trials for explicitly chosen models.
+    pub(in crate::workspace) fn default_changed(&self) {
+        lock(&self.0).revision += 1;
+    }
+
     pub(in crate::workspace) fn models(&self, provider: &str, names: &[String]) {
         let mut next = names.to_vec();
         next.sort();

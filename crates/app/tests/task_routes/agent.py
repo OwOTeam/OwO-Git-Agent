@@ -72,6 +72,9 @@ elif "OWO_TASK_WORD" in env:
     assert read()["method"] == "initialized"
     start = read()
     assert start["method"] in ("thread/start", "thread/resume")
+    if (here / "edit-before-failure").exists():
+        Path("notes.txt").write_text("keep this")
+        sys.exit(1)
     if (here / "prevent-cleanup").exists():
         clean = {"PATH": os.pathsep.join(env["PATH"].split(os.pathsep)[1:])}
         subprocess.run(["git", "worktree", "unlock", "."], check=True, env=clean)

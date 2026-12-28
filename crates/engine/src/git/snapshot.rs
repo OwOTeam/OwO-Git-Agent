@@ -65,6 +65,24 @@ impl Git {
         Ok(())
     }
 
+    /// A failed start must not remove work added during the handshake.
+    pub(crate) async fn check_beginning(&self, beginning: &Beginning) -> Result<()> {
+        let now = self.snapshot().await?;
+        let changes = self.changed_between(&beginning.files, &now).await?;
+        let status = self.status().await?;
+        if status.branch != beginning.branch {
+            return Err(EngineError::code("task_other_branch"));
+        }
+        if status.head != beginning.head {
+            return Err(EngineError::code("git_history_changed"));
+        }
+        // A staged edit can survive even if the working file was restored.
+        if !changes.is_empty() || status.changed_files() > 0 {
+            return Err(EngineError::code("file_changed"));
+        }
+        Ok(())
+    }
+
     /// A commit shaped like one of `git stash`: its files are those of the
     /// folder, and its second parent is what was staged. So `git stash apply`
     /// can bring it back. Repositories without a commit are left out, because

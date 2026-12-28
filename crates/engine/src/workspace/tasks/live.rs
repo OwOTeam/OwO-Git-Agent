@@ -159,12 +159,29 @@ impl Live {
         folder.unwrap_or_default().to_string_lossy().into_owned()
     }
 
-    pub fn delete(&self) -> Result<()> {
-        std::fs::remove_file(&self.file)?;
-        match std::fs::remove_file(second_of_task(&self.file)) {
-            Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error.into()),
-            _ => Ok(()),
+    // Keep the task open for another attempt if the last write fails.
+    pub(super) fn finish_discard(&self) -> Result<Task> {
+        let mut task = lock(&self.task);
+        let previous = task.state;
+        let updated = std::mem::replace(&mut task.updated_at, now_exactly());
+        task.state = State::Discarded;
+        if let Err(error) = self.save(&mut task) {
+            task.state = previous;
+            task.updated_at = updated;
+            return Err(error);
         }
+        Ok(task.clone())
+    }
+
+    pub fn delete(&self) -> Result<()> {
+        for file in [second_of_task(&self.file), self.file.clone()] {
+            if let Err(error) = std::fs::remove_file(file)
+                && error.kind() != std::io::ErrorKind::NotFound
+            {
+                return Err(error.into());
+            }
+        }
+        Ok(())
     }
 
     pub(super) fn open_round(&self, connection: &str) {

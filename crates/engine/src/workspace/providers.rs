@@ -115,7 +115,7 @@ impl Workspace {
         if before.base_url != after.base_url {
             self.provider_changed(id);
         } else if before.model != after.model {
-            self.tries.remove(id);
+            self.tries.default_changed();
         }
         *current = next;
         Ok(())

@@ -170,14 +170,12 @@ impl Workspace {
             if tree.folder.is_dir() {
                 Git::new(&tree.folder).keep_for_later().await?;
             }
-            remove_tree(&git, tree, &task.id).await?;
-            git.delete_branch(&tree.branch, true).await?;
+            discard_tree(&git, tree, &task.id).await?;
         } else {
             git.take_back(&task.beginning).await?;
         }
         git.let_go(&task.id).await?;
-        live.change(|task| task.state = State::Discarded)?;
-        Ok(live.task())
+        live.finish_discard()
     }
 
     /// Takes a closed task off the list. The conversation stays with the agent.
@@ -235,8 +233,11 @@ impl Workspace {
         let (git, _guard) = self.git_exclusive(id).await?;
         if let Some(tree) = &task.tree {
             nothing_unseen(&git, &task, &Agreed::default()).await?;
-            remove_tree(&git, tree, &task.id).await?;
-            git.delete_branch(&tree.branch, true).await?;
+            if tree.folder.try_exists()? {
+                let place = Git::new(&tree.folder);
+                place.check_beginning(&task.beginning).await?;
+            }
+            discard_tree(&git, tree, &task.id).await?;
         }
         git.let_go(&task.id).await?;
         live.delete()?;
@@ -350,6 +351,14 @@ pub(super) async fn take_back(git: &Git, tree: Option<&Tree>, task: &str) {
 
 pub(super) fn lock_reason(task: &str) -> String {
     format!("OwO! routed task {task}")
+}
+
+async fn discard_tree(git: &Git, tree: &Tree, task: &str) -> Result<()> {
+    remove_tree(git, tree, task).await?;
+    if git.branch_names().await?.contains(&tree.branch) {
+        git.delete_branch(&tree.branch, true).await?;
+    }
+    Ok(())
 }
 
 // Older versions cannot see routed tasks. A Git lock protects their trees

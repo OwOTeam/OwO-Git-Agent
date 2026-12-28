@@ -180,3 +180,92 @@ async fn a_trial_can_be_revoked_before_either_prompt() {
         f.service.quit().await;
     }
 }
+
+#[tokio::test]
+async fn discard_can_resume_after_removing_the_branch_and_then_the_snapshot() {
+    use super::review::git;
+    let f = Fixture::new("codex").await;
+    git(&f, &["config", "user.name", "Test"]);
+    git(&f, &["config", "user.email", "test@example.invalid"]);
+    git(&f, &["commit", "--allow-empty", "-m", "init"]);
+    let mut body = f.task("work");
+    body["tree"] = json!(true);
+    let path = f.begin(body).await;
+    let task = f.wait(&path, "ready").await;
+    let id = task["id"].as_str().unwrap();
+    let branch = task["tree"]["branch"].as_str().unwrap();
+    let discard = format!("{path}/discard");
+    let snapshot = format!("refs/owo-task/{id}");
+    let lock = f.repo.path().join(".git").join(format!("{snapshot}.lock"));
+    fs::write(&lock, "").unwrap();
+    f.send(Method::POST, &discard, json!({}), "git_locked")
+        .await;
+    assert!(!Path::new(task["tree"]["folder"].as_str().unwrap()).exists());
+    assert!(git(&f, &["branch", "--list", branch]).is_empty());
+    assert!(!git(&f, &["for-each-ref", &snapshot]).is_empty());
+    fs::remove_file(lock).unwrap();
+
+    // Now the final write fails. The in-memory task must still be open.
+    let record = f
+        .home
+        .path()
+        .join("routed-tasks")
+        .join(f.base.rsplit('/').next().unwrap())
+        .join(format!("{id}.json"));
+    let saved = f.home.path().join("saved");
+    fs::rename(&record, &saved).unwrap();
+    fs::create_dir(&record).unwrap();
+    f.send(Method::POST, &discard, json!({}), "io_failed").await;
+    assert!(git(&f, &["for-each-ref", &snapshot]).is_empty());
+    fs::remove_dir(&record).unwrap();
+    fs::rename(saved, record).unwrap();
+    let done = f.send(Method::POST, &discard, json!({}), "").await;
+    assert_eq!(done["state"], "discarded");
+    f.service.quit().await;
+}
+
+#[tokio::test]
+async fn changing_only_the_default_keeps_the_trial_for_retry_and_resume() {
+    let f = Fixture::new("codex").await;
+    let mut body = f.task("approve");
+    body["check"] = json!({"command":"test -f fixed","rounds":1});
+    let path = f.begin(body).await;
+    let asking = f.wait(&path, "asking").await;
+    let models = format!("{}/task-models", f.base);
+    let before = f.get(&models).await;
+    f.send(
+        Method::PUT,
+        "/providers/custom",
+        json!({"base_url":f.url,"model":"other"}),
+        "",
+    )
+    .await;
+    let after = f.get(&models).await;
+    assert_ne!(before["revision"], after["revision"]);
+    let source = after["sources"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["id"] == "custom")
+        .unwrap();
+    assert_eq!(source["models"][0]["model"], "other");
+    assert_eq!(source["models"][1]["trial"]["result"], "yes");
+    let request = asking["steps"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|step| step["kind"] == "request")
+        .unwrap();
+    f.send(
+        Method::POST,
+        &format!("{path}/answer"),
+        json!({"request":request["id"],"allow":true}),
+        "",
+    )
+    .await;
+    assert_eq!(f.wait(&path, "ready").await["tries"], 1);
+    f.say(&path, "work", "").await;
+    assert_eq!(f.wait(&path, "ready").await["route"], f.route);
+    f.check_usage(3);
+    f.service.quit().await;
+}

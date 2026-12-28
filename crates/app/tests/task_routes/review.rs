@@ -155,7 +155,7 @@ async fn refused_requests_are_in_the_ledger_only_and_stream_errors_stop_the_turn
     f.service.quit().await;
 }
 
-fn git(f: &Fixture, args: &[&str]) -> String {
+pub(super) fn git(f: &Fixture, args: &[&str]) -> String {
     let output = Command::new("git")
         .current_dir(f.repo.path())
         .args(args)
@@ -351,41 +351,46 @@ async fn an_unexpected_claude_mode_stops_before_work() {
     f.service.quit().await;
 }
 
-#[tokio::test]
-async fn rollback_failure_keeps_a_discardable_record() {
+async fn failed_start(marker: &str, error: &str) -> (Fixture, String, Value) {
     let f = Fixture::new("codex").await;
-    git(
-        &f,
-        &[
-            "-c",
-            "user.name=Test",
-            "-c",
-            "user.email=test@example.invalid",
-            "commit",
-            "--allow-empty",
-            "-m",
-            "init",
-        ],
-    );
-    fs::write(f.home.path().join("prevent-cleanup"), "").unwrap();
+    git(&f, &["config", "user.name", "Test"]);
+    git(&f, &["config", "user.email", "test@example.invalid"]);
+    git(&f, &["commit", "--allow-empty", "-m", "init"]);
+    fs::write(f.home.path().join(marker), "").unwrap();
     let mut body = f.task("work");
     body["tree"] = json!(true);
     body["seen_route"] = f.seen(&body).await;
     let url = format!("{}/tasks", f.base);
-    f.send(Method::POST, &url, body, "tree_locked").await;
+    f.send(Method::POST, &url, body, error).await;
     let summary = &f.get(&url).await[0];
     assert_eq!(summary["state"], "failed");
     let path = format!("{url}/{}", summary["id"].as_str().unwrap());
     let task = f.get(&path).await;
-    git(
-        &f,
-        &[
-            "worktree",
-            "unlock",
-            task["tree"]["folder"].as_str().unwrap(),
-        ],
-    );
+    let problem = task["steps"].as_array().unwrap().last().unwrap();
+    assert_eq!(problem["code"], error);
+    (f, path, task)
+}
+
+#[tokio::test]
+async fn rollback_failure_keeps_a_discardable_record() {
+    let (f, path, task) = failed_start("prevent-cleanup", "tree_locked").await;
+    let folder = task["tree"]["folder"].as_str().unwrap();
+    git(&f, &["worktree", "unlock", folder]);
     f.send(Method::POST, &format!("{path}/discard"), json!({}), "")
         .await;
+    f.service.quit().await;
+}
+
+#[tokio::test]
+async fn failed_start_preserves_edits_and_allows_resume() {
+    let marker = "edit-before-failure";
+    let (f, path, task) = failed_start(marker, "file_changed").await;
+    let folder = super::Path::new(task["tree"]["folder"].as_str().unwrap());
+    let notes = folder.join("notes.txt");
+    assert_eq!(fs::read_to_string(&notes).unwrap(), "keep this");
+    fs::remove_file(f.home.path().join(marker)).unwrap();
+    f.say(&path, "work", "").await;
+    f.wait(&path, "ready").await;
+    assert!(notes.exists());
     f.service.quit().await;
 }
