@@ -1,7 +1,7 @@
 import { useLayoutEffect, type RefObject } from 'react';
 
 /** Narrower than this, the tabs get a line of their own. In rem, so it grows with the letters. */
-const LEAST = 20;
+const LEAST = 18;
 /** The title always gets this much. */
 const TITLE = 10;
 
