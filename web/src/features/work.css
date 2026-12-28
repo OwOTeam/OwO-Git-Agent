@@ -108,7 +108,7 @@
 .wiki-bar > :first-child { flex: 0 1 auto; min-width: 0; }
 .wiki-bar__do { display: flex; flex: none; gap: 4px; align-items: center; }
 /* Make room for sync and the GitHub link without hiding either source. */
-@container wiki-bar (max-width: 360px) {
+@container wiki-bar (max-width: 400px) {
   .wiki-bar__do:has(> :nth-child(2)) .wiki-bar__new { display: none; }
 }
 /* The way through a wiki. Names of groups are quiet, pages below them line up with the name */

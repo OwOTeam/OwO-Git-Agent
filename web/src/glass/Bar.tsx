@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type ComponentPropsWithoutRef, type ElementType } from 'react';
+import { barsChanged } from '../lib/windows';
 
 interface Props {
   as?: ElementType;
@@ -31,6 +32,7 @@ export function Bar({ as: Tag = 'div', height, ...rest }: Props & ComponentProps
       // The tab bar floats a little above the edge of the window.
       const below = height === '--tab' && bar.offsetHeight ? innerHeight - bar.getBoundingClientRect().bottom + 4 : 0;
       app.style.setProperty(height, `${Math.ceil(bar.offsetHeight + below)}px`);
+      if (height === '--top') barsChanged();
     };
     const watch = new ResizeObserver(measure);
     watch.observe(bar);

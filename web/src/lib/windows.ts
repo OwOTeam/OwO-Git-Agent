@@ -34,6 +34,24 @@ export const listIsOpen = () =>
 /** Something is open that a window which comes up by itself must not cover. In one interface the panels at the side are no dialogs of the browser. */
 export const isCovered = () => document.querySelector('dialog[open], [aria-modal=true]:not([hidden])') !== null || listIsOpen();
 
+const below = new Set<() => void>();
+
+/** Tells what has to stay below the bars that one of them came or has another height. */
+export const barsChanged = () => below.forEach((tell) => tell());
+
+export function onBarsChanged(tell: () => void): () => void {
+  below.add(tell);
+  return () => void below.delete(tell);
+}
+
+/** The `ref` of an element with `data-content`: the bars above it take their height from its own. */
+export function endsBars(content: HTMLElement | null) {
+  if (!content) return;
+  const watch = new ResizeObserver(barsChanged);
+  watch.observe(content);
+  return () => watch.disconnect();
+}
+
 /** A panel that blocks the page without using a native dialog. */
 export const openPanel = () => document.querySelector<HTMLElement>('[aria-modal=true]:not(dialog, [hidden])');
 

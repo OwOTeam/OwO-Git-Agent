@@ -33,6 +33,8 @@ async function badlyPlaced(page: Page) {
     const cut = visible.filter(
       (element) =>
         element.matches('button, h1, h2, h3') &&
+        // It runs through because the mouse happens to be on it.
+        !element.hasAttribute('data-marquee') &&
         element.scrollWidth > element.clientWidth + 1 &&
         getComputedStyle(element).textOverflow !== 'ellipsis' &&
         getComputedStyle(element).overflowX !== 'visible',

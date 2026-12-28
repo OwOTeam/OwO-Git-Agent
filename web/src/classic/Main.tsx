@@ -2,6 +2,7 @@ import { FolderGit2, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useI18n } from '../i18n';
 import { useMedia } from '../lib/useMedia';
+import { endsBars } from '../lib/windows';
 import type { Workspace } from '../logic/Root';
 import { useGuide } from '../logic/guide';
 import { useLogoQuestion } from '../logic/logo';
@@ -95,7 +96,7 @@ export function Main({ workspace }: { workspace: Workspace }) {
             covered={covered}
           />
         ) : (
-          <main className="center" id="main-content" data-content tabIndex={-1} inert={covered}>
+          <main className="center" id="main-content" ref={endsBars} data-content tabIndex={-1} inert={covered}>
             <SidebarButton onOpen={() => setDrawer(true)} />
             {workspace.error && <Problem error={workspace.error} onRetry={workspace.reload} />}
             {!workspace.loaded && !workspace.error && <Loading />}

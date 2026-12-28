@@ -1,6 +1,6 @@
 import { Children, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { contentTop, openPanel, showOnTop, useTopWindow } from '../lib/windows';
+import { contentTop, onBarsChanged, openPanel, showOnTop, useTopWindow } from '../lib/windows';
 import { Gliding } from './Gliding';
 
 /** Between the messages and whatever is above them. */
@@ -43,7 +43,10 @@ function Box({ children }: { children: ReactNode }) {
     watch.observe(box);
     if (around) watch.observe(around);
     addEventListener('resize', place);
+    // The first message can come before the bars, or before their tabs need a second line.
+    const forget = onBarsChanged(() => box.offsetTop < contentTop() && place());
     return () => {
+      forget();
       watch.disconnect();
       removeEventListener('resize', place);
     };
