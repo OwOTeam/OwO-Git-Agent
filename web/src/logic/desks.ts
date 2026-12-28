@@ -7,7 +7,8 @@ import { dayBefore, deskOf, eventsUntil, lookAt, needsAt, rangeOf } from '../lib
 import { around, leadsOf, seated, teamOf } from '../lib/seats';
 import { sameContent, useResource } from '../lib/useResource';
 import { useAnswered, useFollowNews } from './follow';
-import { useReadAtDesk } from './requests';
+import { useRequestsAtDesk } from './requests';
+import { useFamily } from './trees';
 import { useReplay } from './replay';
 
 const FRESH = 5_000;
@@ -67,7 +68,8 @@ export function useDesks(project: Project, read: Agent[], requested: { desk?: st
   const view = found.data ?? last.current;
   const desks = view?.desks ?? [];
   useFollowNews(view?.project ?? project.id, view?.followed ?? false, found.reload);
-  const reading = useReadAtDesk(view?.project ?? project.id);
+  const family = useFamily();
+  const reading = useRequestsAtDesk(view?.project ?? project.id, family.of(project).map((tree) => tree.project.id));
   const answer = useAnswered(project.id, found.reload);
 
   const replay = useReplay(rangeOf(desks, since, now));

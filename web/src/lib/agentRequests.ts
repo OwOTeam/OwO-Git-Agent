@@ -18,6 +18,9 @@ export function mayDecideRead(request: ReadRequest, decision: ReadDecision) {
   return decision === 'project' && request.lasting === true && (!request.ask || request.ask.payer === 'subscription');
 }
 
-export function readingIn(requests: Pending[], project: string) {
-  return requests.filter((request) => 'agents' in request).filter((request) => request.project === project);
+/** What still waits for the user. Commands of Git can come from a further folder of the project. */
+export function waitingIn(requests: Pending[], project: string, folders: string[] = []) {
+  return requests.filter(
+    (request) => !request.working && (request.project === project || ('operation' in request && folders.includes(request.project))),
+  );
 }

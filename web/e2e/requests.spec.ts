@@ -4,7 +4,8 @@ import { join } from 'node:path';
 import { connect, stopAgents } from './agents';
 import { check, colourOf, settled } from './checks';
 import { widths } from './phones';
-import { call, expect, open, test, type Repo, type World } from './world';
+import { needs } from './workshop';
+import { call, expect, open, openView, test, type Repo, type World } from './world';
 
 test.afterEach(stopAgents);
 
@@ -68,6 +69,23 @@ test('the user sees what an agent wants, and this program does it', async ({ pag
   await expect(page.getByText('Done in shop: Commit')).toBeVisible();
   // The rest of the page knows about it.
   await expect(page.getByText('Nothing to commit')).toBeVisible();
+});
+
+test('a command that waits is also named at the desks, and opened from there', async ({ page, world }) => {
+  const repo = await begin(page, world);
+  const agent = await claude(page, world, repo);
+  const told = agent.asks(COMMIT);
+  await expect(window(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await openView(page, 'Board');
+  await page.getByRole('button', { name: 'Desks', exact: true }).click();
+  const row = needs(page).getByRole('listitem').filter({ hasText: 'Claude Code wants to: Commit' });
+  await expect(row).toBeVisible();
+  await row.getByRole('button').click();
+  await no(page).click();
+  await told;
+  expect(log(repo)).toBe('feat: start');
+  await expect(row).toHaveCount(0);
 });
 
 test('a refusal says why, and "do not ask again" lasts until it is taken back', async ({ page, world }) => {

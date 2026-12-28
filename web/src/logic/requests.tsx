@@ -3,7 +3,7 @@ import { api } from '../api/client';
 import type { GitRequest, ReadDecision, RequestDecision, RequestEnding, Requests } from '../api/requests';
 import type { Visits } from '../api/visits';
 import { useI18n } from '../i18n';
-import { keyOf, mayDecideRead, pending, readingIn, type Pending } from '../lib/agentRequests';
+import { keyOf, mayDecideRead, pending, waitingIn, type Pending } from '../lib/agentRequests';
 import { isCovered } from '../lib/windows';
 import { announce } from '../lib/changed';
 import { desktop, tellOutside } from '../lib/desktop';
@@ -197,15 +197,15 @@ export function RequestOffer() {
 }
 
 /** Also reachable when there are no recorded conversations at the desks. */
-export function useReadAtDesk(project: string) {
-  const reads = readingIn(useRequests(), project);
+export function useRequestsAtDesk(project: string, folders: string[]) {
+  const waiting = waitingIn(useRequests(), project, folders);
   const { title } = useRequestWords();
   const { open } = useTools();
-  if (!reads.length) return undefined;
-  return reads.map((request) => ({
+  if (!waiting.length) return undefined;
+  return waiting.map((request) => ({
     id: request.id,
     title: title(request),
-    subject: request.talk && (request.ask
+    subject: 'agents' in request && request.talk && (request.ask
       ? `${AGENT_NAMES[request.talk.agent]} · ${request.talk.title || request.talk.id}`
       : request.talk.title || request.talk.id),
     open: () => open({ kind: 'request', id: request.id }),

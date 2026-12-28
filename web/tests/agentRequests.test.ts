@@ -1,15 +1,18 @@
 import { expect, it } from 'vitest';
 import type { GitRequest, ReadRequest } from '../src/api/requests';
-import { keyOf, mayDecideRead, pending, readingIn } from '../src/lib/agentRequests';
+import { keyOf, mayDecideRead, pending, waitingIn } from '../src/lib/agentRequests';
 
 const read: ReadRequest = { id: 'read', project: 'p', project_name: 'shop', agents: ['a'], ends: '2026-01-01T10:00:00Z' };
-const git = { id: 'git', project: 'p', round: 1, working: false } as GitRequest;
+const git = { id: 'git', project: 'p', round: 1, working: false, operation: 'commit' } as GitRequest;
 
-it('shows only its own live question at a desk, independently of a Git request', () => {
+it('names at a desk what waits in this project, also from its further folders', () => {
   const view = pending({ version: 1, reads: [read], requests: [git] });
-  expect(readingIn(view, 'p')).toMatchObject([{ ...read, working: false }]);
-  expect(readingIn(view, 'q')).toEqual([]);
-  expect(readingIn([git], 'p')).toEqual([]);
+  const names = (project: string, folders?: string[]) => waitingIn(view, project, folders).map((request) => request.id);
+  expect(names('p')).toEqual(['read', 'git']);
+  expect(names('q')).toEqual([]);
+  expect(names('q', ['p'])).toEqual(['git']);
+  // The user has agreed already.
+  expect(waitingIn([{ ...git, working: true }], 'p')).toEqual([]);
   expect(view.map(keyOf)).toEqual(['read:1', 'git:1']);
 });
 
@@ -17,9 +20,9 @@ it('keeps simultaneous conversation questions separate from code and other proje
   const first: ReadRequest = { ...read, id: 'a', level: 'first', above: false, lasting: true, talk: { agent: 'claude', id: '1', title: 'First' } };
   const second: ReadRequest = { ...first, id: 'b', talk: { agent: 'codex' as const, id: '2', title: '' } };
   const view = pending({ version: 3, reads: [first, { ...second, project: 'q' }, read, second], requests: [git] });
-  const here = readingIn(view, 'p');
-  expect(here.map(keyOf)).toEqual(['a:1', 'read:1', 'b:1']);
-  expect(here.map((request) => request.talk)).toEqual([first.talk, undefined, second.talk]);
+  const here = waitingIn(view, 'p');
+  expect(here.map(keyOf)).toEqual(['a:1', 'read:1', 'b:1', 'git:1']);
+  expect(here.map((request) => 'agents' in request && request.talk)).toEqual([first.talk, undefined, second.talk, false]);
 });
 
 it('another reader joins the same question without a second notification', () => {
@@ -48,7 +51,7 @@ it('allows metered and unknown billing one question at a time', () => {
   };
   expect(mayDecideRead(subscribed, 'project')).toBe(true);
   const view = pending({ version: 1, reads: [subscribed], requests: [] });
-  expect(readingIn(view, 'p')[0]?.ask).toEqual(subscribed.ask);
+  expect(waitingIn(view, 'p')).toMatchObject([{ ask: subscribed.ask }]);
   for (const payer of ['metered', 'unknown'] as const) {
     const request: ReadRequest = { ...subscribed, ask: { ...subscribed.ask!, payer } };
     expect(mayDecideRead(request, 'project')).toBe(false);
