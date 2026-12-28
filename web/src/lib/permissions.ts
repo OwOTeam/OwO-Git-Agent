@@ -1,7 +1,19 @@
+import type { Sharing } from '../api/requests';
 import type { Project } from '../api/types';
 
 export const needsPermission = (code: string | null) =>
-  code === 'ai_local_only' || code === 'ai_consent_needed' || code === 'agent_consent_needed';
+  code === 'ai_local_only' || code === 'ai_consent_needed' || code === 'agent_consent_needed' || code === 'talk_consent_needed';
+
+/** Local-only projects stay closed even when all other projects share conversations. */
+export function sharingChoice(project: Project, sharing: Sharing) {
+  const local = project.ai_policy === 'local_only';
+  const allowed = sharing.all || sharing.projects.includes(project.id);
+  return {
+    value: local ? '' : allowed ? 'allow' : 'ask',
+    disabled: local || sharing.all,
+    canStop: !local && !allowed && sharing.active.includes(project.id),
+  };
+}
 
 /** Code first, then tasks. A project that stays local cannot hand out tasks. */
 function rank(project: Project) {

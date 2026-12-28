@@ -1,4 +1,4 @@
-//! Why a conversation cannot go to the trash or to the archive: numbers from
+//! Reading, sharing, archiving and moving conversations to the trash: numbers from
 //! 30870.
 
 use super::{Code, code};
@@ -23,5 +23,15 @@ pub(super) const CODES: &[Code] = &[
         30_873,
         "talk_in_trash",
         "The conversation is in the trash and has to be put back first",
+    ),
+    code(
+        30_874,
+        "talk_read_off",
+        "The user has not enabled reading conversations",
+    ),
+    code(
+        30_875,
+        "talk_consent_needed",
+        "The user did not consent to sharing this conversation. Do not ask again.",
     ),
 ];

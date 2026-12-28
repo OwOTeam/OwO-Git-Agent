@@ -52,6 +52,7 @@ mod rewrite;
 mod rule_changes;
 mod screening;
 mod servers;
+mod shared_talks;
 mod sidebar;
 mod signing;
 mod skill_pack;
@@ -113,6 +114,7 @@ pub use providers::{ProviderChange, ProviderView};
 pub use quota::{QuotaChange, QuotaView};
 pub use requests::{
     Decided, REQUEST, ReadAnswer, ReadDecision, ReadView, RequestAnswer, RequestView, RequestsView,
+    SharingView,
 };
 pub use rewrite::{Rewriting, Rewritten};
 pub use rule_changes::{RulesDone, RulesForm, RulesPlan, RulesPreview, Standing};
@@ -217,8 +219,10 @@ pub struct Workspace {
 
 impl Workspace {
     pub fn open(home: Home) -> Result<Self> {
+        let registry = Registry::load(home.data.join("projects.json"))?;
+        let requests = requests::Requests::new(&home, &registry)?;
         Ok(Workspace {
-            registry: Mutex::new(Registry::load(home.data.join("projects.json"))?),
+            registry: Mutex::new(registry),
             settings: Mutex::new(read_settings(&home.config.join("settings.json"))?),
             providers: Mutex::new(
                 read_json(&home.config.join("providers.json"))?.unwrap_or_default(),
@@ -256,7 +260,7 @@ impl Workspace {
             outside: visits::Outside::open(&home)?,
             following: following::Following::open(&home)?,
             holding: holding::Holding::open(&home)?,
-            requests: requests::Requests::default(),
+            requests,
             pictures: crate::pictures::OnlinePictures::new(None),
             keepsake: keepsake::Keepsake::new(&home),
             home,
@@ -357,13 +361,13 @@ impl Workspace {
         {
             self.check_default(id)?;
         }
-        let mut current = lock(&self.settings);
-        write_settings(&self.home.config.join("settings.json"), &settings)?;
-        if !settings.online_pictures {
-            self.pictures.forget();
-        }
-        *current = settings.clone();
-        drop(current);
+        self.update_read_settings(&settings, || {
+            write_settings(&self.home.config.join("settings.json"), &settings)?;
+            if !settings.online_pictures {
+                self.pictures.forget();
+            }
+            Ok(())
+        })?;
         self.forget_refused_talks();
         Ok(settings)
     }

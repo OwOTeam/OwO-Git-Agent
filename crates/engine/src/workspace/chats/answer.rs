@@ -115,11 +115,15 @@ async fn tell(progress: &ProgressSender, event: Progress) -> Result<()> {
 }
 
 fn specs(offers: &[Offer]) -> Vec<ToolSpec> {
-    let own = TOOLS.iter().chain(LOOKS).map(|tool| ToolSpec {
-        name: tool.name.to_owned(),
-        about: tool.about.to_owned(),
-        schema: tool.schema(),
-    });
+    let own = TOOLS
+        .iter()
+        .filter(|tool| !matches!(tool.name, "talk" | "talks"))
+        .chain(LOOKS)
+        .map(|tool| ToolSpec {
+            name: tool.name.to_owned(),
+            about: tool.about.to_owned(),
+            schema: tool.schema(),
+        });
     let mut specs: Vec<ToolSpec> = own.collect();
     specs.push(ToolSpec {
         name: PROPOSE.to_owned(),

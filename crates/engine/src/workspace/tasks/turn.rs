@@ -38,7 +38,7 @@ impl Workspace {
         self.tasks.running.spawn(async move {
             loop {
                 workspace.follow_task(&repo.id, &live, turn.events).await;
-                lock(&workspace.tasks.tokens).remove(&turn.token);
+                workspace.end_turn(&turn.token);
                 live.disconnect();
                 // The step of the check already says why it goes on.
                 let Some(text) = workspace.check_task(&repo, &live).await else {
@@ -67,6 +67,13 @@ impl Workspace {
             }
         });
         Ok(())
+    }
+
+    fn end_turn(&self, token: &str) {
+        let ended = lock(&self.tasks.tokens).remove(token);
+        if let Some((_, connection)) = ended {
+            self.end_sharing(&connection);
+        }
     }
 
     /// Starts the agent and tells it something.
@@ -111,10 +118,11 @@ impl Workspace {
             },
         };
         // Before the start: the agent may use a tool at once.
-        lock(&self.tasks.tokens).insert(token.clone(), Arc::clone(live));
+        let connection = super::super::terminals::random_id()?;
+        lock(&self.tasks.tokens).insert(token.clone(), (Arc::clone(live), connection));
         let session = agents::start(task.agent, start).await;
         let Session { orders, events } = session.inspect_err(|_| {
-            lock(&self.tasks.tokens).remove(&token);
+            self.end_turn(&token);
         })?;
         tracing::info!(agent = ?task.agent, permission = ?task.permission, "task");
         live.change(|task| {
@@ -124,7 +132,7 @@ impl Workspace {
         live.connect(orders, &folder);
         if let Err(error) = live.order(Order::Say(text.to_owned())).await {
             // It would count as working, and nobody could start another one.
-            lock(&self.tasks.tokens).remove(&token);
+            self.end_turn(&token);
             live.disconnect();
             live.change(|task| task.state = State::Failed)?;
             return Err(error);

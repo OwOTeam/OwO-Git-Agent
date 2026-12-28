@@ -1,6 +1,7 @@
 import { Check, TriangleAlert } from 'lucide-react';
 import type { GitRequest, RequestPart } from '../../api/requests';
 import { useI18n } from '../../i18n';
+import { AGENT_NAMES } from '../../logic/agents';
 import { useRequest, useRequestWords } from '../../logic/requests';
 import { useKit } from '../../parts/kit';
 import { Command } from '../code';
@@ -20,22 +21,25 @@ export function RequestWindow({ id, onClose }: { id: string; onClose: () => void
   const { request, busy, working } = state;
   if (!request) return null;
   if ('agents' in request) {
+    const { talk } = request;
+    const other = talk ? 'project' : 'local_only';
+    const allow = talk ? 'once' : 'allow';
     return (
       <Window
-        title={t('consent.title', { project: request.project_name })}
+        title={t(talk ? 'sharing.title' : 'consent.title', { project: request.project_name })}
         describedBy="read-consent"
         stays
         onClose={onClose}
         footer={
           <>
             <Button first busy={busy === 'no'} disabled={busy !== null} onClick={() => void state.decideRead('no')}>
-              {t('consent.no')}
+              {t(talk ? 'sources.refuse' : 'consent.no')}
             </Button>
-            <Button busy={busy === 'local_only'} disabled={busy !== null || !state.ready} onClick={() => void state.decideRead('local_only')}>
-              {t('consent.local_only')}
+            <Button busy={busy === other} disabled={busy !== null || !state.ready} onClick={() => void state.decideRead(other)}>
+              {t(talk ? 'sharing.project' : 'consent.local_only')}
             </Button>
-            <Button kind="primary" busy={busy === 'allow'} disabled={busy !== null || !state.ready} onClick={() => void state.decideRead('allow')}>
-              {t('consent.allow')}
+            <Button kind="primary" busy={busy === allow} disabled={busy !== null || !state.ready} onClick={() => void state.decideRead(allow)}>
+              {t(talk ? 'looked.once' : 'consent.allow')}
             </Button>
           </>
         }
@@ -45,7 +49,17 @@ export function RequestWindow({ id, onClose }: { id: string; onClose: () => void
             {request.agents.map((agent) => <strong key={agent ?? ''}><bdi>{agent ?? t('visits.nameless')}</bdi></strong>)}
           </p>
           <p className={names.muted}>{t('consent.unverified')}</p>
-          <p>{t('consent.cloud')}</p>
+          {talk ? (
+            <>
+              <p className="request__where">
+                <span>{t('sharing.target', { agent: AGENT_NAMES[talk.agent] })}</span>
+                {talk.title && <strong><bdi data-copyable>{talk.title}</bdi></strong>}
+                <bdi className={names.mono}>{talk.id}</bdi>
+              </p>
+              <p>{t('sharing.sent')}</p>
+              <p className={names.muted}>{t('sharing.once')}</p>
+            </>
+          ) : <p>{t('consent.cloud')}</p>}
           <p className={names.muted} role="timer"><Left seconds={state.left} /></p>
         </div>
       </Window>

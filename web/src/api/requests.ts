@@ -1,4 +1,4 @@
-import type { GitOperation, Rehearsal } from './types';
+import type { Agent, GitOperation, Rehearsal } from './types';
 
 /** What the picture of the history does not say. */
 export type RequestWarning = 'published' | 'overwrites' | 'deletes_there' | 'discards' | 'final';
@@ -16,14 +16,28 @@ export interface Requests {
   reads: ReadRequest[];
 }
 
-export type ReadDecision = 'allow' | 'local_only' | 'no';
+export type ReadDecision = 'allow' | 'local_only' | 'no' | 'once' | 'project';
 
-/** One question per project. Names are self-reported, null if not given. */
+/** Global access leaves individual choices intact. Temporary grants are never saved. */
+export interface Sharing {
+  all: boolean;
+  projects: string[];
+  /** Projects with temporary access or a pending conversation request. */
+  active: string[];
+}
+
+export interface SharingChange {
+  project?: string;
+  allow: boolean;
+}
+
+/** Names are self-reported, null if not given. A code request has no talk. */
 export interface ReadRequest {
   id: string;
   project: string;
   project_name: string;
   agents: (string | null)[];
+  talk?: { agent: Agent; id: string; title: string };
   ends: string;
 }
 

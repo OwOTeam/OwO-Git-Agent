@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AgentPolicy, AiPolicy, Project } from '../src/api/types';
-import { byPermission, needsPermission } from '../src/lib/permissions';
+import { byPermission, needsPermission, sharingChoice } from '../src/lib/permissions';
 
 const project = (name: string, cloud: AiPolicy, tasks: AgentPolicy = 'ask') =>
   ({ id: name, name, ai_policy: cloud, agent_policy: tasks, path: `/shop/${name}` }) as Project;
@@ -25,7 +25,21 @@ describe('project permissions', () => {
   });
 
   it('offers the permissions page only where that setting helps', () => {
-    expect(['ai_consent_needed', 'ai_local_only', 'agent_consent_needed'].every(needsPermission)).toBe(true);
-    expect([null, 'agents_paused', 'agent_stopped', 'unknown_project', 'ai_key_missing'].some(needsPermission)).toBe(false);
+    expect(['ai_consent_needed', 'ai_local_only', 'agent_consent_needed', 'talk_consent_needed'].every(needsPermission)).toBe(true);
+    expect([null, 'agents_paused', 'agent_stopped', 'unknown_project', 'ai_key_missing', 'talk_read_off'].some(needsPermission)).toBe(false);
+  });
+
+  it('can revoke temporary access without enabling sharing first', () => {
+    const sharing = { all: false, projects: [tasks.id], active: [open.id] };
+    expect(sharingChoice(open, sharing)).toEqual({ value: 'ask', disabled: false, canStop: true });
+    expect(sharingChoice(first, sharing)).toEqual({ value: 'ask', disabled: false, canStop: false });
+    expect(sharingChoice(tasks, sharing)).toEqual({ value: 'allow', disabled: false, canStop: false });
+  });
+
+  it('keeps local projects closed and individual settings intact under the global switch', () => {
+    const sharing = { all: true, projects: [tasks.id], active: [] };
+    expect(sharingChoice(local, sharing)).toEqual({ value: '', disabled: true, canStop: false });
+    expect(sharingChoice(open, sharing)).toEqual({ value: 'allow', disabled: true, canStop: false });
+    expect(sharing.projects).toEqual([tasks.id]);
   });
 });

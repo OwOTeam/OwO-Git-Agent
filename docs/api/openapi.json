@@ -15599,9 +15599,77 @@
     }
    }
   },
+  "/agents/sharing": {
+   "get": {
+    "summary": "Read the user's conversation sharing permissions",
+    "operationId": "getAgentsSharing",
+    "responses": {
+     "200": {
+      "description": "Current permissions",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConversationSharing"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "summary": "Allow or revoke conversation sharing",
+    "operationId": "postAgentsSharing",
+    "description": "Omit project to change the global switch. Revocation cancels pending requests and temporary grants in scope. Only the page token is accepted.",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "allow"
+        ],
+        "properties": {
+         "project": {
+          "type": "string"
+         },
+         "allow": {
+          "type": "boolean"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Current permissions",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConversationSharing"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/agents/requests": {
    "get": {
-    "summary": "Pending code permissions and Git requests from outside agents",
+    "summary": "Pending code, conversation and Git requests",
     "operationId": "getAgentsRequests",
     "parameters": [
      {
@@ -16084,7 +16152,7 @@
   },
   "/agents/reads/{id}": {
    "post": {
-    "summary": "Answer a live request to read code, without deciding about any Git command",
+    "summary": "Answer one pending code or conversation request",
     "operationId": "postAgentsReadsId",
     "parameters": [
      {
@@ -16115,9 +16183,11 @@
           "enum": [
            "allow",
            "local_only",
+           "once",
+           "project",
            "no"
           ],
-          "description": "allow and local_only save the project policy. no leaves it unchanged and suppresses repeat requests for one hour."
+          "description": "For code use allow or local_only. For a conversation use once (this connection and conversation only) or project. Either accepts no, suppressing repeat requests for one hour."
          }
         }
        }
@@ -16295,7 +16365,7 @@
    "post": {
     "summary": "Tools for agents, over the Model Context Protocol",
     "operationId": "postMcp",
-    "description": "One JSON-RPC message. Takes the token of a running task, or the usual one. Read-only tools: project_status, preview_integration, conflicts, board, ci_runs, ci_log, commits, show_commit, line_history, disk_usage, quotas. Outside agents also have request_git. Except for quotas, outside calls on an undecided project wait up to ten minutes for permission. Git commands still require separate approval.",
+    "description": "One JSON-RPC message. Takes the token of a running task, or the usual one. Read-only tools: project_status, preview_integration, conflicts, board, ci_runs, ci_log, commits, show_commit, line_history, disk_usage, quotas, talks, talk. Outside agents also have request_git. Both conversation tools require an enabled source and permission to read code. talks returns at most 50 items plus more. talk takes agent (claude or codex), id and an optional integer before cursor. It waits separately for sharing permission and returns up to ten turns (16000 bytes) with a nullable before cursor. Both start with a quotation warning. Except for quotas, outside calls on an undecided project wait up to ten minutes for permission. Git commands still require separate approval.",
     "parameters": [
      {
       "$ref": "#/components/parameters/IdempotencyKey"
@@ -29246,10 +29316,40 @@
      }
     }
    },
+   "ConversationSharing": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "all",
+     "projects",
+     "active"
+    ],
+    "properties": {
+     "all": {
+      "type": "boolean"
+     },
+     "projects": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "uniqueItems": true,
+      "description": "Individually allowed projects. Preserved when the global switch changes."
+     },
+     "active": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "uniqueItems": true,
+      "description": "Projects with a temporary grant or a pending conversation request."
+     }
+    }
+   },
    "ReadRequest": {
     "type": "object",
     "additionalProperties": false,
-    "description": "One pending question per project. Names are self-reported and unverified.",
+    "description": "One code question per project. A question with talk applies only to one conversation and requesting connection. Names are self-reported and unverified.",
     "required": [
      "id",
      "project",
@@ -29276,6 +29376,31 @@
        ]
       },
       "minItems": 1
+     },
+     "talk": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "agent",
+       "id",
+       "title"
+      ],
+      "properties": {
+       "agent": {
+        "type": "string",
+        "enum": [
+         "claude",
+         "codex"
+        ]
+       },
+       "id": {
+        "type": "string"
+       },
+       "title": {
+        "type": "string",
+        "description": "Masked title if known, empty otherwise."
+       }
+      }
      },
      "ends": {
       "type": "string",

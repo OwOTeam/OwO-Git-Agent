@@ -1,6 +1,10 @@
 //! Permission to send code to a cloud model. The project is the unit of
 //! consent. Each call still has its own lifetime, even on the same connection.
 
+mod sharing;
+use sharing::Access;
+pub use sharing::SharingView;
+use sharing::{DENIED, Sharing, TalkView};
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -26,6 +30,8 @@ pub struct ReadView {
     pub project_name: String,
     pub agents: Vec<Option<String>>,
     pub ends: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub talk: Option<TalkView>,
 }
 
 #[derive(Debug, Clone, Copy, Deserialize)]
@@ -33,6 +39,8 @@ pub struct ReadView {
 pub enum ReadDecision {
     Allow,
     LocalOnly,
+    Once,
+    Project,
     No,
 }
 
@@ -45,6 +53,7 @@ pub struct ReadAnswer {
 #[derive(Default)]
 pub(super) struct Reads {
     open: Vec<Reading>,
+    sharing: Sharing,
     // Same identity as for "never" on Git requests, even after reconnecting.
     quiet: HashMap<(String, Option<String>), Deadline>,
     next: u64,
@@ -54,6 +63,7 @@ struct Reading {
     id: String,
     project: String,
     name: String,
+    talk: Option<TalkView>,
     readers: Vec<Reader>,
     ends: Deadline,
 }
@@ -61,6 +71,7 @@ struct Reading {
 struct Reader {
     number: u64,
     name: Option<String>,
+    access: Option<Arc<Access>>,
     answer: oneshot::Sender<Option<&'static str>>,
 }
 
@@ -80,6 +91,7 @@ impl Reads {
                     project: one.project.clone(),
                     project_name: one.name.clone(),
                     agents,
+                    talk: one.talk.clone(),
                     ends: rfc3339(one.ends.wall),
                 }
             })
@@ -94,7 +106,11 @@ impl Reads {
     fn finish(&mut self, at: usize, refused: Option<&'static str>) {
         let one = self.open.remove(at);
         for reader in one.readers {
-            if refused == Some(REFUSED) {
+            if one.talk.is_some() && refused == Some(DENIED) {
+                self.sharing
+                    .quiet
+                    .insert((one.project.clone(), reader.name), Deadline::after(HOUR));
+            } else if refused == Some(REFUSED) {
                 self.quiet
                     .insert((one.project.clone(), reader.name), Deadline::after(HOUR));
             }
@@ -102,7 +118,17 @@ impl Reads {
         }
     }
 
+    fn expire(&mut self, at: usize) {
+        let why = if self.open[at].talk.is_some() {
+            DENIED
+        } else {
+            REFUSED
+        };
+        self.finish(at, Some(why));
+    }
+
     fn forget(&mut self) {
+        self.sharing.forget();
         self.quiet.retain(|_, until| !until.is_over());
     }
 }
@@ -114,6 +140,7 @@ impl Requests {
 
     pub(super) fn withdraw_reads(&self, why: &'static str) {
         let mut reads = lock(&self.reads);
+        reads.stop_sharing(|_| true, why);
         while !reads.open.is_empty() {
             reads.finish(0, Some(why));
         }
@@ -127,7 +154,7 @@ impl Requests {
     fn expire_read(&self, id: &str) {
         let mut reads = lock(&self.reads);
         if let Some(at) = reads.open.iter().position(|one| one.id == id) {
-            reads.finish(at, Some(REFUSED));
+            reads.expire(at);
             self.changed_reads();
         }
     }
@@ -162,6 +189,16 @@ impl Workspace {
         project: &str,
         visitor: &Visitor,
     ) -> Option<&'static str> {
+        self.wait_to_read(project, visitor, None, None).await
+    }
+
+    async fn wait_to_read(
+        self: &Arc<Self>,
+        project: &str,
+        visitor: &Visitor,
+        access: Option<&Arc<Access>>,
+        talk: Option<TalkView>,
+    ) -> Option<&'static str> {
         let (sender, answer) = oneshot::channel();
         let (waiting, ends) = {
             let mut reads = lock(&self.requests.reads);
@@ -174,21 +211,50 @@ impl Workspace {
             let Ok(repo) = lock(&self.registry).get(project) else {
                 return Some("unknown_project");
             };
-            match repo.ai_policy {
-                AiPolicy::Allow => return None,
-                AiPolicy::LocalOnly => return Some("ai_local_only"),
-                AiPolicy::Ask => {}
+            if repo.ai_policy == AiPolicy::LocalOnly {
+                return Some("ai_local_only");
+            }
+            if let Some(access) = access
+                && let Some(code) = access.refusal(self)
+            {
+                return Some(code);
             }
             reads.forget();
-            if reads
-                .quiet
-                .contains_key(&(repo.id.clone(), visitor.name.clone()))
-            {
-                return Some(REFUSED);
+            let key = (repo.id.clone(), visitor.name.clone());
+            if talk.is_some() {
+                if repo.ai_policy != AiPolicy::Allow {
+                    return Some(REFUSED);
+                }
+                if access.is_some_and(|a| reads.sharing.allows(a)) {
+                    return None;
+                }
+                if reads.sharing.quiet.contains_key(&key) {
+                    return Some(DENIED);
+                }
+            } else {
+                if repo.ai_policy == AiPolicy::Allow {
+                    return None;
+                }
+                if reads.quiet.contains_key(&key) {
+                    return Some(REFUSED);
+                }
             }
             reads.next += 1;
             let number = reads.next;
-            let at = match reads.open.iter().position(|one| one.project == project) {
+            let same = |one: &Reading| {
+                one.project == project
+                    && match (&one.talk, &talk) {
+                        (None, None) => true,
+                        (Some(_), Some(_)) => one
+                            .readers
+                            .first()
+                            .and_then(|r| r.access.as_ref())
+                            .zip(access)
+                            .is_some_and(|(a, b)| !visitor.connection.is_empty() && a.key == b.key),
+                        _ => false,
+                    }
+            };
+            let at = match reads.open.iter().position(same) {
                 Some(at) => at,
                 None => {
                     let Ok(id) = random_id() else {
@@ -199,6 +265,7 @@ impl Workspace {
                         id,
                         project: repo.id,
                         name: repo.name,
+                        talk,
                         readers: Vec::new(),
                         ends: Deadline::after(WANTED_LIMIT),
                     });
@@ -209,6 +276,7 @@ impl Workspace {
             one.readers.push(Reader {
                 number,
                 name: visitor.name.clone(),
+                access: access.cloned(),
                 answer: sender,
             });
             self.requests.changed_reads();
@@ -240,7 +308,15 @@ impl Workspace {
         if one.ends.is_over() || self.visits_paused() || self.requests.is_closed() {
             return Err(over());
         }
+        if one.talk.is_some() {
+            self.answer_sharing(&mut reads, at, decision)?;
+            self.requests.changed_reads();
+            return Ok(());
+        }
         let refused = match decision {
+            ReadDecision::Once | ReadDecision::Project => {
+                return Err(EngineError::code("bad_request"));
+            }
             ReadDecision::No => Some(REFUSED),
             ReadDecision::Allow | ReadDecision::LocalOnly => {
                 let mut registry = lock(&self.registry);
@@ -265,82 +341,49 @@ impl Workspace {
 
     pub(in crate::workspace) fn update_listed(&self, entry: RepoEntry) -> Result<RepoEntry> {
         let mut reads = lock(&self.requests.reads);
+        let was_allowed = lock(&self.registry).get(&entry.id)?.ai_policy == AiPolicy::Allow;
         let saved = lock(&self.registry).update(entry)?;
-        if let Some(at) = reads.open.iter().position(|one| one.project == saved.id) {
-            if reads.open[at].ends.is_over() {
-                reads.finish(at, Some(REFUSED));
+        if saved.ai_policy == AiPolicy::LocalOnly || was_allowed && saved.ai_policy == AiPolicy::Ask
+        {
+            let why = if saved.ai_policy == AiPolicy::LocalOnly {
+                "ai_local_only"
             } else {
-                match saved.ai_policy {
-                    AiPolicy::Allow => reads.finish(at, None),
-                    AiPolicy::LocalOnly => reads.finish(at, Some("ai_local_only")),
-                    AiPolicy::Ask => reads.open[at].name.clone_from(&saved.name),
-                }
-            }
-            self.requests.changed_reads();
+                REFUSED
+            };
+            reads.stop_sharing(|key| key.project == saved.id, why);
         }
+        for at in (0..reads.open.len()).rev() {
+            let one = &mut reads.open[at];
+            if one.project != saved.id {
+                continue;
+            }
+            if one.ends.is_over() {
+                reads.expire(at);
+            } else if one.talk.is_some() || saved.ai_policy == AiPolicy::Ask {
+                one.name.clone_from(&saved.name);
+            } else {
+                reads.finish(
+                    at,
+                    (saved.ai_policy == AiPolicy::LocalOnly).then_some("ai_local_only"),
+                );
+            }
+        }
+        self.requests.changed_reads();
         Ok(saved)
     }
 
     pub(in crate::workspace) fn remove_listed(&self, id: &str) -> Result<RepoEntry> {
         let mut reads = lock(&self.requests.reads);
+        reads.sharing.save(self, Some(id), false)?;
         let removed = lock(&self.registry).remove(id)?;
+        reads.stop_sharing(|key| key.project == id, "unknown_project");
         if let Some(at) = reads.open.iter().position(|one| one.project == id) {
             reads.finish(at, Some("unknown_project"));
-            self.requests.changed_reads();
         }
+        self.requests.changed_reads();
         Ok(removed)
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::store::{Home, new_entry};
-
-    #[tokio::test]
-    async fn expiry_refuses_everyone_and_the_hour_belongs_to_the_agent_and_project() {
-        let home = tempfile::tempdir().unwrap();
-        let workspace = Workspace::open(Home::isolated_in(home.path())).unwrap();
-        let workspace = Arc::new(workspace);
-        let repo = workspace.restore(new_entry(home.path())).unwrap();
-        // Join a question at the instant its ten minutes are over.
-        let (sender, answer) = oneshot::channel();
-        let open = Reading {
-            id: "expired".into(),
-            project: repo.id.clone(),
-            name: repo.name,
-            readers: vec![Reader {
-                number: 0,
-                name: None,
-                answer: sender,
-            }],
-            ends: Deadline::after(0),
-        };
-        lock(&workspace.requests.reads).open.push(open);
-        assert!(
-            workspace
-                .answer_read("expired", ReadDecision::Allow)
-                .is_err()
-        );
-        let visitor = Visitor::new("one", "a", "");
-        assert_eq!(
-            workspace.ask_to_read(&repo.id, &visitor).await,
-            Some(REFUSED)
-        );
-        assert_eq!(answer.await.unwrap(), Some(REFUSED));
-        assert_eq!(
-            workspace.ask_to_read(&repo.id, &visitor).await,
-            Some(REFUSED)
-        );
-        assert!(workspace.requests(None).await.reads.is_empty());
-        let mut reads = lock(&workspace.requests.reads);
-        let key = (repo.id, visitor.name);
-        let now = Deadline::after(0).wall;
-        assert!((3598..=3600).contains(&(reads.quiet[&key].wall - now)));
-        assert_eq!(reads.quiet.len(), 2);
-        reads.quiet.insert(key.clone(), Deadline::after(0));
-        reads.forget();
-        assert!(!reads.quiet.contains_key(&key));
-        assert_eq!(reads.quiet.len(), 1);
-    }
-}
+mod tests;

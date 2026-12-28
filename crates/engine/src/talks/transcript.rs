@@ -26,6 +26,15 @@ pub fn of_helper(path: &Path, agent: Agent) -> std::io::Result<Vec<Said>> {
 /// A conversation with all its files, the oldest first. A new file begins with a
 /// copy of the last messages, and each of them is there once.
 pub fn whole(files: &[PathBuf], agent: Agent) -> std::io::Result<Vec<Said>> {
+    together(files, agent, false)
+}
+
+/// A tool has no use for a record's summaries, errors or tool calls.
+pub(super) fn shared(files: &[PathBuf], agent: Agent) -> std::io::Result<Vec<Said>> {
+    together(files, agent, true)
+}
+
+fn together(files: &[PathBuf], agent: Agent, sharing: bool) -> std::io::Result<Vec<Said>> {
     let mut talk = Transcript::default();
     let mut known: HashSet<u64> = HashSet::new();
     for file in files {
@@ -39,11 +48,56 @@ pub fn whole(files: &[PathBuf], agent: Agent) -> std::io::Result<Vec<Said>> {
             !is_known
         };
         read(&mut talk, file, agent, false, |event| {
-            files.len() == 1 || is_new(event)
+            (files.len() == 1 || is_new(event)) && (!sharing || words_only(agent, event))
         })?;
         known.extend(own);
     }
     Ok(talk.messages)
+}
+
+/// Keep only known text blocks. In particular a block merely having a
+/// `text` field does not mean that it was said to the user.
+fn words_only(agent: Agent, event: &mut Value) -> bool {
+    let message = match agent {
+        Agent::Claude => {
+            if event["isCompactSummary"] == true
+                || event["isApiErrorMessage"] == true
+                || event["message"]["model"] == "<synthetic>"
+            {
+                return false;
+            }
+            event.get_mut("message")
+        }
+        Agent::Codex => {
+            if event["type"] != "response_item"
+                || event["payload"]["type"] != "message"
+                || event["payload"]["channel"] == "analysis"
+                || event["payload"]["phase"] == "analysis"
+            {
+                return false;
+            }
+            event.get_mut("payload")
+        }
+    };
+    let Some(content) = message.and_then(|message| message.get_mut("content")) else {
+        return false;
+    };
+    if let Some(blocks) = content.as_array_mut() {
+        blocks.retain(|block| {
+            matches!(
+                (agent, block["type"].as_str()),
+                (Agent::Claude, Some("text")) | (Agent::Codex, Some("input_text" | "output_text"))
+            )
+        });
+    }
+    if agent == Agent::Claude && event["type"] == "user" {
+        let content = &event["message"]["content"];
+        let text = content
+            .as_str()
+            .map_or_else(|| texts(content), str::to_owned);
+        return words::letter(&text).is_none();
+    }
+    true
 }
 
 fn read(
@@ -51,7 +105,7 @@ fn read(
     path: &Path,
     agent: Agent,
     helps: bool,
-    mut is_wanted: impl FnMut(&Value) -> bool,
+    mut is_wanted: impl FnMut(&mut Value) -> bool,
 ) -> std::io::Result<()> {
     let mut tools = Tools::default();
     each_line_of(path, |line| {
@@ -61,8 +115,8 @@ fn read(
         // Results of tools are nearly all of a file and are not shown.
         let bulk = line.contains("\"type\":\"tool_result\"") || line.contains("_call_output\"");
         if !bulk
-            && let Ok(event) = serde_json::from_str::<Value>(line)
-            && is_wanted(&event)
+            && let Ok(mut event) = serde_json::from_str::<Value>(line)
+            && is_wanted(&mut event)
         {
             match agent {
                 Agent::Claude => claude(talk, &event, helps),

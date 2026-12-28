@@ -25,7 +25,7 @@ use tokio::time::{Instant, timeout};
 pub(super) use self::deciding::{Question, Settled};
 use self::queue::Decision;
 pub(super) use self::queue::Requests;
-pub use self::reads::{ReadAnswer, ReadDecision, ReadView};
+pub use self::reads::{ReadAnswer, ReadDecision, ReadView, SharingView};
 pub(super) use self::words::CLOSING;
 use self::words::{DONE, FAILED};
 use super::proposals::{Hand, Proposal};

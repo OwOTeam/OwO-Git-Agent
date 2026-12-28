@@ -110,7 +110,7 @@ export function useRequestWords() {
       /** Who wants what. It can be read on a locked screen, so it does not say more. */
       title: (request: Pending) =>
         'agents' in request
-          ? t('consent.read', { agent: request.agents[0] ?? t('visits.nameless') })
+          ? t(request.talk ? 'sharing.wants' : 'consent.read', { agent: request.agents[0] ?? t('visits.nameless') })
           : t('rehearse.wants', { agent: request.name ?? t('visits.nameless'), operation: t(`operation_kind.${request.operation}`) }),
     }),
     [t],
@@ -195,10 +195,16 @@ export function RequestOffer() {
 
 /** Also reachable when there are no recorded conversations at the desks. */
 export function useReadAtDesk(project: string) {
-  const request = readingIn(useRequests(), project);
+  const reads = readingIn(useRequests(), project);
   const { title } = useRequestWords();
   const { open } = useTools();
-  return request && { title: title(request), open: () => open({ kind: 'request', id: request.id }) };
+  if (!reads.length) return undefined;
+  return reads.map((request) => ({
+    id: request.id,
+    title: title(request),
+    subject: request.talk && (request.talk.title || request.talk.id),
+    open: () => open({ kind: 'request', id: request.id }),
+  }));
 }
 
 /** What the user has decided in this moment needs no message. */

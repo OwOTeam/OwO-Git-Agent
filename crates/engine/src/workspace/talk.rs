@@ -64,7 +64,11 @@ impl Workspace {
 
     /// The folders of a project in which its conversations are held, and the
     /// other projects.
-    async fn places_of(&self, id: &str, look: Look) -> Result<(Vec<Place>, Vec<PathBuf>)> {
+    pub(super) async fn places_of(
+        &self,
+        id: &str,
+        look: Look,
+    ) -> Result<(Vec<Place>, Vec<PathBuf>)> {
         let repo = self.project(id)?;
         // Agents often work in further checkouts of the same repository.
         let folders = self.folders_of(id, look).await?;

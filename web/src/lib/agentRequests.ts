@@ -11,5 +11,5 @@ export const pending = ({ reads, requests }: Requests): Pending[] => [
 export const keyOf = ({ id, round }: Pending) => `${id}:${round}`;
 
 export function readingIn(requests: Pending[], project: string) {
-  return requests.find((request) => 'agents' in request && request.project === project);
+  return requests.filter((request) => 'agents' in request).filter((request) => request.project === project);
 }

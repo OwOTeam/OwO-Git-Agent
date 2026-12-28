@@ -200,6 +200,7 @@
 | FR-198 | 设置里的反馈按模板预览，用自己的 GitHub 账号公开提交到本项目的 Issue | `domain/feedback.rs`、`workspace/feedback.rs`、`github/feedback.rs`、`logic/feedback.ts`、`features/Feedback.tsx` | `feedback.rs`（单元和模拟 GitHub）、`feedback-entry.spec` |
 | FR-199 | 外部智能体首次读代码先询问，添加项目时可选，在设置里统一管理两项许可 | `workspace/requests/reads.rs`、`workspace/tools.rs`、`logic/requests.tsx`、`logic/adding.ts`、`features/Permissions.tsx` | `read_consent.rs`、`read-consent.spec`、`added-consent.spec`、`permissions.spec` |
 | FR-201 | 托盘右键查看等回答的工位、正在做的事和订阅额度，点击直达工位或用量 | 5.29、`domain/work/desks/lamp.rs`、`logic/tray.ts`、`logic/desktop.tsx`、`desktop/src/tray.ts` | `tray.test`、`rules.test`、`bridge.test`、`shell.spec`、`electron.spec` |
+| FR-203 | 同项目的智能体互看对话，先问用户，可只放行本次、一个项目或所有项目 | 5.142、`workspace/tools/conversations.rs`、`workspace/requests/reads/sharing.rs`、`workspace/shared_talks.rs`、`features/TalkSharing.tsx` | `talk_consent.rs`、`shared_talks.rs`、`older_files.rs`、`permissions.test`、`agentRequests.test`、`talk-consent.spec` |
 
 编号 FR-39 和章节 5.18、5.19 没有使用过，不补。
 
@@ -2795,6 +2796,14 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 - 只有带页面登录令牌的接口能决定。按仍有效的申请编号回答，允许或只用本地只改该项目的 `ai_policy`，在项目设置等处保存这两项也立即唤醒全部等待者。默认聚焦“这次不允许”，选择它或超时都保留 `ask`，按项目编号和自报名（未命名也算一种）在内存中静默一小时，重启清空。给智能体的回答提醒不要重复要求，可请用户到设置修改。
 - 添加项目完成后，只问本批新列出且仍为 `ask` 的项目。接管与打开子模块对照添加前的列表，其余入口用 `known`。自动窗口等已有窗口关掉，单项可推迟，多项在一张滚动清单上分别选，保存前重新读许可。无需修改旧设置文件。
 - 两套界面的“设置 → 许可”都在“看板”下方。按名称筛选，读许可待定的在前，其次是还要询问任务许可的项目。两个选项与项目设置共用 `ai_policy` 和 `agent_policy`，只用本地时不能派任务。Ctrl+K、AI 服务及拒绝提示都可跳转。
+
+### 5.142 同项目的智能体互看对话（FR-203）
+
+- [ADR-0078](adr/0078-share-conversations-with-consent.md)。MCP 的 `talks` 和 `talk` 供外部智能体及本程序派出的任务使用。按顺序检查暂停、项目、只用本地、全局是否允许读该来源（`read_claude`、`read_codex`）、5.140 的读代码许可，最后才看互看许可。未打开来源直接返回 `talk_read_off`。工具列表固定，不带项目数据。只有本程序能确认任务的智能体和对话编号都一致时才免最后一问，自报名不作凭证。
+- `talks` 列出已打开来源的最近 50 个对话及剩余数，只给编号、来源、标题、工位状态和最后活动时间，不另问。无标题时留空。只含本项目及现有工作目录，不沿用看板可选的上级目录。子模块和内层仓库单列，归档可看，垃圾桶和查不到的一样。
+- `talk` 只接受来源、编号和可选的 `before`。默认问用户，只有页面能看到目标标题，查不到也照问。按项目、请求方、连接、来源和编号合并，复用 5.140 的 600 秒、断开撤回、工位和通知。拒绝或超时后，同名请求方在本项目一小时内不再弹互看窗口，和读代码分开。日志只记申请方类别和结果。
+- “这次允许”按合并的范围生效，连接结束即失效，任务以运行这一轮为界。两套界面的“设置 → 许可”都能按项目直接允许，或一次对所有项目允许。全局开关保留各项目的单独选择。只有长期选择写入独立的 `settings.sharing.json`，缺失时每次问。收回同时取消范围内的等待和临时许可。返回数据前再查权限和工作目录归属。
+- 两个工具都在首行标明引用，正文只给用户发言和智能体回答，先遮密钥、标出不可见字符，再按最近 10 轮、每页最多 16,000 字节返回。过长的单条可分段，游标按处理后的 UTF-8 字节从头计数。传回游标向前翻，到头返回 `null`。详见 [接口说明](API.md)。
 
 ## 6. 数据
 

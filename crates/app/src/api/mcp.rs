@@ -29,10 +29,15 @@ async fn message(
     let caller = if app.access.accepts(&headers) {
         Some(Caller::Outside(visitor(&message)))
     } else {
-        bearer(&headers).and_then(|token| app.workspace.task_caller(token))
+        bearer(&headers)
+            .and_then(|token| app.workspace.task_caller(token))
+            .map(|task| task.in_bridge(visitor(&message)))
     };
     let caller = caller.ok_or_else(|| EngineError::code("signed_out"))?;
     let Some(id) = message.get("id") else {
+        if message["method"] == "notifications/owo/connected" && !caller.connection().is_empty() {
+            app.workspace.watch_sharing(caller.connection()).await;
+        }
         // A notice, such as "initialized". There is nothing to say to it.
         return Ok(StatusCode::ACCEPTED.into_response());
     };
@@ -45,10 +50,19 @@ async fn message(
     }
     let params = &message["params"];
     let name = params["name"].as_str().unwrap_or_default();
-    let result = app
-        .workspace
-        .use_tool(&caller, name, &params["arguments"])
-        .await;
+    let result = if audience == Audience::Task && name == "approve" {
+        // This question belongs to the task even if its HTTP client goes.
+        let input = params["arguments"].clone();
+        let workspace = app.workspace;
+        app.work
+            .spawn(async move { workspace.use_tool(&caller, "approve", &input).await })
+            .await
+            .map_err(|error| EngineError::broken("io_failed", &error))?
+    } else {
+        app.workspace
+            .use_tool(&caller, name, &params["arguments"])
+            .await
+    };
     let (text, failed) = match result {
         Ok(text) => (text, false),
         Err(error) => (explain(&error), true),
@@ -215,6 +229,23 @@ mod tests {
         let unknown = general("x", Audience::Outside).unwrap();
         assert_eq!(unknown["error"]["code"], -32601);
         assert_eq!(general("tools/call", Audience::Outside), None);
+    }
+
+    #[test]
+    fn listing_conversation_tools_never_echoes_a_request() {
+        let message = json!({"method":"tools/list","id":9,"params":{
+            "arguments":{"id":"private-id","folder":"private-project","title":"private-title"}
+        }});
+        for audience in [Audience::Outside, Audience::Task, Audience::InTask] {
+            let answer = general(&message, audience).unwrap();
+            assert!(!answer.to_string().contains("private-"));
+            let tools = answer["result"]["tools"].as_array().unwrap();
+            for name in ["talks", "talk"] {
+                let tool = tools.iter().find(|t| t["name"] == name).unwrap();
+                assert_eq!(tool["annotations"]["readOnlyHint"], true);
+                assert!(tool["inputSchema"]["properties"].get("folder").is_none());
+            }
+        }
     }
 
     #[test]

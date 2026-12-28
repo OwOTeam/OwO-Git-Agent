@@ -165,6 +165,16 @@ impl Library {
         others: &[PathBuf],
         allowed: &[Agent],
     ) -> Result<Vec<Talk>> {
+        self.talks_where(wanted, others, allowed, |_| true).await
+    }
+
+    pub(crate) async fn talks_where(
+        &self,
+        wanted: &[Place],
+        others: &[PathBuf],
+        allowed: &[Agent],
+        mut include: impl FnMut(&Path) -> bool,
+    ) -> Result<Vec<Talk>> {
         let mut places = self.places.clone();
         if !allowed.contains(&Agent::Claude) {
             places.claude = None;
@@ -213,7 +223,10 @@ impl Library {
         let belongs = |known: &Known| belongs(&known.folder, wanted, others);
         // The same order every time, whatever was remembered.
         talks.sort_by(|a, b| a.entry.path.cmp(&b.entry.path));
-        let talks = talks.into_iter().filter(belongs);
+        let talks = talks
+            .into_iter()
+            .filter(belongs)
+            .filter(|known| include(&known.folder));
         let talks = talks.filter_map(|known| known.talk);
         let talks = talks.map(|talk| Talk::clone(&talk)).collect();
         blocking(move || codex::named(talks, names.as_deref())).await
@@ -252,19 +265,7 @@ impl Library {
     }
 
     fn latest(&self, agent: Agent, id: &str) -> Result<Known> {
-        let fits = |known: &&Known| {
-            let talk = known.talk.as_ref();
-            known.entry.agent == agent && talk.is_some_and(|talk| talk.id == id)
-        };
-        // A conversation that was moved has two files. The newer one counts.
-        let all = self.lock();
-        let latest = all
-            .values()
-            .filter(fits)
-            .max_by_key(|known| known.entry.changed);
-        latest
-            .cloned()
-            .ok_or_else(|| EngineError::new("unknown_talk", id))
+        self.latest_where(agent, id, |_| true)
     }
 
     fn remembered(&self, entry: &Entry, wanted: &[Place]) -> Option<Known> {

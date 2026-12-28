@@ -92,10 +92,13 @@ export function useVisitWords() {
       name,
       did,
       /** Why it got nothing. */
-      why: ({ refused, elsewhere }: Visit) => {
+      why: ({ refused, elsewhere, tool }: Visit) => {
         if (refused === ELSEWHERE) return elsewhere && t(`visits.elsewhere_${elsewhere.place}`);
         if (refused === 'ai_local_only') return t('permissions.local');
         if (refused === 'ai_consent_needed') return t('error.ai_consent_needed');
+        if (refused && (tool === 'talk' || tool === 'talks')) {
+          return t(refused === 'cancelled' ? 'visits.ended_withdrawn' : `error.${refused}`);
+        }
         return refused && t(`visits.refused_${refused}`);
       },
       whole: (visit: Visit) => `${name(visit)}: ${needsWord(visit) ? `${did(visit)} · ${t('visits.refused')}` : did(visit)}`,

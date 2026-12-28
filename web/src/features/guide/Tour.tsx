@@ -153,6 +153,7 @@ export function Tour({ projects, onLeave }: { projects: Project[]; onLeave: () =
       <div ref={card} className="tour__card" style={place} aria-live="polite">
         <h2>{t(`tour.${stop.id}`)}</h2>
         <p>{t(stop.text ?? `tour.${stop.id}_text`)}</p>
+        {stop.id === 'talks' && <p>{t('board_help.sharing_settings')}</p>}
         <div ref={next} className="tour__foot">
           <span className={names.muted}>{t('guide.place', { at: at + 1, of: route.stops.length })}</span>
           <Button kind="quiet" onClick={leave}>

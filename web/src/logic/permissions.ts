@@ -1,6 +1,9 @@
 import { useState } from 'react';
+import { api } from '../api/client';
+import type { Sharing, SharingChange } from '../api/requests';
 import type { Project } from '../api/types';
 import { useI18n } from '../i18n';
+import { sameContent, useResource } from '../lib/useResource';
 import { useAction, useShell } from './shell';
 
 type Choice = Pick<Project, 'ai_policy'> | Pick<Project, 'agent_policy'>;
@@ -22,4 +25,21 @@ export function usePermissions(project: Project) {
       }
     });
   return { draft: { ...project, ...pending }, busy: busy !== null, save };
+}
+
+const SHARING = '/agents/sharing';
+
+/** A new request may be waiting while Settings is open. Never send back another project's choice. */
+export function useSharing() {
+  const { t } = useI18n();
+  const { notify } = useShell();
+  const { busy, run } = useAction();
+  const view = useResource(SHARING, () => api.get<Sharing>(SHARING), 3_000, sameContent);
+  const save = (change: SharingChange) =>
+    run('sharing', async () => {
+      await api.post<Sharing>(SHARING, change);
+      await view.reload();
+      notify({ tone: 'ok', title: t('file.saved'), note: t('sharing.label') });
+    });
+  return { ...view, busy: busy !== null, save };
 }

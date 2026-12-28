@@ -50,13 +50,13 @@ export function Needs({ state, words }: { state: DesksState; words: DeskWords })
             </Button>
           </li>
         ))}
-        {reading && (
-          <li>
-            <b className="desk-number">{needs.length + 1}</b>
-            <p>{reading.title}</p>
-            <Button kind={!needs.length ? 'primary' : undefined} onClick={reading.open}>{t('desks.look')}</Button>
+        {reading?.map((read, at) => (
+          <li key={read.id}>
+            <b className="desk-number">{needs.length + at + 1}</b>
+            <p>{read.title} {read.subject && <bdi data-copyable>{read.subject}</bdi>}</p>
+            <Button kind={!needs.length && at === 0 ? 'primary' : undefined} onClick={read.open}>{t('desks.look')}</Button>
           </li>
-        )}
+        ))}
       </ol>
     </section>
   );

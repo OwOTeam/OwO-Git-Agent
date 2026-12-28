@@ -4,18 +4,31 @@ import type { Project } from '../api/types';
 import { useI18n } from '../i18n';
 import { projectLabels } from '../lib/addedConsent';
 import { byPermission } from '../lib/permissions';
-import { usePermissions } from '../logic/permissions';
+import { usePermissions, useSharing } from '../logic/permissions';
 import type { Workspace } from '../logic/Root';
 import { Gliding } from '../parts/Gliding';
 import { useKit } from '../parts/kit';
 import { CloudChoice, TaskChoice } from './AiChoices';
 import { ProjectLogo } from './pictures';
+import { AllSharing, ProjectSharing } from './TalkSharing';
 import './permissions.css';
 
 export type ProjectList = Pick<Workspace, 'projects' | 'loaded' | 'error' | 'reload'>;
 
 /** The same projects that are in the sidebar. A second work tree shares its project's choices. */
 export function Permissions({ list }: { list: ProjectList }) {
+  const sharing = useSharing();
+  return (
+    <>
+      <AllSharing sharing={sharing} />
+      <Projects list={list} sharing={sharing} />
+    </>
+  );
+}
+
+type Sharing = ReturnType<typeof useSharing>;
+
+function Projects({ list, sharing }: { list: ProjectList; sharing: Sharing }) {
   const { t, language } = useI18n();
   const { Card, Empty, Loading, Problem, names } = useKit();
   const [query, setQuery] = useState('');
@@ -60,7 +73,7 @@ export function Permissions({ list }: { list: ProjectList }) {
           </div>
           <Gliding className="permission-list" aria-label={t('settings.permissions')}>
             {shown.map((project, at) => (
-              <Row key={project.id} project={project} label={labels[at]!.label} at={at} />
+              <Row key={project.id} project={project} label={labels[at]!.label} at={at} sharing={sharing} />
             ))}
           </Gliding>
         </>
@@ -69,7 +82,7 @@ export function Permissions({ list }: { list: ProjectList }) {
   );
 }
 
-function Row({ project, at, label }: { project: Project; at: number; label: string }) {
+function Row({ project, at, label, sharing }: { project: Project; at: number; label: string; sharing: Sharing }) {
   const { t } = useI18n();
   const { Field, names } = useKit();
   const { draft, busy, save } = usePermissions(project);
@@ -104,6 +117,7 @@ function Row({ project, at, label }: { project: Project; at: number; label: stri
           busy={busy}
         />
       </Field>
+      <ProjectSharing sharing={sharing} project={draft} label={label} />
     </li>
   );
 }

@@ -10,8 +10,8 @@ use owo_git_domain::submodule::Loss;
 use owo_git_engine::EngineError;
 use owo_git_engine::workspace::{
     AgentOffersView, Agreed, IgnoredFiles, NewTask, PlanChange, PlanView, Program, ReadAnswer,
-    RequestAnswer, RequestsView, Stopped, Task, TaskChanges, TaskSummary, ToolsView, VisitsChange,
-    VisitsView,
+    RequestAnswer, RequestsView, SharingView, Stopped, Task, TaskChanges, TaskSummary, ToolsView,
+    VisitsChange, VisitsView,
 };
 use serde::Deserialize;
 
@@ -43,6 +43,7 @@ pub fn routes() -> Router<App> {
         .route("/agents/{agent}/tools", put(connect).delete(disconnect))
         .route("/agents/visits", get(visits).put(change_visits))
         .route("/agents/visits/allow", post(let_ask))
+        .route("/agents/sharing", get(sharing).post(set_sharing))
         .route("/agents/requests", get(requests))
         .route("/agents/reads/{id}", post(answer_read))
         .route("/agents/requests/{id}", post(answer_request))
@@ -275,6 +276,25 @@ struct News {
 /// or after half a minute. Timers of a hidden page would be too slow.
 async fn requests(State(app): State<App>, Query(news): Query<News>) -> Reply<RequestsView> {
     reply(app.workspace.requests(news.after).await)
+}
+
+#[derive(Deserialize)]
+#[serde(untagged, deny_unknown_fields)]
+enum Share {
+    Project { project: String, allow: bool },
+    All { allow: bool },
+}
+
+async fn sharing(State(app): State<App>) -> Reply<SharingView> {
+    reply(app.workspace.sharing())
+}
+
+async fn set_sharing(State(app): State<App>, Json(change): Json<Share>) -> Reply<SharingView> {
+    let (project, allow) = match &change {
+        Share::Project { project, allow } => (Some(project.as_str()), *allow),
+        Share::All { allow } => (None, *allow),
+    };
+    reply(app.workspace.set_sharing(project, allow)?)
 }
 
 async fn answer_read(

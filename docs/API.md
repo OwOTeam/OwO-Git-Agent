@@ -357,11 +357,18 @@
 | `POST /agents/missed/seen` | `{ until }`：用户看过了到这一刻为止的，用最新一条的 `seconds`。之后来的留着 |
 | `GET`、`PUT /agents/visits` | 用户自己开的智能体用过哪些工具，最近的在前，只在内存里；`PUT` 用 `{ paused?, shown? }` 暂停它们、关掉提示，重启后仍然有效。`name` 是智能体自己报的，没有核实过；`refused` 是拒绝它的错误名；申请 Git 操作的另有 `operation` 和 `ended`；`ended` 是 `unsaved` 时，用户同意了但备份没有做成，所以没有运行，`why` 写原因。`stopped` 是不能再申请的 |
 | `POST /agents/visits/allow` | `{ project, name }`：让这个智能体在这个项目里再申请 |
-| `GET /agents/requests?after=` | `reads` 是读许可清单，每个项目最多一项，包含申请编号 `id`、项目编号 `project`、项目名 `project_name`、未经核实的智能体名字 `agents`（未报名字为 `null`）和截止时间 `ends`。`requests` 是正在等用户决定的 Git 操作，附预演。`held` 表示是钩子拦下的，同意后由智能体自己运行，`command` 是整行；`others` 表示这一行还会启动别的程序，`lost` 表示有一部分在哪个文件夹运行要到运行时才知道，`unseen` 是预演里没有的后续命令。没能预演时 `trouble` 写原因。同一行还会改动别的项目或工作树时，它们在 `also` 里，各有自己的预演；回答一次算全部。带上次的 `version` 时，有变化才回答，最长 25 秒 |
-| `POST /agents/reads/{id}` | 只接受页面登录令牌和仍在等待的申请编号。`{ decision }` 取 `allow`、`local_only` 或 `no`。前两项保存项目的 `ai_policy`，最后一项仅拒绝本次。成功返回 204，申请已结束返回 `request_over`。不批准 Git 命令 |
+| `GET /agents/sharing` | 仅页面令牌。返回 `{ all, projects, active }`。全局开关默认关闭，后两项分别为单独允许的项目编号和有临时放行或互看申请的项目编号 |
+| `POST /agents/sharing` | 仅页面令牌。传 `{ project?, allow }`，省略项目编号时只改全局开关，保留单独设置。传 `false` 同时取消范围内的等待和临时放行。返回更新后的完整状态 |
+| `GET /agents/requests?after=` | `reads` 是读许可清单，读代码每项目最多一项，互看申请另带 `talk: { agent, id, title }`（标题未知时为空串）。各项都包含申请编号 `id`、项目编号 `project`、项目名 `project_name`、未经核实的智能体名字 `agents`（未报名字为 `null`）和截止时间 `ends`。`requests` 是正在等用户决定的 Git 操作，附预演。`held` 表示是钩子拦下的，同意后由智能体自己运行，`command` 是整行；`others` 表示这一行还会启动别的程序，`lost` 表示有一部分在哪个文件夹运行要到运行时才知道，`unseen` 是预演里没有的后续命令。没能预演时 `trouble` 写原因。同一行还会改动别的项目或工作树时，它们在 `also` 里，各有自己的预演；回答一次算全部。带上次的 `version` 时，有变化才回答，最长 25 秒 |
+| `POST /agents/reads/{id}` | 只接受页面登录令牌和仍在等待的申请编号。`{ decision }` 对读代码取 `allow` 或 `local_only`，保存项目的 `ai_policy`。对互看取 `once`（仅本连接、请求方、项目及目标对话）或 `project`（保存项目互看许可）。两种申请都能用 `no` 拒绝，混用放行选项返回 `bad_request`。成功返回 204，申请已结束返回 `request_over`。不批准 Git 命令 |
 | `POST /agents/requests/{id}` | `{ decision, round, reason? }`，`decision` 是 `agree`、`no` 或 `never`（钩子拦下的不能用）。`round` 是看到的那一次；内容已经换了得到 `git_outdated_view`，智能体已经不等了得到 `request_over`，另一个窗口先同意了得到 `request_agreed`。回答后马上返回，结局看 `/agents/visits` |
-| `POST /mcp` | 给智能体的工具，一条 JSON-RPC 消息换一条回答。只读工具有 `project_status`、`preview_integration`、`conflicts`、`board`、`ci_runs`、`ci_log`、`commits`、`show_commit`、`line_history`、`disk_usage`、`quotas`；外部智能体另有 `request_git`。谁在调用写在 `params._meta`：`io.modelcontextprotocol/clientInfo` 和 `owo-git-agent/connection`，由 `owo-git-agent mcp` 填写。外部智能体在任何文件夹里都能用 `quotas`，其余工具只在列表里的项目允许云端模型后回答。`ask` 时同项目共用一次询问，最多等 600 秒，最后一个调用断开就撤回。拒绝本次或超时返回 `isError`，提示到设置改许可，同名智能体在该项目一小时内不再弹窗。`local_only` 直接拒绝。暂停时用工具一律得到 `isError` 和原因。`request_git` 还要另等一次命令确认，最多 10 分钟；断开连接就收回申请 |
+| `POST /mcp` | 给智能体的工具，一条 JSON-RPC 消息换一条回答。只读工具有 `project_status`、`preview_integration`、`conflicts`、`board`、`ci_runs`、`ci_log`、`commits`、`show_commit`、`line_history`、`disk_usage`、`quotas`、`talks`、`talk`；外部智能体另有 `request_git`。谁在调用写在 `params._meta`：`io.modelcontextprotocol/clientInfo` 和 `owo-git-agent/connection`，由 `owo-git-agent mcp` 填写。外部智能体在任何文件夹里都能用 `quotas`，其余工具只在列表里的项目允许云端模型后回答。`ask` 时同项目共用一次询问，最多等 600 秒，最后一个调用断开就撤回。拒绝本次或超时返回 `isError`，提示到设置改许可，同名智能体在该项目一小时内不再弹窗。`local_only` 直接拒绝。暂停时用工具一律得到 `isError` 和原因。`request_git` 还要另等一次命令确认，最多 10 分钟；断开连接就收回申请 |
 | `POST /git-wishes` | 智能体想改动 Git，只接受运行中的任务的令牌。最多等 100 秒，回答 `go`、`no` 或 `wait`；`wait` 时用同样的内容再问一次 |
+
+两个对话工具的成功回答首行标明引用，次行为 JSON。项目含工作目录，排除子模块和垃圾桶，包含归档。先检查暂停、项目归属、仅本地、全局来源许可和读代码许可。未开启请求的来源（列表为两个来源都没开）返回 `talk_read_off`，不询问。只读工具无法放行。
+
+- `talks` 无参数。返回 `{ talks: [{ id, agent, title, status, updated_at }], more }`，按最后活动倒序最多 50 项，`more` 为剩余数。状态取工位状态或 `archived`。只列已开启的来源，不另问互看。
+- `talk` 传 `{ agent, id, before? }`，来源为 `claude` 或 `codex`。互看另等最多 600 秒。拒绝或超时返回 `talk_consent_needed`，同项目同名请求方一小时内不再弹窗。放行前不返回对话是否存在。返回 `{ messages: [{ role, text }], before }`，角色为 `user` 或 `agent`。最近 10 轮按时间正序，每页总长最多 16,000 字节。长消息可分段，翻页时原样传回整数 `before`，为 `null` 时到头。桥接程序用 `notifications/owo/connected` 保持连接，断开时清除临时许可。
 
 `GET /usage` 加上 `agents=true` 时统计任务，否则统计模型。在别处进行的对话两边都不算，见 `GET /usage/talks`。
 

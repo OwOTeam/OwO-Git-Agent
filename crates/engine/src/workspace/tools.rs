@@ -1,6 +1,7 @@
 //! What agents may use of this program (ADR-0024). Everything only reads,
 //! except for `approve` and `request_git`, which ask the user.
 
+mod conversations;
 mod shape;
 
 use std::path::Path;
@@ -27,7 +28,7 @@ use crate::error::{EngineError, Result};
 use crate::git::Git;
 
 /// Those an agent may use without asking, because they change nothing.
-pub(super) const FREE_TOOLS: [&str; 11] = [
+pub(super) const FREE_TOOLS: [&str; 13] = [
     "project_status",
     "preview_integration",
     "conflicts",
@@ -39,6 +40,8 @@ pub(super) const FREE_TOOLS: [&str; 11] = [
     "line_history",
     "disk_usage",
     "quotas",
+    "talks",
+    "talk",
 ];
 
 pub const TOOLS: &[Tool] = &[
@@ -81,6 +84,8 @@ pub const TOOLS: &[Tool] = &[
     LINE_HISTORY,
     DISK_USAGE,
     QUOTAS,
+    conversations::TALKS,
+    conversations::TALK,
 ];
 
 /// Only the user's quotas are independent of any project. Unknown tools
@@ -99,13 +104,44 @@ pub enum Caller {
 }
 
 #[derive(Clone)]
-pub struct TaskCaller(Arc<super::tasks::Live>);
+pub struct TaskCaller {
+    live: Arc<super::tasks::Live>,
+    connection: String,
+    bridge: Option<Visitor>,
+}
+
+impl Caller {
+    pub fn connection(&self) -> &str {
+        match self {
+            Self::Outside(visitor) => &visitor.connection,
+            Self::Task(task) => &task.connection,
+        }
+    }
+
+    /// A program started inside a task can open its own stdio bridge.
+    /// Keep its temporary grants separate from the task's direct calls.
+    pub fn in_bridge(mut self, mut visitor: Visitor) -> Self {
+        if let Self::Task(task) = &mut self
+            && !visitor.connection.is_empty()
+        {
+            task.connection.push('/');
+            task.connection.push_str(&visitor.connection);
+            visitor.connection.clone_from(&task.connection);
+            task.bridge = Some(visitor);
+        }
+        self
+    }
+}
 
 impl Workspace {
     /// The task a token was made for, while its agent runs.
     pub fn task_caller(&self, token: &str) -> Option<Caller> {
-        let live = self.tasks.of_token(token)?;
-        Some(Caller::Task(TaskCaller(live)))
+        let (live, connection) = self.tasks.caller(token)?;
+        Some(Caller::Task(TaskCaller {
+            live,
+            connection,
+            bridge: None,
+        }))
     }
 
     pub async fn use_tool(
@@ -114,9 +150,14 @@ impl Workspace {
         name: &str,
         input: &Value,
     ) -> Result<String> {
+        if matches!(name, "talks" | "talk") {
+            return self.conversations(caller, name, input).await;
+        }
         match caller {
-            Caller::Task(TaskCaller(live)) if name == "approve" => self.approve(live, input).await,
-            Caller::Task(TaskCaller(live)) => {
+            Caller::Task(TaskCaller { live, .. }) if name == "approve" => {
+                self.approve(live, input).await
+            }
+            Caller::Task(TaskCaller { live, .. }) => {
                 let task = lock(&live.task).clone();
                 let repo = self.repo(&live.project())?;
                 let own = repo.path.clone().into();

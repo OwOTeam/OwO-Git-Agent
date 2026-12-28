@@ -204,12 +204,11 @@ pub fn router(app: App) -> Router {
 /// Normally a handler is dropped when the browser goes away, and Git would be
 /// killed in the middle of a commit or rebase.
 ///
-/// The tools for agents outside only look at something, or wait for the user
-/// before Git gets a task of its own. If the agent goes, they have to end. So
-/// does a line that a hook holds.
+/// A tool may be waiting for permission to read. It has to end when the
+/// agent goes, as does a line that a hook holds. Git gets a task of its own.
 async fn finish_changes(State(app): State<App>, request: Request, next: Next) -> Response {
     let path = request.uri().path();
-    let is_tool = path.ends_with("/mcp") && app.access.accepts(request.headers());
+    let is_tool = path == "/api/v1/mcp";
     if request.method() == Method::GET || is_tool || path == holding::HOLDS {
         return next.run(request).await;
     }

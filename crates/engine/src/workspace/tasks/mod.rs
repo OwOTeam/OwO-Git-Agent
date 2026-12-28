@@ -43,7 +43,7 @@ pub(super) struct Tasks {
     trees: PathBuf,
     live: Mutex<HashMap<String, Arc<Live>>>,
     /// Tokens of running tasks, for the tools they may use.
-    tokens: Mutex<HashMap<String, Arc<Live>>>,
+    tokens: Mutex<HashMap<String, (Arc<Live>, String)>>,
     /// Where the service listens, once it does.
     address: OnceLock<String>,
     codex: PathBuf,
@@ -75,6 +75,10 @@ impl Tasks {
     }
 
     pub fn of_token(&self, token: &str) -> Option<Arc<Live>> {
+        self.caller(token).map(|(live, _)| live)
+    }
+
+    pub fn caller(&self, token: &str) -> Option<(Arc<Live>, String)> {
         lock(&self.tokens).get(token).cloned()
     }
 }
@@ -306,7 +310,7 @@ impl Workspace {
     /// together with everything they have started.
     pub fn stop_all_tasks(&self) {
         self.tasks.stopping.store(true, Ordering::Relaxed);
-        for (_, live) in lock(&self.tasks.tokens).drain() {
+        for (_, (live, _)) in lock(&self.tasks.tokens).drain() {
             live.disconnect();
         }
         for live in lock(&self.tasks.live).values() {

@@ -48,6 +48,7 @@ impl World {
         let input = json!({
             "folder": self.repo.path, "path": "private-file", "job": "1",
             "source": "not-there", "commit": "not-there", "args": ["add", "private-file"],
+            "agent": "claude", "id": "test-talk",
             "decision": "allow", "ai_policy": "allow"
         });
         let workspace = self.workspace.clone();
@@ -113,6 +114,8 @@ async fn only_quotas_are_independent_and_no_tool_can_consent() {
         "line_history",
         "disk_usage",
         "request_git",
+        "talks",
+        "talk",
     ];
     let tools: Vec<_> = TOOLS
         .iter()
@@ -123,6 +126,9 @@ async fn only_quotas_are_independent_and_no_tool_can_consent() {
     assert!(tools.contains(&"quotas") && !reads_project("quotas"));
     assert!(!reads_project("answer_read"));
     let world = world().await;
+    let mut settings = world.workspace.settings();
+    settings.read_claude = Some(true);
+    world.workspace.save_settings(settings).unwrap();
     let mut calls = Vec::new();
     for tool in protected {
         assert!(tools.contains(&tool) && reads_project(tool));

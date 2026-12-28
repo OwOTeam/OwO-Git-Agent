@@ -60,6 +60,8 @@ pub async fn carry(port: u16) -> Result<()> {
     // that it does not want to wait any more.
     let mut open: HashMap<String, Open> = HashMap::new();
     let mut work = JoinSet::new();
+    // Its HTTP connection goes away even if the client kills the bridge.
+    let mut sharing = JoinSet::new();
     while let Some(line) = lines.next_line().await? {
         let Ok(mut message) = serde_json::from_str::<Value>(&line) else {
             continue;
@@ -81,10 +83,18 @@ pub async fn carry(port: u16) -> Result<()> {
         }
         introduction.sign(&mut message, &folder);
         let (go_on, mut stopped) = oneshot::channel();
-        let asks = service.task.is_none()
-            && message["params"]["name"]
-                .as_str()
-                .is_some_and(reads_project);
+        let tool = message["params"]["name"].as_str().unwrap_or_default();
+        if tool == "talk" {
+            while sharing.try_join_next().is_some() {}
+            if sharing.is_empty() {
+                let mut begin = json!({"jsonrpc":"2.0","method":"notifications/owo/connected"});
+                introduction.sign(&mut begin, &folder);
+                let service = Arc::clone(&service);
+                sharing.spawn(async move { service.ask(&begin, None).await });
+            }
+        }
+        let asks =
+            matches!(tool, "talks" | "talk") || service.task.is_none() && reads_project(tool);
         open.retain(|_, request| !request.go_on.is_closed());
         open.insert(message["id"].to_string(), Open { go_on, asks });
         let (service, output) = (Arc::clone(&service), Arc::clone(&output));
@@ -99,6 +109,7 @@ pub async fn carry(port: u16) -> Result<()> {
         });
     }
     // The agent has gone. Nobody would hear what became of a request.
+    drop(sharing);
     open.retain(|_, request| !request.asks);
     while work.join_next().await.is_some() {}
     Ok(())
@@ -154,12 +165,15 @@ impl Service {
         let git = message["params"]["name"] == REQUEST.name;
         let timeout = if git {
             LONG_TIMEOUT
+        } else if message["params"]["name"] == "talk" {
+            // The project and the conversation are separate questions.
+            TIMEOUT + Duration::from_secs(2 * WANTED_LIMIT)
         } else if asks {
             TIMEOUT + Duration::from_secs(WANTED_LIMIT)
         } else {
             TIMEOUT
         };
-        if let Some(answer) = self.ask(message, timeout).await {
+        if let Some(answer) = self.ask(message, Some(timeout)).await {
             return answer;
         }
         let text = if git {
@@ -171,13 +185,16 @@ impl Service {
         json!({ "jsonrpc": "2.0", "id": message["id"], "result": said(text, true) })
     }
 
-    async fn ask(&self, message: &Value, timeout: Duration) -> Option<Value> {
+    async fn ask(&self, message: &Value, timeout: Option<Duration>) -> Option<Value> {
         let token = match &self.task {
             Some(token) => token.clone(),
             // Read every time: the service may have been started since.
             None => read_token(&Home::locate().ok()?).ok()??,
         };
-        let request = self.client.post(&self.url).timeout(timeout);
+        let mut request = self.client.post(&self.url);
+        if let Some(timeout) = timeout {
+            request = request.timeout(timeout);
+        }
         let request = request.bearer_auth(token).json(message);
         let answer: Value = request.send().await.ok()?.json().await.ok()?;
         answer["result"].is_object().then_some(answer)

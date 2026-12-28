@@ -11,5 +11,7 @@ export const TOOLS: readonly { id: string; label: string; about: string; asks?: 
   { id: 'line_history', label: 'looked.line_history', about: 'mcp.tool_line_history' },
   { id: 'disk_usage', label: 'looked.disk_usage', about: 'mcp.tool_disk_usage' },
   { id: 'quotas', label: 'looked.quotas', about: 'mcp.tool_quotas' },
+  { id: 'talks', label: 'looked.talks', about: 'mcp.tool_talks' },
+  { id: 'talk', label: 'looked.talk', about: 'mcp.tool_talk' },
   { id: 'request_git', label: 'mcp.tool_request_git_name', about: 'mcp.tool_request_git', asks: true },
 ];

@@ -99,6 +99,10 @@ export async function useTasks(api: Client, on: On, id: string) {
   await api.call('put', '/agents/visits', {}, { paused: false });
   expect((await api.call('post', '/agents/visits/allow', {}, { project: 'gone', name: null })).data).toMatchObject({ stopped: [] });
   await useFollowing(api, on);
+  const sharing = '/agents/sharing';
+  expect((await api.call('get', sharing)).data).toEqual({ all: false, projects: [], active: [] });
+  expect((await api.call('post', sharing, {}, { project: id, allow: true })).data).toMatchObject({ all: false, projects: [id] });
+  await api.call('post', sharing, {}, { project: id, allow: false });
   expect((await api.call('get', '/agents/requests', {})).data).toMatchObject({ requests: [], reads: [] });
   const read = await api.call('post', '/agents/reads/{id}', { id: 'gone' }, { decision: 'allow' });
   expect(read.data).toMatchObject({ code: '20880_request_over' });

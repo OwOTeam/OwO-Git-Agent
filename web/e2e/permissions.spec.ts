@@ -18,6 +18,10 @@ test('the tab after Board can be used from the keyboard, including after a row m
   await board.press('ArrowRight');
   const tab = settings(page).getByRole('tab', { name: 'Permissions', selected: true });
   await expect(tab).toBeFocused();
+  const share = permissions(page).getByRole('switch', { name: 'Allow for all projects' });
+  await expect(share).toBeEnabled();
+  await page.keyboard.press('Tab');
+  await expect(share).toBeFocused();
   await page.keyboard.press('Tab');
   const search = permissions(page).getByRole('searchbox');
   await expect(search).toBeFocused();
@@ -111,13 +115,13 @@ test('the permissions list has a useful empty state', async ({ page, world }) =>
 });
 
 for (const [language, tab] of [['de', 'Berechtigungen'], ['zh-CN', '许可'], ['en', 'Permissions']] as const) {
-  test(`long project names and both choices fit in ${language}`, async ({ page, world, ui }) => {
+  test(`long project names and all three choices fit in ${language}`, async ({ page, world, ui }) => {
     const repos = [world.repo('alpha'), world.repo('a-long-project-name-with-no-short-form'.repeat(3)), world.repo('商店')];
     await open(page, world, repos);
     await speak(page, language);
     await page.keyboard.press('Control+,');
     await page.getByRole('dialog').getByRole('tab', { name: tab, exact: true }).click();
-    await expect(page.getByRole('tabpanel', { name: tab }).getByRole('combobox')).toHaveCount(6);
+    await expect(page.getByRole('tabpanel', { name: tab }).getByRole('combobox')).toHaveCount(9);
     for (const [width, colorScheme] of [[860, 'light'], [1360, 'dark']] as const) {
       await page.setViewportSize({ width, height: 860 });
       await page.emulateMedia({ colorScheme });
