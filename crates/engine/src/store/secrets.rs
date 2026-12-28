@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
-use std::sync::LazyLock;
+use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
 
 use serde::{Deserialize, Serialize};
 
@@ -29,6 +29,9 @@ struct Content {
 
 pub struct SecretStore {
     file: PathBuf,
+    /// All keys share the file. Whoever changes one reads and writes the whole
+    /// file, so two at once would lose the key of the first.
+    changing: Mutex<()>,
     use_keyring: bool,
 }
 
@@ -36,6 +39,7 @@ impl SecretStore {
     pub fn new(home: &Home) -> Self {
         SecretStore {
             file: home.config.join("keys.json"),
+            changing: Mutex::new(()),
             use_keyring: !home.isolated,
         }
     }
@@ -88,6 +92,7 @@ impl SecretStore {
             self.remove_from_file(id)?;
             return Ok(KeyPlace::Keyring);
         }
+        let _alone = self.alone();
         let mut content = self.read_file()?;
         content.keys.insert(id.to_owned(), key.to_owned());
         write_json(&self.file, &content)?;
@@ -103,11 +108,16 @@ impl SecretStore {
     }
 
     fn remove_from_file(&self, id: &str) -> Result<()> {
+        let _alone = self.alone();
         let mut content = self.read_file()?;
         if content.keys.remove(id).is_some() {
             write_json(&self.file, &content)?;
         }
         Ok(())
+    }
+
+    fn alone(&self) -> MutexGuard<'_, ()> {
+        self.changing.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     fn read_file(&self) -> Result<Content> {
@@ -146,4 +156,35 @@ async fn with_entry<T: Send + 'static>(
         .await
         .map_err(|error| EngineError::broken("keyring_failed", &error))?
         .map_err(|error| EngineError::new("keyring_failed", error.to_string()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Barrier;
+
+    /// The first look at a history makes a key of its own while the user saves one.
+    #[test]
+    fn keys_saved_at_the_same_moment_are_all_kept() {
+        let folder = tempfile::tempdir().unwrap();
+        let store = SecretStore::new(&Home::isolated_in(folder.path()));
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        let start = Barrier::new(8);
+        std::thread::scope(|scope| {
+            for at in 0..8 {
+                let (store, runtime, start) = (&store, &runtime, &start);
+                scope.spawn(move || {
+                    start.wait();
+                    for turn in 0..10 {
+                        let id = format!("{at}-{turn}");
+                        runtime.block_on(store.set(&id, "made-up")).unwrap();
+                    }
+                    runtime.block_on(store.remove(&format!("{at}-0"))).unwrap();
+                });
+            }
+        });
+        let kept = store.read_file().unwrap().keys;
+        assert_eq!(kept.len(), 72);
+        assert!(!kept.contains_key("0-0"));
+    }
 }
