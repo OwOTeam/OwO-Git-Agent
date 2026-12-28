@@ -163,7 +163,7 @@
 | FR-145 | 一次问出哪些项目里有智能体在做、在等你、额度用完。画出来的部分见 FR-163 | `domain/work/desks/lamp.rs`、`domain/follow/live.rs`、`workspace/lamps.rs` | `desks/tests/now.rs`、`domain/follow/tests.rs`、`followed_desks.rs` |
 | FR-110 | 显示哪个外部智能体正在使用本程序，列出它做了什么；“暂停外部智能体”马上生效，重启后也一样 | `domain/visits.rs`、`workspace/visits.rs`、`workspace/tools.rs`、`app/bridge.rs`、`api/mcp.rs`、`logic/visits.tsx`、`features/visits` | `domain/visits.rs`、`tests/visits.rs`、`bridge.rs`、`visits.spec` |
 | FR-111 | 智能体能查历史（谁改的、哪个提交、为什么）和占用空间（多大、在哪里、哪些能重新生成），作者不带邮箱 | `workspace/lookups.rs`、`git/log.rs`、`domain/storage.rs`、`domain/redact.rs` | `tests/lookups.rs`、`asking.rs`、`storage.rs`、`redact.rs`、`skill_words.rs`、`visits.spec` |
-| FR-112 | 询问装技能包时，可以顺便让 Claude Code 和 Codex 使用本程序的工具；“设置 → Skills”里显示有没有接上，能接上和断开 | `workspace/connect.rs`、`logic/agentTools.ts`、`logic/skillPack.ts`、`features/pack/PackTools.tsx` | `tests/connect.rs`、`pack-tools.spec` |
+| FR-112 | 询问装技能包时，可以顺便让 Claude Code 和 Codex 使用本程序的工具；“设置 → 技能包”里显示有没有接上，能接上和断开 | `workspace/connect.rs`、`logic/agentTools.ts`、`logic/skillPack.ts`、`features/pack/PackTools.tsx` | `tests/connect.rs`、`pack-tools.spec` |
 | FR-113 | 外部的智能体能申请 Git 操作：用户看过预演再同意，由本程序执行；每次都问，最多等 10 分钟，能停掉某个智能体的申请 | `domain/requests.rs`、`domain/hidden.rs`、`workspace/proposals.rs`、`workspace/requests`、`workspace/connect.rs`、`app/bridge.rs`、`logic/requests.tsx`、`features/visits/RequestWindow.tsx` | `domain/requests.rs`、`hidden.rs`、`tests/requests`、`connect.rs`、`requests.spec` |
 | FR-137 | “改动”里“未暂存”和“已暂存”各自能收起，两处一起切换成文件夹视图。文件夹能整个暂存、取消暂存和放弃；收起的部分看得出有冲突或选中的文件；提交区一直看得到 | `logic/changeLists.ts`、`logic/changedTree.ts`、`lib/folds.ts`、`lib/tree.ts`、`features/files/ChangeLists`、`ChangedFolders`、`FilesViews` | `work.test`、`change-folders.spec` |
 | FR-138 | 关联图里的文件按文件夹合并，两百个文件也不用滚动；能在原地展开，点文件夹的名字列出全部文件，能查找，点一个去看它的改动；撞车的文件收起时也写出来 | `lib/sharedFolders.ts`、`logic/talkMap.ts`、`features/board/SharedMap`、`SharedFiles` | `sharedFolders.test`、`shared-folders.spec` |
@@ -1981,7 +1981,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - 范围写在旁边：技能包可以只用于一个项目，工具接上后对所有项目有效。项目只允许本地模型，或者还没决定时，说明在这个项目里用不了（5.41）。
 - **两件事互不影响**：先装技能包，再逐个接上，哪个失败都接着做下一个。技能包装好而有智能体没接上时，弹窗留着，只剩没做完的，可以重试。
 - **Claude Code 和 Codex 不直接改它们的设置文件**：由智能体自己的命令 `mcp add`、`mcp remove` 改动名为 `owo-git-agent` 的那一个条目，别的条目不碰。它读不懂自己的设置时命令会失败，什么也不写，原因显示给用户。Antigravity 没有命令行时限选项、且桌面版可能没有 `agy`，所以由本程序用 `skills/patch.rs` 只改 `~/.gemini/config/mcp_config.json` 里的 `mcpServers.owo-git-agent` 一条（`connect/antigravity.rs`）：其余内容、顺序和格式一字不动；读不懂返回 `skill_settings_unreadable` 不写；断开后与原文一字不差（原本只有末尾空的 `mcpServers` 或原本没有文件时，与 5.11 相同）。
-- 有没有接上：Claude Code 和 Codex 每次用 `mcp get` 问，Antigravity 读 `mcp_config.json` 里有没有 `mcpServers.owo-git-agent` 对象，都不另外保存。“设置 → Skills”、“设置 → AI 服务”和“设置 → MCP”最上面用同一个 `useAgentTools`（前两处和 MCP 页都复用 `ToolsList`）。
+- 有没有接上：Claude Code 和 Codex 每次用 `mcp get` 问，Antigravity 读 `mcp_config.json` 里有没有 `mcpServers.owo-git-agent` 对象，都不另外保存。“设置 → 技能包”、“设置 → AI 服务”和“设置 → MCP”最上面用同一个 `useAgentTools`（前两处和 MCP 页都复用 `ToolsList`）。
 
 ### 5.77 智能体申请 Git 操作（FR-113）
 
@@ -2779,7 +2779,7 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 
 - 一个窗口里，每个项目同时写一份回答，几个项目可以一起写。`logic/chatAnswers.ts` 按 `useFamily().home(project).id` 记住对话、写出的字、查过的地方和还没答复的询问。工作目录共用它们和输入框，但查代码、提议 Git 操作仍在发问的目录。
 - 两套界面用 `useSyncExternalStore` 取同一份内容。切到别的项目或视图、关掉面板，都只改变谁在看。发送时记下当时的对话和消息，第一轮写完才有对话编号。和以前一样，写时不能另开对话。之前点过的旧对话这时才读完，或停掉的回答这时才送到，都不再显示。
-- 面板没显示时，写好提示一次。要用工具时等用户同意或拒绝，每个询问编号只提醒一次。点“去看看”回到原工作目录的对话，目录不在了就回主项目。服务的 `workspace/chats/questions.rs` 没有等待时限，断开或服务退出后询问作废。
+- 面板没显示时，写好提示一次。要用工具时等用户同意或拒绝，每个询问编号只提醒一次。点“查看对话”回到原工作目录的对话，目录不在了就回主项目。服务的 `workspace/chats/questions.rs` 没有等待时限，断开或服务退出后询问作废。
 - 停止或出错，问题放回原项目的 `question:<项目编号>`，有新输入就保留新输入。人不在时，出错提示带项目名。
 - 点“停止”、移除项目、收回 AI 许可、关窗口或重新加载都会断开请求。改成只准本地模型时，只停云端回答。服务在 `model` 事件里说明这个模型实际在哪运行，本地转到云端也算云端。写到一半和等同意时都用 `keepsText` 登记，更新前照常提醒。
 
@@ -2816,7 +2816,7 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 - **外部命令**。不改 `follow/entry/hold.rs`。安装前展示原条目，接上、更新、断开和卸载都走 5.126。没有项目开着 Git 询问也可检查额度。有钩子接上且至少一家到线需要停时，才在数据目录写 `reserve-gate.json`，按智能体分开存端口、两把独立钥匙和有效期，最迟在读数过期或重置时失效。钩子找不到有效条目就按原流程走，不为额度联网。找到时用该家的钥匙问 `GET /agents/holds`，命令不出钩子。只有服务证明相符且复查后仍给出拒绝理由才拦，服务不在、超时、证明不符、文件过期都不影响原 Git 流程。额度钥匙不能申请 Git。程序内任务单独标明，自身按轮次处理。
 - **启动别家**。程序名和参数只从 `git_command/inline` 现有的读法取得，`Program` 从 `workspace/programs.rs` 移到 `domain/programs.rs` 供两层共用。识别 `claude -p`、`--print`、`--resume`、`codex exec`、`e`、`resume` 和 `agy -p`，包括 `env`、`nohup` 和 `bash -c` 包住的调用。只启动别家时，只核对被启动方，调用方装了钩子就能查，目标方无需安装。多次调用同一家只查一次，夹带其他操作仍查调用方。程序内任务的终端启动别家也查目标。参数里的举例、注释和字面文本不算，藏在脚本里的命令不保证能识别。Antigravity 目前只有分组读数，不能据此拒绝启动。
 - **能拦到哪一步**。核对 [Claude Code 的 JSON 输出](https://code.claude.com/docs/en/hooks#json-output) 和 [Codex 的 PreToolUse](https://learn.chatgpt.com/docs/hooks#pretooluse)（2026-12-28）。两者都用 `permissionDecision: "deny"` 和 `permissionDecisionReason`。Claude 的 `continue: false` 在权限拒绝时无法保证结束本轮，单用也不能保证拒绝工具。Codex 的这个事件不支持 `continue` 或 `stopReason`，带上反会让命令照跑。因而只能拒绝本次终端调用，智能体仍可能继续回答或使用其他工具。Antigravity 没有这个钩子。用 `git_command/inline` 认整行，只有只读 Git、`git add` 和 `git commit` 可收尾，依然接受 Git 询问。夹有其他命令或读不清就不给收尾例外。
-- **提醒和许可**。原百分比仍在 `plans.more.json`，新增的只提醒选择、放行期限、通知和看过的记录单放 `reserves.json`（ADR-0061）。系统按一家、周期种类、重置时刻提醒一次，页面提示按相同规则去重，读数失效后页面也解除限制。工位“要你处理”保留到答复。点“好”用 `PUT /plans/{agent}` 的 `seen_reset` 只记看过。“继续用”同时送 `allow_until_reset: true`，到显示的重置时刻放行这一家，设置里可以用 `allow_until_reset: false` 收回。`stop_at_reserve` 控制是否执行保留线，Claude Code 和 Codex 默认开启。只提醒不影响 Git 询问。额度日志只记哪一家、哪种额度、停或放行。
+- **提醒和许可**。原百分比仍在 `plans.more.json`，新增的只提醒选择、放行期限、通知和看过的记录单放 `reserves.json`（ADR-0061）。系统按一家、周期种类、重置时刻提醒一次，页面提示按相同规则去重，读数失效后页面也解除限制。工位“要你处理”保留到答复。点“知道了”用 `PUT /plans/{agent}` 的 `seen_reset` 只记看过。“继续用”同时送 `allow_until_reset: true`，到显示的重置时刻放行这一家，设置里可以用 `allow_until_reset: false` 收回。`stop_at_reserve` 控制是否执行保留线，Claude Code 和 Codex 默认开启。只提醒不影响 Git 询问。额度日志只记哪一家、哪种额度、停或放行。
 - **技能包与工具**。`quotas` 说明哪些地方会拦和临时放行期限。每个接活的智能体都要估算下一块的用量，自己查读数，收到额度拒绝就停在完整一步，保存并说明进度，不得换工具、模型、子代理或服务商绕过。只有本对话里用户本人的话能改变约定，用过设置的线要由用户在程序里点“继续用”。不自行启动另一家或翻阅对方对话记录。用户请它看另一个智能体的对话时，用 `talks` 和 `talk`（5.142）；请它去问一句时，说明还做不到，请用户贴出那边的结论。
 
 ### 5.142 同项目的智能体互看对话（FR-203）

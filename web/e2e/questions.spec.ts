@@ -42,7 +42,7 @@ test('a question in the last words waits for the user, whatever still runs', asy
 
   // The list of conversations says the same.
   await parts(page).getByRole('button', { name: 'Conversations' }).click();
-  await expect(page.getByText('Waits for your answer').first()).toBeVisible();
+  await expect(page.getByText('Waiting for your answer').first()).toBeVisible();
   await parts(page).getByRole('button', { name: 'Desks' }).click();
 
   // An answer ends it.

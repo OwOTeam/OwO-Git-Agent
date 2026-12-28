@@ -32,7 +32,7 @@ test('one notice and one desk item, then a task still needs explicit permission'
   await check(page, `${ui}-reserve-desks`);
   await focus(page);
   await expect(messages(page)).toHaveCount(1);
-  await notice(page).getByRole('button', { name: 'OK' }).click();
+  await notice(page).getByRole('button', { name: 'Got it' }).click();
   await expect(notice(page)).toHaveCount(0);
   await expect(needs(page)).not.toContainText('reserve');
   await page.reload();
@@ -128,7 +128,7 @@ test('a task finishes its current file and waits before another turn', async ({ 
   await expect(allow).toBeVisible();
   await call(page, 'PUT', '/plans/codex', { keep_week: 15 });
   await focus(page);
-  await notice(page).getByRole('button', { name: 'OK' }).click();
+  await notice(page).getByRole('button', { name: 'Got it' }).click();
   await allow.click();
   await expect(page.getByText('Reserve reached', { exact: true })).toBeVisible();
   expect(repo.read('hello.txt')).toBe('hello\n');

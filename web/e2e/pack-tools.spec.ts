@@ -55,7 +55,7 @@ test('one that fails does not stop the others, and can be tried again', async ({
   for (const box of await tools(page).getByRole('checkbox').all()) await box.check();
   await question(page).getByRole('button', { name: 'Install skill', exact: true }).click();
   const left = page.getByRole('dialog', { name: 'Skill pack of OwO! Git Agent' });
-  await expect(left).toContainText('The skill is installed, but some agents still need connecting');
+  await expect(left).toContainText('The skill pack is installed, but some agents still need connecting');
   await expect(left).toContainText('Not connected');
   await expect(left.getByRole('checkbox', { name: /^Claude Code/ })).toBeDisabled();
   expect(repo.read(SKILL)).toContain('name: work-with-owo-git-agent');

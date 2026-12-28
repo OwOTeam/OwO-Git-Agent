@@ -41,7 +41,7 @@ test('everybody has a desk around the one that leads, and says what goes on', as
   await page.getByText('3 more conversations', { exact: true }).click();
   const rest = page.getByRole('listitem').filter({ has: page.getByRole('button', { name: 'Guide for the first start' }) });
   await expect(rest).toContainText('Shall the pictures be dark or light?');
-  await expect(rest).toContainText('Waits for your answer · Unconfirmed');
+  await expect(rest).toContainText('Waiting for your answer · Unconfirmed');
   expect(await colourOf(rest.locator('.tag, .badge'))).toBe('grey');
   await page.getByRole('button', { name: 'Share a note' }).click();
   const card = page.getByRole('dialog', { name: 'Share a note' });
@@ -102,7 +102,7 @@ test('looking back shows how it was, and it plays by itself', async ({ page, wor
   await expect(page.locator('.desk-number')).toHaveCount(0);
   const before = await page.locator('.desks__floor').innerText();
   await go(20);
-  await expect(desk(page, 'Icons for the places')).toContainText('Waits for your answer');
+  await expect(desk(page, 'Icons for the places')).toContainText('Waiting for your answer');
   await expect(desk(page, 'Print a note')).not.toContainText('Failed');
   // The same moment looks the same, from wherever one comes.
   await go(100);

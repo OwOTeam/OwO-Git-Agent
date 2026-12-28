@@ -96,7 +96,7 @@ test('a label says what it means, to the mouse, the keyboard and a screen reader
   const means = 'It has said its last words, but steps are left on its own list. Say a word, and it goes on.';
   await expect(name).toHaveAccessibleDescription(`Stopped with 3 steps left ${means}`);
   // What stands below the name is not read twice.
-  await expect(named(page, 'Choose the paper')).toHaveAccessibleDescription('Waits for your answer Asks you: A4 or A5?');
+  await expect(named(page, 'Choose the paper')).toHaveAccessibleDescription('Waiting for your answer Asks you: A4 or A5?');
   await expect(named(page, 'Test the printer')).toHaveAccessibleDescription('Working');
 
   await labelIn(left).hover();
@@ -169,7 +169,7 @@ test('the details explain it in words, and the labels there stand on their line'
     ['Export the invoices', 'The last thing you asked for is done'],
     ['Sort the drawers', 'It was stopped and has not gone on since.'],
     ['Print both sides', 'Asks you: Shall I print on both sides?'],
-    ['Order the ink', 'Waits for your answer · Unconfirmed'],
+    ['Order the ink', 'Waiting for your answer · Unconfirmed'],
   ] as const) {
     await named(page, name).click();
     await expect(details(page, name)).toContainText(why);
@@ -316,7 +316,7 @@ test('a Codex subagent belongs under its parent and its question is grey', async
   // The parent can resume its own question outside the program.
   thread('parent', 2, title, 'Which column comes first?');
   const parent = page.locator('[data-desk="parent"]');
-  await expect(parent).toContainText('Waits for your answer', { timeout: 15_000 });
+  await expect(parent).toContainText('Waiting for your answer', { timeout: 15_000 });
   await parent.getByRole('button').click();
   const panel = page.getByRole('dialog', { name: title });
   await expect(panel.getByRole('button', { name: 'Copy resume command' })).toBeVisible();

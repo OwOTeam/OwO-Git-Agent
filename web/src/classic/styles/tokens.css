@@ -38,7 +38,7 @@
   --color-text-primary: #17202e;
   --color-text-secondary: #55617a;
   --color-border: #e1e6ee;
-  --color-border-strong: #8492a6;
+  --color-border-strong: #818ea2;
 
   /* What is hovered or chosen is grey. Blue is for what can be done. */
   --color-on-surface-a04: rgb(0 0 0 / 0.04);
@@ -48,17 +48,17 @@
   /* Status. These are for dots and lines; text takes *-ink, areas take *-soft. */
   --color-success: #00b894;
   --color-warning: #ed6c02;
-  --color-danger: #e53935;
+  --color-danger: #dc322e;
   /* Bars of credit that is left: green, yellow, then red */
   --good: #1c9160;
-  --caution: #b08800;
+  --caution: #a77f00;
   --ink-mix: 42%;
   --danger-mix: 62%;
   --soft-mix: 10%;
 
   /* What a model concluded: to be checked first, like a highlighter */
   --color-inference: #6b5500;
-  --color-inference-soft: #fdf7dc;
+  --color-inference-soft: #fdf7e0;
 
   /* Lines of the history graph */
   --color-lane-0: #1f5bd6;

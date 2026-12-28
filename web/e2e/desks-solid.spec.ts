@@ -57,7 +57,7 @@ test.describe('with graphics', () => {
     // Among many only how they are, but the one that leads keeps the rest.
     await expect(desk(page, 'Print a note').locator('.desk__doing, .desk__facts').filter({ visible: true })).toHaveCount(0);
     await expect(desk(page, 'Notepad 2.0').locator('.desk__doing')).toBeVisible();
-    expect(flat['Icons for the places']).toEqual(['Waits for your answer', '1']);
+    expect(flat['Icons for the places']).toEqual(['Waiting for your answer', '1']);
 
     await again(page);
     await expect(desk(page, 'Notepad 2.0')).toBeVisible();
@@ -150,7 +150,7 @@ test.describe('with graphics', () => {
     const small = await widthOf();
     // Nothing is missing for a screen reader.
     await expect(button).toHaveAccessibleName(/\w{4}/);
-    await expect(button).toHaveAccessibleDescription(/Working|Done|Failed|Waits for your answer/);
+    await expect(button).toHaveAccessibleDescription(/Working|Done|Failed|Waiting for your answer/);
 
     await one.hover();
     await expect.poll(widthOf).toBeGreaterThan(small * 2);
