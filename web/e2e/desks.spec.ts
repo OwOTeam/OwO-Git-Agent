@@ -2,7 +2,7 @@ import { LOOKS } from './atWork';
 import { check, colourOf, movedMeanwhile } from './checks';
 import { mistakes } from './client';
 import { call, expect, open, openView, test } from './world';
-import { back, desk, desks, needs, NEWS, QUESTION, times, workshop } from './workshop';
+import { back, desk, desks, dismissQuota, needs, NEWS, QUESTION, times, workshop } from './workshop';
 
 test('everybody has a desk around the one that leads, and says what goes on', async ({ page, world }) => {
   await desks(page, world);
@@ -68,6 +68,7 @@ test('the small card says all about a desk, and the keyboard gets in and out', a
   await expect(button).toBeFocused();
 
   // From the question at the top to the desk that asks.
+  await dismissQuota(page);
   await needs(page).getByRole('button').click();
   await expect(page.getByRole('dialog', { name: 'Icons for the places' })).toContainText(QUESTION);
   await page.getByRole('button', { name: 'Go on talking…' }).click();

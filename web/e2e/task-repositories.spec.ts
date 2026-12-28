@@ -203,7 +203,7 @@ for (const language of ['zh-CN', 'de'] as const) {
     await page.locator('[data-tour~="view-tasks"]:visible').first().click();
     for (const [does, title] of [['accept', 'ignored_title'], ['discard', 'discard_title']] as const) {
       await page.setViewportSize({ width: 1360, height: 860 });
-      await page.getByRole('button', { name: words[`task.${does}`], exact: true }).click();
+      await page.getByRole('button', { name: words[does === 'accept' ? 'task.accept_result' : 'task.discard'], exact: true }).click();
       const question = page.getByRole('dialog', { name: words[`task.${title}`] });
       await expect(question.getByRole('listitem').filter({ hasText: words['task.ignored_more']!.replace('{{count}}', '2') })).toHaveCount(1);
       await look(page, `${ui}-task-ignored-${does}-${language}`);

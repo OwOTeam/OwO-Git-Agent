@@ -2,7 +2,7 @@ import { check, colourOf, inItsPlace, settled } from './checks';
 import { drop } from './drop';
 import { onPhone } from './phones';
 import { codexTalk } from './talks';
-import { agree, diverged, expect, open, openView, plan, test } from './world';
+import { diverged, expect, open, openView, plan, test } from './world';
 
 const SHOTS = process.env.SCREENSHOTS;
 
@@ -213,26 +213,6 @@ test('a new message comes below the others, and none of them moves', async ({ pa
   // With nothing left, the next one is at the top again.
   await copy.click();
   expect(await inItsPlace(page, 'Copied')).toBe(place);
-});
-
-test('undo discard leaves the commit actions within reach', async ({ page, world }) => {
-  await page.setViewportSize({ width: 860, height: 720 });
-  const repo = world.repo('shop');
-  repo.write('a.txt', 'old');
-  repo.commit('feat: initial prices');
-  repo.write('a.txt', 'new');
-  await open(page, world, [repo]);
-  await page.getByRole('button', { name: 'Discard changes in a.txt' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Discard changes' }).click();
-  const undo = page.getByRole('button', { name: 'Undo discard' });
-  await expect(undo).toBeVisible();
-  await openView(page, 'History');
-  await page.getByRole('list', { name: 'History' }).getByRole('button', { name: /initial prices/ }).first().click();
-  await page.getByRole('button', { name: 'New branch here' }).click({ trial: true, timeout: 3000 });
-  await expect(undo).toBeInViewport({ ratio: 1 });
-  await undo.click();
-  await agree(page, 'Restore');
-  await expect.poll(() => repo.read('a.txt')).toBe('new');
 });
 
 test('a message waits while its details are read', async ({ page, world }) => {

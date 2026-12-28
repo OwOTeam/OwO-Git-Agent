@@ -2,6 +2,24 @@
 import type { Agent, ChatMessage, Commit, FileChange, Project, ToolReason, Used } from './types';
 import type { AnswerSource } from './usageTypes';
 
+export interface SavedFile {
+  path: string;
+  commit: string;
+  added: number | null;
+  removed: number | null;
+}
+
+export interface Backup {
+  id: string;
+  time: string;
+  action: string;
+  branch: string;
+  commit: string;
+  subject: string;
+  branch_exists: boolean;
+  files: SavedFile[] | null;
+}
+
 /** A branch or tag that points at a commit. */
 export interface Label {
   kind: 'branch' | 'remote' | 'tag';

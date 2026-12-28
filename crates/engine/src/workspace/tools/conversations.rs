@@ -10,6 +10,7 @@ use owo_git_domain::visits::Visitor;
 use serde_json::Value;
 
 use super::super::Program;
+use super::super::requests::ToolTime;
 use super::super::shared_talks::{belongs_to, valid_id};
 use super::{Caller, Input, TaskCaller, Tool, Workspace, lock, number, text};
 use crate::error::{EngineError, Result};
@@ -94,13 +95,14 @@ impl Workspace {
                 task: Some(task),
             },
         };
+        let time = ToolTime::new();
         let repo = if self.visits_paused() {
             None
         } else {
             reader.project(self).await
         };
         let result = self
-            .read_for_agent(&reader, repo.as_ref(), name, Input(input))
+            .read_for_agent(&reader, repo.as_ref(), name, Input(input), time)
             .await;
         let refused = result.as_ref().err().map(|error| error.code);
         if let Some(folder) = reader.folder {
@@ -128,6 +130,7 @@ impl Workspace {
         repo: Option<&RepoEntry>,
         name: &str,
         input: Input<'_>,
+        time: ToolTime,
     ) -> Result<String> {
         if self.visits_paused() {
             return Err(EngineError::code("agents_paused"));
@@ -153,7 +156,7 @@ impl Workspace {
         {
             return Err(EngineError::code("bad_request"));
         }
-        let access = self.start_reading(&repo.id, &reader.visitor, source, id);
+        let access = self.start_reading(&repo.id, &reader.visitor, source, id, time);
         let own = source.is_some_and(|agent| reader.own(agent, id));
         let check = || async {
             let current = reader.project(self).await.filter(|now| now.id == repo.id);

@@ -24,6 +24,8 @@ test('short paths share a row, and discard stands out only on the active file', 
       return getComputedStyle(row).display === 'flex' && arrow.content !== 'none' && arrow.flexShrink === '0';
     })).toBe(true);
   }
+  await expect(list.locator('[data-row="a.ts"]')).toHaveAttribute('aria-current', 'true');
+  await expect(button).not.toHaveAttribute('aria-current', 'true');
   await expect.poll(() => colourOf(first)).toBe('red');
   await expect.poll(() => colourOf(second)).toBe('grey');
   await second.hover();

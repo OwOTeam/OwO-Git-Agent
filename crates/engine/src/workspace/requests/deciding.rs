@@ -43,8 +43,7 @@ pub(in crate::workspace) struct Question<'a> {
     pub others: bool,
     /// Nobody knows in which folder a part of it runs.
     pub lost: bool,
-    /// Seconds.
-    pub limit: u64,
+    pub ends: Deadline,
 }
 
 pub(in crate::workspace) type Part = (RepoEntry, Proposal);
@@ -71,14 +70,13 @@ impl Workspace {
             visitor,
             parts,
             hand,
-            limit,
             ..
         } = question;
         let ((repo, _), operation) = main_part(parts)?;
         let mut brief = parts.iter().map(|(_, proposal)| proposal);
         let brief = brief.rfind(|proposal| proposal.operation == operation);
         let brief = brief.map(Proposal::brief).unwrap_or_default();
-        let waiting = self.begin_request(question, Deadline::after(*limit))?;
+        let waiting = self.begin_request(question)?;
         let line = self.note_request(visitor, repo, Some(operation));
         self.requests.change(|open| {
             let own = open.iter_mut().find(|open| open.view.id == waiting.id);
@@ -241,8 +239,9 @@ impl Workspace {
         }))
     }
 
-    fn begin_request(&self, question: &Question<'_>, ends: Deadline) -> Result<Waiting<'_>> {
+    fn begin_request(&self, question: &Question<'_>) -> Result<Waiting<'_>> {
         let Question { visitor, parts, .. } = question;
+        let ends = question.ends;
         let id = random_id()?;
         let (_, operation) = main_part(parts)?;
         let steps = parts.iter().flat_map(|(_, proposal)| proposal.steps());

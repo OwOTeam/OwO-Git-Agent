@@ -1,4 +1,6 @@
 import type { Page } from '@playwright/test';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Sharing } from '../src/api/requests';
 import { connect, stopAgents } from './agents';
 import { check } from './checks';
@@ -52,6 +54,27 @@ test('only the signed-in page can allow sharing, and disabled sources never prom
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
+test('the conversation prompt and desk reminder expire together', async ({ page, world }) => {
+  world.env.OWO_GIT_AGENT_CODEX = join(import.meta.dirname, '../../crates/engine/tests/agents/codex');
+  const folder = join(world.folder, 'home/agents/codex');
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, 'config.toml'), '[mcp_servers.owo-git-agent]\ntool_timeout_sec = 22\n');
+  const repo = await desks(page, world);
+  const agent = await reader(page, world, repo);
+  const answer = agent.use('talk', talk('lead'));
+  const code = page.getByRole('dialog', { name: /^May a cloud model read the code of/ });
+  await code.getByRole('button', { name: 'Allow for this project' }).click();
+  await expect(dialog(page)).toBeVisible();
+  const result = await answer;
+  expect(result.failed).toBe(true);
+  expect(result.text).toContain('expired');
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(needs(page).getByText('Codex wants to read a conversation')).toHaveCount(0);
+  await page.locator('.visit-notice').click();
+  await page.locator('.visits__groups > li summary').first().click();
+  await expect(page.getByText('The permission request expired.')).toBeVisible();
+});
+
 test('the desk reopens the second question and temporary access ends when revoked', async ({ page, world, ui }) => {
   const repo = await desks(page, world);
   const agent = await reader(page, world, repo);
@@ -59,8 +82,10 @@ test('the desk reopens the second question and temporary access ends when revoke
   const code = page.getByRole('dialog', { name: /^May a cloud model read the code of/ });
   await expect(code).toContainText('Codex');
   await expect(code).not.toContainText('Notepad 2.0');
+  const deadline = (await call(page, 'GET', '/agents/requests')).reads[0].ends;
   await code.getByRole('button', { name: 'Allow for this project' }).click();
   await expect(button(page, 'Do not allow')).toBeFocused();
+  expect((await call(page, 'GET', '/agents/requests')).reads[0].ends).toBe(deadline);
   await expect(dialog(page)).toContainText('Codex');
   await expect(dialog(page)).toContainText('verified');
   await expect(dialog(page)).toContainText('Claude Code');

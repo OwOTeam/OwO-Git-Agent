@@ -5,7 +5,7 @@ import type { Page } from '@playwright/test';
 import { agentsOf } from './atWork';
 import { check, colourOf, settled } from './checks';
 import { call, expect, open, speak, test, type World } from './world';
-import { desk, desks, needs } from './workshop';
+import { desk, desks, dismissQuota, needs } from './workshop';
 
 const AGENTS = join(import.meta.dirname, '../../crates/engine/tests/agents');
 const settingsOf = (world: World) => join(agentsOf(world), 'settings.json');
@@ -94,6 +94,7 @@ test('a desk waits until the user has answered, and is right at once', async ({ 
   const wish = needs(page).getByRole('listitem').filter({ hasText: 'Repair a typing error' });
   // The button names what it does, and beside it stands what happens then.
   await expect(wish).toContainText('this reminder goes away');
+  await dismissQuota(page);
   await wish.getByRole('button', { name: 'Mark as answered' }).click();
   await expect(wish).toHaveCount(0);
   await expect(typo).toContainText('Working');

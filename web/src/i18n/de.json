@@ -912,6 +912,7 @@
   "consent.cloud": "Wenn du zustimmst, wird Code ohne weitere Nachfrage über das Internet an Cloud-Modelle gesendet.",
   "consent.no": "Diesmal ablehnen",
   "consent.read": "{{agent}} möchte Code lesen",
+  "consent.expired": "Die Anfrage ist abgelaufen.",
   "consent.unverified": "Die Namen stammen von den Agenten und wurden nicht geprüft.",
   "consent.title": "Darf ein Cloud-Modell den Code von {{project}} lesen?",
   "consent.text": "Die Anfrage geht über das Internet an {{provider}}.",

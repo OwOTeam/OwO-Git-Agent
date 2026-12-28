@@ -7,7 +7,7 @@ async fn expiry_refuses_everyone_and_the_hour_belongs_to_the_agent_and_project()
     let workspace = Workspace::open(Home::isolated_in(home.path())).unwrap();
     let workspace = Arc::new(workspace);
     let repo = workspace.restore(new_entry(home.path())).unwrap();
-    // Join a question at the instant its ten minutes are over.
+    // Join a question at the instant its time is up.
     let (sender, answer) = oneshot::channel();
     let open = Reading {
         id: "expired".into(),
@@ -15,12 +15,12 @@ async fn expiry_refuses_everyone_and_the_hour_belongs_to_the_agent_and_project()
         name: repo.name,
         talk: None,
         readers: vec![Reader {
+            ends: Deadline::after(0),
             number: 0,
             access: None,
             name: None,
             answer: sender,
         }],
-        ends: Deadline::after(0),
     };
     lock(&workspace.requests.reads).open.push(open);
     assert!(
@@ -30,12 +30,16 @@ async fn expiry_refuses_everyone_and_the_hour_belongs_to_the_agent_and_project()
     );
     let visitor = Visitor::new("one", "a", "");
     assert_eq!(
-        workspace.ask_to_read(&repo.id, &visitor).await,
-        Some(REFUSED)
+        workspace
+            .ask_to_read(&repo.id, &visitor, &ToolTime::new())
+            .await,
+        Some(EXPIRED)
     );
-    assert_eq!(answer.await.unwrap(), Some(REFUSED));
+    assert_eq!(answer.await.unwrap(), Some(EXPIRED));
     assert_eq!(
-        workspace.ask_to_read(&repo.id, &visitor).await,
+        workspace
+            .ask_to_read(&repo.id, &visitor, &ToolTime::new())
+            .await,
         Some(REFUSED)
     );
     assert!(workspace.requests(None).await.reads.is_empty());
@@ -63,7 +67,13 @@ async fn a_conversation_expires_without_granting_access_or_silencing_code_reques
     settings.read_codex = Some(true);
     workspace.save_settings(settings).unwrap();
     let visitor = Visitor::new("one", "reader", "");
-    let access = workspace.start_reading(&repo.id, &visitor, Some(Agent::Claude), "try");
+    let access = workspace.start_reading(
+        &repo.id,
+        &visitor,
+        Some(Agent::Claude),
+        "try",
+        ToolTime::new(),
+    );
     workspace.code_for_records(&access).await.unwrap();
     // Only the engine can confirm ownership. This skips just the last question.
     workspace.ask_for_records(&access, true).await.unwrap();
@@ -83,19 +93,19 @@ async fn a_conversation_expires_without_granting_access_or_silencing_code_reques
     {
         let mut reads = lock(&workspace.requests.reads);
         let now = Deadline::after(0);
-        assert!((598..=600).contains(&(reads.open[0].ends.wall - now.wall)));
-        reads.open[0].ends = now;
+        assert!((48..=50).contains(&(reads.open[0].ends().wall - now.wall)));
+        reads.open[0].readers[0].ends = now;
     }
     assert!(workspace.answer_read(&id, ReadDecision::Once).is_err());
     workspace.requests.expire_read(&id);
-    assert_eq!(call.await.unwrap().unwrap_err().code, DENIED);
+    assert_eq!(call.await.unwrap().unwrap_err().code, EXPIRED);
     {
         let reads = lock(&workspace.requests.reads);
         let until = reads.sharing.quiet[&(repo.id.clone(), visitor.name.clone())];
         assert!((3598..=3600).contains(&(until.wall - Deadline::after(0).wall)));
         assert!(reads.quiet.is_empty());
     }
-    let list = workspace.start_reading(&repo.id, &visitor, None, "");
+    let list = workspace.start_reading(&repo.id, &visitor, None, "", ToolTime::new());
     let mut settings = workspace.settings();
     settings.read_claude = Some(false);
     workspace.save_settings(settings.clone()).unwrap();

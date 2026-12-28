@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Forecast } from '../src/api/forecast';
-import type { Commit, Rehearsal } from '../src/api/types';
+import type { Backup, Commit, Rehearsal } from '../src/api/types';
 import type { Translate } from '../src/i18n';
-import { backupBranch, switchFirst, type BackupView } from '../src/logic/branches';
+import { backupBranch, switchFirst } from '../src/logic/branches';
 import { branchQuestion, commitQuestion } from '../src/logic/branches.preview';
 import { afterAbort, changedPaths, movesBranch, partialRestore, restoreQuestion } from '../src/logic/restore';
 
@@ -38,7 +38,7 @@ describe('branch rehearsals', () => {
 });
 
 describe('restoring the selected backup', () => {
-  const saved: BackupView = {
+  const saved: Backup = {
     id: '1', time: '2026-03-01T10:00:00Z', commit: 'abc', action: 'merge', subject: 'On other: test',
     branch: 'feat/two', branch_exists: true, files: [],
   };
@@ -64,7 +64,7 @@ describe('restoring the selected backup', () => {
 });
 
 describe('restoration effects', () => {
-  const backup = { id: '1', time: '', commit: 'abc', action: 'merge', subject: 'base', branch: 'main' };
+  const backup = { id: '1', time: '', commit: 'abc', action: 'merge', subject: 'base', branch: 'main', branch_exists: true, files: null };
   const status = { branch: 'main', head: 'def' };
   const file = { path: 'a', old_path: null, kind: 'modified' as const };
   const changed = { staged: [file], unstaged: [file], conflicts: [] };

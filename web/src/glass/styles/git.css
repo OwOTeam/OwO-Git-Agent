@@ -93,10 +93,10 @@
 :is(.window-h,.sheet-h,.large-view__close)>.close-button{background:var(--fill)}
 :is(.window-h,.sheet-h,.large-view__close)>.close-button:hover{background:var(--press)}
 /* 五个以上的选项改用横线，保留原来的键盘和滑动动画 */
-.seg:has(>button:nth-child(5)){padding:0;gap:var(--s1);border-radius:0;background:none;box-shadow:inset 0 -1px 0 var(--line)}
-.seg:has(>button:nth-child(5))>button{flex:none;padding-inline:var(--s2);min-height:var(--ctl);border-radius:var(--rt) var(--rt) 0 0}
-.seg:has(>button:nth-child(5))>button:focus-visible{outline-offset:-3px}
-.seg:has(>button:nth-child(5))>:is([aria-selected=true],[aria-pressed=true])::before{inset:auto var(--s2) 0;height:2px;border-radius:var(--pill);background:var(--focus);box-shadow:none}
+.seg:has(>button:nth-of-type(5)){padding:0;gap:var(--s1);border-radius:0;background:none;box-shadow:inset 0 -1px 0 var(--line)}
+.seg:has(>button:nth-of-type(5))>button{flex:none;padding-inline:var(--s2);min-height:var(--ctl);border-radius:var(--rt) var(--rt) 0 0}
+.seg:has(>button:nth-of-type(5))>button:focus-visible{outline-offset:-3px}
+.seg:has(>button:nth-of-type(5))>:is([aria-selected=true],[aria-pressed=true])::before{inset:auto var(--s2) 0;height:2px;border-radius:var(--pill);background:var(--focus);box-shadow:none}
 /* Changes: leave room for the name, folder and part count. */
 .pane.stack:has(>.changes-empty){align-content:safe center;text-align:center}
 .change-part__partial{color:var(--muted);font-size:var(--f2);font-weight:400;overflow-wrap:anywhere}

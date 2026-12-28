@@ -20,7 +20,7 @@ pub(super) use self::shape::{Input, PATH, flag, list, number, text};
 use super::assistant::facts;
 use super::lookups::{COMMITS, DISK_USAGE, LINE_HISTORY, SHOW_COMMIT};
 use super::quotas::QUOTAS;
-use super::requests::REQUEST;
+use super::requests::{REQUEST, ToolTime};
 use super::tasks::Task;
 use super::{Workspace, lock};
 use crate::agents::subject;
@@ -169,6 +169,7 @@ impl Workspace {
                 self.quotas_outside(visitor).await
             }
             Caller::Outside(visitor) => {
+                let time = ToolTime::new();
                 let folder = Path::new(input["folder"].as_str().unwrap_or_default());
                 let (mut repo, mut place) = self.place_around(folder).unzip();
                 let asks = name == REQUEST.name;
@@ -177,7 +178,7 @@ impl Workspace {
                     && reads_project(name)
                     && let Some(project) = &repo
                 {
-                    refused = self.ask_to_read(&project.id, visitor).await;
+                    refused = self.ask_to_read(&project.id, visitor, &time).await;
                     if refused.is_none() {
                         // A folder may now belong to another project, or to none.
                         let fresh = self
@@ -192,7 +193,9 @@ impl Workspace {
                     && let (Some(repo), Some(place)) = (&repo, &place)
                 {
                     let git = Git::new(&place.path);
-                    return self.request_git(visitor, repo, (git, folder), input).await;
+                    return self
+                        .request_git(visitor, repo, (git, folder), input, &time)
+                        .await;
                 }
                 let call = self.note_visit(visitor, repo.as_ref(), folder, name, refused);
                 let (repo, place) = match (repo.zip(place), refused) {
@@ -349,6 +352,9 @@ impl Workspace {
 
 /// For a model or an agent. Contains no secrets.
 pub fn explain(error: &EngineError) -> String {
+    if error.code == "request_over" {
+        return "The permission request expired. Do not ask again. You can point the user to Settings → Permissions.".into();
+    }
     if error.code == "ai_consent_needed" {
         return "The user did not consent. Do not ask again. You can point them to Settings → Permissions.".into();
     }

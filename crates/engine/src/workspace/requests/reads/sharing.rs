@@ -9,7 +9,7 @@ use owo_git_domain::model::{AiPolicy, Settings};
 use owo_git_domain::visits::Visitor;
 use serde::{Deserialize, Serialize};
 
-use super::{Deadline, ReadDecision, Reads, Requests, Workspace, lock};
+use super::{Deadline, ReadDecision, Reads, Requests, ToolTime, Workspace, lock};
 use crate::error::{EngineError, Result};
 use crate::store::{Home, read_json, write_second};
 
@@ -60,6 +60,7 @@ impl Key {
 /// Revoking and immediately allowing again must still stop an older call.
 pub(in crate::workspace) struct Access {
     pub(super) key: Key,
+    time: ToolTime,
     stopped: OnceLock<&'static str>,
 }
 
@@ -186,8 +187,8 @@ impl Reads {
         for at in (0..self.open.len()).rev() {
             let one = &self.open[at];
             if one.talk.is_some() && project.is_none_or(|id| id == one.project) {
-                if one.ends.is_over() {
-                    self.expire(at);
+                if one.ends().is_over() {
+                    self.finish(at, Some(super::EXPIRED));
                 } else {
                     self.finish(at, None);
                 }
@@ -279,6 +280,7 @@ impl Workspace {
         visitor: &Visitor,
         agent: Option<Agent>,
         id: &str,
+        time: ToolTime,
     ) -> Arc<Access> {
         let mut reads = lock(&self.requests.reads);
         reads.sharing.forget();
@@ -290,6 +292,7 @@ impl Workspace {
         };
         let access = Arc::new(Access {
             key,
+            time,
             stopped: OnceLock::new(),
         });
         reads.sharing.live.push(Arc::downgrade(&access));
@@ -301,8 +304,11 @@ impl Workspace {
         access: &Arc<Access>,
     ) -> Result<()> {
         let key = &access.key;
+        if lock(&self.registry).get(&key.project)?.ai_policy == AiPolicy::Allow {
+            return access.check(self);
+        }
         if let Some(why) = self
-            .wait_to_read(&key.project, &key.visitor, Some(access), None)
+            .wait_to_read(&key.project, &key.visitor, &access.time, Some(access), None)
             .await
         {
             return Err(EngineError::code(why));
@@ -346,7 +352,7 @@ impl Workspace {
             title,
         };
         if let Some(why) = self
-            .wait_to_read(project, visitor, Some(access), Some(talk))
+            .wait_to_read(project, visitor, &access.time, Some(access), Some(talk))
             .await
         {
             return Err(EngineError::code(why));

@@ -24,7 +24,7 @@ use serde::Serialize;
 use super::consents::Consents;
 use super::plans::PROGRAMS;
 use super::proposals::{Hand, Proposal, Step};
-use super::requests::{CLOSING, Question, Settled};
+use super::requests::{CLOSING, Deadline, Question, Settled};
 use super::{Workspace, lock};
 use crate::error::{EngineError, Result};
 use crate::git::{About, Git, Wish};
@@ -249,7 +249,7 @@ impl Workspace {
             line: Some(line),
             others: lots.others || !is_plain,
             lost: is_lost,
-            limit: self.holding.limit,
+            ends: Deadline::after(self.holding.limit),
         };
         match self.settle(&question).await {
             Ok(Settled::No(reason)) => Verdict::No { reason },

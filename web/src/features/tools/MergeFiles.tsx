@@ -8,23 +8,19 @@ import { useKit } from '../../parts/kit';
 import { ChangedFiles } from '../files/ChangedFiles';
 import { Difference } from '../submodules/StepView';
 
-interface MergePreview extends Preview {
-  merge_files?: FileChange[];
-}
-
 /** A file in the simulated merge, including conflicts before any hand edits. */
-export function MergeFiles({ project, data }: { project: Project; data: MergePreview }) {
+export function MergeFiles({ project, data }: { project: Project; data: Preview }) {
   const { t } = useI18n();
   const { Disclose, Loading, Problem, names } = useKit();
   const [picked, select] = useState<FileChange | null>(null);
-  const { source, merge_files: files = [], seen } = data;
+  const { source, merge_files: files, seen } = data;
   const diff = useResource(picked ? `${seen}:${source}:${picked.path}` : null, () =>
     api.get<FileDiff>(`/projects/${project.id}/integrate/diff`, {
       source, path: picked!.path, old_path: picked!.old_path,
     }, rehearsed(seen)),
   );
   if (data.advice.strategy === 'nothing') return null;
-  if (data.advice.reason === 'unrelated_history' || !data.merge_files) {
+  if (data.advice.reason === 'unrelated_history') {
     return <p className={names.muted}>{t('integrate.merge_files')} · {t('switcher.unconfirmed')}</p>;
   }
   if (!files.length) return <p className={names.muted}>{t('integrate.same_files')}</p>;

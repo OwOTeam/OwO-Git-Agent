@@ -912,6 +912,7 @@
   "consent.cloud": "允许后，代码会经互联网发给云端模型，不再询问。",
   "consent.no": "这次不允许",
   "consent.read": "{{agent}} 想读代码",
+  "consent.expired": "许可申请已过期",
   "consent.unverified": "智能体自报的名称，未经核实。",
   "consent.title": "允许云端模型读取 {{project}} 的代码吗？",
   "consent.text": "请求会通过互联网发送给 {{provider}}。",

@@ -188,6 +188,7 @@ circle.lane--5 { fill: var(--color-lane-5); }
 .changes-empty .commit-box { width: min(100%, 36rem); margin-inline: auto; padding: var(--space-md); }
 .change-part__partial { color: var(--color-text-secondary); font-size: var(--font-size-label); font-weight: 400; overflow-wrap: anywhere; }
 .change-part__discard { display: flex; flex: none; margin-inline-end: var(--space-xs); padding-inline-end: var(--space-xs); border-inline-end: 1px solid var(--color-border); }
+.change-part__discard .button.button--remove:not(:disabled, [aria-disabled=true]) { color: var(--color-danger-ink); }
 .change-part__discard .button:is(:hover, :focus) { color: var(--color-danger-ink); background: var(--color-danger-soft); }
 .changes-diff { container: changes / inline-size; }
 @container changes (max-width: 36rem) {

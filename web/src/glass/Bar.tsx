@@ -24,7 +24,7 @@ export function Bar({ as: Tag = 'div', height, ...rest }: Props & ComponentProps
         const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
         // Count whole tabs, even while they wrap. The width of the row itself
         // is already constrained and would oscillate between the two layouts.
-        const tabs = [...views.children].map(elementWidth);
+        const tabs = [...views.querySelectorAll('[role=tab]')].map(elementWidth);
         const end = [...actions.children].map(elementWidth).filter(Boolean);
         bar.dataset.lines = toolbarLines(width, rowWidth(tabs, views), rowWidth(end, actions), parseFloat(columnGap), rem);
       }

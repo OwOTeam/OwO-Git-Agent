@@ -245,10 +245,10 @@ async fn nobody_is_asked_about_what_is_not_possible() {
 #[tokio::test]
 async fn agreeing_too_late_does_nothing() {
     let world = world().await;
-    // Codex gives up after twelve seconds here, so the user has two.
+    // Five seconds must cover both the Git preview and the pending question.
     let folder = world.home.path().join("agents/codex");
     std::fs::create_dir_all(&folder).unwrap();
-    let settings = "[mcp_servers.owo-git-agent]\ncommand = \"a\"\ntool_timeout_sec = 12\n";
+    let settings = "[mcp_servers.owo-git-agent]\ncommand = \"a\"\ntool_timeout_sec = 15\n";
     std::fs::write(folder.join("config.toml"), settings).unwrap();
     let told = world.asks("codex-mcp-client", COMMIT);
     let request = world.shown(1).await;

@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { check } from './checks';
 import { contexts, drawn, lendGraphics, makeSlower, SOFTWARE, still } from './graphics';
 import { showOffices } from './offices';
-import { back, desk, desks, needs, showDesks, workshop } from './workshop';
+import { back, desk, desks, dismissQuota, needs, showDesks, workshop } from './workshop';
 import { expect, open, openView, test, type World } from './world';
 
 test.use({ launchOptions: SOFTWARE });
@@ -90,6 +90,7 @@ test.describe('with graphics', () => {
     await page.keyboard.press('Escape');
     await expect(card).toHaveCount(0);
     await expect(button).toBeFocused();
+    await dismissQuota(page);
     await needs(page).getByRole('button').click();
     await expect(page.getByRole('dialog', { name: 'Icons for the places' })).toBeVisible();
   });

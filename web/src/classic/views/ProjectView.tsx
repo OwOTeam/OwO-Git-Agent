@@ -16,7 +16,7 @@ import {
   TriangleAlert,
   type LucideIcon,
 } from 'lucide-react';
-import { useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import type { Project, Standing, Status, Summary } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { onTabKeys } from '../../lib/tabKeys';
@@ -36,6 +36,7 @@ import { useTools } from '../../logic/tools';
 import { useOpenAssistant } from '../../logic/openAssistant';
 import { useFamily } from '../../logic/trees';
 import { useBrings } from '../../parts/useBrings';
+import { useTabBreaks } from '../../parts/useTabBreaks';
 import { useTabRow } from '../../parts/useTabRow';
 import { ProjectLogo } from '../../features/pictures';
 import { TerminalDock } from '../../features/terminal/Dock';
@@ -88,6 +89,8 @@ export function ProjectView({ project, summary, standing, onChanged, onMenu, cov
   const home = useFamily().home(project);
   const typing = terminals.has(project.id);
   const row = useTabRow(tab);
+  const tabs = useRef<HTMLDivElement>(null);
+  const breaks = useTabBreaks(tabs, assistant && !phone ? '.tabs--main' : null, first.join());
   const brings = useBrings(`${tab} ${typing} ${assistant}`);
   const over = useMedia('(max-width: 1180px)') && assistant && !covered;
   useCover(over, '.assistant', '[data-tour=ask]', () => setAssistant(false));
@@ -133,28 +136,30 @@ export function ProjectView({ project, summary, standing, onChanged, onMenu, cov
         {data?.operation && <OperationBar project={project} status={data} refresh={refresh} />}
         {/* Along the top on wide screens, along the bottom on phones. */}
         <div ref={row} className="tabs tabs--main">
-          <div className="tab-set" role="tablist" aria-label={project.name} onKeyDown={onTabKeys}>
-          {first.map((name) => {
+          <div ref={tabs} className="tab-set" role="tablist" aria-label={project.name} onKeyDown={onTabKeys}>
+          {first.map((name, index) => {
             const Icon = ICONS[name];
             const count = state.count(name);
             return (
-              <button
-                key={name}
-                type="button"
-                role="tab"
-                id={`tab-${name}`}
-                data-tour={`view-${name}`}
-                tabIndex={name === tab || (name === first[0] && !first.includes(tab)) ? 0 : -1}
-                aria-selected={name === tab}
-                aria-controls="main-content"
-                // The whole name does not fit under the icon.
-                aria-label={phone && name === 'branches' ? t('tab.branches') : undefined}
-                onClick={() => setTab(name)}
-              >
-                <Icon size={20} aria-hidden />
-                <span>{t(phone && name === 'branches' ? 'branch.title' : `tab.${name}`)}</span>
-                {count > 0 && <Badge tone={name === 'conflicts' ? 'warning' : 'plain'}>{count}</Badge>}
-              </button>
+              <Fragment key={name}>
+                {breaks.includes(index) && <br aria-hidden />}
+                <button
+                  type="button"
+                  role="tab"
+                  id={`tab-${name}`}
+                  data-tour={`view-${name}`}
+                  tabIndex={name === tab || (name === first[0] && !first.includes(tab)) ? 0 : -1}
+                  aria-selected={name === tab}
+                  aria-controls="main-content"
+                  // The whole name does not fit under the icon.
+                  aria-label={phone && name === 'branches' ? t('tab.branches') : undefined}
+                  onClick={() => setTab(name)}
+                >
+                  <Icon size={20} aria-hidden />
+                  <span>{t(phone && name === 'branches' ? 'branch.title' : `tab.${name}`)}</span>
+                  {count > 0 && <Badge tone={name === 'conflicts' ? 'warning' : 'plain'}>{count}</Badge>}
+                </button>
+              </Fragment>
             );
           })}
           </div>

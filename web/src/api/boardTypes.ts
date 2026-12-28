@@ -224,6 +224,7 @@ export interface Removal {
   pieces: number;
   /** Why it stays. */
   refused: 'running' | 'wanted' | 'changed' | 'elsewhere' | 'failed' | 'partly' | 'gone' | null;
+  protection?: 'open' | 'recent' | 'unknown' | 'archived' | 'task';
   /** Attached files stay, because another conversation uses them. */
   files_stay: boolean;
   /** These branched off from it, and what came before that is nowhere else. */

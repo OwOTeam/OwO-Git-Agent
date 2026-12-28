@@ -145,18 +145,6 @@ export function useStashes(project: Project, status: Status, refresh: () => Prom
 
 const SHOWN_BACKUPS = 20;
 
-export interface SavedFile {
-  path: string;
-  commit: string;
-  added: number | null;
-  removed: number | null;
-}
-
-export interface BackupView extends Backup {
-  branch_exists: boolean;
-  files: SavedFile[] | null;
-}
-
 export function backupBranch(backup: Backup) {
   // Older discard snapshots and Git stashes only say it in the subject.
   if (backup.branch) return backup.branch;
@@ -166,7 +154,7 @@ export function backupBranch(backup: Backup) {
 }
 
 /** Only moving an existing local branch requires switching to it first. */
-export function switchFirst(backup: BackupView, current: string | null) {
+export function switchFirst(backup: Backup, current: string | null) {
   return backup.branch_exists && !!backup.branch && current !== backup.branch &&
     !['switch', 'push', 'delete', 'discard', 'stash'].includes(backup.action);
 }
@@ -178,24 +166,24 @@ export function useBackups(project: Project, status: Status, refresh: () => Prom
   const { busy, run } = useAction();
   const change = useSwitchBranch(project, status);
   const base = `/projects/${project.id}/backups`;
-  const backups = useResource(project.id, () => api.get<BackupView[]>(base), 15_000);
+  const backups = useResource(project.id, () => api.get<Backup[]>(base), 15_000);
   useChanged(project.id, backups.reload);
   const [selected, select] = useState<string | null>(null);
   const shown = (backups.data ?? []).slice(0, SHOWN_BACKUPS);
   const chosen = shown.find((one) => one.id === selected) ?? shown[0];
-  const title = (one: BackupView) => {
+  const title = (one: Backup) => {
     const branch = backupBranch(one) || (['discard', 'stash'].includes(one.action) ? t('switcher.unconfirmed') : '');
     return [t(`backup.before_${one.action}`), branch].filter(Boolean).join(' ');
   };
-  const compareFrom = (backup: BackupView) => movesBranch(backup, status);
-  const brief = ({ files, action }: BackupView) => {
+  const compareFrom = (backup: Backup) => movesBranch(backup, status);
+  const brief = ({ files, action }: Backup) => {
     if (!files) return t('backup.unknown');
     if (!files.length) return t('history.no_files');
     const names = files.slice(0, 2).map((file) => file.path).join(', ');
     const list = files.length > 2 ? `${names} … · ${t('archive.files', { count: files.length })}` : names;
     return ['discard', 'stash'].includes(action) ? list : `${t('backup.saved_commit')} · ${list}`;
   };
-  const describe = (backup: BackupView) => {
+  const describe = (backup: Backup) => {
     const { branch, action, subject } = backup;
     if (action === 'discard' || action === 'stash') return t('backup.apply', { branch: status.branch ?? 'HEAD' });
     if (action === 'switch' || (!branch && status.branch)) return t('backup.restore_switch');
@@ -203,9 +191,9 @@ export function useBackups(project: Project, status: Status, refresh: () => Prom
     if (action === 'delete' || (branch && !backup.branch_exists)) return t('backup.restore_delete', { branch });
     return t('backup.move', { branch: branch || 'HEAD', subject });
   };
-  const needsSwitch = (backup: BackupView) => switchFirst(backup, status.branch);
-  const label = (one: BackupView) => needsSwitch(one) ? t('backup.switch_first', { branch: one.branch }) : t('backup.restore');
-  const restore = async (backup: BackupView) => {
+  const needsSwitch = (backup: Backup) => switchFirst(backup, status.branch);
+  const label = (one: Backup) => needsSwitch(one) ? t('backup.switch_first', { branch: one.branch }) : t('backup.restore');
+  const restore = async (backup: Backup) => {
     select(backup.id);
     if (needsSwitch(backup)) {
       await run({ name: backup.id, project, operation: t('operation_kind.switch') }, async () => {

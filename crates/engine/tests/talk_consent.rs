@@ -23,7 +23,10 @@ const DENIED: &str = "talk_consent_needed";
 const READER: &str = "codex-mcp-client";
 
 async fn example() -> Fixture {
-    let it = fixture().await;
+    let mut it = fixture().await;
+    let codex = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/agents/codex");
+    let workspace = std::sync::Arc::into_inner(it.workspace).unwrap();
+    it.workspace = std::sync::Arc::new(workspace.with_agents("/no/claude".as_ref(), &codex));
     it.claude("one", "Private title", &turn(81, "Confidential words"));
     it.claude("two", "Another title", &turn(79, "Another exchange"));
     it
@@ -325,4 +328,44 @@ async fn a_submodule_never_borrows_its_parents_permissions() {
     repo.ai_policy = AiPolicy::LocalOnly;
     it.workspace.update(repo).unwrap();
     denied(list(), "ai_local_only").await;
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn both_questions_share_the_tool_deadline_and_expire_without_permission() {
+    let it = example().await;
+    let folder = it.home.path().join("agents/codex");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(
+        folder.join("config.toml"),
+        "[mcp_servers.owo-git-agent]\ntool_timeout_sec = 14\n",
+    )
+    .unwrap();
+    let read = it.read("a", READER, "one");
+    let code = it.pending(1).await.pop().unwrap();
+    assert!(code.talk.is_none());
+    // Cross a wall-clock second so restarting a four-second wait cannot pass.
+    sleep(Duration::from_millis(1100)).await;
+    it.workspace
+        .answer_read(&code.id, ReadDecision::Allow)
+        .unwrap();
+    let talk = it.pending(1).await.pop().unwrap();
+    assert!(talk.talk.is_some());
+    assert_eq!(talk.ends, code.ends);
+    let version = it.workspace.requests(None).await.version;
+    let gone = timeout(Duration::from_secs(5), it.workspace.requests(Some(version)))
+        .await
+        .unwrap();
+    assert!(gone.reads.is_empty());
+    assert!(denied(read, "request_over").await.contains("expired"));
+    assert!(it.workspace.sharing().active.is_empty());
+    assert_eq!(
+        it.workspace
+            .answer_read(&talk.id, ReadDecision::Once)
+            .unwrap_err()
+            .code,
+        "request_over"
+    );
+    denied(it.read("a", READER, "one"), DENIED).await;
+    it.pending(0).await;
 }

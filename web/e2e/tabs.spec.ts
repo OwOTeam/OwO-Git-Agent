@@ -205,5 +205,6 @@ test('German navigation balances whole tabs at large text sizes', async ({ page,
   });
   expect(counts.length).toBeGreaterThan(1);
   expect(Math.min(...counts)).toBeGreaterThan(1);
+  expect(Math.max(...counts) - Math.min(...counts)).toBeLessThanOrEqual(1);
   expect((await places(page, PLACES[ui])).fits).toBe(true);
 });

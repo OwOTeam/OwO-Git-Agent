@@ -6,7 +6,6 @@ import type { Changes } from './boardOrder';
 import type { Finder } from './boardFinder';
 import { useAction, useShell } from './shell';
 
-type Preview = Removal & { protection?: 'open' | 'recent' | 'unknown' | 'archived' | 'task' };
 const NONE: Trashed[] = [];
 const NO_NEWS: Board['trash_news'] = { talks: [], bytes: 0 };
 const NOBODY: CardSource[] = [];
@@ -49,13 +48,13 @@ export function useBoardTrash(
     return all.filter(fits);
   }, [all, words, conditions]);
 
-  const preview = (talks: string[]) => api.post<Preview[]>(`${base}/trash/preview`, { talks });
+  const preview = (talks: string[]) => api.post<Removal[]>(`${base}/trash/preview`, { talks });
   const put = (talks: string[], back: boolean) => api.put<Board>(`${base}/trash`, { talks, back });
   const move = (talks: string[]) => api.post<Board>(`${base}/trash/move`, { talks });
   /** Off the board and out of the list. The files stay, and it comes back as it was. */
   const bin = async (talks: string[], title: string): Promise<boolean> => {
     // Protection follows the files, not the last message shown on a card.
-    let plan: Preview[] = [];
+    let plan: Removal[] = [];
     const checked = await run('check', async () => {
       plan = await preview(talks);
     }, false);

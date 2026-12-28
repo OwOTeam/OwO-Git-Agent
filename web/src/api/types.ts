@@ -222,15 +222,6 @@ export interface CommitCount {
   shallow: boolean;
 }
 
-export interface Backup {
-  id: string;
-  time: string;
-  action: string;
-  branch: string;
-  commit: string;
-  subject: string;
-}
-
 export type Strategy = 'nothing' | 'fast_forward' | 'merge' | 'rebase';
 
 export interface CommitRef {
@@ -247,6 +238,7 @@ export interface Preview {
   behind: number;
   published: number;
   merge_conflicts: string[];
+  merge_files: FileChange[];
   rebase_steps: number;
   rebase_stop: { step: number; commit: CommitRef; files: string[] } | null;
   rebase_unknown: boolean;

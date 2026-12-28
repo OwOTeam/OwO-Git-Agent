@@ -912,6 +912,7 @@
   "consent.cloud": "Allowing access sends code to cloud models over the internet without asking again.",
   "consent.no": "Deny this time",
   "consent.read": "{{agent}} wants to read code",
+  "consent.expired": "The permission request expired.",
   "consent.unverified": "Agents report their own names, which haven’t been verified.",
   "consent.title": "May a cloud model read the code of {{project}}?",
   "consent.text": "The request goes to {{provider}} over the internet.",

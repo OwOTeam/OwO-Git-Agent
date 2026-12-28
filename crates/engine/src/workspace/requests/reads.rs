@@ -2,25 +2,24 @@
 //! consent. Each call still has its own lifetime, even on the same connection.
 
 mod sharing;
-use sharing::Access;
 pub use sharing::SharingView;
-use sharing::{DENIED, Sharing, TalkView};
+use sharing::{Access, DENIED, Sharing, TalkView};
 use std::collections::HashMap;
 use std::sync::Arc;
 
 use owo_git_domain::model::{AiPolicy, RepoEntry};
-use owo_git_domain::requests::WANTED_LIMIT;
 use owo_git_domain::time::rfc3339;
 use owo_git_domain::visits::Visitor;
 use serde::{Deserialize, Serialize};
 use tokio::sync::oneshot;
 
 use super::super::terminals::random_id;
-use super::queue::Deadline;
+use super::queue::{Deadline, ToolTime};
 use super::{Requests, Workspace, lock};
 use crate::error::{EngineError, Result};
 
 const HOUR: u64 = 3600;
+const EXPIRED: &str = "request_over";
 const REFUSED: &str = "ai_consent_needed";
 
 #[derive(Debug, Clone, Serialize)]
@@ -65,10 +64,22 @@ struct Reading {
     name: String,
     talk: Option<TalkView>,
     readers: Vec<Reader>,
-    ends: Deadline,
+}
+
+impl Reading {
+    // All readers answer the same question. A shorter wait counts only
+    // while that caller is still connected.
+    fn ends(&self) -> Deadline {
+        self.readers
+            .iter()
+            .map(|r| r.ends)
+            .reduce(Deadline::earlier)
+            .unwrap_or_else(|| Deadline::after(0))
+    }
 }
 
 struct Reader {
+    ends: Deadline,
     number: u64,
     name: Option<String>,
     access: Option<Arc<Access>>,
@@ -92,7 +103,7 @@ impl Reads {
                     project_name: one.name.clone(),
                     agents,
                     talk: one.talk.clone(),
-                    ends: rfc3339(one.ends.wall),
+                    ends: rfc3339(one.ends().wall),
                 }
             })
             .collect()
@@ -106,25 +117,16 @@ impl Reads {
     fn finish(&mut self, at: usize, refused: Option<&'static str>) {
         let one = self.open.remove(at);
         for reader in one.readers {
-            if one.talk.is_some() && refused == Some(DENIED) {
+            if one.talk.is_some() && matches!(refused, Some(DENIED | EXPIRED)) {
                 self.sharing
                     .quiet
                     .insert((one.project.clone(), reader.name), Deadline::after(HOUR));
-            } else if refused == Some(REFUSED) {
+            } else if matches!(refused, Some(REFUSED | EXPIRED)) {
                 self.quiet
                     .insert((one.project.clone(), reader.name), Deadline::after(HOUR));
             }
             let _ = reader.answer.send(refused);
         }
-    }
-
-    fn expire(&mut self, at: usize) {
-        let why = if self.open[at].talk.is_some() {
-            DENIED
-        } else {
-            REFUSED
-        };
-        self.finish(at, Some(why));
     }
 
     fn forget(&mut self) {
@@ -154,7 +156,7 @@ impl Requests {
     fn expire_read(&self, id: &str) {
         let mut reads = lock(&self.reads);
         if let Some(at) = reads.open.iter().position(|one| one.id == id) {
-            reads.expire(at);
+            reads.finish(at, Some(EXPIRED));
             self.changed_reads();
         }
     }
@@ -188,19 +190,22 @@ impl Workspace {
         self: &Arc<Self>,
         project: &str,
         visitor: &Visitor,
+        time: &ToolTime,
     ) -> Option<&'static str> {
-        self.wait_to_read(project, visitor, None, None).await
+        self.wait_to_read(project, visitor, time, None, None).await
     }
 
     async fn wait_to_read(
         self: &Arc<Self>,
         project: &str,
         visitor: &Visitor,
+        time: &ToolTime,
         access: Option<&Arc<Access>>,
         talk: Option<TalkView>,
     ) -> Option<&'static str> {
+        let deadline = time.deadline(self, visitor).await;
         let (sender, answer) = oneshot::channel();
-        let (waiting, ends) = {
+        let waiting = {
             let mut reads = lock(&self.requests.reads);
             if self.visits_paused() {
                 return Some("agents_paused");
@@ -221,23 +226,25 @@ impl Workspace {
             }
             reads.forget();
             let key = (repo.id.clone(), visitor.name.clone());
-            if talk.is_some() {
+            let (quiet, denied) = if talk.is_some() {
                 if repo.ai_policy != AiPolicy::Allow {
                     return Some(REFUSED);
                 }
                 if access.is_some_and(|a| reads.sharing.allows(a)) {
                     return None;
                 }
-                if reads.sharing.quiet.contains_key(&key) {
-                    return Some(DENIED);
-                }
+                (&mut reads.sharing.quiet, DENIED)
+            } else if repo.ai_policy == AiPolicy::Allow {
+                return None;
             } else {
-                if repo.ai_policy == AiPolicy::Allow {
-                    return None;
-                }
-                if reads.quiet.contains_key(&key) {
-                    return Some(REFUSED);
-                }
+                (&mut reads.quiet, REFUSED)
+            };
+            if quiet.contains_key(&key) {
+                return Some(denied);
+            }
+            if deadline.is_over() {
+                quiet.insert(key, Deadline::after(HOUR));
+                return Some(EXPIRED);
             }
             reads.next += 1;
             let number = reads.next;
@@ -267,29 +274,31 @@ impl Workspace {
                         name: repo.name,
                         talk,
                         readers: Vec::new(),
-                        ends: Deadline::after(WANTED_LIMIT),
                     });
                     reads.open.len() - 1
                 }
             };
             let one = &mut reads.open[at];
             one.readers.push(Reader {
+                ends: deadline,
                 number,
                 name: visitor.name.clone(),
                 access: access.cloned(),
                 answer: sender,
             });
+            let id = one.id.clone();
+            if one.ends().is_over() {
+                reads.finish(at, Some(EXPIRED));
+            }
             self.requests.changed_reads();
-            (
-                Waiting {
-                    requests: &self.requests,
-                    id: one.id.clone(),
-                    number,
-                },
-                one.ends,
-            )
+            Waiting {
+                requests: &self.requests,
+                id,
+                number,
+            }
         };
-        ends.wait(answer, || self.requests.expire_read(&waiting.id))
+        deadline
+            .wait(answer, || self.requests.expire_read(&waiting.id))
             .await
             .unwrap_or(Some(REFUSED))
     }
@@ -305,7 +314,7 @@ impl Workspace {
             .position(|one| one.id == id)
             .ok_or_else(over)?;
         let one = &reads.open[at];
-        if one.ends.is_over() || self.visits_paused() || self.requests.is_closed() {
+        if one.ends().is_over() || self.visits_paused() || self.requests.is_closed() {
             return Err(over());
         }
         if one.talk.is_some() {
@@ -357,8 +366,8 @@ impl Workspace {
             if one.project != saved.id {
                 continue;
             }
-            if one.ends.is_over() {
-                reads.expire(at);
+            if one.ends().is_over() {
+                reads.finish(at, Some(EXPIRED));
             } else if one.talk.is_some() || saved.ai_policy == AiPolicy::Ask {
                 one.name.clone_from(&saved.name);
             } else {

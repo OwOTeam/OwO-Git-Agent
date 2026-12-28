@@ -5,7 +5,7 @@ import { list, parts, placeOf, user, write } from './atWork';
 import { check } from './checks';
 import { widths } from './phones';
 import { expect, test, type Repo, type World } from './world';
-import { desk, desks, says } from './workshop';
+import { desk, desks, dismissQuota, says } from './workshop';
 
 const TEAMS = 'Which conversation’s team to show';
 const teamsOf = (page: Page) => page.getByRole('group', { name: TEAMS, exact: true }).getByRole('button');
@@ -48,6 +48,7 @@ test('teams with the same name are told apart, and one that goes on in a new rec
   await check(page, `${ui}-desks-last-words`);
   await page.keyboard.press('Escape');
 
+  await dismissQuota(page);
   await page.getByRole('region', { name: 'For you' }).getByRole('button', { name: 'Open “Icons for the places”' }).click();
   await expect(other).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByRole('dialog', { name: 'Icons for the places' })).toBeVisible();

@@ -6,14 +6,15 @@ use std::collections::VecDeque;
 use std::sync::Mutex;
 use std::time::Duration;
 
-use tokio::sync::{oneshot, watch};
+use owo_git_domain::visits::Visitor;
+use tokio::sync::{OnceCell, oneshot, watch};
 use tokio::time::{Instant, timeout_at};
 
 use super::super::board::now_seconds;
 use super::super::lock;
 use super::super::proposals::Seen;
-use super::RequestView;
 use super::reads::Reads;
+use super::{RequestView, Workspace};
 use crate::error::{EngineError, Result};
 
 /// More questions than this at once are no help to anybody.
@@ -54,13 +55,49 @@ impl Default for Requests {
 /// agent and the user do not count like that. So the one on the wall counts,
 /// too, and whichever is there first.
 #[derive(Debug, Clone, Copy)]
-pub(super) struct Deadline {
+pub(in crate::workspace) struct Deadline {
     running: Instant,
     /// Seconds since 1970.
     pub wall: i64,
 }
 
+/// One clock per tool call. Looking up the client timeout may run its CLI,
+/// so only do it if a question is actually needed.
+pub(in crate::workspace) struct ToolTime {
+    start: Deadline,
+    end: OnceCell<Deadline>,
+}
+
+impl ToolTime {
+    pub fn new() -> Self {
+        Self {
+            start: Deadline::after(0),
+            end: OnceCell::new(),
+        }
+    }
+
+    pub async fn deadline(&self, workspace: &Workspace, visitor: &Visitor) -> Deadline {
+        *self
+            .end
+            .get_or_init(|| async {
+                let seconds = workspace.patience_with(visitor).await;
+                Deadline {
+                    running: self.start.running + Duration::from_secs(seconds),
+                    wall: self.start.wall + seconds as i64,
+                }
+            })
+            .await
+    }
+}
+
 impl Deadline {
+    pub fn earlier(self, other: Self) -> Self {
+        Self {
+            running: self.running.min(other.running),
+            wall: self.wall.min(other.wall),
+        }
+    }
+
     pub fn after(seconds: u64) -> Self {
         Deadline {
             running: Instant::now() + Duration::from_secs(seconds),

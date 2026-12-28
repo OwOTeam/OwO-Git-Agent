@@ -94,6 +94,7 @@ export function useVisitWords() {
       /** Why it got nothing. */
       why: ({ refused, elsewhere, tool }: Visit) => {
         if (refused === ELSEWHERE) return elsewhere && t(`visits.elsewhere_${elsewhere.place}`);
+        if (refused === 'request_over') return t('consent.expired');
         if (refused === 'ai_local_only') return t('permissions.local');
         if (refused === 'ai_consent_needed') return t('error.ai_consent_needed');
         if (refused && (tool === 'talk' || tool === 'talks')) {

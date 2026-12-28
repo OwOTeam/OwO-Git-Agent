@@ -218,7 +218,15 @@ export async function showDesks(page: Page, language: 'de' | 'en' | 'zh-CN', vie
   if (view) await page.evaluate((one) => localStorage.setItem('owo-desks-view', one), view);
   await speak(page, language);
   await openView(page, language === 'zh-CN' ? '看板' : 'Board');
-  await expect(desk(page, leads)).toBeVisible();
+  // The 3D module loads only after the first desks arrive.
+  await expect(desk(page, leads)).toBeVisible(view === 'solid' ? { timeout: 20_000 } : {});
+}
+
+/** The hook fixture can leave a low quota warning above the buttons in “For you”. */
+export async function dismissQuota(page: Page) {
+  const warning = page.locator('.on-top [role=status]').filter({ hasText: /only \d+% left/ });
+  const close = warning.getByRole('button', { name: 'Dismiss message' }).first();
+  while (await close.isVisible()) await close.click();
 }
 
 export const desk = (page: Page, name: string) => page.getByRole('article').filter({ has: page.getByRole('button', { name, exact: true }) });

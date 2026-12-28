@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test } from 'vitest';
 import { toolbarLines } from '../src/glass/Bar';
 import { LanguageProvider } from '../src/i18n';
+import { tabBreaks } from '../src/parts/useTabBreaks';
 import { CloseButton } from '../src/parts/CloseButton';
 
 test('a toolbar needs space for every tab and for equal ends, including gaps', () => {
@@ -14,6 +15,15 @@ test('a toolbar needs space for every tab and for equal ends, including gaps', (
   expect(toolbarLines(904, 400.25, 240, 12, 16)).toBe('two');
   expect(toolbarLines(904, 400, 100, 12, 26)).toBe('two');
   expect(toolbarLines(904, 400, 100, 12, 16)).toBe('one');
+});
+
+test('whole tabs balance by count even when the longest title is in the middle', () => {
+  // A greedy wrap would leave the last of seven on its own.
+  expect(tabBreaks([100, 90, 120, 100, 80, 80, 90], 330, 4)).toEqual([3, 5]);
+  expect(tabBreaks([100, 90, 240, 100, 80, 80, 90], 360, 4)).toEqual([2, 4]);
+  expect(tabBreaks([80, 80, 80, 80], 332, 4)).toEqual([]);
+  expect(tabBreaks([80, 80, 80, 80], 331, 4)).toEqual([2]);
+  expect(tabBreaks([500, 60, 60], 150, 4)).toEqual([1]);
 });
 
 test('only window closes reserve room above messages, file closes name the file', () => {

@@ -24,7 +24,7 @@ use tokio::time::{Instant, timeout};
 
 pub(super) use self::deciding::{Question, Settled};
 use self::queue::Decision;
-pub(super) use self::queue::Requests;
+pub(super) use self::queue::{Deadline, Requests, ToolTime};
 pub use self::reads::{ReadAnswer, ReadDecision, ReadView, SharingView};
 pub(super) use self::words::CLOSING;
 use self::words::{DONE, FAILED};
@@ -255,6 +255,7 @@ impl Workspace {
         repo: &RepoEntry,
         (git, folder): (Git, &Path),
         input: &Value,
+        time: &ToolTime,
     ) -> Result<String> {
         let words = serde_json::from_value(input["args"].clone());
         let mut args: Vec<String> = words.map_err(|_| EngineError::new("bad_request", "args"))?;
@@ -270,7 +271,10 @@ impl Workspace {
                 return Ok(format!("Nothing was done. {why}"));
             }
         };
-        let limit = self.patience_with(visitor).await;
+        let ends = time.deadline(self, visitor).await;
+        if ends.is_over() {
+            return Ok(words::NOBODY.to_owned());
+        }
         let question = Question {
             visitor,
             parts: &[(repo.clone(), proposal)],
@@ -278,7 +282,7 @@ impl Workspace {
             line: None,
             others: false,
             lost: false,
-            limit,
+            ends,
         };
         Ok(match self.settle(&question).await? {
             Settled::No(why) => why,

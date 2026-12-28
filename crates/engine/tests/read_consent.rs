@@ -339,6 +339,7 @@ async fn a_command_needs_a_second_yes() {
     .await
     .unwrap();
     assert_ne!(first.id, second.id);
+    assert_eq!(first.ends, second.ends);
     assert!(second.command.contains("private-file") && !git.is_finished());
     let answer = RequestAnswer {
         decision: Decided::No,
@@ -369,7 +370,8 @@ async fn the_locked_screen_sees_only_names() {
     .unwrap();
     std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
     let workspace = Workspace::open(Home::isolated_in(world.home.path())).unwrap();
-    world.workspace = Arc::new(workspace.with_speaker(&script));
+    let none = std::path::Path::new("/no/agent");
+    world.workspace = Arc::new(workspace.with_agents(none, none).with_speaker(&script));
     let call = world.call("codex-mcp-client", "request_git");
     timeout(Duration::from_secs(5), async {
         while std::fs::read_to_string(&file)

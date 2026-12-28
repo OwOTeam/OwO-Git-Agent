@@ -53,8 +53,9 @@ user to approve a Git action. The program handles permission prompts.
 - The folder you started in determines which project and work tree the tools read. For “The project is not on the
   list,” ask the user to add the project or open you inside a listed one. `quotas` works from any folder.
 - An outside call that reads an undecided project can wait up to ten minutes for permission. Calls for the same project
-  share the question. `request_git` asks separately for the command. Each client may impose its own tool timeout.
-- “The user did not consent” means refusal or timeout. You can point the user to Settings → Permissions.
+  share the question. Any further prompt for `talk` or `request_git` uses the time left before the same deadline.
+  The program reserves ten seconds for the reply when the client timeout allows it.
+- If the user declines or a permission request expires, do not ask again. You can point the user to Settings → Permissions.
   Repeated calls under the same name are refused for an hour. Respect refusal, “The project allows only local models,”
   and “The user has paused the tools for agents.”
 - If the tools are missing, mention the connection switches under Settings → MCP or Settings → AI services.

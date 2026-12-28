@@ -8,7 +8,7 @@ import {
   TriangleAlert,
   type LucideIcon,
 } from 'lucide-react';
-import { useLayoutEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { Fragment, useLayoutEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import type { ApiError } from '../api/client';
 import { useI18n } from '../i18n';
 import type { Reached } from '../lib/transfers';
@@ -16,6 +16,7 @@ import { onTabKeys } from '../lib/tabKeys';
 import { Ring } from '../parts/Ring';
 import { Details } from '../parts/Unfold';
 import { useBrings, useReplaced } from '../parts/useBrings';
+import { useTabBreaks } from '../parts/useTabBreaks';
 import { usePress } from '../parts/usePress';
 import { slide } from './motion';
 
@@ -83,6 +84,7 @@ export interface SegProps<T extends string> {
 /** Two to five choices side by side. The raised part slides to the new choice. */
 export function Seg<T extends string>({ label, value, options, onChange, tabs, glass, className = '' }: SegProps<T>) {
   const box = useRef<HTMLDivElement>(null);
+  const breaks = useTabBreaks(box, className === 'tab-row' ? '.top' : null, options.map(({ id }) => id).join());
   const place = useRef<{ value: T; left: number; width: number } | null>(null);
   const brings = useBrings(value);
   useLayoutEffect(() => {
@@ -101,16 +103,19 @@ export function Seg<T extends string>({ label, value, options, onChange, tabs, g
       onKeyDown={tabs ? onTabKeys : undefined}
       onClickCapture={brings}
     >
-      {options.map((option) => {
+      {options.map((option, index) => {
         const chosen = option.id === value;
         const state = tabs
           ? { role: 'tab', 'aria-selected': chosen, 'aria-controls': tabs, tabIndex: chosen ? 0 : -1, 'data-tour': `view-${option.id}` }
           : { 'aria-pressed': chosen };
         return (
-          <button key={option.id} type="button" onClick={() => onChange(option.id)} data-count={option.count || undefined} {...state}>
-            {option.label}
-            {option.count ? ` ${option.count}` : ''}
-          </button>
+          <Fragment key={option.id}>
+            {breaks.includes(index) && <br aria-hidden />}
+            <button type="button" onClick={() => onChange(option.id)} data-count={option.count || undefined} {...state}>
+              {option.label}
+              {option.count ? ` ${option.count}` : ''}
+            </button>
+          </Fragment>
         );
       })}
     </div>

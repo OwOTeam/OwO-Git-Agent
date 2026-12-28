@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { api } from '../../api/client';
-import type { Comparison, FileDiff, Project } from '../../api/types';
+import type { Backup, Comparison, FileDiff, Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { useResource } from '../../lib/useResource';
-import type { BackupView } from '../../logic/branches';
 import { useKit } from '../../parts/kit';
 import { ChangedFiles } from '../files/ChangedFiles';
 import { PathList } from '../files/PathList';
@@ -11,7 +10,7 @@ import { Difference } from '../submodules/StepView';
 
 interface Props {
   project: Project;
-  backup: BackupView;
+  backup: Backup;
   /** Only moving a branch changes the folder from this commit to the saved one. */
   from: string | null;
 }
