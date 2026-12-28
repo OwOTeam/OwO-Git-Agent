@@ -7,7 +7,7 @@ description: >-
   Also use it when the user mentions the board, a card, TODO.md, PLAN.md, a mark such as [WIP] or [done], or says
   看板、待办、标记、先预演、合并、解决冲突, Aufgaben, Board, Zusammenführen or Konflikt. It says how to keep the board
   true, how to let the user see a change of the history before it happens, and how to share a project with other agents.
-license: CC-BY-NC-SA-4.0
+license: AGPL-3.0-only
 compatibility: Needs nothing. The tools named here exist only while OwO! Git Agent is open and connected.
 metadata:
   author: OwOTeam

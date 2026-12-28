@@ -6,7 +6,7 @@ OwO! Git Agent 是在你自己电脑上运行的 Git 客户端。Claude Code、C
 
 ![工位：带队的对话和它派出的对话各占一张桌子，要你处理的列在最上面](docs/images/glass-desks-dark.png)
 
-**社区版**免费，仅供个人学习和研究，见[作者和许可](#作者和许可)。当前版本 1.0.0（Big Bang），安装包面向 64 位 Windows 和 Linux，macOS 可从源码构建。
+**社区版**免费、开源，许可是 AGPL-3.0，见[作者和许可](#作者和许可)。当前版本 1.0.0（Big Bang），安装包面向 64 位 Windows 和 Linux，macOS 可从源码构建。
 
 [安装](#安装) · [五分钟上手](#五分钟上手) · [使用指南](https://github.com/OwOTeam/OwO-Git-Agent/wiki/Home.zh) · [User guide in English](https://github.com/OwOTeam/OwO-Git-Agent/wiki) · [技术参考](#更多说明)
 
@@ -116,8 +116,10 @@ Windows 第一次打开时会提醒来源不明，因为程序还没有买系统
 
 由 [OwOTeam](https://github.com/OwOTeam) 的 HanskiJay（[Tommy131](https://github.com/Tommy131)）开发。问题和建议可以在程序的“设置 → 反馈”里填写，也可以写邮件到 support@owoblog.com。喜欢的话，可以在“设置 → 关于”里加一颗星，加上以后有一个小惊喜。
 
-**社区版（Community）**：免费，源代码公开，只能用于个人学习和研究，**不可商用**。许可是 [CC BY-NC-SA 4.0](LICENSE)，Copyright 2026 OwOTeam：可以使用、修改和分发，但要保留署名，修改后的版本用同样的许可公开。
+**社区版（Community）**：免费、开源，许可是 [GNU AGPL 3.0](LICENSE) 加[附加条款](NOTICE)，Copyright 2026 OwOTeam。可以使用、修改和分发，也可以商用，条件是：
 
-- 商业授权请联系 support@owoblog.com。
-- “OwO!”的名称和标志不在许可范围内。
+- **不能做成闭源**：分发改过的版本，或者放到网上给人用，都要用同样的许可向用户公开源代码。
+- **保留出处**：保留版权声明，界面里写着“Based on OwO! Git Agent by OwOTeam”，并标明是改过的版本。换了名字也一样。
+- **名称和标志不在许可范围内**：“OwO!”“OwO! Git Agent”“OwOTeam”和标志，只能用来如实说明出处。
+- **不想公开源代码**：商业授权请联系 support@owoblog.com。
 - 随程序分发的第三方内容各有许可，见[版权声明](docs/THIRD_PARTY.md)和程序里“设置 → 关于”的完整清单。

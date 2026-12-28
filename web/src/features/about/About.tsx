@@ -46,10 +46,10 @@ export function About() {
       <Developer />
       <Card title={t('about.license')}>
         <p>
-          <strong>CC BY-NC-SA 4.0</strong> · Copyright 2026 OwOTeam
+          <strong>GNU AGPL 3.0</strong> · Copyright 2026 OwOTeam
         </p>
         <ul className="about-points">
-          {['may', 'must', 'not', 'warranty'].map((point) => (
+          {['may', 'must', 'keep', 'not', 'warranty'].map((point) => (
             <li key={point}>{t(`about.license_${point}`)}</li>
           ))}
         </ul>

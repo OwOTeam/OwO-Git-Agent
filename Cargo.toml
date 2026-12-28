@@ -7,7 +7,7 @@ version = "1.0.0"
 edition = "2024"
 rust-version = "1.94.1"
 publish = false
-license = "CC-BY-NC-SA-4.0"
+license = "AGPL-3.0-only"
 
 [workspace.dependencies]
 owo-git-domain = { path = "crates/domain" }

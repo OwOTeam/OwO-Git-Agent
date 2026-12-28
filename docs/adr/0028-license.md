@@ -1,6 +1,6 @@
 # ADR-0028 — 社区版不可商用：CC BY-NC-SA 4.0
 
-- 状态：Accepted
+- 状态：Superseded，由 [ADR-0081](0081-agpl-with-additional-terms.md) 代替（2026-12-28）
 - 日期：2026-12-26（代替 2026-12-24 的第一份决定）
 
 ## 背景

@@ -1,4 +1,57 @@
-OwO! Git Agent
-Copyright 2026 OwOTeam
+OwO! Git Agent - Community Edition
+Copyright (C) 2026 OwOTeam · HanskiJay (GitHub: Tommy131)
+GitHub:  https://github.com/OwOTeam/OwO-Git-Agent
+Contact: support@owoblog.com
 
-This product includes third-party content. See docs/THIRD_PARTY.md.
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License, version 3, as published by
+the Free Software Foundation, together with the additional terms below.
+
+This program is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+FOR A PARTICULAR PURPOSE. See the GNU Affero General Public License for more
+details. Its full text is in the file LICENSE and at
+<https://www.gnu.org/licenses/agpl-3.0.html>.
+
+SPDX-License-Identifier: AGPL-3.0-only
+
+Unless a file says otherwise, this applies to every file of this repository.
+
+
+ADDITIONAL TERMS UNDER SECTION 7 OF THE LICENSE
+
+1. Attribution (section 7(b)). Keep this notice and all copyright notices. If
+   a work that contains this program or a part of it has a user interface, its
+   Appropriate Legal Notices must show this line, readable for its users:
+
+       Based on OwO! Git Agent by OwOTeam
+       https://github.com/OwOTeam/OwO-Git-Agent
+
+2. Origin (section 7(c)). Do not misrepresent where this program comes from. A
+   modified version must be marked as modified, in a way its users can see, and
+   must not be presented as the original or as made or approved by OwOTeam.
+   This also holds if the modified version has another name.
+
+3. Names (section 7(d) and 7(e)). No rights are granted to the names "OwO!",
+   "OwO! Git Agent" and "OwOTeam" or to their logos, whether as trademarks or
+   for publicity. You may use the names to say truthfully where the program
+   comes from, as in term 1.
+
+
+COMMERCIAL LICENSE
+
+OwOTeam is the only copyright holder of this program and also offers it under
+other terms, for example to those who cannot publish their source code. Write
+to support@owoblog.com.
+
+
+THIRD-PARTY CONTENT
+
+Components of other authors keep their own licenses. They are listed in
+docs/THIRD_PARTY.md and in the program under "Settings > About".
+
+
+EARLIER COPIES
+
+Until 2026-12-28 the source code in the public repository was offered under
+other licenses. Copies received under them may still be used under their terms.

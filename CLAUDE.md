@@ -273,7 +273,7 @@ Git 和服务：
 | 支持的包管理器、锁文件的格式 | 先核对现行格式；`domain/packages`、`engine/packages`、`tests/packages.rs` 和 `tests/packages_more.rs` 的样例、`lib/packages.ts` 的 `LIMITS`；Wiki 的 `Reference-Git`、`docs/DESIGN.md` 5.90 |
 | Mermaid、Temml 的版本 | 先看安全公告；`figures.test`、`figures.spec`，并看一遍截图；`docs/THIRD_PARTY.md`、ADR-0053 里的体积 |
 | 任何依赖的增减和升级 | 运行 `scripts/third_party.py`，更新“关于”页的清单 |
-| 随程序分发的第三方内容 | `docs/THIRD_PARTY.md`；许可要能放进不可商用的程序，不能是 GPL 或 AGPL（ADR-0028） |
+| 随程序分发的第三方内容 | `docs/THIRD_PARTY.md`；许可要能放进 AGPL-3.0 的程序：MIT、Apache-2.0、BSD、ISC、MPL-2.0 可以，GPL-2.0-only 和不可商用的不行（ADR-0081）。许可本身变了，`LICENSE`、`NOTICE`、README、`about.license_*`、`edition.*` 一起改 |
 | 重大取舍 | 新增 `docs/adr/` |
 | 新的待办、做完的待办 | `docs/TODO.md`；需要方案的写进 `docs/plans/`。看板会读取这两处，不要另外再记一份 |
 | 目录、命令、约定 | 本文件 |

@@ -174,7 +174,7 @@
 | FR-178 | 待办文件或计划改了名、换了文件夹，卡片还是原来那些：标签、重要程度、指定的对话、改过的标题和手动排的位置都跟过去；原来读它的，改名后照样读。旧文件不见了、新文件里有同样的行才算，两个都在时不猜 | `domain/board/renamed.rs`、`domain/board/same.rs`、`workspace/board/renamed.rs` | `renamed/tests.rs`、`tests/renamed_lists.rs` |
 | FR-162 | 给本程序加星：“关于”页一个按钮，登录后点一下就行；没登录时请用户去 GitHub 加星，并给出捐赠链接；用过一阵后自己问一次 | `github/star.rs`、`workspace/github.rs`、`logic/star.ts`、`lib/deeds.ts`、`features/about/Star.tsx` | `star.rs`（模拟 GitHub）、`deeds.test`、`star.spec` |
 | FR-175 | 第一次加星以后，猫头鹰出来道谢：约两秒半，星星从按钮上跳起来，散开，最后一颗被它抱住，旁边写第几颗；以后立体办公室里留着一颗星和戴星星帽的猫头鹰，能在“关于”里收起来 | `workspace/keepsake.rs`、`lib/thanks.ts`、`lib/starShape.ts`、`lib/say.ts`、`logic/thanks.tsx`、`features/thanks`、`features/desks/solid/keepsake.ts` | `star.rs`（模拟 GitHub）、`thanks.test`、`star-thanks.spec`、`star-office.spec` |
-| FR-165 | 社区版：每次打开时提示只能用于个人学习和研究、不可商用；名称处处带 (Community) | `logic/opening.ts`、`features/guide/Opening.tsx`、`lib/version.ts`、`install/mod.rs`、`desktop/src/name.ts` | `looking.test`、`opening.spec`、`no-consoles.ps1` |
+| FR-165 | 社区版：每次打开时说明它免费、开源，改过再分发要公开源代码并保留出处；名称处处带 (Community) | `logic/opening.ts`、`features/guide/Opening.tsx`、`lib/version.ts`、`install/mod.rs`、`desktop/src/name.ts` | `looking.test`、`opening.spec`、`no-consoles.ps1` |
 | FR-168 | 自动播放的引导：基础 7 章不超过 90 秒，进阶的自己挑；能暂停、手动、跳过、接着看，设置里能单看一章 | `lib/film.ts`、`lib/watched.ts`、`logic/film.ts`、`logic/chapters.ts`、`features/guide/film` | `film.test`、`film.spec` |
 | FR-166 | MCP 服务器单独一页，“AI 服务”里留一行 | `features/mcp`、`logic/servers.ts` | `helpers.spec` |
 | FR-167 | 在 GitHub 的 MCP 目录里搜索服务器，看过命令再添加，点了才运行；点了才检查新版本 | `domain/mcp_market`、`engine/mcp/market.rs`、`workspace/servers/`、`logic/mcpMarket.ts`、`features/mcp` | `mcp_market.rs`、`mcp_updates.rs`、`mcp_files.rs`（模拟目录）、`mcp.test`、`mcp.spec` |
@@ -635,9 +635,9 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - **安全**：沙盒和上下文隔离都打开，页面没有 Node。只显示本机服务的地址，其他链接交给系统，并且只限 `https`、`http` 和 `mailto`。发送登录链接之前先确认端口上是本程序。权限只给通知、剪贴板和全屏。窗口只能连接 `127.0.0.1`（`host-resolver-rules`），拼写检查也关掉，否则 Chromium 第一次启动会自己从 Google 下载词典。打包时关掉“当作 Node 运行”等开关。
 - **标题栏**：高 36px，由页面画（`parts/WindowBar`，两套界面各有样式）；上面的按钮由系统画，所以弹窗盖住页面时照样能用，样式和左右位置也跟随系统。页面的内容都在 `#root` 里，从标题栏下面开始；弹窗、菜单和悬浮卡片在最上层，自己避开标题栏：页面的高度一律用 `--page-height`（已经减去标题栏），不用 `100dvh`；用脚本算位置时从 `lib/windows.ts` 的 `pageTop` 开始。
 - **构建号**：两次构建可以是同一个版本，所以另有构建号，例如 `202612251708-6f8c721c`：构建的时间（当地时间）和提交，末尾的 `+` 表示有没提交的改动。它只在构建页面时产生一次（`web/vite.config.ts`），写进页面，也写进 `build.txt`；程序读自己内嵌的那一份（`app/assets.rs`），所以两边总是一致。标题栏只写时间；“关于”、“通用”、`--version`、`/health` 和日志写全。比较新旧版本只看版本号，不看构建号。
-- **社区版**（FR-165）：从 GitHub 下载的都是社区版，不可商用（ADR-0028）。
+- **社区版**（FR-165）：从 GitHub 下载的都是社区版，许可是 AGPL-3.0 加附加条款（ADR-0081）。
   - 名称处处带 `(Community)`：标题栏、任务栏、系统菜单、托盘、系统通知、“关于”和发布的标题。安装的文件夹和 Electron 的 `productName` 不带，否则更新找不到旧程序。macOS 的 `.app` 带着，因为访达和聚焦搜索显示的就是文件名，而 macOS 上本来就不自己更新。不带它的旧快捷方式和旧 `.app` 在安装时换掉；Windows 任务管理器里关掉的开机启动照旧是关的。
-  - 每次打开时先出现一个窗口，写明只能用于个人学习和研究、不可商用，和取得商业授权的联系方式。按一下“知道了”才继续，焦点就在这个按钮上。算一次打开的是新的窗口或标签页；重新加载页面、从托盘里再显示出来不算（记在 `sessionStorage`）。它排在引导和更新说明之前，选图标的询问在它们都关掉以后才出现（`Opening` 的 `children`）。已经有窗口开着时它先等（`useFreePage`）：刚打开就点关闭，先问的是“关闭窗口”，提示不能盖在上面。
+  - 每次打开时先出现一个窗口，写明免费、开源，改过再分发要公开源代码并保留出处，和取得商业授权的联系方式。按一下“知道了”才继续，焦点就在这个按钮上。算一次打开的是新的窗口或标签页；重新加载页面、从托盘里再显示出来不算（记在 `sessionStorage`）。它排在引导和更新说明之前，选图标的询问在它们都关掉以后才出现（`Opening` 的 `children`）。已经有窗口开着时它先等（`useFreePage`）：刚打开就点关闭，先问的是“关闭窗口”，提示不能盖在上面。
   - 更新说明的窗口里，没听说过新引导的人会多看到一个入口（5.121）。
 - **代号**：给人看的名字，1.0.0 叫 `Big Bang`（ADR-0061）。写在 `domain/release.rs` 的 `CODE_NAME` 和 `web/package.json` 的 `codename`，由 `check_versions.py` 比对。“关于”、`--version`、日志和发布的标题写它，标题栏不写。
 - **发布的构建号**：正式发布在几台电脑上编译，号码由 `release.yml` 产生一次、用 `OWO_BUILD` 传给每一台，时间是 UTC；草稿的标题也写着它。
@@ -966,7 +966,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - 在设置的最后一栏。全部内容随程序分发，打开时不联网；头像也是打包进来的图片。唯一的例外：登录了 GitHub 时，打开这一页会问一次有没有给本程序加过星。
 - 开发者一栏只写其 GitHub 公开主页上有的内容（`logic/about.ts` 的 `DEVELOPER`）。那里改了，这里要手动跟着改。
 - 第三方组件的清单由 `scripts/third_party.py` 从 `Cargo.lock` 和两份 `package-lock.json` 生成，包括名称、版本、许可和仓库地址，不含只用于测试的。`check.sh` 会比对，升级依赖后忘了重新生成就不通过。技术栈里的版本也从这份清单读取。
-- 许可证全文直接读仓库根目录的 `LICENSE`，只有一份。上面的几句说明（`about.license_*`）是人写的摘要，换许可时要一起改。
+- 许可证全文直接读仓库根目录的 `NOTICE`（附加条款）和 `LICENSE`（AGPL-3.0 原文，一字不改），只有一份。上面的几句说明（`about.license_*`）是人写的摘要，换许可时要一起改。
 - 版权声明的原文仍在 `THIRD_PARTY.md`，清单不能代替它。
 - **加星**（FR-162）：
   - 加星在 GitHub 上人人看得见，所以只由用户点击触发，智能体和“问 AI”没有这个工具。接口里不能写别的仓库，只能是本程序自己的。

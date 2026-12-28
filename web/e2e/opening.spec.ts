@@ -21,7 +21,7 @@ test.describe('at the start', () => {
     await open(page, world, []);
     await call(page, 'PUT', '/settings', { ...(await call(page, 'GET', '/settings')), guide_done: false });
     await page.reload();
-    await expect(edition(page)).toContainText('not for commercial use');
+    await expect(edition(page)).toContainText('Free and open source');
     await expect(edition(page).getByRole('link', { name: 'support@owoblog.com' })).toHaveAttribute('href', 'mailto:support@owoblog.com');
     const close = edition(page).getByRole('button', { name: 'Got it' });
     await expect(close).toBeFocused();
@@ -51,7 +51,7 @@ test.describe('at the start', () => {
     await open(page, world, [repo]);
     await known;
     await expect(edition(page)).toBeVisible();
-    await expect(edition(page)).toHaveAccessibleDescription(/not for commercial use/);
+    await expect(edition(page)).toHaveAccessibleDescription(/publish its source code/);
     await expect(page.locator('dialog[open]')).toHaveCount(1);
     await edition(page).getByRole('button', { name: 'Got it' }).click();
     await expect(page.getByRole('dialog', { name: 'Which one is the logo of shop?' })).toBeVisible();

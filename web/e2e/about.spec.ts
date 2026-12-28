@@ -28,7 +28,8 @@ test('says what the program is, who makes it, and what it is made of', async ({ 
   await expect(link('service.owoserver.com')).toHaveAttribute('rel', /noreferrer/);
 
   await area.getByText('Full text of the licence').click();
-  await expect(area.getByRole('region', { name: 'Full text of the licence' })).toContainText('Attribution-NonCommercial-ShareAlike');
+  await expect(area.getByRole('region', { name: 'Full text of the licence' })).toContainText('GNU AFFERO GENERAL PUBLIC LICENSE');
+  await expect(area.getByRole('region', { name: 'Full text of the licence' })).toContainText('ADDITIONAL TERMS UNDER SECTION 7');
   await area.getByText('Full text of the licence').click();
   await expect(area.getByRole('listitem').filter({ hasText: /^Tokio \d/ })).toBeVisible();
   await area.getByText(/^\d+ used directly$/).click();

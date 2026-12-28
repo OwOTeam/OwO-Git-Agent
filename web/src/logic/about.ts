@@ -57,7 +57,11 @@ export function useAbout() {
     return found as ThirdParty;
   });
   const [asked, setAsked] = useState(false);
-  const license = useResource(asked ? 'license' : null, async () => (await later(() => import('../../../LICENSE?raw'))).default);
+  const license = useResource(asked ? 'license' : null, async () => {
+    // What the author adds to the licence, then the licence itself.
+    const [added, whole] = await Promise.all([later(() => import('../../../NOTICE?raw')), later(() => import('../../../LICENSE?raw'))]);
+    return `${added.default}\n\n${whole.default}`;
+  });
   const { data } = list;
   const version = (name: string) => data?.tools[name] ?? data?.direct.find((item) => item.name === name)?.version;
   return {
