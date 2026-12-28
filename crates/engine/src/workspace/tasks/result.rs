@@ -120,6 +120,7 @@ impl Workspace {
             submodules: ignored.cloned().collect(),
             ignored: agreed.ignored.clone(),
         };
+        let id = &live.project();
         nothing_unseen(&self.git(id)?, &task, &agreed).await?;
         let before = Before::Task {
             task: task.id.clone(),
@@ -152,7 +153,7 @@ impl Workspace {
             task.tree.is_some(),
             owo_git_domain::task::Permission::Manual,
         )?;
-        let (git, _guard) = self.git_exclusive(id).await?;
+        let (git, _guard) = self.git_exclusive(&live.project()).await?;
         nothing_unseen(&git, &task, agreed).await?;
         if let Some(tree) = &task.tree {
             if tree.folder.is_dir() {
@@ -237,7 +238,7 @@ impl Workspace {
     fn place_of(&self, id: &str, task: &Task) -> Result<Git> {
         match &task.tree {
             Some(tree) => Ok(Git::new(&tree.folder)),
-            None => self.git(id),
+            None => self.git(&self.project(id)?.id),
         }
     }
 }

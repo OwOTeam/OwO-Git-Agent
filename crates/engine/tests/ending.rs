@@ -209,3 +209,48 @@ async fn discard_cannot_restore_over_another_turn() {
     all.workspace.stop_all_tasks();
     all.workspace.tasks_have_ended().await;
 }
+
+#[tokio::test]
+async fn a_linked_id_uses_the_same_folder_for_start_diff_and_undo() {
+    let all = fixture().await;
+    let other = all.repo.path.with_file_name("linked");
+    let linked = all
+        .workspace
+        .add_tree(
+            &all.id,
+            &owo_git_engine::workspace::NewTree {
+                folder: other.display().to_string(),
+                start: common::trees::new_branch("linked"),
+            },
+        )
+        .await
+        .unwrap();
+    let task = all
+        .workspace
+        .begin_task(&linked.id, new(false, None))
+        .await
+        .unwrap();
+    for _ in 0..1500 {
+        if all.workspace.task(&all.id, &task.id).unwrap().state != State::Working {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert_eq!(
+        all.workspace.task(&all.id, &task.id).unwrap().state,
+        State::Ready
+    );
+    std::fs::write(other.join("other.txt"), "keep").unwrap();
+    let changes = all
+        .workspace
+        .task_changes(&linked.id, &task.id)
+        .await
+        .unwrap();
+    assert!(changes.files.iter().any(|file| file.path == "made.txt"));
+    all.workspace
+        .discard_task(&linked.id, &task.id, &Default::default())
+        .await
+        .unwrap();
+    assert!(other.join("other.txt").exists());
+    assert!(!all.repo.path.join("made.txt").exists());
+}
