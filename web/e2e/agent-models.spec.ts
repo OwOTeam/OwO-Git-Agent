@@ -256,7 +256,7 @@ test('says why Claude Code shows no limits when only the desktop app is signed i
   await expect(codex).toBeFocused();
   await expect(codex).toBeInViewport({ ratio: 1 });
   await expect(codex).toHaveClass(/settings-target/);
-  await expect(codex).toContainText('Not installed on this computer.');
+  await expect(codex).toContainText('Codex is not installed on this computer.');
   await page.keyboard.press('Escape');
   await expect(accounts).toHaveCount(0);
   await pickModel(page, 'Claude Code');

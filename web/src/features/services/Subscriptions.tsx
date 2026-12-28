@@ -46,7 +46,7 @@ export function Subscriptions({ onAccount, target }: { onAccount: () => Promise<
           // The desktop app of Claude has a sign-in of its own. People have one and wonder about the other.
           const why = missing === 'signed_out' && plan.agent === 'claude' ? 'plan.signed_out_claude' : `plan.${missing}_text`;
           const kind = !busy && kindOf(plan);
-          const left = missing ? [t(why)] : leftOf(plan);
+          const left = missing ? [t(why, { agent: plan.name })] : leftOf(plan);
           return (
             <li key={plan.agent} {...(target === plan.agent && { ref: revealSetting, tabIndex: -1 })}>
               <AccountMark of={plan.agent} name={plan.name} />
