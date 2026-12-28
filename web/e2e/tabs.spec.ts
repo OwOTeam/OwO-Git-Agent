@@ -51,7 +51,6 @@ for (const [width, scheme] of [
       const now = await places(page, PLACES[ui]);
       expect(Math.abs(now.aside), language).toBeLessThanOrEqual(2);
       expect(now, language).toMatchObject({ rows: 1, inSight: true });
-      if (ui === 'glass') expect(now.fits, language).toBe(true);
       await check(page, `${ui}-tabs-${language}-${width}`);
     }
     // An open file is one more tab.
@@ -69,8 +68,7 @@ for (const [width, scheme] of [
 }
 
 test('tabs that do not fit are reached by dragging, and the chosen one stays in sight', async ({ page, world, ui }) => {
-  test.skip(ui === 'glass', 'the project tabs wrap as whole words instead');
-  await page.setViewportSize({ width: 860, height: 800 });
+  await page.setViewportSize({ width: ui === 'glass' ? 1100 : 860, height: 800 });
   const repo = world.repo('online-shop');
   repo.write('menu.txt', 'one\n');
   repo.commit('feat: a menu');
@@ -130,6 +128,8 @@ test('the tabs make room for a sidebar and a narrow file still opens its differe
   const tabs = page.locator(PLACES[ui].row);
   const allVisible = async () => {
     await settled(page);
+    // In the glass interface they stay in one line beside the buttons, and are dragged.
+    if (ui === 'glass') return expect(await places(page, PLACES.glass)).toMatchObject({ rows: 1, inSight: true });
     const hidden = await tabs.evaluate((row) => {
       const area = row.getBoundingClientRect();
       return [...row.querySelectorAll('[role=tab]')].filter((tab) => {
@@ -150,7 +150,7 @@ test('the tabs make room for a sidebar and a narrow file still opens its differe
   await page.setViewportSize({ width: 860, height: 720 });
   if (ui === 'glass') {
     await allVisible();
-    await expect(page.locator('.top')).toHaveAttribute('data-lines', 'two');
+    await expect(page.locator('.top')).toHaveAttribute('data-lines', 'one');
     const more = page.getByRole('button', { name: 'More ways to sync' });
     await more.press('Enter');
     await expect(page.getByRole('menu')).toBeVisible();
@@ -177,21 +177,22 @@ test('on a narrow screen a conflict still leaves both ends of the glass toolbar 
   await expect(tabs.getByRole('tab', { name: /Conflicts/ })).toHaveAttribute('aria-selected', 'true');
   await speak(page, 'de');
   await settled(page);
-  await expect(page.locator('.top')).toHaveAttribute('data-lines', 'two');
-  for (const name of [/Änderungen/, /GitHub/]) {
+  for (const name of [/GitHub/, /Änderungen/]) {
     const tab = tabs.getByRole('tab', { name });
-    await expect(tab).toBeInViewport({ ratio: 1 });
     await tab.click();
     await expect(tab).toHaveAttribute('aria-selected', 'true');
-    expect((await places(page, PLACES.glass)).fits).toBe(true);
+    // Whoever chooses one sees it whole, wherever the row was before.
+    await expect(async () => expect(await places(page, PLACES.glass)).toMatchObject({ rows: 1, inSight: true })).toPass({ timeout: 3_000 });
+    await expect(tab).toBeInViewport({ ratio: 1 });
   }
 });
 
 test('German navigation balances whole tabs at large text sizes', async ({ page, world, ui }) => {
+  test.skip(ui === 'glass', 'there the row stays in one line and is dragged');
   await page.setViewportSize({ width: 1360, height: 860 });
   await open(page, world, [world.repo('shop')]);
   await speak(page, 'de');
-  if (ui === 'classic') await page.getByRole('button', { name: 'KI fragen' }).click();
+  await page.getByRole('button', { name: 'KI fragen' }).click();
   await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
   await settled(page);
   const row = page.locator(PLACES[ui].row);

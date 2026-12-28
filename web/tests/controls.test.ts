@@ -3,19 +3,9 @@ import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test } from 'vitest';
-import { toolbarLines } from '../src/glass/Bar';
 import { LanguageProvider } from '../src/i18n';
 import { tabBreaks } from '../src/parts/useTabBreaks';
 import { CloseButton } from '../src/parts/CloseButton';
-
-test('a toolbar needs space for every tab and for equal ends, including gaps', () => {
-  // 400 pixels left for the tabs: above the old 20rem minimum, but not enough.
-  expect(toolbarLines(904, 401, 240, 12, 16)).toBe('two');
-  expect(toolbarLines(904, 400, 240, 12, 16)).toBe('one');
-  expect(toolbarLines(904, 400.25, 240, 12, 16)).toBe('two');
-  expect(toolbarLines(904, 400, 100, 12, 26)).toBe('two');
-  expect(toolbarLines(904, 400, 100, 12, 16)).toBe('one');
-});
 
 test('whole tabs balance by count even when the longest title is in the middle', () => {
   // A greedy wrap would leave the last of seven on its own.
