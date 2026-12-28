@@ -151,6 +151,9 @@ test('the tabs make room for a sidebar and a narrow file still opens its differe
   if (ui === 'glass') {
     await allVisible();
     await expect(page.locator('.top')).toHaveAttribute('data-lines', 'one');
+    // The last button is round like its neighbour, not pressed flat by the tabs.
+    const ask = (await page.getByRole('button', { name: 'Ask AI' }).boundingBox())!;
+    expect(Math.abs(ask.width - ask.height)).toBeLessThanOrEqual(1);
     const more = page.getByRole('button', { name: 'More ways to sync' });
     await more.press('Enter');
     await expect(page.getByRole('menu')).toBeVisible();
