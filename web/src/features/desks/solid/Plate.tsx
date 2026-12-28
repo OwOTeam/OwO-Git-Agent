@@ -80,8 +80,9 @@ export const Plate = memo(
               <span className="plate__name">{name}</span>
             </button>
           </h3>
-          <span className="plate__state" id={`${id}state`}>
-            <span className="plate__full">
+          <span className="plate__state">
+            {/* Read out by its number, also while only the short one is shown. */}
+            <span className="plate__full" id={`${id}state`}>
               <StateTag state={state} question={question} />
             </span>
             {question && (
