@@ -138,6 +138,17 @@ impl Service {
 
     /// With other settings around it, such as `HOME`.
     pub fn start_with(home: &Path, settings: &[(&str, &Path)]) -> Self {
+        // Another test can take the free port before the program does. The
+        // program then ends at once, and is started again with the next one.
+        for _ in 0..5 {
+            if let Some(service) = Self::try_start(home, settings) {
+                return service;
+            }
+        }
+        panic!("the service ends as soon as it starts");
+    }
+
+    fn try_start(home: &Path, settings: &[(&str, &Path)]) -> Option<Self> {
         let port = {
             let free = TcpListener::bind("127.0.0.1:0").unwrap();
             free.local_addr().unwrap().port()
@@ -158,13 +169,17 @@ impl Service {
             token: String::new(),
             client: reqwest::Client::builder().no_proxy().build().unwrap(),
         };
-        service.token = wait_for("the token", || {
-            std::fs::read_to_string(home.join("token")).ok()
+        // It listens before anybody can use its token, so both are waited for.
+        let is_up = wait_for("the service", || {
+            if service.child.try_wait().unwrap().is_some() {
+                return Some(false);
+            }
+            let token = std::fs::read_to_string(home.join("token")).ok()?;
+            std::net::TcpStream::connect(("127.0.0.1", port)).ok()?;
+            service.token = token;
+            Some(true)
         });
-        wait_for("the service", || {
-            std::net::TcpStream::connect(("127.0.0.1", port)).ok()
-        });
-        service
+        is_up.then_some(service)
     }
 
     /// Status and content of the answer.

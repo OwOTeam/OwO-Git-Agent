@@ -109,8 +109,12 @@ test('a desk waits until the user has answered, and is right at once', async ({ 
 test('the list of agents outside names who tells something, and ends it', async ({ page, world }) => {
   await open(page, world, [world.repo('shop')]);
   const { projects } = await call(page, 'GET', '/projects');
+  // A message about little credit would lie on the buttons, sooner or later.
+  await call(page, 'PUT', '/plans/claude', { watched: false });
+  await call(page, 'PUT', '/plans/codex', { watched: false });
   await call(page, 'PUT', '/agents/claude/hook', { on: true });
   await call(page, 'PUT', `/projects/${projects[0].id}/follow`, { on: true });
+  await dismissQuota(page);
   await settings(page, ENGLISH);
   await page.getByRole('button', { name: 'Show the list' }).click();
   const list = page.getByRole('dialog', { name: 'Agents that use this program' });

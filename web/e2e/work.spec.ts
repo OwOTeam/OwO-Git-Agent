@@ -396,5 +396,5 @@ test('branches, tags and saved work use the same delete action', async ({ page, 
   await page.getByLabel('Note (optional)').fill('saved work');
   await page.locator('form').getByRole('button', { name: 'Put aside', exact: true }).click();
   await agree(page, 'Put aside');
-  expect(await colourOf(button('Delete'))).toBe('red');
+  await expect.poll(() => colourOf(button('Delete'))).toBe('red');
 });
