@@ -152,3 +152,38 @@ async fn ignored_files_of_a_submodule_are_named_before_they_go() {
     assert_eq!(accept(&shown).await.unwrap(), State::Accepted);
     assert!(!folder.exists());
 }
+
+#[tokio::test]
+async fn removing_the_task_folder_does_not_consent_to_losing_submodule_history() {
+    let all = fixture().await;
+    let library = TestRepo::new();
+    let task = all.ready(true).await;
+    let folder = folder_of(&task);
+    git(
+        &folder,
+        &["submodule", "add", library.path.to_str().unwrap(), "lib"],
+    );
+    git(
+        &folder.join("lib"),
+        &["commit", "--allow-empty", "-m", "only here"],
+    );
+    std::fs::remove_dir_all(&folder).unwrap();
+    assert_eq!(all.discard(&task, &[]).await.unwrap_err().code, UNPUSHED);
+    let submodules = all
+        .workspace
+        .task_submodules(&all.id, &task.id)
+        .await
+        .unwrap();
+    assert_eq!(submodules[0].commits, 1);
+    all.workspace
+        .discard_task(
+            &all.id,
+            &task.id,
+            &Agreed {
+                submodules,
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+}

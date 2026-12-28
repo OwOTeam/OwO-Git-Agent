@@ -81,7 +81,11 @@ impl Workspace {
     /// The same for submodules: their history is in the folder of the task, and
     /// goes with it. What was pushed can be downloaded again.
     pub async fn task_submodules(&self, id: &str, task: &str) -> Result<Vec<Loss>> {
-        submodules_in(&self.open_task(id, task)?).await
+        submodules_in(
+            &self.git(&self.project(id)?.id)?,
+            &self.open_task(id, task)?,
+        )
+        .await
     }
 
     /// The same for files that Git ignores, such as a key somebody has written
@@ -116,13 +120,13 @@ impl Workspace {
             submodules: ignored.cloned().collect(),
             ignored: agreed.ignored.clone(),
         };
-        nothing_unseen(&task, &agreed).await?;
+        nothing_unseen(&self.git(id)?, &task, &agreed).await?;
         let before = Before::Task {
             task: task.id.clone(),
         };
         self.stop_secrets(id, &before, accepted).await?;
         let (git, _guard) = self.git_exclusive(id).await?;
-        nothing_unseen(&task, &agreed).await?;
+        nothing_unseen(&git, &task, &agreed).await?;
         if let Some(tree) = tree {
             let place = Git::new(&tree.folder);
             if place.status().await?.changed_files() > 0 {
@@ -149,7 +153,7 @@ impl Workspace {
             owo_git_domain::task::Permission::Manual,
         )?;
         let (git, _guard) = self.git_exclusive(id).await?;
-        nothing_unseen(&task, agreed).await?;
+        nothing_unseen(&git, &task, agreed).await?;
         if let Some(tree) = &task.tree {
             if tree.folder.is_dir() {
                 Git::new(&tree.folder).keep_for_later().await?;
@@ -256,12 +260,16 @@ async fn others_in(tree: Option<&Tree>) -> Result<Vec<String>> {
     }
 }
 
-async fn submodules_in(task: &Task) -> Result<Vec<Loss>> {
+async fn submodules_in(git: &Git, task: &Task) -> Result<Vec<Loss>> {
     match &task.tree {
         Some(tree) if tree.folder.is_dir() => {
             let there = Git::new(&tree.folder);
             there.submodule_losses(Some(&task.beginning.files)).await
         }
+        Some(tree) => match git.record_of(&tree.folder) {
+            Some(record) => git.losses_with_record(&record, &tree.folder).await,
+            None => Ok(Vec::new()),
+        },
         _ => Ok(Vec::new()),
     }
 }
@@ -286,14 +294,14 @@ async fn ignored_in(tree: Option<&Tree>) -> Result<IgnoredFiles> {
 
 /// Refuses to go on when something would be lost that the user has not seen.
 /// Changes nothing.
-async fn nothing_unseen(task: &Task, agreed: &Agreed) -> Result<()> {
+async fn nothing_unseen(git: &Git, task: &Task, agreed: &Agreed) -> Result<()> {
     let mut found = others_in(task.tree.as_ref()).await?;
     found.retain(|name| !agreed.repositories.contains(name));
     if !found.is_empty() {
         let names = found.join("\n");
         return Err(EngineError::new("task_holds_repositories", names));
     }
-    let mut losses = submodules_in(task).await?;
+    let mut losses = submodules_in(git, task).await?;
     losses.retain(|loss| !agreed.submodules.contains(loss));
     if !losses.is_empty() {
         let paths: Vec<String> = losses.into_iter().map(|loss| loss.path).collect();
