@@ -46,6 +46,8 @@ cd web && SITE_SHOTS=../website/public/shots node_modules/.bin/playwright test e
 
 1. DNS 里加一条 `CNAME`：`agent.owoserver.com` → `owoteam.github.io`。
 2. 仓库的 Settings → Pages：Source 选 **GitHub Actions**，Custom domain 填 `agent.owoserver.com`。用 Actions 发布时，仓库里的 `CNAME` 文件不起作用，所以没有放。
-3. 证书签好以后，勾上 **Enforce HTTPS**。
+3. HTTPS 由谁负责，看 DNS 怎么设：
+   - 现在这条记录走 Cloudflare 的代理，证书由 Cloudflare 提供，GitHub 那边不会签证书，**Enforce HTTPS** 也勾不上，这是正常的。要让 `http://` 自动跳到 `https://`，在 Cloudflare 的 SSL/TLS → Edge Certificates 里打开 **Always Use HTTPS**。
+   - 如果改成“仅 DNS”，等 GitHub 签好证书，再勾上 **Enforce HTTPS**。
 
 上线以后，可以在 Google Search Console 和 Bing Webmaster Tools 里添加这个域名，提交 `https://agent.owoserver.com/sitemap.xml`，会更快被收录。要用所有者自己的账号。改了标题或图片后，聊天软件会记着旧卡片，用 Facebook 的 Sharing Debugger 可以让它重新读取。
