@@ -1,4 +1,0 @@
-<body style="margin:0;overflow:hidden"><canvas id="gl" style="width:100vw;height:100vh;display:block"></canvas><script type="module">
-import { Stage } from './src/scene/stage.ts'; const q=new URLSearchParams(location.search);
-const s=window.stage=new Stage(document.querySelector('#gl'),{name(){}},false); const sky=q.get('sky')||'day'; s.dress(sky,sky=='dusk'||sky=='night'); s.start(+(q.get('n')||0)); document.title='ok';
-</script>
