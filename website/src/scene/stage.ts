@@ -8,10 +8,17 @@ import { LENS, MIX } from './film';
 import { makeOffice, type Name } from './office';
 import { Sheet } from './sheet';
 import { makeSky } from './sky';
+import { Stopwatch } from './stopwatch';
 import { FLIGHT, LOW, SHOTS } from './shots';
 
-/** How much a computer can do: size of the clouds against the screen, steps of a ray, sharpness of the picture. */
-const LEVELS = [{ clouds: 0.5, steps: 72, sharp: 1.5 }, { clouds: 0.4, steps: 52, sharp: 1.25 }, { clouds: 0.3, steps: 40, sharp: 1 }, { clouds: 0.25, steps: 30, sharp: 0.8 }];
+/**
+ * How much a computer can do: size of the clouds against the screen, steps of a ray, and how many points for
+ * each one of the page. Only clouds may become coarser than the screen. A soft cloud is still a cloud, but a soft
+ * office looks broken.
+ */
+const LEVELS = [{ clouds: 0.67, steps: 72, sharp: 1.75 }, { clouds: 0.5, steps: 60, sharp: 1.5 }, { clouds: 0.4, steps: 48, sharp: 1.25 }, { clouds: 0.3, steps: 36, sharp: 1 }];
+/** Milliseconds for one picture. More than this is too much for sixty in a second. */
+const ENOUGH = 12;
 
 export interface Marks { name(name: Name, x: number, y: number): void }
 
@@ -28,6 +35,7 @@ export class Stage {
   private readonly clouds: Clouds;
   private readonly solid = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: 4 });
   private readonly mixed = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter });
+  private readonly watch: Stopwatch;
   private readonly mix: Sheet;
   private readonly lens: Sheet;
   private readonly mouse = new T.Vector2();
@@ -35,7 +43,7 @@ export class Stage {
   private from: [number, number, number] = [0, 1, 0];
   private slide = 0; private left = 0; private turn = 1; private began = -1e9;
   private clock = 0; private last = 0; private asked = 0; private still = 0;
-  private level = 0; private slow = 16; private counted = 0; private settled = false;
+  private level = 0; private slow = 0; private counted = 0; private settled = false; private before = 0;
   /** For pictures of a moment of the flight. */
   hold = 0;
 
@@ -44,8 +52,9 @@ export class Stage {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = T.PCFShadowMap;
     this.solid.depthTexture = new T.DepthTexture(4, 4, T.UnsignedIntType);
+    this.watch = new Stopwatch(this.renderer.getContext() as WebGL2RenderingContext);
     this.clouds = new Clouds(this.renderer);
-    this.mix = new Sheet(MIX, { scene: { value: this.solid.texture }, clouds: { value: null } });
+    this.mix = new Sheet(MIX, { scene: { value: this.solid.texture }, clouds: { value: null }, depth: { value: this.solid.depthTexture } });
     this.lens = new Sheet(LENS, { picture: { value: this.mixed.texture }, k: { value: 1 }, soft: { value: 0 }, turn: { value: 1 }, aspect: { value: 1 }, time: { value: 0 }, mist: { value: new T.Color() }, sunny: { value: new T.Vector3() } });
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
@@ -84,7 +93,7 @@ export class Stage {
 
   poke(name: Name) { const a = this.office.crew.find((c) => c.name === name); if (a) a.hop = this.clock; this.still = 0; this.wake(); }
 
-  get report() { return { level: this.level, ms: Math.round(this.slow) }; }
+  get report() { return { level: this.level, ms: Math.round(this.slow * 10) / 10, settled: this.settled }; }
 
   private fit() {
     const l = LEVELS[this.level], w = innerWidth, h = innerHeight;
@@ -119,31 +128,36 @@ export class Stage {
     const gap = now - this.last, dt = clamp(gap / 1000 || 0, 0, 0.05); this.last = now; this.clock += dt;
     const k = this.hold || (this.calm ? 1 : clamp((now - this.began) / FLIGHT)), t = this.calm ? 0 : this.clock, x = ease(k), arriving = x >= 0.5;
     const n = arriving ? this.slide : this.left, shot = SHOTS[n];
-    this.measure(gap, k);
     this.aim(n, k >= 1 ? 0 : arriving ? (1 - x) * 2 : -x * 2, t);
     if (shot.low) live(this.branch.hero, t, this.clock, this.mouse); else { this.office.office.position.y = Math.sin(t * 0.5) * 0.1; this.office.move(t, this.clock, this.mouse); this.office.office.updateMatrixWorld(); }
     if (n === 0) this.point();
 
     const want = shot.soft ?? 0, lens = this.lens.uniforms, soft = k < 1 ? 0 : this.calm ? want : lens.soft.value + (want - lens.soft.value) * 0.16;
     this.sky.uniforms.time.value = t;
+    this.watch.start();
     this.renderer.setRenderTarget(this.solid); this.renderer.render(this.scene, this.camera);
     this.clouds.paint(this.camera, this.solid.depthTexture!, t);
     this.mix.uniforms.clouds.value = this.clouds.picture; this.mix.paint(this.renderer, this.mixed);
     lens.k.value = k; lens.turn.value = this.turn; lens.time.value = t % 7; lens.soft.value = soft;
     this.lens.paint(this.renderer, null);
+    const worked = this.watch.stop();
+    this.measure(this.watch.works ? worked : gap / 1.4, k);
 
     this.still = k >= 1 && Math.abs(want - soft) < 0.01 ? this.still + 1 : 0;
     // Behind the pages to try, the picture stands still and costs nothing. The clouds need some pictures to become smooth.
     if ((shot.live && !this.calm) || this.still < 40 || this.hold) this.wake();
   }
 
-  /** A slow computer gets a coarser picture, not a jerky one, as long as that helps. */
-  private measure(gap: number, k: number) {
-    if (k < 1 || gap > 200 || !SHOTS[this.slide].live || this.settled || this.calm) return;
-    this.slow += (gap - this.slow) * 0.06;
-    if (++this.counted < 60) return;
-    this.counted = 0;
-    if (this.slow > 20 && this.level < LEVELS.length - 1) { this.level++; this.fit(); } else this.settled = true;
+  /** A slow computer gets coarser clouds, as long as that makes it faster. */
+  private measure(ms: number | undefined, k: number) {
+    if (ms === undefined || k < 1 || ms > 200 || !SHOTS[this.slide].live || this.settled || this.calm) return;
+    // The first pictures also prepare the shaders.
+    if (++this.counted <= 20) { this.slow = ms; return; }
+    this.slow += (ms - this.slow) * 0.08;
+    if (this.counted < 80) return;
+    const isUseless = this.before > 0 && this.slow > this.before * 0.88;
+    this.counted = 0; this.before = this.slow;
+    if (isUseless) { this.level--; this.settled = true; this.fit(); } else if (this.slow > ENOUGH && this.level < LEVELS.length - 1) { this.level++; this.fit(); } else this.settled = true;
   }
 
   private point() {

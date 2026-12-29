@@ -2,8 +2,18 @@ import { HASH } from './noise';
 
 /** Lays the clouds over the scene. What stands in front of them was already left out when they were painted. */
 export const MIX = /* glsl */ `
-  in vec2 u; out vec4 color; uniform sampler2D scene, clouds;
-  void main() { vec4 c = texture(clouds, u); color = vec4(texture(scene, u).rgb * (1. - c.a) + c.rgb, 1.); }`;
+  in vec2 u; out vec4 color; uniform sampler2D scene, clouds, depth;
+  void main() {
+    vec4 c = texture(clouds, u); vec2 e = 1. / vec2(textureSize(clouds, 0)); vec4 near = vec4(0.); float count = 0.; bool isThing = texture(depth, u).r < 1., isEdge = false;
+    // The clouds have fewer points than the screen. At the edge of a thing, take the neighbours that belong to the same side.
+    for (int i = 0; i < 4; i++) {
+      vec4 n = texture(clouds, u + e * vec2(i < 2 ? -1. : 1., i % 2 == 0 ? -1. : 1.));
+      bool isSame = (texture(depth, u + e * vec2(i < 2 ? -1. : 1., i % 2 == 0 ? -1. : 1.)).r < 1.) == isThing;
+      if (isSame) { near += n; count += 1.; } else isEdge = true;
+    }
+    if (isEdge && count > 0.) c = near / count;
+    color = vec4(texture(scene, u).rgb * (1. - c.a) + c.rgb, 1.);
+  }`;
 
 /** The lens: depth of field, glow, the flight through clouds between two screens, and the curve of a film. */
 export const LENS = /* glsl */ `
@@ -18,7 +28,15 @@ export const LENS = /* glsl */ `
   vec3 rush(float size, float smear) { vec3 s = vec3(0.); float j = hash(gl_FragCoord.xy); for (int i = 0; i < 10; i++) s += at(.5 + (u-.5) * (size - smear*(float(i)+j)/10.), 1.); return s/10.; }
   void main() {
     vec3 c;
-    if (k >= 1.) c = soft > .01 ? blurred() : at(u, 0.);
+    if (k >= 1.) {
+      if (soft > .01) c = blurred();
+      else {
+        // A little more contrast at the edges, held between what is around, so that no bright rims appear.
+        vec2 e = 1. / vec2(textureSize(picture, 0)); c = at(u, 0.);
+        vec3 l = at(u - vec2(e.x, 0.), 0.), r = at(u + vec2(e.x, 0.), 0.), o = at(u + vec2(0., e.y), 0.), d = at(u - vec2(0., e.y), 0.);
+        c = clamp(c + (c - (l + r + o + d) * .25) * .55, min(c, min(min(l, r), min(o, d))), max(c, max(max(l, r), max(o, d))));
+      }
+    }
     else {
       float x = k*k*(3.-2.*k), up = sin(3.14159*x);
       c = x < .5 ? rush(1. - x*.5, x*.5) : rush(1., (1.-x)*.5);
