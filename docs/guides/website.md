@@ -34,6 +34,10 @@ cd web && SITE_SHOTS=../website/public/shots node_modules/.bin/playwright test e
 
 三种语言、深浅两套，一共 78 张图、18 段录像和它们的封面，约 5 分钟。平时跑浏览器测试时会跳过。拍完逐张看过再提交。
 
+## 分享图
+
+`website/public/cover-<语言>.jpg` 是首屏的截图：1200×630，藏起导航、按钮和名牌，只留标题。首屏大改以后重拍，保持在 300 KB 以内。
+
 ## 发布
 
 推送到 `main`、发布新版本，或者手动运行 `website.yml`，都会重新构建并发布。另外每 6 小时自动构建一次，更新保底的星标数，并记下新的里程碑；要改快慢，改 `website.yml` 里的 `cron`。仓库 60 天没有新提交时，GitHub 会停掉定时任务，要在 Actions 页重新打开。
@@ -43,3 +47,5 @@ cd web && SITE_SHOTS=../website/public/shots node_modules/.bin/playwright test e
 1. DNS 里加一条 `CNAME`：`agent.owoserver.com` → `owoteam.github.io`。
 2. 仓库的 Settings → Pages：Source 选 **GitHub Actions**，Custom domain 填 `agent.owoserver.com`。用 Actions 发布时，仓库里的 `CNAME` 文件不起作用，所以没有放。
 3. 证书签好以后，勾上 **Enforce HTTPS**。
+
+上线以后，可以在 Google Search Console 和 Bing Webmaster Tools 里添加这个域名，提交 `https://agent.owoserver.com/sitemap.xml`，会更快被收录。要用所有者自己的账号。改了标题或图片后，聊天软件会记着旧卡片，用 Facebook 的 Sharing Debugger 可以让它重新读取。

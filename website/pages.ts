@@ -28,6 +28,14 @@ function page(language: Language) {
     languages: Object.entries(LANGUAGES).map(([l, { path, name }]) => `<a href="${path}" lang="${l}" hreflang="${l}"${l === language ? ' aria-current="true"' : ''}>${name}</a>`).join(''),
     films: film('plan', 'rehearse') + film('board', 'board') + film('ask', 'ask'),
     downloads: release.packages.map((p, i) => `<a class="btn${i ? '' : ' main'}" data-system="${p.system}" href="${p.address}"><span>${p.system}<small>${texts['get.bits']} · ${p.megabytes} MB</small></span></a>`).join(''),
+    locale: { en: 'en_US', 'zh-CN': 'zh_CN', de: 'de_DE' }[language], cover: `${ORIGIN}/cover-${language}.jpg`,
+    // What a search engine may show beside the link. Only facts that the page itself says.
+    about: JSON.stringify({
+      '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'OwO! Git Agent', url: ORIGIN + LANGUAGES[language].path, description: texts.description, inLanguage: language,
+      applicationCategory: 'DeveloperApplication', operatingSystem: release.packages.map((p) => p.system).join(', '), softwareVersion: release.version, isAccessibleForFree: true,
+      license: 'https://www.gnu.org/licenses/agpl-3.0.html', downloadUrl: 'https://github.com/OwOTeam/OwO-Git-Agent/releases/latest', image: `${ORIGIN}/cover-${language}.jpg`, screenshot: `${ORIGIN}/shots/${language}/solid-light.webp`,
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }, author: { '@type': 'Organization', name: 'OwOTeam', url: 'https://github.com/OwOTeam' }, sameAs: ['https://github.com/OwOTeam/OwO-Git-Agent'],
+    }).replaceAll('<', '\\u003c'),
     // The words come with the script. Without it, this is a plain link.
     star: `<a class="tag" id="star" href="https://github.com/OwOTeam/OwO-Git-Agent" aria-haspopup="dialog" data-built="${plain(JSON.stringify({ stars: release.stars, milestone: release.milestone }))}"><b>★ GitHub</b><span>${plain(texts['star.text'])}</span></a>`,
     guide: `https://github.com/OwOTeam/OwO-Git-Agent/wiki${language === 'zh-CN' ? '/Home.zh' : ''}`,
@@ -48,7 +56,11 @@ export function pages(): Plugin {
   return {
     name: 'pages',
     // The next build reads this to know which milestone was there before.
-    generateBundle() { const { stars, milestone } = JSON.parse(read('release.json')) as Release; this.emitFile({ type: 'asset', fileName: 'stars.json', source: JSON.stringify({ stars, milestone }) }); },
+    generateBundle() { const { stars, milestone } = JSON.parse(read('release.json')) as Release; this.emitFile({ type: 'asset', fileName: 'stars.json', source: JSON.stringify({ stars, milestone }) });
+      const all = Object.entries(LANGUAGES), others = [...all.map(([l, { path }]) => [l, path]), ['x-default', '/']].map(([l, path]) => `<xhtml:link rel="alternate" hreflang="${l}" href="${ORIGIN}${path}"/>`).join('');
+      this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">${all.map(([, { path }]) => `<url><loc>${ORIGIN}${path}</loc>${others}</url>`).join('')}</urlset>\n` });
+      this.emitFile({ type: 'asset', fileName: 'robots.txt', source: `User-agent: *\nAllow: /\n\nSitemap: ${ORIGIN}/sitemap.xml\n` });
+    },
     transformIndexHtml: { order: 'pre', handler: (html, { path }) => { const language = languageOf(path); return language ? page(language) : html; } },
     configureServer(server) { for (const file of ['template.html', 'texts', 'release.json']) if (existsSync(new URL(file, import.meta.url))) server.watcher.add(new URL(file, import.meta.url).pathname); },
     handleHotUpdate({ file, server }) { if (/template\.html|texts\/|release\.json/.test(file)) server.ws.send({ type: 'full-reload' }); },

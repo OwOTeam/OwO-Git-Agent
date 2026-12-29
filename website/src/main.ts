@@ -16,14 +16,25 @@ import { show } from './show';
 import { stars } from './stars';
 import { isCalm, plain, t, the } from './texts';
 
+const CREW: Record<Name, true> = { dog: true, octopus: true, cat: true, owl: true, squirrel: true, hamster: true, robot: true };
 const TONES: Partial<Record<Name, string>> = { owl: 'warn', squirrel: 'muted', hamster: 'muted' };
 const tags = the('#tags'), office = the('#office'), bubble = the('#say'), plates = new Map<Name, HTMLElement>();
-let stage: Stage | undefined, talking: Name | undefined;
+let stage: Stage | undefined, quiet = 0;
 
-function poke(name: Name) {
-  talking = name; bubble.textContent = t(`crew.${name}.says`); bubble.hidden = false;
-  for (const [who, plate] of plates) plate.toggleAttribute('data-on', who === name);
-  stage?.poke(name);
+function say(key: string, who?: Name) {
+  clearTimeout(quiet);
+  bubble.textContent = t(key); bubble.hidden = false;
+  for (const [name, plate] of plates) plate.toggleAttribute('data-on', name === who);
+  quiet = window.setTimeout(() => { bubble.hidden = true; for (const plate of plates.values()) plate.removeAttribute('data-on'); }, 5200);
+}
+function poke(name: Name) { stage?.poke(name); say(`crew.${name}.says`, name); }
+/** A click somewhere in the office. */
+function touch(x: number, y: number) {
+  if (stage?.isStar(x, y)) { star.open(); return; }
+  const hit = stage?.who(x, y);
+  if (!hit) return;
+  if (hit.name in CREW) { poke(hit.name as Name); return; }
+  stage!.touch(hit.root); say(`toy.${hit.name}`);
 }
 for (const name of ['dog', 'octopus', 'cat', 'owl', 'squirrel', 'hamster'] as Name[]) {
   const plate = document.createElement('button');
@@ -32,8 +43,14 @@ for (const name of ['dog', 'octopus', 'cat', 'owl', 'squirrel', 'hamster'] as Na
   plate.addEventListener('click', (e) => { e.stopPropagation(); poke(name); });
   tags.append(plate); plates.set(name, plate);
 }
-office.addEventListener('click', (e) => { if ((e.target as Element).closest('a,button')) return; if (stage?.isStar(e.clientX, e.clientY)) { star.open(); return; } const name = stage?.who(e.clientX, e.clientY); if (name) poke(name); });
-office.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') office.style.cursor = stage?.isStar(e.clientX, e.clientY) || stage?.who(e.clientX, e.clientY) ? 'pointer' : ''; });
+office.addEventListener('click', (e) => { if (!(e.target as Element).closest('a,button')) touch(e.clientX, e.clientY); });
+let looked = 0;
+office.addEventListener('pointermove', (e) => {
+  // Looking through the whole office for every pixel would be too much.
+  if (e.pointerType !== 'mouse' || e.timeStamp - looked < 70) return;
+  looked = e.timeStamp;
+  office.style.cursor = stage?.isStar(e.clientX, e.clientY) || stage?.who(e.clientX, e.clientY) ? 'pointer' : '';
+});
 
 if (/Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent)) {
   const [linux, windows] = ['Linux', 'Windows'].map((s) => the(`[data-system=${s}]`));
@@ -57,7 +74,7 @@ async function open() {
   try {
     const { Stage } = await import('./scene/stage');
     const place = (el: HTMLElement, x: number, y: number) => { el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`; };
-    stage = new Stage(the<HTMLCanvasElement>('#gl'), { name(name, x, y) { const plate = name === 'star' ? the('#star') : plates.get(name); if (plate) place(plate, x, y); if (name === talking) place(bubble, x, y); }, near(isNear) { the('#star').classList.toggle('near', isNear); } }, isCalm);
+    stage = new Stage(the<HTMLCanvasElement>('#gl'), { name(name, x, y) { const plate = name === 'say' ? bubble : name === 'star' ? the('#star') : plates.get(name); if (plate) place(plate, name === 'say' ? Math.min(Math.max(x, 128), innerWidth - 128) : x, y); }, near(isNear) { the('#star').classList.toggle('near', isNear); } }, isCalm);
     stage.dress(skyNow(), isDark()); stage.start(page.at);
     if (import.meta.env.DEV) Object.assign(window, { stage });
     document.documentElement.classList.add('ready');

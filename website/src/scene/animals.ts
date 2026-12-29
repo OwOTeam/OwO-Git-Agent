@@ -5,7 +5,9 @@ import { INK, add, ball, box, clamp, curve, inLogoColours, rod } from './clay';
 export interface Animal {
   g: T.Group; head: T.Group; arms: T.Mesh[]; eyes: T.Mesh[]; tail?: T.Mesh;
   /** When it last jumped. */
-  hop: number; seed: number; base: number;
+  hop: number;
+  /** When it began to eat. */
+  chews: number; seed: number; base: number;
 }
 
 function eyes(head: T.Object3D, y: number, z: number, gap: number, size: number, c = INK) {
@@ -23,7 +25,7 @@ function body(c: string, belly?: string): Animal {
   head.position.y = 1.36;
   g.add(head);
   const arms = [-1, 1].map((s) => add(g, new T.CapsuleGeometry(0.1, 0.34, 6, 14), c, [s * 0.36, 0.78, 0.3], 1, [-1.15, 0, s * -0.25]));
-  return { g, head, arms, eyes: [], hop: -9, seed: 0, base: 0 };
+  return { g, head, arms, eyes: [], hop: -9, chews: -9, seed: 0, base: 0 };
 }
 export const kinds = {
   dog(): Animal {
@@ -121,7 +123,9 @@ export function live(a: Animal, t: number, clock: number, mouse: T.Vector2, turn
   for (const e of a.eyes) e.scale.y = e.scale.x * 1.25 * blink;
   a.head.rotation.y += (clamp(mouse.x * 0.45, -0.5, 0.5) - turned - a.head.rotation.y) * 0.08;
   a.head.rotation.x += (-mouse.y * 0.14 + 0.05 - a.head.rotation.x) * 0.08;
+  a.g.rotation.z = 0;
   a.head.rotation.z = Math.sin(t * 0.8 + a.seed) * 0.04;
-  const since = clock - a.hop;
-  a.g.position.y = a.base + (since < 0.7 ? Math.abs(Math.sin(since / 0.7 * 6.28)) * 0.28 : 0) + Math.sin(t * 2 + a.seed) * 0.012;
+  const since = clock - a.hop, chew = clock - a.chews;
+  if (chew > 0 && chew < 1.7) a.head.rotation.x += Math.sin(chew * 22) * 0.035;
+  a.g.position.y = a.base + (since > 0 && since < 0.7 ? Math.abs(Math.sin(since / 0.7 * 6.28)) * 0.28 : 0) + Math.sin(t * 2 + a.seed) * 0.012;
 }

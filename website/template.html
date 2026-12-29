@@ -5,15 +5,29 @@
 <title>{{title}}</title>
 <meta name="description" content="{{description}}">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta name="theme-color" content="#7fa8df">
+<meta property="og:site_name" content="OwO! Git Agent">
 <meta property="og:title" content="{{title}}">
 <meta property="og:description" content="{{description}}">
 <meta property="og:type" content="website">
+<meta property="og:locale" content="{{locale}}">
 <meta property="og:url" content="{{address}}">
-<meta property="og:image" content="{{origin}}/cover.jpg">
+<meta property="og:image" content="{{cover}}">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{{cover_alt}}">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{{title}}">
+<meta name="twitter:description" content="{{description}}">
+<meta name="twitter:image" content="{{cover}}">
+<meta name="twitter:image:alt" content="{{cover_alt}}">
+<script type="application/ld+json">{{about}}</script>
 <link rel="canonical" href="{{address}}">
 {{alternates}}
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-256.png">
 <script>{{early}}</script>
 <script type="application/json" id="texts">{{texts}}</script>
 <script type="module" src="/src/main.ts"></script>

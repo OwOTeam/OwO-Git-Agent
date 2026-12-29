@@ -6,8 +6,11 @@ import { Clouds } from './clouds';
 import { LIGHTS, type Sky } from './daylight';
 import { LENS, MIX } from './film';
 import { Fireworks, type Size } from './fireworks';
+import { Dance } from './dance';
 import { makeOffice, type Name } from './office';
+import type { ToyName } from './toys';
 import { Sheet } from './sheet';
+import { Pointing } from './pointing';
 import { makeSky } from './sky';
 import { Stopwatch } from './stopwatch';
 import { FLIGHT, LOW, SHOTS } from './shots';
@@ -21,7 +24,7 @@ const LEVELS = [{ clouds: 0.67, steps: 72, sharp: 1.75 }, { clouds: 0.5, steps: 
 /** Milliseconds for one picture. More than this is too much for sixty in a second. */
 const ENOUGH = 12;
 
-export interface Marks { name(name: Name | 'star', x: number, y: number): void; near(isNear: boolean): void }
+export interface Marks { name(name: Name | 'star' | 'say', x: number, y: number): void; near(isNear: boolean): void }
 
 export class Stage {
   private readonly renderer: T.WebGLRenderer;
@@ -33,6 +36,10 @@ export class Stage {
   private readonly sky = makeSky();
   private readonly office = makeOffice();
   private readonly branch = makeBranch();
+  private readonly dance = new Dance();
+  private readonly pointing = new Pointing();
+  /** The words hang above this. */
+  private speaker?: { root: T.Object3D; height: number };
   private readonly clouds: Clouds;
   private readonly solid = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: 4 });
   private readonly mixed = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter });
@@ -71,6 +78,9 @@ export class Stage {
     this.lamp.position.set(0, 5.5, 1.5);
     this.scene.fog = new T.Fog('#fff', 60, 260);
     this.scene.add(this.sky.dome, this.dome, this.sun, this.sun.target, this.lamp, this.burst, this.office.office, this.branch.tree);
+    // The hamster is inside its wheel, and should still be easy to meet.
+    for (const a of this.office.crew) this.pointing.add(a.name, a.spot, a.g, a.name === 'hamster' ? 0.9 : 0);
+    for (const toy of this.office.toys.all) this.pointing.add(toy.name, toy.root, toy.root);
     addEventListener('resize', () => this.fit());
     addEventListener('pointermove', (e) => { this.mouse.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); if (e.pointerType === 'mouse') this.pointer.set(e.clientX, e.clientY); });
     document.addEventListener('visibilitychange', () => { this.last = performance.now(); this.still = 0; this.wake(); });
@@ -93,13 +103,15 @@ export class Stage {
   /** The camera leaves this screen, and arrives at another one. */
   fly(to: number, turn: number) { this.left = this.slide; this.slide = to; this.turn = turn; this.began = this.last = performance.now(); this.still = 0; this.wake(); }
 
-  /** The one that is at this place of the window. */
-  who(x: number, y: number) {
+  /** Who or what is at this place of the window: one of the crew, or a thing that answers. */
+  who(x: number, y: number): { name: Name | ToyName; root: T.Object3D } | undefined {
     this.ray.setFromCamera(new T.Vector2(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2), this.camera);
-    return this.office.crew.find((a) => this.ray.intersectObject(a.spot, true).length)?.name;
+    const hit = this.pointing.find(this.ray.ray);
+    return hit && { name: hit.name as Name | ToyName, root: hit.root };
   }
 
-  poke(name: Name) { const a = this.office.crew.find((c) => c.name === name); if (a) a.hop = this.clock; this.still = 0; this.wake(); }
+  poke(name: Name) { const a = this.office.crew.find((c) => c.name === name); if (!a) return; a.hop = this.clock; this.speaker = { root: a.spot, height: 2.15 * a.g.scale.y }; this.still = 0; this.wake(); }
+  touch(root: T.Object3D) { const toy = this.office.toys.touch(root, this.clock); if (toy) this.speaker = toy; this.still = 0; this.wake(); }
 
   /** Whether this place of the window is on the star. */
   isStar(x: number, y: number) { return Math.hypot(x - this.starAt.x, y - this.starAt.y) < 42; }
@@ -107,8 +119,13 @@ export class Stage {
   want(isWanted: boolean) { this.isWanted = isWanted; this.still = 0; this.wake(); }
   sprinkle() { if (!this.calm) this.fireworks.sprinkle(this.clock, this.office.star.getWorldPosition(new T.Vector3())); }
   /** Fireworks behind the office. Gives the seconds they take: none for somebody who wants no motion. */
-  celebrate(size: Size, number?: number) { if (this.calm) return 0; this.still = 0; this.wake(); return this.fireworks.start(this.clock, size, number); }
-  endShow() { this.fireworks.stop(); }
+  celebrate(size: Size, number?: number) {
+    if (this.calm) return 0; this.still = 0; this.wake();
+    const seconds = this.fireworks.start(this.clock, size, number);
+    this.dance.start(this.clock + 0.9, seconds - 1.6);
+    return seconds;
+  }
+  endShow() { this.fireworks.stop(); this.dance.stop(this.clock); }
 
   get report() { return { level: this.level, ms: Math.round(this.slow * 10) / 10, settled: this.settled }; }
 
@@ -146,7 +163,7 @@ export class Stage {
     const k = this.hold || (this.calm ? 1 : clamp((now - this.began) / FLIGHT)), t = this.calm ? 0 : this.clock, x = ease(k), arriving = x >= 0.5;
     const n = arriving ? this.slide : this.left, shot = SHOTS[n];
     this.aim(n, k >= 1 ? 0 : arriving ? (1 - x) * 2 : -x * 2, t);
-    if (shot.low) live(this.branch.hero, t, this.clock, this.mouse); else { this.office.office.position.y = Math.sin(t * 0.5) * 0.1; this.office.move(t, this.clock, this.mouse, this.warm); this.office.office.updateMatrixWorld(); }
+    if (shot.low) live(this.branch.hero, t, this.clock, this.mouse); else { this.office.office.position.y = Math.sin(t * 0.5) * 0.1; this.office.move(t, this.clock, this.mouse, this.warm); this.dance.move(this.office.crew, this.clock, dt); this.office.office.updateMatrixWorld(); }
     if (n === 0) this.point();
     const near = n === 0 && k >= 1 && (this.isWanted || this.pointer.distanceTo(this.starAt) < 135);
     if (near !== this.isNear) { this.isNear = near; this.marks.near(near); }
@@ -186,6 +203,7 @@ export class Stage {
 
   private point() {
     const v = new T.Vector3();
+    if (this.speaker) { this.speaker.root.getWorldPosition(v); v.y += this.speaker.height; v.project(this.camera); this.marks.name('say', (v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight); }
     this.office.star.getWorldPosition(v); v.y += 0.45; v.project(this.camera);
     const x = (v.x + 1) / 2 * innerWidth, y = (1 - v.y) / 2 * innerHeight;
     this.marks.name('star', x, y); this.starAt.set(x, y + 34);

@@ -18,7 +18,7 @@ async function ask(): Promise<number | undefined> {
 export function stars(getStage: () => Stage | undefined, sky: { hold(sky: 'night' | null): void }) {
   const plate = the<HTMLAnchorElement>('#star'), wish = the<HTMLDialogElement>('#wish'), cheer = the('#cheer'), root = document.documentElement;
   const built = JSON.parse(plate.dataset.built!) as { stars: number; milestone: Milestone };
-  let count = built.stars, ending = 0;
+  let count = built.stars, ending = 0, hasDanced = false;
 
   function write() {
     the('b', plate).innerHTML = `<i>★</i> ${count ? new Intl.NumberFormat(language, { notation: 'compact', maximumFractionDigits: 1 }).format(count) : 'GitHub'}`;
@@ -42,13 +42,14 @@ export function stars(getStage: () => Stage | undefined, sky: { hold(sky: 'night
     getStage()?.endShow(); sky.hold(null);
   }
   /** It gets dark, the title steps aside, and the number appears in the sky. */
-  function celebrate(size: 1 | 2 | 3, number?: number) {
+  function celebrate(size: 1 | 2 | 3, number?: number, words = 'star.small') {
     const stage = getStage();
     if (!stage || root.classList.contains('party')) return;
-    cheer.textContent = number ? t('star.reached', { count: new Intl.NumberFormat(language).format(number) }) : t('star.small');
+    cheer.textContent = number ? t('star.reached', { count: new Intl.NumberFormat(language).format(number) }) : t(words);
     cheer.hidden = false;
     if (isCalm) { ending = window.setTimeout(() => { cheer.hidden = true; }, 9000); return; }
     sky.hold('night'); root.classList.add('party');
+    hasDanced = true;
     ending = window.setTimeout(finish, stage.celebrate(size, number) * 1000 + 700);
   }
 
@@ -65,6 +66,8 @@ export function stars(getStage: () => Stage | undefined, sky: { hold(sky: 'night
     finish,
     /** `isFirst` says whether the visitor is looking at the office. */
     async visit(isFirst: () => boolean) {
+      // Now and then somebody in the office just feels like dancing. Once for each visit, and only while it is watched.
+      if (!isCalm) setInterval(() => { if (!hasDanced && isFirst() && !wish.open && Math.random() < 0.3) celebrate(1, undefined, 'star.break'); }, 25_000);
       const now = await ask();
       if (now !== undefined) { count = now; write(); }
       const wanted = import.meta.env.DEV ? Number(new URLSearchParams(location.search).get('party')) : 0;

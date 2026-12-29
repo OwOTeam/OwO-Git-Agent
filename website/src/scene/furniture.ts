@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { moves } from './bake';
-import { add, ball, box, curve, rod } from './clay';
+import { add, ball, box, clamp, curve, ease, rod } from './clay';
+import { bump, type Toys } from './toys';
 
 /** A light that is on or off. Many share two materials, so blinking costs nothing. */
 function lamps(to: T.Object3D, at: [number, number, number][]) {
@@ -32,23 +33,23 @@ function rack(to: T.Object3D, height: number) {
   return lamps(to, places);
 }
 
-/** A cabinet for files. One drawer is open. */
-function cabinet(to: T.Object3D) {
+/** A cabinet for files. One drawer is open. A click shuts it, and it opens again with the files jumping. */
+function cabinet(to: T.Object3D, toys: Toys) {
   add(to, box(1.15, 1.95, 0.95, 0.06), '#steel', [0, 0.975, 0]);
-  for (let i = 0; i < 4; i++) {
-    const y = 0.3 + i * 0.46, out = i === 3 ? 0.62 : 0;
-    add(to, box(1.01, 0.4, 0.07, 0.03), '#drawer', [0, y, 0.48 + out]);
-    add(to, box(0.34, 0.045, 0.06, 0.02), '#rack', [0, y + 0.08, 0.54 + out]);
-    add(to, box(0.26, 0.09, 0.02, 0.01), i === 3 ? '#a9d4f5' : '#fff4e6', [0, y - 0.07, 0.52 + out]);
-    if (!out) continue;
-    for (const s of [-1, 1]) add(to, box(0.04, 0.26, out, 0.015), '#steel', [s * 0.46, y - 0.05, 0.47 + out / 2]);
-    add(to, box(0.92, 0.03, out, 0.01), '#steel', [0, y - 0.17, 0.47 + out / 2]);
-    for (let k = 0; k < 6; k++) add(to, box(0.82, 0.34, 0.025, 0.01), ['#ffffff', '#ffd98a', '#a9d4f5'][k % 3], [0, y + 0.06 + (k % 2) * 0.04, 0.56 + k * 0.085], 1, [-0.09, 0, 0]);
-  }
+  const front = (on: T.Object3D, y: number, z: number, isOpen: boolean) => {
+    add(on, box(1.01, 0.4, 0.07, 0.03), '#drawer', [0, y, z]); add(on, box(0.34, 0.045, 0.06, 0.02), '#rack', [0, y + 0.08, z + 0.06]); add(on, box(0.26, 0.09, 0.02, 0.01), isOpen ? '#a9d4f5' : '#fff4e6', [0, y - 0.07, z + 0.04]);
+  };
+  for (let i = 0; i < 3; i++) front(to, 0.3 + i * 0.46, 0.48, false);
+  const drawer = moves(new T.Group()), files = moves(new T.Group()), out = 0.62, y = 1.68;
+  to.add(drawer); drawer.add(files); front(drawer, y, 0.48 + out, true);
+  for (const s of [-1, 1]) add(drawer, box(0.04, 0.26, out, 0.015), '#steel', [s * 0.46, y - 0.05, 0.47 + out / 2]);
+  add(drawer, box(0.92, 0.03, out, 0.01), '#steel', [0, y - 0.17, 0.47 + out / 2]);
+  for (let k = 0; k < 6; k++) add(files, box(0.82, 0.34, 0.025, 0.01), ['#ffffff', '#ffd98a', '#a9d4f5'][k % 3], [0, y + 0.06 + (k % 2) * 0.04, 0.56 + k * 0.085], 1, [-0.09, 0, 0]);
+  toys.add('cabinet', to, 2.4, (age) => { drawer.position.z = -0.6 * (ease(clamp(age / 0.22)) - ease(clamp((age - 0.6) / 0.3))); files.position.y = bump(age - 0.8, 0.6) * 0.42; });
 }
 
 /** A small server that shows the history of a project in the air above it. */
-function projector(to: T.Object3D) {
+function projector(to: T.Object3D, toys: Toys) {
   add(to, box(1.2, 0.72, 1.2, 0.12), '#rack', [0, 0.36, 0]);
   add(to, rod(0.46, 0.06, 0.42), '#tray', [0, 0.75, 0]);
   add(to, new T.TorusGeometry(0.4, 0.025, 10, 48), '#light', [0, 0.79, 0], 1, [Math.PI / 2, 0, 0], 1.8);
@@ -70,7 +71,8 @@ function projector(to: T.Object3D) {
     const p = line.getPoint(at); add(graph, ball, '#light', [p.x, p.y, p.z], 0.068, [0, 0, 0], 2);
   }
   graph.traverse((o) => { o.castShadow = o.receiveShadow = false; });
-  return { lights, graph };
+  toys.add('projector', to, 3.0, (age, t) => { const big = bump(age, 3); graph.rotation.y = t * 0.5 + ease(clamp(age / 3)) * Math.PI * 6; graph.scale.setScalar(1 + big * 0.75); graph.position.y = 1.62 + Math.sin(t * 1.1) * 0.035 + big * 0.55; beam.scale.set(1 + big * 0.35, 1 + big * 0.4, 1 + big * 0.35); });
+  return lights;
 }
 
 /** A sign with a star on a stand. The number hangs above it, as a link of the page. */
@@ -95,13 +97,18 @@ export function starSign(office: T.Object3D) {
 }
 
 /** What stands around in the office. The answer moves it. */
-export function furnish(office: T.Object3D) {
-  const tall = rack(group(office, 5.0, -4.7, -0.42), 2.75), low = rack(group(office, 6.12, -4.05, -0.6), 2.2);
-  cabinet(group(office, -6.5, 1.5, 0.55));
-  const shown = projector(group(office, 6.35, 1.7, -0.45));
-  const all = [...tall, ...low, ...shown.lights];
+export function furnish(office: T.Object3D, toys: Toys) {
+  const racks = ([[5.0, -4.7, -0.42, 2.75], [6.12, -4.05, -0.6, 2.2]] as const).map(([x, z, turn, height]) => {
+    const g = group(office, x, z, turn), lights = rack(g, height); let hurry = 1e6;
+    toys.add('rack', g, height + 0.35, (age) => { hurry = age; g.rotation.z = Math.sin(age * 46) * 0.014 * Math.max(0, 1 - age / 1.8); });
+    return { lights, hurry: () => hurry };
+  });
+  cabinet(group(office, -6.5, 1.5, 0.55), toys);
+  const shown = projector(group(office, 6.35, 1.7, -0.45), toys);
+  const blink = (t: number, pace: number, phase: number) => Math.sin(t * pace * 4 + phase) + Math.sin(t * pace * 1.7 + phase * 3) > -0.35;
   return (t: number) => {
-    for (const { on, pace, phase } of all) on.visible = Math.sin(t * pace * 4 + phase) + Math.sin(t * pace * 1.7 + phase * 3) > -0.35;
-    shown.graph.rotation.y = t * 0.5; shown.graph.position.y = 1.62 + Math.sin(t * 1.1) * 0.035;
+    for (const { on, pace, phase } of shown) on.visible = blink(t, pace, phase);
+    // After a click, a wave of light runs up the rack.
+    for (const { lights, hurry } of racks) lights.forEach(({ on, pace, phase }, i) => { on.visible = hurry() < 2.6 ? Math.sin(hurry() * 15 - i * 0.55) > 0.1 : blink(t, pace, phase); });
   };
 }

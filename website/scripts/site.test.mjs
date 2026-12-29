@@ -20,9 +20,12 @@ test('every language says the same things', () => {
 });
 
 test('every word in the page and the scripts exists', () => {
-  const own = ['lang', 'address', 'origin', 'alternates', 'early', 'texts', 'languages', 'films', 'downloads', 'guide', 'version', 'star'];
+  const own = ['lang', 'address', 'origin', 'alternates', 'early', 'texts', 'languages', 'films', 'downloads', 'guide', 'version', 'star', 'locale', 'cover', 'about'];
   const used = [...readFileSync(at('template.html'), 'utf8').matchAll(/\{\{([\w.]+)\}\}/g)].map((m) => m[1]).filter((k) => !own.includes(k));
   for (const file of files('src').filter((f) => f.endsWith('.ts'))) used.push(...[...readFileSync(file, 'utf8').matchAll(/\bt\('([\w.]+)'/g)].map((m) => m[1]));
+  const toys = [...readFileSync(at('src/scene/office.ts'), 'utf8').matchAll(/toys\.add\('(\w+)'|snackBar\([\w.]+, '(\w+)'/g)].map((m) => `toy.${m[1] ?? `snack.${m[2]}`}`);
+  assert.ok(toys.length > 10);
+  used.push(...toys, ...['cabinet', 'rack', 'projector'].map((name) => `toy.${name}`));
   for (const key of used) assert.ok(key in texts['zh-CN'], `No text for ${key}`);
 });
 
@@ -85,4 +88,17 @@ test('takes nothing strange from the site that is there', async () => {
   for (const body of [{}, { milestone: { stars: '<b>', since: null } }, { milestone: { stars: 50, since: 'soon' } }]) assert.equal(await says(body), null);
   assert.equal(await says({}, false), null);
   assert.equal(await before(async () => { throw new Error('no connection'); }), null);
+});
+
+test('a shared link gets its picture, in every language and small enough for WhatsApp', () => {
+  for (const language of Object.keys(texts)) {
+    const picture = readFileSync(at(`public/cover-${language}.jpg`));
+    assert.ok(picture.length < 300_000, `cover-${language}.jpg is too large`);
+    // The size stands in the frame header of a JPEG.
+    let place = 2;
+    while (picture[place + 1] < 0xc0 || picture[place + 1] > 0xc2) place += 2 + picture.readUInt16BE(place + 2);
+    assert.deepEqual([picture.readUInt16BE(place + 7), picture.readUInt16BE(place + 5)], [1200, 630]);
+    // What is longer is cut off in the list of a search engine.
+    assert.ok([...texts[language].title].length <= 65 && [...texts[language].description].length <= 260, language);
+  }
 });

@@ -1,5 +1,8 @@
 import * as T from 'three';
+import type { Animal } from './animals';
+import { moves } from './bake';
 import { add, ball, box, rod } from './clay';
+import { bump, type Toys } from './toys';
 
 type Heap = (to: T.Object3D) => void;
 /** Where things lie on a little heap. */
@@ -39,12 +42,14 @@ const SNACKS = {
 } satisfies Record<string, Heap>;
 
 /** A low cabinet with what `who` likes: a heap on top, and more of it behind the open front. */
-export function snackBar(to: T.Object3D, who: keyof typeof SNACKS, x: number, z: number, turn = 0) {
+export function snackBar(to: T.Object3D, who: keyof typeof SNACKS, x: number, z: number, turn: number, toys: Toys, eater: Animal) {
   const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = turn; to.add(g);
   for (const s of [-1, 1]) add(g, box(0.06, 0.62, 0.6, 0.02), '#fffaf3', [s * 0.4, 0.37, 0]);
   add(g, box(0.86, 0.06, 0.6, 0.02), '#fffaf3', [0, 0.1, 0]); add(g, box(0.92, 0.07, 0.66, 0.03), '#fffaf3', [0, 0.7, 0]); add(g, box(0.8, 0.6, 0.04, 0.01), '#ead8c2', [0, 0.38, -0.27]);
   add(g, box(0.94, 0.035, 0.03, 0.01), '#a9d4f5', [0, 0.7, 0.33]);
   add(g, rod(0.3, 0.05, 0.37), '#steel', [0, 0.76, 0]);
-  const top = new T.Group(), store = new T.Group(); top.position.y = 0.77; store.position.y = 0.13; store.scale.setScalar(0.95); g.add(top, store);
+  const top = moves(new T.Group()), store = new T.Group(); top.position.y = 0.77; store.position.y = 0.13; store.scale.setScalar(0.95); g.add(top, store);
   SNACKS[who](top); SNACKS[who](store);
+  // The snack jumps, and whoever it belongs to is delighted and chews.
+  toys.add(`snack.${who}`, g, 1.5, (age) => { top.position.y = 0.77 + bump(age, 0.7) * 0.5; top.rotation.y = bump(age, 1.1) * 2.4; }, (clock) => { eater.hop = clock + 0.25; eater.chews = clock + 0.9; });
 }
