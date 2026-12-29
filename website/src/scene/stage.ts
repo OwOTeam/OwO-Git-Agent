@@ -144,8 +144,8 @@ export class Stage {
     this.measure(this.watch.works ? worked : gap / 1.4, k);
 
     this.still = k >= 1 && Math.abs(want - soft) < 0.01 ? this.still + 1 : 0;
-    // Behind the pages to try, the picture stands still and costs nothing. The clouds need some pictures to become smooth.
-    if ((shot.live && !this.calm) || this.still < 40 || this.hold) this.wake();
+    // Behind the pages to try, a slow computer shows a picture that stands still. The clouds need some pictures to become smooth.
+    if (((shot.live || this.level === 0) && !this.calm) || this.still < 40 || this.hold) this.wake();
   }
 
   /** A slow computer gets coarser clouds, as long as that makes it faster. */

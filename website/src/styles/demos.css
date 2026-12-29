@@ -19,3 +19,6 @@
 .facts .warn{--c:var(--warn)}
 .graph path{fill:none;stroke-width:5;stroke-linecap:round}.graph circle{fill:var(--sunk);stroke-width:6}.graph text{text-anchor:middle}.graph .on{fill:#fff;font-size:14px}
 .seg+.pane{margin-top:14px}.names .note{margin:4px 0 8px}
+/* These words stand on the scene itself. */
+.lead,.slide .wrap>.in>.note,.show .words p,#now h2{text-shadow:0 0 3px var(--bg),0 0 14px var(--bg),0 0 26px var(--bg)}
+.lead p,.slide .wrap>.in>.note,.show .words span{color:var(--ink)}
