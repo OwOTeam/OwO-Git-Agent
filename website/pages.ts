@@ -3,6 +3,7 @@ import type { Plugin } from 'vite';
 
 /** Where the site is. The same name stands in the settings of GitHub Pages. */
 const ORIGIN = 'https://agent.owoserver.com';
+const PRODUCT = 'https://service.owoserver.com/products/agent';
 // A visitor whose language is not here reads English, so English is at the root.
 const LANGUAGES = { en: { path: '/', name: 'English' }, 'zh-CN': { path: '/zh/', name: '简体中文' }, de: { path: '/de/', name: 'Deutsch' } };
 type Language = keyof typeof LANGUAGES;
@@ -29,6 +30,8 @@ function page(language: Language) {
     films: film('plan', 'rehearse') + film('board', 'board') + film('ask', 'ask'),
     downloads: release.packages.map((p, i) => `<a class="btn${i ? '' : ' main'}" data-system="${p.system}" href="${p.address}"><span>${p.system}<small>${texts['get.bits']} · ${p.megabytes} MB</small></span></a>`).join(''),
     locale: { en: 'en_US', 'zh-CN': 'zh_CN', de: 'de_DE' }[language], cover: `${ORIGIN}/cover-${language}.jpg`,
+    // The same film as on the product page. There is none in German.
+    product: PRODUCT, film: `https://service.owoserver.com/video/agent-${language === 'zh-CN' ? 'zh' : 'en'}.mp4`,
     // What a search engine may show beside the link. Only facts that the page itself says.
     about: JSON.stringify({
       '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'OwO! Git Agent', url: ORIGIN + LANGUAGES[language].path, description: texts.description, inLanguage: language,

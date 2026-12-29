@@ -7,6 +7,7 @@
   "sky.pick": "Himmel und Helligkeit wählen", "sky.auto": "Mit der Uhrzeit", "sky.dawn": "Morgen", "sky.day": "Tag", "sky.dusk": "Abend", "sky.night": "Nacht",
   "pages": "Seiten",
   "office.name": "Arbeitsplätze", "office.title": "Auf einen Blick sehen, |was deine Agenten tun", "office.text": "Erst ein Probelauf, dann ändert Git etwas.", "office.get": "{{version}} herunterladen", "office.next": "So funktioniert’s",
+  "office.film": "Demo ansehen", "film.title": "Demovideo (auf Englisch)", "film.failed": "Das Video ließ sich hier nicht abspielen. Du kannst es auf der Produktseite ansehen.", "film.page": "Zur Produktseite",
   "office.soon": "In Arbeit", "office.soon_text": "Die tierischen Kollegen sind noch unterwegs. In {{version}} sitzen Roboter an den Plätzen. Auf der Insel lässt sich alles anklicken. Probier’s aus.",
   "crew.dog": "PM · Schäferhund", "crew.dog.does": "Verteilt Arbeit", "crew.dog.says": "Warenkorb an den Oktopus, Tests an die Katze. Und keiner läuft weg.",
   "crew.octopus": "Dev · Oktopus", "crew.octopus.does": "Ändert 3 Dateien", "crew.octopus.says": "Viele Arme – also gehen alle drei Dateien gleichzeitig.",

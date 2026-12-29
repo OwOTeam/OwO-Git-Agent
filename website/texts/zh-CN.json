@@ -7,6 +7,7 @@
   "sky.pick": "选择天空和明暗", "sky.auto": "跟着时间走", "sky.dawn": "清晨", "sky.day": "白天", "sky.dusk": "傍晚", "sky.night": "夜里",
   "pages": "翻页",
   "office.name": "工位", "office.title": "智能体在干什么，|一眼看见", "office.text": "Git 要改什么，先演练再动手。", "office.get": "下载 {{version}}", "office.next": "看它怎么做",
+  "office.film": "观看演示视频", "film.title": "演示视频", "film.failed": "视频没能播放，可以去产品页看。", "film.page": "去产品页看",
   "office.soon": "开发中", "office.soon_text": "动物同事还在路上，{{version}} 里坐着的是机器人。岛上的东西都能点，试试看。",
   "crew.dog": "PM · 牧羊犬", "crew.dog.does": "在派活", "crew.dog.says": "购物车交给章鱼，测试交给猫。谁都别乱跑。",
   "crew.octopus": "开发 · 章鱼", "crew.octopus.does": "在改 3 个文件", "crew.octopus.says": "手多，所以三个文件一起改。",

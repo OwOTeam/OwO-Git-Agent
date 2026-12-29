@@ -7,6 +7,7 @@
   "sky.pick": "Choose sky and theme", "sky.auto": "Follow the clock", "sky.dawn": "Dawn", "sky.day": "Day", "sky.dusk": "Dusk", "sky.night": "Night",
   "pages": "Pages",
   "office.name": "Desks", "office.title": "See what your agents |are doing", "office.text": "Rehearse Git changes before anything runs.", "office.get": "Download {{version}}", "office.next": "See how it works",
+  "office.film": "Watch the demo", "film.title": "Demo video", "film.failed": "The video could not be played here. You can watch it on the product page.", "film.page": "Open the product page",
   "office.soon": "In development", "office.soon_text": "The animal crew is still on the way. In {{version}}, robots sit at the desks. Everything on the island can be clicked. Try it.",
   "crew.dog": "PM · Sheepdog", "crew.dog.does": "Handing out work", "crew.dog.says": "Cart goes to the octopus, tests go to the cat. Nobody wander off.",
   "crew.octopus": "Dev · Octopus", "crew.octopus.does": "Editing 3 files", "crew.octopus.says": "Plenty of arms, so I’m editing all three files at once.",

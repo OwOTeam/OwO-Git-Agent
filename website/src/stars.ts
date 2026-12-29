@@ -67,7 +67,7 @@ export function stars(getStage: () => Stage | undefined, sky: { hold(sky: 'night
     /** `isFirst` says whether the visitor is looking at the office. */
     async visit(isFirst: () => boolean) {
       // Now and then somebody in the office just feels like dancing. Once for each visit, and only while it is watched.
-      if (!isCalm) setInterval(() => { if (!hasDanced && isFirst() && !wish.open && Math.random() < 0.3) celebrate(1, undefined, 'star.break'); }, 25_000);
+      if (!isCalm) setInterval(() => { if (!hasDanced && isFirst() && !document.querySelector('dialog[open]') && Math.random() < 0.3) celebrate(1, undefined, 'star.break'); }, 25_000);
       const now = await ask();
       if (now !== undefined) { count = now; write(); }
       const wanted = import.meta.env.DEV ? Number(new URLSearchParams(location.search).get('party')) : 0;

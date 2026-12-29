@@ -20,7 +20,7 @@ test('every language says the same things', () => {
 });
 
 test('every word in the page and the scripts exists', () => {
-  const own = ['lang', 'address', 'origin', 'alternates', 'early', 'texts', 'languages', 'films', 'downloads', 'guide', 'version', 'star', 'locale', 'cover', 'about'];
+  const own = ['lang', 'address', 'origin', 'alternates', 'early', 'texts', 'languages', 'films', 'downloads', 'guide', 'version', 'star', 'locale', 'cover', 'about', 'product', 'film'];
   const used = [...readFileSync(at('template.html'), 'utf8').matchAll(/\{\{([\w.]+)\}\}/g)].map((m) => m[1]).filter((k) => !own.includes(k));
   for (const file of files('src').filter((f) => f.endsWith('.ts'))) used.push(...[...readFileSync(file, 'utf8').matchAll(/\bt\('([\w.]+)'/g)].map((m) => m[1]));
   const toys = [...readFileSync(at('src/scene/office.ts'), 'utf8').matchAll(/toys\.add\('(\w+)'|snackBar\([\w.]+, '(\w+)'/g)].map((m) => `toy.${m[1] ?? `snack.${m[2]}`}`);

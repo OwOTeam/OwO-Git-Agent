@@ -43,7 +43,7 @@
 <div class="menu" id="skies" popover role="menu"><button role="menuitemradio" value="auto"><i class="auto"></i>{{sky.auto}}</button><button role="menuitemradio" value="dawn"><i class="dawn"></i>{{sky.dawn}}</button><button role="menuitemradio" value="day"><i class="day"></i>{{sky.day}}</button><button role="menuitemradio" value="dusk"><i class="dusk"></i>{{sky.dusk}}</button><button role="menuitemradio" value="night"><i class="night"></i>{{sky.night}}</button></div>
 <main>
 <section class="slide" id="office" data-name="{{office.name}}"><div id="tags" class="in"><div id="say" role="status" hidden></div>{{star}}</div>
-<div class="wrap head in"><h1>{{office.title}}</h1><p class="sub">{{office.text}}</p><div class="row"><a class="btn main" href="#get">{{office.get}}</a><a class="btn" href="#git">{{office.next}}</a></div></div>
+<div class="wrap head in"><h1>{{office.title}}</h1><p class="sub">{{office.text}}</p><div class="row"><a class="btn main" href="#get">{{office.get}}</a><a class="btn" id="watch" href="{{product}}" target="_blank" rel="noreferrer" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.500v13l10.500-6.500Z"/></svg>{{office.film}}</a><a class="btn" href="#git">{{office.next}}</a></div></div>
 <div id="soon" class="in"><p><b>{{office.soon}}</b> {{office.soon_text}}</p></div></section>
 <section class="slide" id="git" data-name="{{git.name}}"><header class="wrap in"><h2>{{git.title}}</h2><p>{{git.text}}</p></header>
 <div class="wrap in" id="screen">{{films}}</div>
@@ -58,9 +58,10 @@
 <section class="slide" id="now" data-name="{{now.name}}"><div class="wrap"><h2 class="in">{{now.title}}</h2><div class="show in" id="show"></div></div></section>
 <section class="slide" id="get" data-name="{{get.name}}"><div class="wrap end"><div class="in"><h2>{{get.title}}</h2><div class="dl">{{downloads}}<a class="btn" href="https://github.com/OwOTeam/OwO-Git-Agent"><span>{{get.source}}<small>GitHub · AGPL-3.0</small></span></a></div>
 <p class="fine">{{get.text}} <a href="https://github.com/OwOTeam/OwO-Git-Agent/releases">{{get.all}}</a></p></div></div>
-<div class="links"><div class="wrap"><a href="https://service.owoserver.com/products/agent">{{link.product}}</a><a href="https://service.owoserver.com">{{link.service}}</a><a href="https://hanskijay.dev">{{link.blog}}</a><a href="{{guide}}">{{link.guide}}</a><span>© 2026 OwOTeam</span></div></div></section>
+<div class="links"><div class="wrap"><a href="{{product}}">{{link.product}}</a><a href="https://service.owoserver.com">{{link.service}}</a><a href="https://hanskijay.dev">{{link.blog}}</a><a href="{{guide}}">{{link.guide}}</a><span>© 2026 OwOTeam</span></div></div></section>
 </main>
 <div id="cheer" role="status" hidden></div>
+<dialog id="cinema" aria-label="{{film.title}}"><button class="x" data-close aria-label="{{star.close}}">×</button><video controls playsinline preload="none" width="1920" height="1080" data-src="{{film}}"></video><p hidden>{{film.failed}} <a href="{{product}}" target="_blank" rel="noreferrer">{{film.page}}</a></p></dialog>
 <dialog id="wish" aria-labelledby="wish-title"><button class="x" data-close aria-label="{{star.close}}">×</button><div class="sky" aria-hidden="true"><div id="wish-rain"></div><span class="big">★</span></div>
 <div class="say"><h2 id="wish-title">{{star.title}}</h2><p>{{star.wish}}</p><p><b id="wish-count"></b></p><p id="wish-next"></p><div class="row"><a class="btn gold" href="https://github.com/OwOTeam/OwO-Git-Agent" target="_blank" rel="noreferrer" data-close autofocus>★ {{star.go}}</a><button class="btn" id="wish-show">{{star.try}}</button></div></div></dialog>
 <div id="dots" role="navigation" aria-label="{{pages}}"></div>

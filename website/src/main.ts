@@ -8,6 +8,7 @@ import { ask } from './demos/ask';
 import { board } from './demos/board';
 import { rehearse } from './demos/rehearse';
 import { daytime, isDark, skyNow } from './daytime';
+import { cinema } from './cinema';
 import { deck } from './deck';
 import { films } from './films';
 import type { Name } from './scene/office';
@@ -62,7 +63,7 @@ for (const a of document.querySelectorAll<HTMLAnchorElement>('#languages a')) a.
   location.href = a.pathname + location.hash;
 });
 
-rehearse(); board(); ask();
+rehearse(); board(); ask(); cinema();
 const cards = films(), pictures = show();
 const page = deck((to, turn) => { star.finish(); stage?.fly(to, turn); }, (at) => { cards.seen(at === 1); pictures.seen(at === 5); });
 const sky = daytime(() => { stage?.dress(skyNow(), isDark()); cards.dress(); pictures.dress(); });
