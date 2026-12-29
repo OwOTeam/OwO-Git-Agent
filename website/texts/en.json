@@ -80,5 +80,6 @@
   "shot.storage": "Disk usage", "shot.storage_text": "How big the repo is, and which folder takes the most space.", "shot.storage_alt": "Disk usage: project files, Git history and ignored files, with folders drawn as blocks",
   "shot.people": "Contributors", "shot.people_text": "Who committed how much, and when it was busiest.", "shot.people_alt": "Contributors: a chart of all commits, and commits, added and removed lines for each person",
   "get.name": "Download", "get.title": "Install it on your own computer", "get.bits": "64-bit", "get.source": "Source code", "get.text": "Community edition is free and open source. Requires Git 2.45 or newer.", "get.all": "All versions and checksums",
+  "coffee.button": "Buy me a coffee", "coffee.text": "If you like it, buy the author a coffee. The owl enjoys the smell.",
   "link.product": "Product page", "link.service": "OwO Service", "link.blog": "Author’s blog", "link.guide": "User guide"
 }

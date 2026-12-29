@@ -80,5 +80,6 @@
   "shot.storage": "占用空间", "shot.storage_text": "仓库多大、哪个文件夹最占地方，一眼看见。", "shot.storage_alt": "占用空间：项目文件、Git 历史和忽略的文件各占多少，按文件夹画成方块",
   "shot.people": "贡献者", "shot.people_text": "谁提交了多少、什么时候最忙，都画成图。", "shot.people_alt": "贡献者：全部提交的柱状图，和每个人的提交、新增行、删除行",
   "get.name": "下载", "get.title": "装到自己电脑上", "get.bits": "64 位", "get.source": "源代码", "get.text": "社区版免费、开源。先装好 Git 2.45 或更新版本。", "get.all": "所有版本和校验和",
+  "coffee.button": "请我喝杯咖啡", "coffee.text": "喜欢的话，可以请作者喝杯咖啡，猫头鹰也想闻一闻。",
   "link.product": "产品页", "link.service": "OwO 服务", "link.blog": "作者的博客", "link.guide": "使用指南"
 }

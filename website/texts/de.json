@@ -80,5 +80,6 @@
   "shot.storage": "Speicherplatz", "shot.storage_text": "Wie groß das Repo ist und welcher Ordner am meisten Platz braucht.", "shot.storage_alt": "Speicherplatz: Projektdateien, Git-Verlauf und ignorierte Dateien, Ordner als Blöcke gezeichnet",
   "shot.people": "Mitwirkende", "shot.people_text": "Wer wie viel committet hat und wann am meisten los war.", "shot.people_alt": "Mitwirkende: ein Diagramm aller Commits, dazu Commits und Zeilen je Person",
   "get.name": "Download", "get.title": "Auf deinem eigenen Computer installieren", "get.bits": "64-Bit", "get.source": "Quellcode", "get.text": "Die Community-Edition ist kostenlos und Open Source. Du brauchst Git 2.45 oder neuer.", "get.all": "Alle Versionen und Prüfsummen",
+  "coffee.button": "Spendier mir einen Kaffee", "coffee.text": "Gefällt es dir? Dann spendier dem Autor einen Kaffee. Die Eule schnuppert gern mit.",
   "link.product": "Produktseite", "link.service": "OwO-Dienst", "link.blog": "Blog des Autors", "link.guide": "Anleitung"
 }
