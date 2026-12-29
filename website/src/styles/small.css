@@ -1,0 +1,4 @@
+@media(max-height:780px){.slide{padding:84px 0 20px}.cols{height:270px}.side{min-height:350px}.lead{margin-bottom:12px}}
+@media(max-width:900px){nav a.go,.tag span{display:none}#rehearse .pane,#ask .two{grid-template-columns:minmax(0,1fr)}.feed{grid-template-columns:minmax(0,1fr)}.side,.term{min-height:0}.cols{grid-template-columns:repeat(5,170px)}.deck .slide:not(#office,#git,#get){align-content:start}#dots{right:2px}#get .end{align-self:start}}
+@media(max-width:700px){#picks{grid-template-columns:minmax(0,1fr);gap:8px}#picks button{padding:10px 16px;border-radius:16px}.tag{padding:3px 8px}.tag b{font-size:12px}.tag:nth-of-type(6){display:none}.graph,.side{padding:16px}.graph svg{min-height:180px}.links span{margin-left:0}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.bars{display:none}}

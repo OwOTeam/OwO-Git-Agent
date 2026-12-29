@@ -1,0 +1,15 @@
+{
+  "version": "1.0.0",
+  "packages": [
+    {
+      "system": "Windows",
+      "address": "https://github.com/OwOTeam/OwO-Git-Agent/releases/download/v1.0.0/owo-git-agent-v1.0.0-x86_64-pc-windows-msvc.zip",
+      "megabytes": 180
+    },
+    {
+      "system": "Linux",
+      "address": "https://github.com/OwOTeam/OwO-Git-Agent/releases/download/v1.0.0/owo-git-agent-v1.0.0-x86_64-unknown-linux-gnu.tar.gz",
+      "megabytes": 151
+    }
+  ]
+}

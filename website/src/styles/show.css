@@ -1,0 +1,26 @@
+/* The pictures of the program, one after the other. */
+.show{position:relative;display:grid;gap:14px;justify-items:center}
+.show .view{position:relative;width:min(100%,calc((100vh - 330px)*1.58));aspect-ratio:1360/860}
+.show figure{position:absolute;inset:0;opacity:0;visibility:hidden;transform:scale(1.045);filter:blur(12px);transition:opacity .9s,filter .9s,transform 1.4s cubic-bezier(.16,1,.3,1),visibility 0s .9s}
+.show figure.on{opacity:1;visibility:visible;transform:none;filter:none;transition-delay:0s}
+.show figure.gone{transform:scale(.97)}
+.show img{display:block;width:100%;height:100%;object-fit:cover;border-radius:18px;box-shadow:0 0 0 1px var(--line),var(--shade);background:var(--card)}
+/* The first picture shows both ways to look at the desks: the office, and in front of it the overview. */
+.show .both img:first-child{width:86%;height:86%}
+.show .both img:last-child{position:absolute;right:0;bottom:0;width:56%;height:56%;border-radius:14px;box-shadow:0 0 0 1px var(--line),0 24px 60px #0b0d1266}
+.show .words{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px 22px;align-items:center;width:min(100%,1000px)}
+.show .words p{grid-column:2;grid-row:1;min-height:3.2em;display:grid;align-content:center;text-align:center;line-height:1.45}
+.show .words b{font-size:19px}.show .words span{color:var(--muted)}
+.show .round{width:44px;height:44px;border:0;border-radius:50%;background:var(--glass);backdrop-filter:blur(14px);box-shadow:var(--shade);display:grid;place-items:center}
+.show .round:hover{background:var(--fill)}.show .round svg{width:20px;height:20px}
+.show .strip{grid-column:1/-1;display:flex;justify-content:center;gap:4px}
+.show .strip button{border:0;background:none;padding:12px 3px;width:clamp(22px,6vw,58px)}
+.show .strip i{display:block;height:5px;border-radius:5px;background:color-mix(in srgb,var(--strong),transparent 55%);overflow:hidden}
+.show .strip i::after{content:"";display:block;height:100%;border-radius:5px;background:var(--act-ink);transform-origin:0 50%;transform:scaleX(0)}
+.show .strip .seen i::after{transform:none}
+.show .strip [aria-current] i::after{animation:fill var(--pace) linear both}
+.show.paused .strip [aria-current] i::after{animation-play-state:paused}
+@keyframes fill{to{transform:none}}
+#now{padding-bottom:22px}#now h2{text-align:center;margin-bottom:18px}
+@media(max-width:700px){.show .both img:first-child{width:100%;height:100%}.show .both img:last-child{bottom:-12%}.show .words{grid-template-columns:1fr 1fr 1fr;justify-items:center}.show .words p{grid-column:1/-1;margin-top:14px}}
+@media(prefers-reduced-motion:reduce){.show .strip [aria-current] i::after{transform:none}}

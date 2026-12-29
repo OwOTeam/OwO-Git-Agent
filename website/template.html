@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta property="og:title" content="{{title}}">
+<meta property="og:description" content="{{description}}">
+<meta property="og:type" content="website">
+<meta property="og:url" content="{{address}}">
+<meta property="og:image" content="{{origin}}/cover.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="{{address}}">
+{{alternates}}
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<script>{{early}}</script>
+<script type="application/json" id="texts">{{texts}}</script>
+<script type="module" src="/src/main.ts"></script>
+</head>
+<body>
+<div class="back" aria-hidden="true"><canvas id="gl"></canvas></div><div class="bars"></div>
+<nav aria-label="{{nav.label}}"><div class="wrap"><a class="mark" href="#office"><img src="/icon.svg" alt="" width="32" height="32"><span>OwO! Git Agent</span></a>
+<a class="go" href="#rehearse">{{nav.rehearse}}</a><a class="go" href="#board">{{nav.board}}</a><a class="go" href="#ask">{{nav.ask}}</a><a class="go" href="https://github.com/OwOTeam/OwO-Git-Agent">GitHub</a>
+<button class="tool" popovertarget="languages" aria-label="{{language}}"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></button>
+<button class="tool" popovertarget="skies" aria-label="{{sky.pick}}"><svg class="moon" viewBox="0 0 24 24"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg><svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.400 1.400M17.600 17.600 19 19M5 19l1.400-1.400M17.600 6.400 19 5"/></svg></button>
+<a class="btn main" href="#get">{{nav.get}}</a></div></nav>
+<div class="menu" id="languages" popover>{{languages}}</div>
+<div class="menu" id="skies" popover role="menu"><button role="menuitemradio" value="auto"><i class="auto"></i>{{sky.auto}}</button><button role="menuitemradio" value="dawn"><i class="dawn"></i>{{sky.dawn}}</button><button role="menuitemradio" value="day"><i class="day"></i>{{sky.day}}</button><button role="menuitemradio" value="dusk"><i class="dusk"></i>{{sky.dusk}}</button><button role="menuitemradio" value="night"><i class="night"></i>{{sky.night}}</button></div>
+<main>
+<section class="slide" id="office" data-name="{{office.name}}"><div id="tags" class="in"><div id="say" role="status" hidden></div></div>
+<div class="wrap head in"><h1>{{office.title}}</h1><p class="sub">{{office.text}}</p><div class="row"><a class="btn main" href="#get">{{office.get}}</a><a class="btn" href="#git">{{office.next}}</a></div></div>
+<div id="soon" class="in"><p><b>{{office.soon}}</b> {{office.soon_text}}</p></div></section>
+<section class="slide" id="git" data-name="{{git.name}}"><header class="wrap in"><h2>{{git.title}}</h2><p>{{git.text}}</p></header>
+<div class="wrap in" id="screen">{{films}}</div>
+<div class="wrap in" id="picks"><button><b>{{git.plan}}</b>{{git.plan_text}}</button><button><b>{{git.board}}</b>{{git.board_text}}</button><button><b>{{git.ask}}</b>{{git.ask_text}}</button></div></section>
+<section class="slide" id="rehearse" data-name="{{nav.rehearse}}"><div class="wrap"><div class="lead in"><h2>{{rehearse.title}}</h2><p>{{rehearse.text}}</p></div>
+<div class="in"><div class="seg" id="ops" role="group" aria-label="{{rehearse.pick}}"></div><div class="pane"><div class="graph"><header><span>book-shop</span><span class="badge" id="state"></span></header><svg id="graph" viewBox="0 0 640 330" role="img"></svg></div><div class="side" id="side" aria-live="polite"></div></div><p class="note">{{rehearse.note}}</p></div></div></section>
+<section class="slide" id="board" data-name="{{nav.board}}"><div class="wrap"><div class="lead in"><h2>{{board.title}}</h2><p>{{board.text}}</p></div>
+<div class="in"><div class="feed" id="feed"></div><div class="bar"><button class="btn act" id="collect">{{board.collect}}</button><button class="btn" id="name" disabled>{{board.name}}</button><form id="talk"><input id="said" aria-label="{{board.say_label}}" placeholder="{{board.say_hint}}" maxlength="60" autocomplete="off"><button class="btn">{{board.say}}</button></form></div>
+<div class="desk"><div class="names" id="names" hidden></div><div class="cols" id="cols"></div></div><p class="note">{{board.note}}</p></div></div></section>
+<section class="slide" id="ask" data-name="{{nav.ask}}"><div class="wrap"><div class="lead in"><h2>{{ask.title}}</h2><p>{{ask.text}}</p></div>
+<div class="in"><div class="seg" id="cases" role="group" aria-label="{{ask.pick}}"></div><div class="two"><div class="term" id="term" aria-live="polite"></div><div class="pane ask" id="dialog"></div></div><p class="note">{{ask.note}}</p></div></div></section>
+<section class="slide" id="now" data-name="{{now.name}}"><div class="wrap"><h2 class="in">{{now.title}}</h2><div class="show in" id="show"></div></div></section>
+<section class="slide" id="get" data-name="{{get.name}}"><div class="wrap end"><div class="in"><h2>{{get.title}}</h2><div class="dl">{{downloads}}<a class="btn" href="https://github.com/OwOTeam/OwO-Git-Agent"><span>{{get.source}}<small>GitHub · AGPL-3.0</small></span></a></div>
+<p class="fine">{{get.text}} <a href="https://github.com/OwOTeam/OwO-Git-Agent/releases">{{get.all}}</a></p></div></div>
+<div class="links"><div class="wrap"><a href="https://service.owoserver.com/products/agent">{{link.product}}</a><a href="https://service.owoserver.com">{{link.service}}</a><a href="https://hanskijay.dev">{{link.blog}}</a><a href="{{guide}}">{{link.guide}}</a><span>© 2026 OwOTeam</span></div></div></section>
+</main>
+<div id="dots" role="navigation" aria-label="{{pages}}"></div>
+</body>
+</html>
