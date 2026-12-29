@@ -13,6 +13,7 @@ import { deck } from './deck';
 import { films } from './films';
 import type { Name } from './scene/office';
 import type { Stage } from './scene/stage';
+import { menus } from './menus';
 import { show } from './show';
 import { stars } from './stars';
 import { isCalm, plain, t, the } from './texts';
@@ -63,7 +64,7 @@ for (const a of document.querySelectorAll<HTMLAnchorElement>('#languages a')) a.
   location.href = a.pathname + location.hash;
 });
 
-rehearse(); board(); ask(); cinema();
+rehearse(); board(); ask(); cinema(); menus();
 const cards = films(), pictures = show();
 const page = deck((to, turn) => { star.finish(); stage?.fly(to, turn); }, (at) => { cards.seen(at === 1); pictures.seen(at === 5); });
 const sky = daytime(() => { stage?.dress(skyNow(), isDark()); cards.dress(); pictures.dress(); });
@@ -75,7 +76,7 @@ async function open() {
   try {
     const { Stage } = await import('./scene/stage');
     const place = (el: HTMLElement, x: number, y: number) => { el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`; };
-    stage = new Stage(the<HTMLCanvasElement>('#gl'), { name(name, x, y) { const plate = name === 'say' ? bubble : name === 'star' ? the('#star') : plates.get(name); if (plate) place(plate, name === 'say' ? Math.min(Math.max(x, 128), innerWidth - 128) : x, y); }, near(isNear) { the('#star').classList.toggle('near', isNear); } }, isCalm);
+    stage = new Stage(the<HTMLCanvasElement>('#gl'), { name(name, x, y) { const plate = name === 'say' ? bubble : name === 'star' ? the('#star') : plates.get(name); if (plate) place(plate, name === 'say' ? Math.min(Math.max(x, 128), innerWidth - 128) : x, y); }, away(name, isAway) { plates.get(name)?.classList.toggle('away', isAway); }, near(isNear) { the('#star').classList.toggle('near', isNear); } }, isCalm);
     stage.dress(skyNow(), isDark()); stage.start(page.at);
     if (import.meta.env.DEV) Object.assign(window, { stage });
     document.documentElement.classList.add('ready');

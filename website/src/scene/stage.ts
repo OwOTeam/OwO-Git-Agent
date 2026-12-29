@@ -24,7 +24,7 @@ const LEVELS = [{ clouds: 0.67, steps: 72, sharp: 1.75 }, { clouds: 0.5, steps: 
 /** Milliseconds for one picture. More than this is too much for sixty in a second. */
 const ENOUGH = 12;
 
-export interface Marks { name(name: Name | 'star' | 'say', x: number, y: number): void; near(isNear: boolean): void }
+export interface Marks { name(name: Name | 'star' | 'say', x: number, y: number): void; near(isNear: boolean): void; away(name: Name, isAway: boolean): void }
 
 export class Stage {
   private readonly renderer: T.WebGLRenderer;
@@ -122,7 +122,7 @@ export class Stage {
   celebrate(size: Size, number?: number) {
     if (this.calm) return 0; this.still = 0; this.wake();
     const seconds = this.fireworks.start(this.clock, size, number);
-    this.dance.start(this.clock + 0.9, seconds - 1.6);
+    this.dance.start(this.clock + 0.5, seconds - 1);
     return seconds;
   }
   endShow() { this.fireworks.stop(); this.dance.stop(this.clock); }
@@ -208,7 +208,9 @@ export class Stage {
     const x = (v.x + 1) / 2 * innerWidth, y = (1 - v.y) / 2 * innerHeight;
     this.marks.name('star', x, y); this.starAt.set(x, y + 34);
     for (const a of this.office.crew) {
-      v.set(0, a.name === 'hamster' ? 3.25 : 2.15 * a.g.scale.y, 0).applyMatrix4(a.spot.matrixWorld).project(this.camera);
+      // The name goes along when somebody walks, but does not bounce.
+      v.set(a.g.position.x, a.name === 'hamster' && !a.isAway ? 3.25 : 2.15 * a.g.scale.y, a.g.position.z).applyMatrix4(a.spot.matrixWorld).project(this.camera);
+      this.marks.away(a.name, a.isAway);
       this.marks.name(a.name, (v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight);
     }
   }

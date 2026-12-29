@@ -2,7 +2,7 @@ import * as T from 'three';
 
 /** How big a show is: every ten stars, every fifty, every hundred. */
 export type Size = 1 | 2 | 3;
-const SHOWS: Record<Size, { bursts: number; sparks: number; seconds: number }> = { 1: { bursts: 9, sparks: 90, seconds: 8 }, 2: { bursts: 22, sparks: 110, seconds: 11 }, 3: { bursts: 44, sparks: 120, seconds: 16 } };
+const SHOWS: Record<Size, { bursts: number; sparks: number; seconds: number }> = { 1: { bursts: 12, sparks: 90, seconds: 11 }, 2: { bursts: 22, sparks: 110, seconds: 13 }, 3: { bursts: 44, sparks: 120, seconds: 18 } };
 /** Every spark is drawn several times, a little later each time and weaker. That is its trail. */
 const TRAIL = 9, LAG = 0.034;
 const TINTS = ['#ffc94d', '#6ea2ff', '#ffffff', '#ff8a5c', '#9cc0ff', '#ffe29a'];

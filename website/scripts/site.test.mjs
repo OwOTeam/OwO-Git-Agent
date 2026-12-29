@@ -46,6 +46,10 @@ test('what belongs to a hidden screen is hidden with it', () => {
   assert.deepEqual(rules.map((rule) => rule.split('{')[0].trim()), ['.deck .slide.on,.deck .slide.leaving']);
 });
 
+test('a menu does not depend on anchors, which put it into the corner in some browsers', () => {
+  for (const file of files('src').filter((f) => f.endsWith('.css'))) assert.doesNotMatch(readFileSync(file, 'utf8'), /anchor\(/, file);
+});
+
 test('no file grows too long, and nothing comes from elsewhere', () => {
   for (const file of [...files('src'), ...files('scripts')]) {
     const text = readFileSync(file, 'utf8');

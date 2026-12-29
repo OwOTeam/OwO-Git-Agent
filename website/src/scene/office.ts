@@ -7,7 +7,7 @@ import { snackBar } from './snacks';
 import { bump, Toys } from './toys';
 
 export type Name = 'dog' | 'octopus' | 'cat' | 'owl' | 'squirrel' | 'hamster' | 'robot';
-export interface Worker extends Animal { spot: T.Group; name: Name }
+export interface Worker extends Animal { spot: T.Group; name: Name; /** Out of the seat. */ isAway: boolean }
 
 /** The underside of the island: a rock, not a bowl. */
 function rock() {
@@ -54,7 +54,7 @@ function seat(name: Name, x: number, z: number, turn: number, scale = 1): Worker
   const spot = moves(new T.Group()); spot.position.set(x, 0, z); spot.rotation.y = turn; office.add(spot);
   const animal = kinds[name](); animal.g.scale.setScalar(scale); spot.add(animal.g);
   for (const part of [...animal.arms, ...(animal.tail ? [animal.tail] : [])]) moves(part);
-  const worker = Object.assign(animal, { spot, name, seed: crew.length * 1.7 });
+  const worker = Object.assign(animal, { spot, name, isAway: false, seed: crew.length * 1.7 });
   crew.push(worker);
   return worker;
 }
@@ -97,7 +97,7 @@ const ham = seat('hamster', 2.5, -4.7, -0.35, 0.72);
 const wheel = moves(new T.Group()); wheel.position.set(0, 1.02, 0); ham.spot.add(wheel);
 for (const z of [-0.42, 0.42]) add(wheel, new T.TorusGeometry(1.06, 0.045, 10, 48), '#f4623a', [0, 0, z]);
 for (let i = 0; i < 18; i++) { const t = i / 18 * 6.283; add(wheel, box(0.07, 0.05, 0.86, 0.02), '#ffd9c8', [Math.cos(t) * 1.05, Math.sin(t) * 1.05, 0], 1, [0, 0, t + 1.57]); }
-let spun = 0;
+let spun = 0, rolled = 0, before = 0;
 toys.add('wheel', wheel, 1.7, (age) => { spun = ease(clamp(age / 3.2)) * Math.PI * 14; }, (clock) => { ham.hop = clock; });
 ham.base = 0.06; ham.g.rotation.y = 0.9;
 const bot = seat('robot', 0, 0.6, 0, 0.92);
@@ -117,7 +117,8 @@ function move(t: number, clock: number, mouse: T.Vector2, warm: number) {
   owl.arms[1].rotation.set(-2.6 + Math.sin(t * 5) * 0.2, 0, 0.5); owl.arms[1].position.y = 1.05;
   cat.tail!.rotation.y = Math.sin(t * 1.4) * 0.2;
   const push = t % 9; mug.position.x = 0.72 + (push < 1.2 ? 0.16 * ease(push / 1.2) : push < 7 ? 0.16 : 0.16 * (1 - ease((push - 7) / 2)));
-  wheel.rotation.z = -t * 2.4 - spun; ham.arms.forEach((m, i) => { m.rotation.x = -1 + Math.sin(t * 10 + i * 3.1) * 0.7; });
+  if (!ham.isAway) rolled += Math.max(0, Math.min(0.05, t - before)) * 2.4;
+  before = t; wheel.rotation.z = -rolled - spun; ham.arms.forEach((m, i) => { m.rotation.x = -1 + Math.sin(t * 10 + i * 3.1) * 0.7; });
   const u = (t * 0.035) % 1, q = way.getPointAt(u), d = way.getTangentAt(u);
   bot.spot.position.set(q.x, 0, q.z); bot.spot.rotation.y = Math.atan2(d.x, d.z);
   toys.move(clock, t);

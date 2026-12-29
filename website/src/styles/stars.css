@@ -17,3 +17,5 @@
 #cheer{position:fixed;z-index:16;inset:auto 0 44px;margin:auto;width:fit-content;max-width:calc(100% - 40px);padding:12px 24px;border-radius:26px;background:var(--glass);backdrop-filter:blur(16px);box-shadow:var(--shade);font-size:19px;font-weight:700;text-align:center;animation:come 1s cubic-bezier(.16,1,.3,1) both}
 #office .head,#tags,#soon{transition:opacity .9s}.party #office :is(.head,#tags,#soon){opacity:0;pointer-events:none}.party #office .head a,.party #tags *{pointer-events:none}
 .party nav{translate:0 -90px}.party #dots{opacity:0}#dots{transition:opacity .6s}
+/* A name waits until its owner sits again. */
+.tag{transition:opacity .4s}.tag.away{opacity:0;pointer-events:none}
