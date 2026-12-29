@@ -53,7 +53,7 @@ async function open() {
   try {
     const { Stage } = await import('./scene/stage');
     const place = (el: HTMLElement, x: number, y: number) => { el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`; };
-    stage = new Stage(the<HTMLCanvasElement>('#gl'), { name(name, x, y) { const plate = plates.get(name); if (plate) place(plate, x, y); if (name === talking) place(bubble, x, y); } }, isCalm);
+    stage = new Stage(the<HTMLCanvasElement>('#gl'), { name(name, x, y) { const plate = name === 'star' ? the('#star') : plates.get(name); if (plate) place(plate, x, y); if (name === talking) place(bubble, x, y); } }, isCalm);
     stage.dress(skyNow(), isDark()); stage.start(page.at);
     if (import.meta.env.DEV) Object.assign(window, { stage });
     document.documentElement.classList.add('ready');

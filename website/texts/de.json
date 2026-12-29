@@ -14,6 +14,7 @@
   "crew.squirrel": "Doku · Eichhörnchen", "crew.squirrel.does": "Fertig", "crew.squirrel.says": "Alle Notizen sind verstaut – reicht locker bis zum Frühling.",
   "crew.hamster": "Kontingent · Hamster", "crew.hamster.does": "Noch 62 %", "crew.hamster.says": "Wenn ich etwas langsamer renne, reicht das Kontingent bis zum Wochenende.",
   "crew.robot": "Bote · Roboter", "crew.robot.does": "Reicht Dateien weiter", "crew.robot.says": "In der aktuellen Version sitze ich hier.",
+  "star.label": "{count} Sterne auf GitHub, Repository öffnen", "star.text": "Stern auf GitHub geben",
   "git.name": "Hinter den Wolken steckt Git", "git.title": "Hinter den Wolken |steckt Git", "git.text": "Zeig auf eine Karte und sieh den echten Ablauf im Programm.", "git.try": "Hier testen",
   "git.plan": "Probelauf", "git.plan_text": "Erst sehen, was beim Merge passiert", "git.plan_alt": "Bildschirmaufnahme: main auswählen, Merge und Rebase mit ihren Konflikten nebeneinander vergleichen, dann den Merge starten",
   "git.board": "Automatisches Board", "git.board_text": "Gesagtes wird von selbst zu Karten", "git.board_alt": "Bildschirmaufnahme: Eine Idee auf dem Board notieren und eine Karte nach „In Arbeit“ ziehen",
@@ -54,6 +55,11 @@
   "shot.share": "Agenten fragen einander", "shot.share_text": "Codex darf in Claude-Code-Gespräche schauen – beim ersten Mal fragt er dich.", "shot.share_alt": "Rückfrage, ob ein Agent das Gespräch eines anderen Agenten lesen darf",
   "shot.secrets": "Geheimnisse stoppen", "shot.secrets_text": "Vor dem Commit und Push wird gestoppt, was wie ein Geheimnis aussieht.", "shot.secrets_alt": "Beim Commit wird etwas entdeckt, das wie ein Geheimnis aussieht, mit Rückfrage an dich",
   "shot.packages": "Pakete", "shot.packages_text": "Was du direkt nutzt, was dadurch mitkommt und in welcher Version.", "shot.packages_alt": "Pakete: genutzte Pakete und Versionen im Projekt",
+  "shot.tokens": "Tokens bisher", "shot.tokens_text": "Was das ganze Projekt verbraucht hat, welche Gespräche am meisten und was die API etwa kosten würde.", "shot.tokens_alt": "Gespräche: bisher verbrauchte Tokens des Projekts und die Gespräche mit dem höchsten Verbrauch",
+  "shot.usage": "Nutzung pro Tag", "shot.usage_text": "Ein Jahr als Kalender. Klick auf einen Tag für Details. Auch die Kosten je Modell stehen da.", "shot.usage_alt": "Nutzung in den Einstellungen: Summen, ein Jahreskalender und die Kosten je Modell",
+  "shot.quota": "Reicht das Kontingent?", "shot.quota_text": "Du siehst früh, ob es beim jetzigen Tempo bis zum Zurücksetzen reicht.", "shot.quota_alt": "Kontingent über den Arbeitsplätzen: was Claude Code und Codex übrig haben, mit Prognose bis zum Zurücksetzen",
+  "shot.storage": "Speicherplatz", "shot.storage_text": "Wie groß das Repo ist und welcher Ordner am meisten Platz braucht.", "shot.storage_alt": "Speicherplatz: Projektdateien, Git-Verlauf und ignorierte Dateien, Ordner als Blöcke gezeichnet",
+  "shot.people": "Mitwirkende", "shot.people_text": "Wer wie viel committet hat und wann am meisten los war.", "shot.people_alt": "Mitwirkende: ein Diagramm aller Commits, dazu Commits und Zeilen je Person",
   "get.name": "Download", "get.title": "Auf deinem eigenen Computer installieren", "get.bits": "64-Bit", "get.source": "Quellcode", "get.text": "Die Community-Edition ist kostenlos und Open Source. Du brauchst Git 2.45 oder neuer.", "get.all": "Alle Versionen und Prüfsummen",
   "link.product": "Produktseite", "link.service": "OwO-Dienst", "link.blog": "Blog des Autors", "link.guide": "Anleitung"
 }

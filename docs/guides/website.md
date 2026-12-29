@@ -32,11 +32,11 @@ npm --prefix website run build    # 和发布时一样，结果在 website/dist
 cd web && SITE_SHOTS=../website/public/shots node_modules/.bin/playwright test e2e/site- --project glass --workers 4 --trace off
 ```
 
-三种语言、深浅两套，一共 48 张图、18 段录像和它们的封面，约 5 分钟。平时跑浏览器测试时会跳过。拍完逐张看过再提交。
+三种语言、深浅两套，一共 78 张图、18 段录像和它们的封面，约 5 分钟。平时跑浏览器测试时会跳过。拍完逐张看过再提交。
 
 ## 发布
 
-推送到 `main`、发布新版本，或者手动运行 `website.yml`，都会重新构建并发布。
+推送到 `main`、发布新版本，或者手动运行 `website.yml`，都会重新构建并发布。另外每 6 小时自动构建一次，更新猫头鹰旁边的星标数；要改快慢，改 `website.yml` 里的 `cron`。仓库 60 天没有新提交时，GitHub 会停掉定时任务，要在 Actions 页重新打开。
 
 第一次要在 GitHub 上设置（只有仓库的管理员能做）：
 

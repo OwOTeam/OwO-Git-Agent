@@ -5,9 +5,9 @@ import { isCalm, plain, t, the } from './texts';
 const PICTURES: { name: string; files: string[] }[] = [
   { name: 'desks', files: ['solid', 'flat'] },
   { name: 'plan', files: ['compare'] },
-  ...['conflict', 'board', 'task', 'share', 'secrets', 'packages'].map((name) => ({ name, files: [name] })),
+  ...['conflict', 'board', 'task', 'share', 'secrets', 'tokens', 'usage', 'quota', 'storage', 'people', 'packages'].map((name) => ({ name, files: [name] })),
 ];
-const PACE = 5200;
+const PACE = 4200;
 const icon = (path: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
 
 /** Goes on by itself while nobody points at it, and stops for good when the visitor says so. */

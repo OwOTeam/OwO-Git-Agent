@@ -6,7 +6,7 @@ const ORIGIN = 'https://agent.owoserver.com';
 // A visitor whose language is not here reads English, so English is at the root.
 const LANGUAGES = { en: { path: '/', name: 'English' }, 'zh-CN': { path: '/zh/', name: '简体中文' }, de: { path: '/de/', name: 'Deutsch' } };
 type Language = keyof typeof LANGUAGES;
-interface Release { version: string; packages: { system: string; address: string; megabytes: number }[] }
+interface Release { version: string; stars: number; packages: { system: string; address: string; megabytes: number }[] }
 
 const read = (name: string) => readFileSync(new URL(name, import.meta.url), 'utf8');
 const plain = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -28,6 +28,8 @@ function page(language: Language) {
     languages: Object.entries(LANGUAGES).map(([l, { path, name }]) => `<a href="${path}" lang="${l}" hreflang="${l}"${l === language ? ' aria-current="true"' : ''}>${name}</a>`).join(''),
     films: film('plan', 'rehearse') + film('board', 'board') + film('ask', 'ask'),
     downloads: release.packages.map((p, i) => `<a class="btn${i ? '' : ' main'}" data-system="${p.system}" href="${p.address}"><span>${p.system}<small>${texts['get.bits']} · ${p.megabytes} MB</small></span></a>`).join(''),
+    // Nobody needs to know about a zero.
+    star: `<a class="tag" id="star" href="https://github.com/OwOTeam/OwO-Git-Agent"${release.stars ? ` aria-label="${plain(texts['star.label'].replace('{count}', String(release.stars)))}"` : ''}><b><i>★</i> ${release.stars ? new Intl.NumberFormat(language, { notation: 'compact', maximumFractionDigits: 1 }).format(release.stars) : 'GitHub'}</b><span>${plain(texts['star.text'])}</span></a>`,
     guide: `https://github.com/OwOTeam/OwO-Git-Agent/wiki${language === 'zh-CN' ? '/Home.zh' : ''}`,
   };
   /** A title may break at `|`, and nowhere else if there is room. */

@@ -14,6 +14,7 @@
   "crew.squirrel": "Docs · Squirrel", "crew.squirrel.does": "All done", "crew.squirrel.says": "All the notes are stored away—enough to last the winter.",
   "crew.hamster": "Quota · Hamster", "crew.hamster.does": "62% left", "crew.hamster.says": "If I run a little slower, the quota lasts until the weekend.",
   "crew.robot": "Runner · Robot", "crew.robot.does": "Passing files", "crew.robot.says": "In the current release, I’m the one sitting here.",
+  "star.label": "{count} stars on GitHub, open the repository", "star.text": "Star it on GitHub",
   "git.name": "Through the clouds, straight to Git", "git.title": "Through the clouds, |straight to Git", "git.text": "Point at a card to see how it really works in the app.", "git.try": "Try it here",
   "git.plan": "Rehearse", "git.plan_text": "See the result before you merge", "git.plan_alt": "Screen recording: selecting main, comparing merge and rebase side by side with conflict counts, then starting the merge",
   "git.board": "Automatic board", "git.board_text": "Things you said turn into cards", "git.board_alt": "Screen recording: jotting down an idea on the board, then dragging a card to “In progress”",
@@ -54,6 +55,11 @@
   "shot.share": "Agents ask each other", "shot.share_text": "Codex can read Claude Code’s chats—it asks you the first time.", "shot.share_alt": "Prompt asking whether one agent may read another agent’s conversation",
   "shot.secrets": "Block secrets", "shot.secrets_text": "Anything that looks like a secret is stopped before a commit or push.", "shot.secrets_alt": "Possible secret caught during a commit, asking what to do",
   "shot.packages": "Packages", "shot.packages_text": "See what you use directly, what that brings along, and every version.", "shot.packages_alt": "Packages: dependencies and versions used by the project",
+  "shot.tokens": "Tokens so far", "shot.tokens_text": "What the whole project has used, which conversations used most, and roughly what the API would cost.", "shot.tokens_alt": "Conversations: tokens used by the project so far, and the conversations that used most",
+  "shot.usage": "Usage by day", "shot.usage_text": "A year of usage as a calendar. Click a day for details, and see what each model cost.", "shot.usage_alt": "Usage in the settings: totals, a calendar of the year, and the cost of each model",
+  "shot.quota": "Will the plan last?", "shot.quota_text": "See early whether your quota lasts until the reset at the current pace.", "shot.quota_alt": "Quota above the desks: what Claude Code and Codex have left, and the forecast until the reset",
+  "shot.storage": "Disk usage", "shot.storage_text": "How big the repo is, and which folder takes the most space.", "shot.storage_alt": "Disk usage: project files, Git history and ignored files, with folders drawn as blocks",
+  "shot.people": "Contributors", "shot.people_text": "Who committed how much, and when it was busiest.", "shot.people_alt": "Contributors: a chart of all commits, and commits, added and removed lines for each person",
   "get.name": "Download", "get.title": "Install it on your own computer", "get.bits": "64-bit", "get.source": "Source code", "get.text": "Community edition is free and open source. Requires Git 2.45 or newer.", "get.all": "All versions and checksums",
   "link.product": "Product page", "link.service": "OwO Service", "link.blog": "Author’s blog", "link.guide": "User guide"
 }

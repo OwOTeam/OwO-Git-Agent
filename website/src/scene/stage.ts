@@ -20,7 +20,7 @@ const LEVELS = [{ clouds: 0.67, steps: 72, sharp: 1.75 }, { clouds: 0.5, steps: 
 /** Milliseconds for one picture. More than this is too much for sixty in a second. */
 const ENOUGH = 12;
 
-export interface Marks { name(name: Name, x: number, y: number): void }
+export interface Marks { name(name: Name | 'star', x: number, y: number): void }
 
 export class Stage {
   private readonly renderer: T.WebGLRenderer;
@@ -162,6 +162,8 @@ export class Stage {
 
   private point() {
     const v = new T.Vector3();
+    this.office.star.getWorldPosition(v); v.y += 0.45; v.project(this.camera);
+    this.marks.name('star', (v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight);
     for (const a of this.office.crew) {
       v.set(0, a.name === 'hamster' ? 3.25 : 2.15 * a.g.scale.y, 0).applyMatrix4(a.spot.matrixWorld).project(this.camera);
       this.marks.name(a.name, (v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight);

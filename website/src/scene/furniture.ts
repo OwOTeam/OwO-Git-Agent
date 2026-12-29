@@ -73,6 +73,17 @@ function projector(to: T.Object3D) {
   return { lights, graph };
 }
 
+/** A sign with a star on a stand. The number hangs above it, as a link of the page. */
+export function starSign(office: T.Object3D) {
+  const g = group(office, 1.0, 4.05, 0.12), point = new T.Shape();
+  add(g, rod(0.3, 0.05, 0.26), '#steel', [0, 0.03, 0]);
+  add(g, rod(0.035, 0.78), '#steel', [0, 0.42, 0]);
+  for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5, r = i % 2 ? 0.145 : 0.33; point[i ? 'lineTo' : 'moveTo'](Math.sin(a) * r, Math.cos(a) * r); }
+  const star = moves(new T.Group()); star.position.y = 1.08; g.add(star);
+  add(star, new T.ExtrudeGeometry(point, { depth: 0.1, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 3 }), '#a9d4f5', [0, 0, -0.05]);
+  return star;
+}
+
 /** What stands around in the office. The answer moves it. */
 export function furnish(office: T.Object3D) {
   const tall = rack(group(office, 5.0, -4.7, -0.42), 2.75), low = rack(group(office, 6.12, -4.05, -0.6), 2.2);

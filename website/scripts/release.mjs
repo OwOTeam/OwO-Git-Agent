@@ -1,11 +1,14 @@
-// Asks GitHub for the newest published version, so that nobody has to write its number and links into the page.
+// Asks GitHub for the newest published version and the number of stars, so that nobody has to write them into the page.
+// The browsers of visitors never ask GitHub: that would tell it who they are, and it answers each address only sixty times an hour.
 // Without a connection the last answer stays, which is in Git.
 import { readFile, writeFile } from 'node:fs/promises';
 
 const FILE = new URL('../release.json', import.meta.url);
 const SYSTEMS = [['Windows', /x86_64-pc-windows-msvc\.zip$/], ['Linux', /x86_64-unknown-linux-gnu\.tar\.gz$/]];
 
-export function fromAnswer(answer) {
+export function fromAnswer(answer, about) {
+  const stars = about.stargazers_count;
+  if (!Number.isInteger(stars) || stars < 0) throw new Error(`Not a number of stars: ${stars}`);
   const packages = SYSTEMS.map(([system, name]) => {
     const file = answer.assets.find((a) => name.test(a.name));
     if (!file) throw new Error(`${answer.tag_name} has no package for ${system}`);
@@ -14,19 +17,22 @@ export function fromAnswer(answer) {
   });
   const version = answer.tag_name.replace(/^v/, '');
   if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error(`Not a version: ${answer.tag_name}`);
-  return { version, packages };
+  return { version, stars, packages };
 }
 
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop())) {
   try {
     const token = process.env.GITHUB_TOKEN, headers = { accept: 'application/vnd.github+json', 'user-agent': 'website-build', ...(token && { authorization: `Bearer ${token}` }) };
-    const answer = await fetch('https://api.github.com/repos/OwOTeam/OwO-Git-Agent/releases/latest', { headers, signal: AbortSignal.timeout(15_000) });
-    if (!answer.ok) throw new Error(`GitHub answers ${answer.status}`);
-    const release = fromAnswer(await answer.json());
+    const ask = async (path) => {
+      const answer = await fetch(`https://api.github.com/repos/OwOTeam/OwO-Git-Agent${path}`, { headers, signal: AbortSignal.timeout(15_000) });
+      if (!answer.ok) throw new Error(`GitHub answers ${answer.status}`);
+      return answer.json();
+    };
+    const release = fromAnswer(...await Promise.all([ask('/releases/latest'), ask('')]));
     await writeFile(FILE, `${JSON.stringify(release, null, 2)}\n`);
-    console.log(`Version ${release.version}`);
+    console.log(`Version ${release.version}, ${release.stars} stars`);
   } catch (error) {
-    // When it is published, an old number must not go out unnoticed.
+    // When it is published, an old number must not go out unnoticed. The site that is there stays, with the last good one.
     if (process.env.CI) throw error;
     console.warn(`${error.message}. The page keeps ${JSON.parse(await readFile(FILE, 'utf8')).version}.`);
   }

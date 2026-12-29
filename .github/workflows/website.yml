@@ -1,6 +1,7 @@
-# The public site, agent.owoserver.com. It is built again when it changed, and
-# when a version was published, because the page names the version and links to
-# its packages.
+# The public site, agent.owoserver.com. It is built again when it changed, when
+# a version was published, because the page names it and links to its packages,
+# and every six hours for the number of stars. If GitHub does not answer, the
+# site stays as it is.
 name: Website
 on:
   push:
@@ -10,6 +11,9 @@ on:
     paths: ['website/**', '.github/workflows/website.yml']
   release:
     types: [released]
+  schedule:
+    # Not at the full hour, when everybody's jobs begin.
+    - cron: '17 */6 * * *'
   workflow_dispatch:
 permissions:
   contents: read

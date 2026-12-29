@@ -19,7 +19,7 @@ test('every language says the same things', () => {
 });
 
 test('every word in the page and the scripts exists', () => {
-  const own = ['lang', 'address', 'origin', 'alternates', 'early', 'texts', 'languages', 'films', 'downloads', 'guide', 'version'];
+  const own = ['lang', 'address', 'origin', 'alternates', 'early', 'texts', 'languages', 'films', 'downloads', 'guide', 'version', 'star'];
   const used = [...readFileSync(at('template.html'), 'utf8').matchAll(/\{\{([\w.]+)\}\}/g)].map((m) => m[1]).filter((k) => !own.includes(k));
   for (const file of files('src').filter((f) => f.endsWith('.ts'))) used.push(...[...readFileSync(file, 'utf8').matchAll(/\bt\('([\w.]+)'/g)].map((m) => m[1]));
   for (const key of used) assert.ok(key in texts['zh-CN'], `No text for ${key}`);
@@ -36,6 +36,12 @@ test('every picture and film is there, in every language and theme, and small', 
   }
 });
 
+test('what belongs to a hidden screen is hidden with it', () => {
+  // `visibility: visible` shows a part even when the screen round it is hidden. Only the screen itself may say so.
+  const rules = files('src').filter((f) => f.endsWith('.css')).flatMap((f) => readFileSync(f, 'utf8').split('}')).filter((rule) => /visibility:\s*visible/.test(rule));
+  assert.deepEqual(rules.map((rule) => rule.split('{')[0].trim()), ['.deck .slide.on,.deck .slide.leaving']);
+});
+
 test('no file grows too long, and nothing comes from elsewhere', () => {
   for (const file of [...files('src'), ...files('scripts')]) {
     const text = readFileSync(file, 'utf8');
@@ -47,8 +53,11 @@ test('no file grows too long, and nothing comes from elsewhere', () => {
 test('reads the published version, and refuses anything strange', () => {
   const base = 'https://github.com/OwOTeam/OwO-Git-Agent/releases/download/v1.2.3/owo-git-agent-v1.2.3-', file = (name, size = 2e8) => ({ name: `x-${name}`, size, browser_download_url: base + name });
   const answer = { tag_name: 'v1.2.3', assets: [file('x86_64-pc-windows-msvc.zip', 179_706_378), file('x86_64-unknown-linux-gnu.tar.gz'), file('x86_64-pc-windows-msvc.zip.minisig')] };
-  assert.deepEqual(fromAnswer(answer).packages.map((p) => [p.system, p.megabytes]), [['Windows', 180], ['Linux', 200]]);
-  assert.throws(() => fromAnswer({ ...answer, assets: [] }), /no package/);
-  assert.throws(() => fromAnswer({ ...answer, tag_name: 'v1.2.3"><script>' }), /Not a version/);
-  assert.throws(() => fromAnswer({ ...answer, assets: answer.assets.map((a) => ({ ...a, browser_download_url: `https://example.com/${a.name}` })) }), /Unexpected address/);
+  const about = { stargazers_count: 12 };
+  assert.equal(fromAnswer(answer, about).stars, 12);
+  assert.throws(() => fromAnswer(answer, { stargazers_count: '<b>' }), /Not a number/);
+  assert.deepEqual(fromAnswer(answer, about).packages.map((p) => [p.system, p.megabytes]), [['Windows', 180], ['Linux', 200]]);
+  assert.throws(() => fromAnswer({ ...answer, assets: [] }, about), /no package/);
+  assert.throws(() => fromAnswer({ ...answer, tag_name: 'v1.2.3"><script>' }, about), /Not a version/);
+  assert.throws(() => fromAnswer({ ...answer, assets: answer.assets.map((a) => ({ ...a, browser_download_url: `https://example.com/${a.name}` })) }, about), /Unexpected address/);
 });
