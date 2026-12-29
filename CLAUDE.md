@@ -46,6 +46,7 @@ web/src/classic 经典界面：只有外观和排列
 web/src/i18n    三种语言的文案，两套界面共用
 skills/         随程序发布、给使用者的技能包；开发本项目用的技能在 .claude/skills
 desktop/        自己的窗口（Electron），可选；只管窗口，没有业务
+website/        公开的产品网站，和程序没有共用的代码；做法见 docs/guides/website.md
 ```
 
 只能 app → engine → domain，以及 界面 → features → logic → api / lib。`glass` 和 `classic` 互不引用。`scripts/check_layers.py` 会检查，也会检查 Rust、网页源码、浏览器测试和脚本的文件行数，上限 400 行。复制来的 `scripts/check_ui.py` 例外。
@@ -272,6 +273,7 @@ Git 和服务：
 | 操作的流程、新的视图 | 看一遍引导短片里对应的那一章：场景是另外摆的，流程变了它不会报错。`logic/chapters.ts` 的 `EXPLAINED`、`features/guide/film/scenes`、三份译文的 `film.*`、`docs/DESIGN.md` 5.121 |
 | 支持的包管理器、锁文件的格式 | 先核对现行格式；`domain/packages`、`engine/packages`、`tests/packages.rs` 和 `tests/packages_more.rs` 的样例、`lib/packages.ts` 的 `LIMITS`；Wiki 的 `Reference-Git`、`docs/DESIGN.md` 5.90 |
 | Mermaid、Temml 的版本 | 先看安全公告；`figures.test`、`figures.spec`，并看一遍截图；`docs/THIRD_PARTY.md`、ADR-0053 里的体积 |
+| 界面的样子、看板的列名、工位的角色 | 网站的截图和录像（`website/public/shots`）、`website/texts` 里的叫法；做法见 `docs/guides/website.md` |
 | 任何依赖的增减和升级 | 运行 `scripts/third_party.py`，更新“关于”页的清单 |
 | 随程序分发的第三方内容 | `docs/THIRD_PARTY.md`；许可要能放进 AGPL-3.0 的程序：MIT、Apache-2.0、BSD、ISC、MPL-2.0 可以，GPL-2.0-only 和不可商用的不行（ADR-0081）。许可本身变了，`LICENSE`、`NOTICE`、README、`about.license_*`、`edition.*` 一起改 |
 | 重大取舍 | 新增 `docs/adr/` |

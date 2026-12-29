@@ -1,4 +1,5 @@
-import { LOW } from './branch';
+/** So far below the clouds stands the branch. */
+export const LOW = -46;
 
 /** Where the camera stands on every screen, in the order of the page. */
 export interface Shot {

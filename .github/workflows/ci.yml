@@ -12,7 +12,8 @@ on:
   push:
     branches: [main]
     # Text for people. `scripts/check.sh` has looked at it before the commit.
-    paths-ignore: ['**/*.md', 'docs/images/**', LICENSE]
+    # The public site has a workflow of its own, website.yml.
+    paths-ignore: ['**/*.md', 'docs/images/**', LICENSE, 'website/**']
   pull_request:
   workflow_call:
   workflow_dispatch:

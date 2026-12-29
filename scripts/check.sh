@@ -61,6 +61,7 @@ start translations python3 scripts/check_i18n.py web/src/i18n --baseline en
 start text-length python3 scripts/check_texts.py
 start versions python3 scripts/check_versions.py
 start layers python3 scripts/check_layers.py
+start website bash -c 'node --test website/scripts/*.test.mjs >/dev/null || node --test website/scripts/*.test.mjs'
 # The rules for the glass interface: contrast, amount of colour, variables only.
 # The card with details floats above everything, as menus do.
 start glass-styles python3 scripts/check_ui.py web/src/glass/styles --glass-ok .task-say::before --glass-ok .hover-card --glass-ok .large-view__name --glass-ok .large-view__close --glass-ok .large-view__foot --glass-ok .task-box__ground

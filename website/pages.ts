@@ -1,8 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import type { Plugin } from 'vite';
 
-/** Where the site is. `public/CNAME` tells GitHub the same name. */
-const ORIGIN = `https://${readFileSync(new URL('public/CNAME', import.meta.url), 'utf8').trim()}`;
+/** Where the site is. The same name stands in the settings of GitHub Pages. */
+const ORIGIN = 'https://agent.owoserver.com';
 // A visitor whose language is not here reads English, so English is at the root.
 const LANGUAGES = { en: { path: '/', name: 'English' }, 'zh-CN': { path: '/zh/', name: '简体中文' }, de: { path: '/de/', name: 'Deutsch' } };
 type Language = keyof typeof LANGUAGES;

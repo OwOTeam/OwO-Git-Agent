@@ -26,7 +26,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 | [lowlight](https://github.com/wooorm/lowlight) | 3.3.0 | MIT，Copyright (c) Titus Wormer，条款同上 |
 | [highlight.js](https://github.com/highlightjs/highlight.js) | 11.11.2 | BSD-3-Clause，Copyright (c) 2006 Ivan Sagalaev |
 | [xterm.js](https://github.com/xtermjs/xterm.js) 和 addon-fit | 6.0.0、0.11.0 | MIT，Copyright (c) 2017-2022 The xterm.js authors、2014-2016 SourceLair、2012-2013 Christopher Jeffrey，条款同上 |
-| [three.js](https://github.com/mrdoob/three.js) | 0.188.0 | MIT，Copyright © 2010-2026 three.js authors，条款同上。只随工位的立体版加载 |
+| [three.js](https://github.com/mrdoob/three.js) | 0.188.0 | MIT，Copyright © 2010-2026 three.js authors，条款同上。只随工位的立体版加载；网站也用它 |
 | [Mermaid](https://github.com/mermaid-js/mermaid)（`mermaid` 和 `@mermaid-js/*`） | 13.0.0 | MIT，Copyright (c) 2014-2026 Knut Sveidqvist，条款同上；其中照着别的项目写成的部分见下文 |
 | [Temml](https://github.com/ronkok/Temml) | 0.14.1 | MIT，Copyright (c) 2020 Ron Kok，条款同上；由 KaTeX 改写，Copyright (c) 2013-2020 Khan Academy and other contributors |
 | [STIX Two Math](https://github.com/stipub/stixfonts)（`@fontsource/stix-two-math`） | 5.3.1 | 字体，SIL Open Font License 1.1，Copyright 2001-2021 The STIX Fonts Project Authors，全文见文末 |

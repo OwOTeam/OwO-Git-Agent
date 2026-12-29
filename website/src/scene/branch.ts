@@ -1,9 +1,8 @@
 import * as T from 'three';
 import { kinds } from './animals';
 import { add, ball, curve } from './clay';
+import { LOW } from './shots';
 
-/** So far below the clouds stands the branch. */
-export const LOW = -46;
 
 /** A branch that is a history of Git: it splits, and comes together again. */
 export function makeBranch() {

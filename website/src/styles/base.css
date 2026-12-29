@@ -1,5 +1,5 @@
 :root{color-scheme:light;--bg:#f4f6fa;--card:#fff;--sunk:#f2f3f7;--fill:#e7eaf0;--ink:#1d1f26;--muted:#555b69;--line:#e0e4ec;--strong:#7d8595;--label:#5b6373;--act:#1f5bd6;--act-hover:#1a4db8;--act-ink:#1b52c4;--act-soft:#e6eefc;--branch:#6d9bf0;--warn:#a34a05;--glass:#ffffffd1;--scrim:#f4f6fab8;--shade:0 1px 2px #1d1f2614,0 18px 50px #1d1f261f;--mono:ui-monospace,"JetBrains Mono","Cascadia Code",Menlo,Consolas,monospace;
---sans:system-ui,-apple-system,"Segoe UI",Roboto,"PingFang SC","HarmonyOS Sans SC","Noto Sans SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif}
+--sans:-apple-system,"Segoe UI",Roboto,Ubuntu,"Noto Sans",system-ui,"PingFang SC","HarmonyOS Sans SC","Noto Sans SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif}
 :lang(zh){--sans:"PingFang SC","HarmonyOS Sans SC","Noto Sans SC","Noto Sans CJK SC","Microsoft YaHei",system-ui,sans-serif}
 :root[data-theme=dark]{color-scheme:dark;--bg:#20222a;--card:#31343f;--sunk:#282b35;--fill:#434651;--ink:#f3f5f9;--muted:#bcc1cd;--line:#454955;--strong:#9aa1b0;--label:#626a7b;--act:#2f66dd;--act-hover:#2a5cc9;--act-ink:#a3c2ff;--act-soft:#2b3c5e;--branch:#7ea8f5;--warn:#f0a060;--glass:#31343fd1;--scrim:#1b1e27b0;--shade:0 1px 2px #0004,0 18px 50px #0007}
 *{box-sizing:border-box;min-width:0}

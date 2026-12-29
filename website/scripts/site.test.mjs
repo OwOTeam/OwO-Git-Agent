@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { test } from 'node:test';
+import { fromAnswer } from './release.mjs';
+
+const at = (path) => new URL(`../${path}`, import.meta.url);
+const texts = Object.fromEntries(['zh-CN', 'en', 'de'].map((l) => [l, JSON.parse(readFileSync(at(`texts/${l}.json`), 'utf8'))]));
+const marks = (text) => [...(text.match(/\{+\w+\}+|\|/g) ?? [])].sort();
+const files = (folder) => readdirSync(at(folder), { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => `${f.parentPath}/${f.name}`);
+
+test('every language says the same things', () => {
+  for (const language of ['en', 'de']) {
+    assert.deepEqual(Object.keys(texts[language]), Object.keys(texts['zh-CN']));
+    for (const [key, text] of Object.entries(texts['zh-CN'])) {
+      assert.ok(texts[language][key].trim(), `${language}: ${key} is empty`);
+      assert.deepEqual(marks(texts[language][key]), marks(text), `${language}: ${key}`);
+    }
+  }
+});
+
+test('every word in the page and the scripts exists', () => {
+  const own = ['lang', 'address', 'origin', 'alternates', 'early', 'texts', 'languages', 'films', 'downloads', 'guide', 'version'];
+  const used = [...readFileSync(at('template.html'), 'utf8').matchAll(/\{\{([\w.]+)\}\}/g)].map((m) => m[1]).filter((k) => !own.includes(k));
+  for (const file of files('src').filter((f) => f.endsWith('.ts'))) used.push(...[...readFileSync(file, 'utf8').matchAll(/\bt\('([\w.]+)'/g)].map((m) => m[1]));
+  for (const key of used) assert.ok(key in texts['zh-CN'], `No text for ${key}`);
+});
+
+test('every picture and film is there, in every language and theme, and small', () => {
+  const source = readFileSync(at('src/show.ts'), 'utf8'), names = ['solid', 'flat', ...source.match(/\.\.\.\[(.*?)\]\.map/)[1].match(/\w+/g)];
+  for (const language of Object.keys(texts)) for (const theme of ['light', 'dark']) {
+    for (const file of [...names.map((n) => `${n}-${theme}.webp`), ...['plan', 'board', 'ask'].flatMap((n) => [`${n}-${theme}.webp`, `${n}-${theme}.webm`])]) {
+      const path = at(`public/shots/${language}/${file}`);
+      assert.ok(existsSync(path), `${language}/${file} is missing`);
+      assert.ok(statSync(path).size < (file.endsWith('webm') ? 1_500_000 : 160_000), `${language}/${file} is too large`);
+    }
+  }
+});
+
+test('no file grows too long, and nothing comes from elsewhere', () => {
+  for (const file of [...files('src'), ...files('scripts')]) {
+    const text = readFileSync(file, 'utf8');
+    assert.ok(text.split('\n').length <= 400, `${file} has more than 400 lines`);
+    assert.doesNotMatch(text, /(src=|import .*|url\()['"]?https?:\/\//, `${file} loads something from another place`);
+  }
+});
+
+test('reads the published version, and refuses anything strange', () => {
+  const base = 'https://github.com/OwOTeam/OwO-Git-Agent/releases/download/v1.2.3/owo-git-agent-v1.2.3-', file = (name, size = 2e8) => ({ name: `x-${name}`, size, browser_download_url: base + name });
+  const answer = { tag_name: 'v1.2.3', assets: [file('x86_64-pc-windows-msvc.zip', 179_706_378), file('x86_64-unknown-linux-gnu.tar.gz'), file('x86_64-pc-windows-msvc.zip.minisig')] };
+  assert.deepEqual(fromAnswer(answer).packages.map((p) => [p.system, p.megabytes]), [['Windows', 180], ['Linux', 200]]);
+  assert.throws(() => fromAnswer({ ...answer, assets: [] }), /no package/);
+  assert.throws(() => fromAnswer({ ...answer, tag_name: 'v1.2.3"><script>' }), /Not a version/);
+  assert.throws(() => fromAnswer({ ...answer, assets: answer.assets.map((a) => ({ ...a, browser_download_url: `https://example.com/${a.name}` })) }), /Unexpected address/);
+});

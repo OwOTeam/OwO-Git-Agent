@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { live } from './animals';
-import { LOW, makeBranch } from './branch';
+import { makeBranch } from './branch';
 import { clamp, dressClay, ease } from './clay';
 import { Clouds } from './clouds';
 import { LIGHTS, type Sky } from './daylight';
@@ -8,7 +8,7 @@ import { LENS, MIX } from './film';
 import { makeOffice, type Name } from './office';
 import { Sheet } from './sheet';
 import { makeSky } from './sky';
-import { FLIGHT, SHOTS } from './shots';
+import { FLIGHT, LOW, SHOTS } from './shots';
 
 /** How much a computer can do: size of the clouds against the screen, steps of a ray, sharpness of the picture. */
 const LEVELS = [{ clouds: 0.5, steps: 72, sharp: 1.5 }, { clouds: 0.4, steps: 52, sharp: 1.25 }, { clouds: 0.3, steps: 40, sharp: 1 }, { clouds: 0.25, steps: 30, sharp: 0.8 }];
@@ -149,7 +149,7 @@ export class Stage {
   private point() {
     const v = new T.Vector3();
     for (const a of this.office.crew) {
-      v.set(0, a.name === 'hamster' ? 2.35 : 2.15 * a.g.scale.y, 0).applyMatrix4(a.spot.matrixWorld).project(this.camera);
+      v.set(0, a.name === 'hamster' ? 3.25 : 2.15 * a.g.scale.y, 0).applyMatrix4(a.spot.matrixWorld).project(this.camera);
       this.marks.name(a.name, (v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight);
     }
   }
