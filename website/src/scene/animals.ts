@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { moves } from './bake';
 import { INK, add, ball, box, clamp, curve, inLogoColours, rod } from './clay';
 
 export interface Animal {
@@ -10,13 +11,13 @@ export interface Animal {
 function eyes(head: T.Object3D, y: number, z: number, gap: number, size: number, c = INK) {
   return [-1, 1].map((s) => {
     const e = add(head, ball, c, [s * gap, y, z], [size, size * 1.25, size * 0.5]);
-    e.castShadow = false;
+    moves(e); e.castShadow = false;
     const g = add(e, ball, '#ffffff', [0.3, 0.4, 0.8], 0.3); g.castShadow = false;
     return e;
   });
 }
 function body(c: string, belly?: string): Animal {
-  const g = new T.Group(), head = new T.Group();
+  const g = moves(new T.Group()), head = moves(new T.Group());
   add(g, new T.CapsuleGeometry(0.4, 0.42, 8, 24), c, [0, 0.62, 0]);
   if (belly) add(g, ball, belly, [0, 0.6, 0.16], [0.3, 0.42, 0.3]);
   head.position.y = 1.36;

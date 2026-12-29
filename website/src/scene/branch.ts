@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { kinds } from './animals';
+import { bake, moves } from './bake';
 import { add, ball, curve } from './clay';
 import { LOW } from './shots';
 
@@ -16,5 +17,7 @@ for (const [c, t, r, col] of [[main, 0.262, 0.52, '#a9d4f5'], [main, 0.5, 0.52, 
 for (let i = 0; i < 46; i++) { const t = i < 23 ? rnd() * 0.2 : 0.81 + rnd() * 0.19, p = main.getPoint(t); add(tree, ball, ['#7fb23f', '#a3cf5b', '#5f9334'][i % 3], [p.x + rnd() - 0.5, p.y + (rnd() - 0.35) * 2.6, p.z + (rnd() - 0.6) * 2], [0.55 + rnd() * 0.5, 0.26 + rnd() * 0.2, 0.45], [rnd(), rnd(), rnd() * 2]); }
 const hero = kinds.owl(); hero.g.scale.setScalar(1.5); hero.g.position.set(-0.1, 0.86, 0.1); hero.g.rotation.y = 0.1; tree.add(hero.g);
 hero.seed = 3; hero.base = 0.86;
+for (const arm of hero.arms) moves(arm);
+bake(tree);
 return { tree, hero };
 }

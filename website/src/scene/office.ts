@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { live, kinds, type Animal } from './animals';
+import { bake, moves } from './bake';
 import { add, ball, box, ease, rod } from './clay';
 import { furnish } from './furniture';
 import { snackBar } from './snacks';
@@ -39,8 +40,9 @@ const props = furnish(office);
 
 const crew: Worker[] = [];
 function seat(name: Name, x: number, z: number, turn: number, scale = 1): Worker {
-  const spot = new T.Group(); spot.position.set(x, 0, z); spot.rotation.y = turn; office.add(spot);
+  const spot = moves(new T.Group()); spot.position.set(x, 0, z); spot.rotation.y = turn; office.add(spot);
   const animal = kinds[name](); animal.g.scale.setScalar(scale); spot.add(animal.g);
+  for (const part of [...animal.arms, ...(animal.tail ? [animal.tail] : [])]) moves(part);
   const worker = Object.assign(animal, { spot, name, seed: crew.length * 1.7 });
   crew.push(worker);
   return worker;
@@ -63,23 +65,25 @@ desk(pm, 2.3);
 const dev = seat('octopus', -4.7, -1.1, 0.3);
 desk(dev, 2.9, 3);
 const cat = seat('cat', -2.7, 2.5, 0.16);
-const mug = add(desk(cat), rod(0.1, 0.2, 0.12), '#f4623a', [0.72, 0.88, 0.1]);
+const mug = moves(add(desk(cat), rod(0.1, 0.2, 0.12), '#f4623a', [0.72, 0.88, 0.1]));
 const owl = seat('owl', 2.8, 2.5, -0.16);
 desk(owl);
 const sq = seat('squirrel', 4.9, -1.1, -0.3);
 const sd = desk(sq, 2.2);
 for (let i = 0; i < 6; i++) add(sd, box(0.42, 0.07, 0.34, 0.02), ['#fff', '#ffd98a', '#a9d4f5'][i % 3], [0.75, 0.81 + i * 0.075, 0.02], 1, [0, i * 0.4, 0]);
 const ham = seat('hamster', 2.5, -4.7, -0.35, 0.72);
-const wheel = new T.Group(); wheel.position.set(0, 1.02, 0); ham.spot.add(wheel);
+const wheel = moves(new T.Group()); wheel.position.set(0, 1.02, 0); ham.spot.add(wheel);
 for (const z of [-0.42, 0.42]) add(wheel, new T.TorusGeometry(1.06, 0.045, 10, 48), '#f4623a', [0, 0, z]);
 for (let i = 0; i < 18; i++) { const t = i / 18 * 6.283; add(wheel, box(0.07, 0.05, 0.86, 0.02), '#ffd9c8', [Math.cos(t) * 1.05, Math.sin(t) * 1.05, 0], 1, [0, 0, t + 1.57]); }
 ham.base = 0.06; ham.g.rotation.y = 0.9;
 const bot = seat('robot', 0, 0.6, 0, 0.92);
-const file = add(bot.g, box(0.5, 0.36, 0.05, 0.02), '#ffd98a', [0, 0.92, 0.62], 1, [-0.4, 0, 0]);
+const file = moves(add(bot.g, box(0.5, 0.36, 0.05, 0.02), '#ffd98a', [0, 0.92, 0.62], 1, [-0.4, 0, 0]));
 // Everybody has something to eat within reach. The robot is always on its way, so its batteries stand by the wall.
 snackBar(pm.spot, 'dog', 1.75, 0.95); snackBar(dev.spot, 'octopus', -2.05, 0.9, 0.1); snackBar(cat.spot, 'cat', -1.55, 0.95, 0.1); snackBar(owl.spot, 'owl', 1.55, 0.95, -0.1);
 snackBar(sq.spot, 'squirrel', 1.72, 0.9, -0.1); snackBar(ham.spot, 'hamster', 1.6, 0.75, 0.2); snackBar(office, 'robot', -5.6, -3.5, 0.5);
 const way = new T.CatmullRomCurve3([[-0.9, -0.4], [-3.0, 0.5], [0, 1.2], [2.9, 0.5], [0.9, -0.4]].map(([x, z]) => new T.Vector3(x, 0, z)), true);
+
+bake(office);
 
 function move(t: number, clock: number, mouse: T.Vector2) {
   props(t);

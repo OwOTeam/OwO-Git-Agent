@@ -1,12 +1,13 @@
 import * as T from 'three';
+import { moves } from './bake';
 import { add, ball, box, curve, rod } from './clay';
 
 /** A light that is on or off. Many share two materials, so blinking costs nothing. */
 function lamps(to: T.Object3D, at: [number, number, number][]) {
   return at.map((place, i) => {
-    const on = add(to, box(0.07, 0.035, 0.02, 0.008), '#light', place, 1, [0, 0, 0], 1.6), off = add(to, box(0.07, 0.035, 0.02, 0.008), '#quiet', place);
-    on.castShadow = off.castShadow = false;
-    return { on, off, pace: 0.7 + (i * 7 % 11) * 0.23, phase: i * 2.4 };
+    const on = moves(add(to, box(0.07, 0.035, 0.02, 0.008), '#light', place, 1, [0, 0, 0], 1.6));
+    on.castShadow = false; add(to, box(0.066, 0.031, 0.018, 0.008), '#quiet', place);
+    return { on, pace: 0.7 + (i * 7 % 11) * 0.23, phase: i * 2.4 };
   });
 }
 
@@ -61,7 +62,7 @@ function projector(to: T.Object3D) {
   }));
   beam.position.y = 1.55; to.add(beam);
 
-  const graph = new T.Group(); graph.position.y = 1.62; to.add(graph);
+  const graph = moves(new T.Group()); graph.position.y = 1.62; to.add(graph);
   const main = curve([[0, -0.62, 0], [0, 0, 0], [0, 0.72, 0]]), side = curve([[0, -0.36, 0], [0.3, -0.12, 0.08], [0.36, 0.14, 0.1], [0.24, 0.34, 0.06], [0, 0.5, 0]]);
   const other = curve([[0, -0.1, 0], [-0.26, 0.08, -0.08], [-0.34, 0.36, -0.12]]);
   for (const line of [main, side, other]) add(graph, new T.TubeGeometry(line, 40, 0.02, 8), '#light', [0, 0, 0], 1, [0, 0, 0], 1.3);
@@ -79,7 +80,7 @@ export function furnish(office: T.Object3D) {
   const shown = projector(group(office, 6.35, 1.7, -0.45));
   const all = [...tall, ...low, ...shown.lights];
   return (t: number) => {
-    for (const { on, off, pace, phase } of all) { on.visible = Math.sin(t * pace * 4 + phase) + Math.sin(t * pace * 1.7 + phase * 3) > -0.35; off.visible = !on.visible; }
+    for (const { on, pace, phase } of all) on.visible = Math.sin(t * pace * 4 + phase) + Math.sin(t * pace * 1.7 + phase * 3) > -0.35;
     shown.graph.rotation.y = t * 0.5; shown.graph.position.y = 1.62 + Math.sin(t * 1.1) * 0.035;
   };
 }
