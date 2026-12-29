@@ -1,0 +1,16 @@
+/* The star beside the owl, its surprise, and the evening of a round number. */
+#star{text-decoration:none;color:var(--ink);--tone:var(--act-ink);text-align:center;transition:background .3s,color .3s,box-shadow .3s}#star i{font-style:normal;color:var(--act-ink);transition:color .3s}#star span::before{display:none}
+#star:is(.near,:hover,:focus-visible){background:#ffc94d;color:#3a2600;--tone:#5a3b00;box-shadow:0 0 0 1px #ffdf8f,0 6px 26px #ffb81f8c}#star:is(.near,:hover,:focus-visible) i{color:#7a4d00}
+#wish{border:0;padding:0;margin:auto;width:min(430px,100% - 32px);border-radius:28px;background:var(--card);color:var(--ink);box-shadow:var(--shade);overflow:clip;text-align:center}
+#wish::backdrop{background:#0b0d1280;backdrop-filter:blur(5px)}#wish[open]{animation:pop .5s cubic-bezier(.2,1.3,.4,1)}#wish[open]::backdrop{animation:dim .3s}
+@keyframes pop{from{opacity:0;transform:translateY(26px) scale(.9)}}@keyframes dim{from{opacity:0}}
+#wish .sky{position:relative;height:176px;background:linear-gradient(#141a2b,#33415f);overflow:hidden;display:grid;place-items:center}
+#wish .big{font-size:104px;line-height:1;color:#ffc94d;text-shadow:0 0 26px #ffb81fb0,0 0 70px #ffb81f70;animation:sway 3.4s ease-in-out infinite}@keyframes sway{0%,100%{transform:rotate(-9deg) scale(1)}50%{transform:rotate(9deg) scale(1.07)}}
+#wish-rain{position:absolute;inset:0;pointer-events:none}#wish-rain i{position:absolute;left:var(--x);top:-30px;font-style:normal;color:#ffd875;font-size:calc(17px*var(--s));animation:rain var(--t) var(--d) cubic-bezier(.4,.1,.8,.7) both}
+@keyframes rain{0%{opacity:0}12%{opacity:1}80%{opacity:1}100%{opacity:0;transform:translateY(215px) rotate(var(--r))}}
+#wish .say{padding:22px 26px 24px;display:grid;gap:9px}#wish h2{font-size:25px}#wish p{line-height:1.55}#wish #wish-next{font-size:14.5px;color:var(--muted)}
+#wish .row{justify-content:center;margin-top:8px}#wish .gold{background:#ffc94d;color:#3a2600}#wish .gold:hover{background:#ffd56f}
+#wish .x{position:absolute;right:10px;top:10px;z-index:2;width:40px;height:40px;border:0;border-radius:50%;background:#ffffff1f;color:#fff;font-size:20px;line-height:1}#wish .x:hover{background:#ffffff38}
+#cheer{position:fixed;z-index:16;inset:auto 0 44px;margin:auto;width:fit-content;max-width:calc(100% - 40px);padding:12px 24px;border-radius:26px;background:var(--glass);backdrop-filter:blur(16px);box-shadow:var(--shade);font-size:19px;font-weight:700;text-align:center;animation:come 1s cubic-bezier(.16,1,.3,1) both}
+#office .head,#tags,#soon{transition:opacity .9s}.party #office :is(.head,#tags,#soon){opacity:0;pointer-events:none}.party #office .head a,.party #tags *{pointer-events:none}
+.party nav{translate:0 -90px}.party #dots{opacity:0}#dots{transition:opacity .6s}

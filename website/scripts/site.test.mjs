@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { test } from 'node:test';
-import { fromAnswer } from './release.mjs';
+import { remember, sizeOf, toCelebrate } from '../src/milestones.mjs';
+import { before, fromAnswer } from './release.mjs';
 
 const at = (path) => new URL(`../${path}`, import.meta.url);
 const texts = Object.fromEntries(['zh-CN', 'en', 'de'].map((l) => [l, JSON.parse(readFileSync(at(`texts/${l}.json`), 'utf8'))]));
@@ -60,4 +61,28 @@ test('reads the published version, and refuses anything strange', () => {
   assert.throws(() => fromAnswer({ ...answer, assets: [] }, about), /no package/);
   assert.throws(() => fromAnswer({ ...answer, tag_name: 'v1.2.3"><script>' }, about), /Not a version/);
   assert.throws(() => fromAnswer({ ...answer, assets: answer.assets.map((a) => ({ ...a, browser_download_url: `https://example.com/${a.name}` })) }, about), /Unexpected address/);
+});
+
+test('celebrates a round number once for everybody, and no old ones for new visitors', () => {
+  const day = (d) => new Date(`2027-01-${d}T12:00:00Z`), built = { stars: 50, since: '2027-01-10' };
+  assert.equal(toCelebrate(7, { stars: 0, since: null }, null, day('10')), 0);
+  // Somebody who was here before: only what is new, also after a long time.
+  assert.equal(toCelebrate(52, built, 40, day('30')), 50);
+  assert.equal(toCelebrate(52, built, 50, day('10')), 0);
+  // Somebody new: only while it is fresh, or when it happened after the last build.
+  assert.equal(toCelebrate(52, built, null, day('12')), 50);
+  assert.equal(toCelebrate(52, built, null, day('20')), 0);
+  assert.equal(toCelebrate(60, built, null, day('20')), 60);
+  assert.deepEqual([10, 50, 60, 100, 150].map(sizeOf), [1, 2, 1, 3, 2]);
+  assert.deepEqual(remember(61, built, day('15')), { stars: 60, since: '2027-01-15' });
+  assert.deepEqual(remember(49, built, day('15')), built);
+  assert.deepEqual(remember(1234, null, day('15')), { stars: 1200, since: null });
+});
+
+test('takes nothing strange from the site that is there', async () => {
+  const says = (body, ok = true) => before(async () => ({ ok, json: async () => body }));
+  assert.deepEqual(await says({ milestone: { stars: 50, since: '2027-01-10' } }), { stars: 50, since: '2027-01-10' });
+  for (const body of [{}, { milestone: { stars: '<b>', since: null } }, { milestone: { stars: 50, since: 'soon' } }]) assert.equal(await says(body), null);
+  assert.equal(await says({}, false), null);
+  assert.equal(await before(async () => { throw new Error('no connection'); }), null);
 });

@@ -3,7 +3,6 @@
 #soon{position:absolute;inset:auto 20px 22px;display:grid;justify-items:center;pointer-events:none}#soon p{background:var(--glass);backdrop-filter:blur(14px);border-radius:18px;padding:9px 18px;font-size:14.5px}#soon b{color:var(--act-ink)}
 #tags{position:absolute;inset:0;pointer-events:none;text-align:left}
 .tag{position:absolute;left:0;top:0;display:grid;padding:5px 12px 6px;border:0;border-radius:13px;background:var(--glass);box-shadow:var(--shade);text-align:left;font-size:13px;line-height:1.35;white-space:nowrap;pointer-events:auto}.tag b{font-size:13.5px}.tag span{color:var(--tone);font-weight:600}.tag span::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:5px;vertical-align:1px}.tag[data-on]{visibility:hidden}
-#star{text-decoration:none;color:var(--ink);--tone:var(--act-ink);text-align:center}#star i{font-style:normal;color:var(--act-ink)}#star span::before{display:none}#star:hover{background:var(--card)}
 #say{position:absolute;left:0;top:0;width:max-content;max-width:230px;padding:10px 14px;border-radius:16px 16px 16px 4px;background:var(--act);color:#fff;font-size:14.5px;line-height:1.45;z-index:2}
 
 #git{align-content:stretch;grid-template-rows:auto minmax(0,1fr) auto;gap:16px;padding-bottom:26px;text-align:center}

@@ -2,6 +2,7 @@ import './styles/base.css';
 import './styles/screens.css';
 import './styles/demos.css';
 import './styles/show.css';
+import './styles/stars.css';
 import './styles/small.css';
 import { ask } from './demos/ask';
 import { board } from './demos/board';
@@ -12,6 +13,7 @@ import { films } from './films';
 import type { Name } from './scene/office';
 import type { Stage } from './scene/stage';
 import { show } from './show';
+import { stars } from './stars';
 import { isCalm, plain, t, the } from './texts';
 
 const TONES: Partial<Record<Name, string>> = { owl: 'warn', squirrel: 'muted', hamster: 'muted' };
@@ -30,8 +32,8 @@ for (const name of ['dog', 'octopus', 'cat', 'owl', 'squirrel', 'hamster'] as Na
   plate.addEventListener('click', (e) => { e.stopPropagation(); poke(name); });
   tags.append(plate); plates.set(name, plate);
 }
-office.addEventListener('click', (e) => { if ((e.target as Element).closest('a,button')) return; const name = stage?.who(e.clientX, e.clientY); if (name) poke(name); });
-office.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') office.style.cursor = stage?.who(e.clientX, e.clientY) ? 'pointer' : ''; });
+office.addEventListener('click', (e) => { if ((e.target as Element).closest('a,button')) return; if (stage?.isStar(e.clientX, e.clientY)) { star.open(); return; } const name = stage?.who(e.clientX, e.clientY); if (name) poke(name); });
+office.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') office.style.cursor = stage?.isStar(e.clientX, e.clientY) || stage?.who(e.clientX, e.clientY) ? 'pointer' : ''; });
 
 if (/Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent)) {
   const [linux, windows] = ['Linux', 'Windows'].map((s) => the(`[data-system=${s}]`));
@@ -45,18 +47,21 @@ for (const a of document.querySelectorAll<HTMLAnchorElement>('#languages a')) a.
 
 rehearse(); board(); ask();
 const cards = films(), pictures = show();
-const page = deck((to, turn) => stage?.fly(to, turn), (at) => { cards.seen(at === 1); pictures.seen(at === 5); });
-daytime(() => { stage?.dress(skyNow(), isDark()); cards.dress(); pictures.dress(); });
+const page = deck((to, turn) => { star.finish(); stage?.fly(to, turn); }, (at) => { cards.seen(at === 1); pictures.seen(at === 5); });
+const sky = daytime(() => { stage?.dress(skyNow(), isDark()); cards.dress(); pictures.dress(); });
+
+const star = stars(() => stage, sky);
 
 /** The page can be read before the scene is there, and also on a computer that cannot paint it. */
 async function open() {
   try {
     const { Stage } = await import('./scene/stage');
     const place = (el: HTMLElement, x: number, y: number) => { el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`; };
-    stage = new Stage(the<HTMLCanvasElement>('#gl'), { name(name, x, y) { const plate = name === 'star' ? the('#star') : plates.get(name); if (plate) place(plate, x, y); if (name === talking) place(bubble, x, y); } }, isCalm);
+    stage = new Stage(the<HTMLCanvasElement>('#gl'), { name(name, x, y) { const plate = name === 'star' ? the('#star') : plates.get(name); if (plate) place(plate, x, y); if (name === talking) place(bubble, x, y); }, near(isNear) { the('#star').classList.toggle('near', isNear); } }, isCalm);
     stage.dress(skyNow(), isDark()); stage.start(page.at);
     if (import.meta.env.DEV) Object.assign(window, { stage });
     document.documentElement.classList.add('ready');
+    void star.visit(() => page.at === 0 && !document.hidden);
   } catch (error) {
     console.warn('Without the scene:', error);
     document.documentElement.classList.add('flat');

@@ -6,7 +6,7 @@ const ORIGIN = 'https://agent.owoserver.com';
 // A visitor whose language is not here reads English, so English is at the root.
 const LANGUAGES = { en: { path: '/', name: 'English' }, 'zh-CN': { path: '/zh/', name: '简体中文' }, de: { path: '/de/', name: 'Deutsch' } };
 type Language = keyof typeof LANGUAGES;
-interface Release { version: string; stars: number; packages: { system: string; address: string; megabytes: number }[] }
+interface Release { version: string; stars: number; milestone: { stars: number; since: string | null }; packages: { system: string; address: string; megabytes: number }[] }
 
 const read = (name: string) => readFileSync(new URL(name, import.meta.url), 'utf8');
 const plain = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -28,8 +28,8 @@ function page(language: Language) {
     languages: Object.entries(LANGUAGES).map(([l, { path, name }]) => `<a href="${path}" lang="${l}" hreflang="${l}"${l === language ? ' aria-current="true"' : ''}>${name}</a>`).join(''),
     films: film('plan', 'rehearse') + film('board', 'board') + film('ask', 'ask'),
     downloads: release.packages.map((p, i) => `<a class="btn${i ? '' : ' main'}" data-system="${p.system}" href="${p.address}"><span>${p.system}<small>${texts['get.bits']} · ${p.megabytes} MB</small></span></a>`).join(''),
-    // Nobody needs to know about a zero.
-    star: `<a class="tag" id="star" href="https://github.com/OwOTeam/OwO-Git-Agent"${release.stars ? ` aria-label="${plain(texts['star.label'].replace('{count}', String(release.stars)))}"` : ''}><b><i>★</i> ${release.stars ? new Intl.NumberFormat(language, { notation: 'compact', maximumFractionDigits: 1 }).format(release.stars) : 'GitHub'}</b><span>${plain(texts['star.text'])}</span></a>`,
+    // The words come with the script. Without it, this is a plain link.
+    star: `<a class="tag" id="star" href="https://github.com/OwOTeam/OwO-Git-Agent" aria-haspopup="dialog" data-built="${plain(JSON.stringify({ stars: release.stars, milestone: release.milestone }))}"><b>★ GitHub</b><span>${plain(texts['star.text'])}</span></a>`,
     guide: `https://github.com/OwOTeam/OwO-Git-Agent/wiki${language === 'zh-CN' ? '/Home.zh' : ''}`,
   };
   /** A title may break at `|`, and nowhere else if there is room. */
@@ -47,6 +47,8 @@ export function pages(): Plugin {
   const languageOf = (path: string): Language | undefined => ({ '/index.html': 'en', '/zh/index.html': 'zh-CN', '/de/index.html': 'de' } as const)[path];
   return {
     name: 'pages',
+    // The next build reads this to know which milestone was there before.
+    generateBundle() { const { stars, milestone } = JSON.parse(read('release.json')) as Release; this.emitFile({ type: 'asset', fileName: 'stars.json', source: JSON.stringify({ stars, milestone }) }); },
     transformIndexHtml: { order: 'pre', handler: (html, { path }) => { const language = languageOf(path); return language ? page(language) : html; } },
     configureServer(server) { for (const file of ['template.html', 'texts', 'release.json']) if (existsSync(new URL(file, import.meta.url))) server.watcher.add(new URL(file, import.meta.url).pathname); },
     handleHotUpdate({ file, server }) { if (/template\.html|texts\/|release\.json/.test(file)) server.ws.send({ type: 'full-reload' }); },

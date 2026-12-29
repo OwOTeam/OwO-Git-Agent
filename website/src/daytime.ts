@@ -10,9 +10,11 @@ export const isDark = () => root.dataset.theme === 'dark';
 /** The hour chooses sky and theme, until the visitor does. `changed` hears of every other sky. */
 export function daytime(changed: () => void) {
   const box = the('#skies'), clock = window.daytime;
+  let held: Sky | null = null, chosen = 'auto';
   function wear(choice: string, isChosen = false) {
     if (isChosen) try { if (choice === 'auto') localStorage.removeItem('sky'); else localStorage.setItem('sky', choice); } catch { /* It then lasts until the page is closed. */ }
-    const sky = choice === 'auto' ? clock.at() : choice as Sky;
+    chosen = choice;
+    const sky = held ?? (choice === 'auto' ? clock.at() : choice as Sky);
     for (const b of box.querySelectorAll('button')) b.setAttribute('aria-checked', String(b.value === choice));
     if (sky === skyNow()) return;
     const change = () => { clock.wear(sky); changed(); };
@@ -20,5 +22,7 @@ export function daytime(changed: () => void) {
   }
   box.addEventListener('click', (e) => { const b = (e.target as Element).closest('button'); if (b) { box.hidePopover(); wear(b.value, true); } });
   wear(clock.kept() ?? 'auto');
-  setInterval(() => { if (box.querySelector('[aria-checked=true]')?.getAttribute('value') === 'auto') wear('auto'); }, 60_000);
+  setInterval(() => { if (chosen === 'auto') wear('auto'); }, 60_000);
+  /** Another sky for a while, such as the night of the fireworks. */
+  return { hold(sky: Sky | null) { held = sky; wear(chosen); } };
 }

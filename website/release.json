@@ -12,5 +12,9 @@
       "address": "https://github.com/OwOTeam/OwO-Git-Agent/releases/download/v1.0.0/owo-git-agent-v1.0.0-x86_64-unknown-linux-gnu.tar.gz",
       "megabytes": 151
     }
-  ]
+  ],
+  "milestone": {
+    "stars": 0,
+    "since": null
+  }
 }

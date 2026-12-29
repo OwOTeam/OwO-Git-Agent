@@ -11,7 +11,7 @@ npm --prefix website test         # 三种语言对齐、截图齐全、文件�
 npm --prefix website run build    # 和发布时一样，结果在 website/dist
 ```
 
-天空按电脑的钟选，右上角的太阳或月亮可以换。
+天空按电脑的钟选，右上角的太阳或月亮可以换。看烟花：打开 `http://localhost:5173/zh/?party=10`，换成 `50`、`100` 就是中场和大场；只在本机的开发服务器上有效。
 
 ## 改什么在哪里
 
@@ -36,7 +36,7 @@ cd web && SITE_SHOTS=../website/public/shots node_modules/.bin/playwright test e
 
 ## 发布
 
-推送到 `main`、发布新版本，或者手动运行 `website.yml`，都会重新构建并发布。另外每 6 小时自动构建一次，更新猫头鹰旁边的星标数；要改快慢，改 `website.yml` 里的 `cron`。仓库 60 天没有新提交时，GitHub 会停掉定时任务，要在 Actions 页重新打开。
+推送到 `main`、发布新版本，或者手动运行 `website.yml`，都会重新构建并发布。另外每 6 小时自动构建一次，更新保底的星标数，并记下新的里程碑；要改快慢，改 `website.yml` 里的 `cron`。仓库 60 天没有新提交时，GitHub 会停掉定时任务，要在 Actions 页重新打开。
 
 第一次要在 GitHub 上设置（只有仓库的管理员能做）：
 

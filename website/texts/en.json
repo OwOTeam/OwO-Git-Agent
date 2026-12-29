@@ -15,6 +15,7 @@
   "crew.hamster": "Quota · Hamster", "crew.hamster.does": "62% left", "crew.hamster.says": "If I run a little slower, the quota lasts until the weekend.",
   "crew.robot": "Runner · Robot", "crew.robot.does": "Passing files", "crew.robot.says": "In the current release, I’m the one sitting here.",
   "star.label": "{count} stars on GitHub, open the repository", "star.text": "Star it on GitHub",
+  "star.title": "You caught it!", "star.wish": "This one is a prop. The real star is on GitHub. Light it up, and the owl gets to go home early tonight.", "star.yours": "Yours would be number {count}.", "star.next": "Stars to go until the next fireworks: {count}", "star.go": "Light the real one", "star.try": "Try a small show", "star.close": "Close", "star.reached": "{count} stars! Thank you to everyone who lit one.", "star.small": "Just a small one. The real show is waiting for your star.",
   "git.name": "Through the clouds, straight to Git", "git.title": "Through the clouds, |straight to Git", "git.text": "Point at a card to see how it really works in the app.", "git.try": "Try it here",
   "git.plan": "Rehearse", "git.plan_text": "See the result before you merge", "git.plan_alt": "Screen recording: selecting main, comparing merge and rebase side by side with conflict counts, then starting the merge",
   "git.board": "Automatic board", "git.board_text": "Things you said turn into cards", "git.board_alt": "Screen recording: jotting down an idea on the board, then dragging a card to “In progress”",

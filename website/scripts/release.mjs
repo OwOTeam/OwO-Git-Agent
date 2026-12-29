@@ -1,10 +1,21 @@
 // Asks GitHub for the newest published version and the number of stars, so that nobody has to write them into the page.
-// The browsers of visitors never ask GitHub: that would tell it who they are, and it answers each address only sixty times an hour.
+// The page asks for the stars again on every visit. This number is for when GitHub does not answer.
 // Without a connection the last answer stays, which is in Git.
 import { readFile, writeFile } from 'node:fs/promises';
+import { remember } from '../src/milestones.mjs';
 
 const FILE = new URL('../release.json', import.meta.url);
+const LIVE = 'https://agent.owoserver.com/stars.json';
 const SYSTEMS = [['Windows', /x86_64-pc-windows-msvc\.zip$/], ['Linux', /x86_64-unknown-linux-gnu\.tar\.gz$/]];
+
+/** The milestone that the site already knows. Losing it only means that one show is not repeated for new visitors. */
+export async function before(load = fetch) {
+  try {
+    const answer = await load(LIVE, { signal: AbortSignal.timeout(10_000) });
+    const { stars, since } = answer.ok ? (await answer.json()).milestone : {};
+    return Number.isInteger(stars) && stars >= 0 && (since === null || /^\d{4}-\d\d-\d\d$/.test(since)) ? { stars, since } : null;
+  } catch { return null; }
+}
 
 export function fromAnswer(answer, about) {
   const stars = about.stargazers_count;
@@ -29,6 +40,7 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop()
       return answer.json();
     };
     const release = fromAnswer(...await Promise.all([ask('/releases/latest'), ask('')]));
+    release.milestone = remember(release.stars, await before(), new Date());
     await writeFile(FILE, `${JSON.stringify(release, null, 2)}\n`);
     console.log(`Version ${release.version}, ${release.stars} stars`);
   } catch (error) {

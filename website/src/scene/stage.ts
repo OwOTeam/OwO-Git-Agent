@@ -5,6 +5,7 @@ import { clamp, dressClay, ease } from './clay';
 import { Clouds } from './clouds';
 import { LIGHTS, type Sky } from './daylight';
 import { LENS, MIX } from './film';
+import { Fireworks, type Size } from './fireworks';
 import { makeOffice, type Name } from './office';
 import { Sheet } from './sheet';
 import { makeSky } from './sky';
@@ -20,7 +21,7 @@ const LEVELS = [{ clouds: 0.67, steps: 72, sharp: 1.75 }, { clouds: 0.5, steps: 
 /** Milliseconds for one picture. More than this is too much for sixty in a second. */
 const ENOUGH = 12;
 
-export interface Marks { name(name: Name | 'star', x: number, y: number): void }
+export interface Marks { name(name: Name | 'star', x: number, y: number): void; near(isNear: boolean): void }
 
 export class Stage {
   private readonly renderer: T.WebGLRenderer;
@@ -35,6 +36,11 @@ export class Stage {
   private readonly clouds: Clouds;
   private readonly solid = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: 4 });
   private readonly mixed = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter });
+  private readonly fireworks: Fireworks;
+  private readonly burst = new T.PointLight('#fff', 0, 0, 0);
+  private readonly starAt = new T.Vector2(-999, -999);
+  private readonly pointer = new T.Vector2(-999, -999);
+  private warm = 0; private isWanted = false; private isNear = false;
   private readonly watch: Stopwatch;
   private readonly mix: Sheet;
   private readonly lens: Sheet;
@@ -52,6 +58,8 @@ export class Stage {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = T.PCFShadowMap;
     this.solid.depthTexture = new T.DepthTexture(4, 4, T.UnsignedIntType);
+    this.fireworks = new Fireworks(this.solid.depthTexture);
+    this.burst.position.set(0, 14, -8);
     this.watch = new Stopwatch(this.renderer.getContext() as WebGL2RenderingContext);
     this.clouds = new Clouds(this.renderer);
     this.mix = new Sheet(MIX, { scene: { value: this.solid.texture }, clouds: { value: null }, depth: { value: this.solid.depthTexture } });
@@ -62,9 +70,9 @@ export class Stage {
     this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.03; this.sun.shadow.radius = 4;
     this.lamp.position.set(0, 5.5, 1.5);
     this.scene.fog = new T.Fog('#fff', 60, 260);
-    this.scene.add(this.sky.dome, this.dome, this.sun, this.sun.target, this.lamp, this.office.office, this.branch.tree);
+    this.scene.add(this.sky.dome, this.dome, this.sun, this.sun.target, this.lamp, this.burst, this.office.office, this.branch.tree);
     addEventListener('resize', () => this.fit());
-    addEventListener('pointermove', (e) => this.mouse.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2));
+    addEventListener('pointermove', (e) => { this.mouse.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); if (e.pointerType === 'mouse') this.pointer.set(e.clientX, e.clientY); });
     document.addEventListener('visibilitychange', () => { this.last = performance.now(); this.still = 0; this.wake(); });
   }
 
@@ -92,6 +100,15 @@ export class Stage {
   }
 
   poke(name: Name) { const a = this.office.crew.find((c) => c.name === name); if (a) a.hop = this.clock; this.still = 0; this.wake(); }
+
+  /** Whether this place of the window is on the star. */
+  isStar(x: number, y: number) { return Math.hypot(x - this.starAt.x, y - this.starAt.y) < 42; }
+  /** Gold as well for somebody who comes by keyboard. */
+  want(isWanted: boolean) { this.isWanted = isWanted; this.still = 0; this.wake(); }
+  sprinkle() { if (!this.calm) this.fireworks.sprinkle(this.clock, this.office.star.getWorldPosition(new T.Vector3())); }
+  /** Fireworks behind the office. Gives the seconds they take: none for somebody who wants no motion. */
+  celebrate(size: Size, number?: number) { if (this.calm) return 0; this.still = 0; this.wake(); return this.fireworks.start(this.clock, size, number); }
+  endShow() { this.fireworks.stop(); }
 
   get report() { return { level: this.level, ms: Math.round(this.slow * 10) / 10, settled: this.settled }; }
 
@@ -129,8 +146,14 @@ export class Stage {
     const k = this.hold || (this.calm ? 1 : clamp((now - this.began) / FLIGHT)), t = this.calm ? 0 : this.clock, x = ease(k), arriving = x >= 0.5;
     const n = arriving ? this.slide : this.left, shot = SHOTS[n];
     this.aim(n, k >= 1 ? 0 : arriving ? (1 - x) * 2 : -x * 2, t);
-    if (shot.low) live(this.branch.hero, t, this.clock, this.mouse); else { this.office.office.position.y = Math.sin(t * 0.5) * 0.1; this.office.move(t, this.clock, this.mouse); this.office.office.updateMatrixWorld(); }
+    if (shot.low) live(this.branch.hero, t, this.clock, this.mouse); else { this.office.office.position.y = Math.sin(t * 0.5) * 0.1; this.office.move(t, this.clock, this.mouse, this.warm); this.office.office.updateMatrixWorld(); }
     if (n === 0) this.point();
+    const near = n === 0 && k >= 1 && (this.isWanted || this.pointer.distanceTo(this.starAt) < 135);
+    if (near !== this.isNear) { this.isNear = near; this.marks.near(near); }
+    this.warm += (Number(near) - this.warm) * (this.calm ? 1 : 0.09);
+    const light = this.fireworks.move(this.clock, this.renderer.domElement.height), power = Math.max(light.r, light.g, light.b);
+    this.burst.intensity = power * 1.5; if (power > 0) this.burst.color.copy(light).multiplyScalar(1 / power);
+    this.clouds.flash(light);
 
     const want = shot.soft ?? 0, lens = this.lens.uniforms, soft = k < 1 ? 0 : this.calm ? want : lens.soft.value + (want - lens.soft.value) * 0.16;
     this.sky.uniforms.time.value = t;
@@ -138,6 +161,7 @@ export class Stage {
     this.renderer.setRenderTarget(this.solid); this.renderer.render(this.scene, this.camera);
     this.clouds.paint(this.camera, this.solid.depthTexture!, t);
     this.mix.uniforms.clouds.value = this.clouds.picture; this.mix.paint(this.renderer, this.mixed);
+    if (this.fireworks.isOn && !shot.low) { this.renderer.autoClear = false; this.renderer.setRenderTarget(this.mixed); this.renderer.render(this.fireworks.scene, this.camera); this.renderer.autoClear = true; }
     lens.k.value = k; lens.turn.value = this.turn; lens.time.value = t % 7; lens.soft.value = soft;
     this.lens.paint(this.renderer, null);
     const worked = this.watch.stop();
@@ -163,7 +187,8 @@ export class Stage {
   private point() {
     const v = new T.Vector3();
     this.office.star.getWorldPosition(v); v.y += 0.45; v.project(this.camera);
-    this.marks.name('star', (v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight);
+    const x = (v.x + 1) / 2 * innerWidth, y = (1 - v.y) / 2 * innerHeight;
+    this.marks.name('star', x, y); this.starAt.set(x, y + 34);
     for (const a of this.office.crew) {
       v.set(0, a.name === 'hamster' ? 3.25 : 2.15 * a.g.scale.y, 0).applyMatrix4(a.spot.matrixWorld).project(this.camera);
       this.marks.name(a.name, (v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight);

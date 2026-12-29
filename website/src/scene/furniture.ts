@@ -80,8 +80,18 @@ export function starSign(office: T.Object3D) {
   add(g, rod(0.035, 0.78), '#steel', [0, 0.42, 0]);
   for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5, r = i % 2 ? 0.145 : 0.33; point[i ? 'lineTo' : 'moveTo'](Math.sin(a) * r, Math.cos(a) * r); }
   const star = moves(new T.Group()); star.position.y = 1.08; g.add(star);
-  add(star, new T.ExtrudeGeometry(point, { depth: 0.1, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 3 }), '#a9d4f5', [0, 0, -0.05]);
-  return star;
+  const paint = new T.MeshStandardMaterial({ roughness: 0.35, metalness: 0.1 }), body = new T.Mesh(new T.ExtrudeGeometry(point, { depth: 0.1, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 3 }), paint);
+  body.position.z = -0.05; body.castShadow = true; star.add(body);
+  const blue = new T.Color('#3f78ea'), gold = new T.Color('#ffb81f');
+  let turned = 0, last = 0;
+  /** `warm` goes from 0 to 1 while somebody comes near: it turns to gold, glows, grows and spins. */
+  const move = (t: number, warm: number) => {
+    turned += Math.min(0.05, Math.max(0, t - last)) * (0.7 + warm * 4.6); last = t;
+    star.rotation.y = Math.sin(turned) * 0.5 * (1 - warm) + turned * warm;
+    star.scale.setScalar(1 + warm * (0.42 + Math.sin(t * 6) * 0.06)); star.position.y = 1.08 + warm * 0.16;
+    paint.color.lerpColors(blue, gold, warm); paint.emissive.copy(gold); paint.emissiveIntensity = warm * 0.95;
+  };
+  return { star, move };
 }
 
 /** What stands around in the office. The answer moves it. */

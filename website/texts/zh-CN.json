@@ -15,6 +15,7 @@
   "crew.hamster": "额度 · 仓鼠", "crew.hamster.does": "还剩 62%", "crew.hamster.says": "我跑得慢一点，额度就撑到周末。",
   "crew.robot": "跑腿 · 机器人", "crew.robot.does": "在递文件", "crew.robot.says": "现在的版本里，坐着的就是我。",
   "star.label": "GitHub 上有 {count} 颗星，去仓库看看", "star.text": "去 GitHub 点颗星",
+  "star.title": "被你抓到了！", "star.wish": "这颗是道具，真的那颗在 GitHub 上。点亮它，猫头鹰今晚就能早点下班。", "star.yours": "点下去，就是第 {count} 颗。", "star.next": "再来 {count} 颗，天上就放一场烟花。", "star.go": "去点亮真的那颗", "star.try": "先放一小场", "star.close": "关闭", "star.reached": "{count} 颗星了！谢谢每一位点亮它的人。", "star.small": "悄悄放一小场，真的那场等你来点亮。",
   "git.name": "穿过云，就是 Git", "git.title": "穿过云，|就是 Git", "git.text": "指一下卡片，看程序里真实的操作。", "git.try": "在网页上试",
   "git.plan": "先演练", "git.plan_text": "合并之前，先看结果", "git.plan_alt": "录屏：选中 main，合并和变基并排比较，写明各有几处冲突，再开始合并",
   "git.board": "自动的看板", "git.board_text": "说过的事，自己变成卡片", "git.board_alt": "录屏：在看板上记下一个想法，再把一张卡片拖到“进行中”",

@@ -36,7 +36,7 @@ add(wall, box(6.4, 2.9, 0.18, 0.1), '#fffaf3', [0, 1.5, 0]);
   add(wall, box(1.3, 0.16, 0.06), c, [-2.2 + i * 1.47, 2.55, 0.12]);
   for (let k = 0; k < [3, 2, 3, 4][i]; k++) add(wall, box(1.24, 0.34, 0.06), k ? '#e9e2d8' : c, [-2.2 + i * 1.47, 2.2 - k * 0.45, 0.12]);
 });
-const props = furnish(office), star = starSign(office);
+const props = furnish(office), { star, move: shine } = starSign(office);
 
 const crew: Worker[] = [];
 function seat(name: Name, x: number, z: number, turn: number, scale = 1): Worker {
@@ -85,8 +85,8 @@ const way = new T.CatmullRomCurve3([[-0.9, -0.4], [-3.0, 0.5], [0, 1.2], [2.9, 0
 
 bake(office);
 
-function move(t: number, clock: number, mouse: T.Vector2) {
-  props(t); star.rotation.y = Math.sin(t * 0.9) * 0.5;
+function move(t: number, clock: number, mouse: T.Vector2, warm: number) {
+  props(t); shine(clock, warm);
   for (const a of crew) live(a, t, clock, mouse, a.spot.rotation.y);
   dev.arms.forEach((m, i) => { m.rotation.x = Math.sin(t * 7 + i * 2) * 0.09; });
   for (const a of [pm, cat, sq]) a.arms.forEach((m, i) => { m.rotation.x = -1.15 + Math.sin(t * (a === sq ? 2 : 9) + i * 3) * 0.12; });

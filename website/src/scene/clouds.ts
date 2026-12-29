@@ -16,7 +16,7 @@ const FRAGMENT = /* glsl */ `
   in vec2 u; out vec4 color;
   uniform sampler3D rough, fine; uniform sampler2D depth, past;
   uniform mat4 back, before; uniform vec3 eye, sun, sunlight, above, below, haze;
-  uniform float time, frame, keep, near, far, steps, cover;
+  uniform vec3 flash; uniform float time, frame, keep, near, far, steps, cover;
   ${HASH}
   const float FLOOR = -19., CEILING = 17.;
 
@@ -74,7 +74,7 @@ const FRAGMENT = /* glsl */ `
           float d = density(p, true);
           if (d > .003) {
             float h = clamp((p.y - FLOOR) / (CEILING - FLOOR), 0., 1.);
-            vec3 glow = sunlight * arrives(p, c) * (1. - .5 * exp(-d * 5.)) * 14. + mix(below, above, smoothstep(.05, .75, h)) * (.55 + .45 * exp(-d * 2.));
+            vec3 glow = sunlight * arrives(p, c) * (1. - .5 * exp(-d * 5.)) * 14. + mix(below, above, smoothstep(.05, .75, h)) * (.55 + .45 * exp(-d * 2.)) + flash * (.25 + .75 * h) * exp(-length(p.xz - vec2(0., -20.)) * .02);
             float far = 1. - exp(-t * .0052); glow = mix(glow, haze, far);
             float through = exp(-d * here * 1.25);
             light += clear * (1. - through) * glow; mass += clear * (1. - through); reach += t * clear * (1. - through); clear *= through;
@@ -98,6 +98,7 @@ export class Clouds {
   private readonly here = new T.Matrix4();
   private frame = 0;
   private fresh = true;
+  private isFlashing = false;
 
   constructor(private readonly renderer: T.WebGLRenderer) {
     const { rough, fine } = cloudShape(renderer), make = () => new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, depthBuffer: false });
@@ -105,7 +106,7 @@ export class Clouds {
     const color = () => ({ value: new T.Color() });
     this.sheet = new Sheet(FRAGMENT, {
       rough: { value: rough }, fine: { value: fine }, depth: { value: null }, past: { value: null }, back: { value: new T.Matrix4() }, before: { value: new T.Matrix4() },
-      eye: { value: new T.Vector3() }, sun: { value: new T.Vector3() }, sunlight: color(), above: color(), below: color(), haze: color(),
+      eye: { value: new T.Vector3() }, sun: { value: new T.Vector3() }, sunlight: color(), above: color(), below: color(), haze: color(), flash: color(),
       time: { value: 0 }, frame: { value: 0 }, keep: { value: 0 }, near: { value: 0 }, far: { value: 0 }, steps: { value: 64 }, cover: { value: 0.5 },
     });
   }
@@ -126,6 +127,9 @@ export class Clouds {
     this.fresh = true;
   }
 
+  /** Light of fireworks. */
+  flash(light: T.Color) { this.sheet.uniforms.flash.value.copy(light).multiplyScalar(0.55); this.isFlashing = light.r + light.g + light.b > 0.02; }
+
   /** The pictures before are of another place. */
   cut() { this.fresh = true; }
 
@@ -133,7 +137,7 @@ export class Clouds {
     const u = this.sheet.uniforms;
     this.here.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     u.back.value.copy(this.here).invert(); u.before.value.copy(this.fresh ? this.here : this.last); u.eye.value.copy(camera.position);
-    u.depth.value = depth; u.past.value = this.targets[0].texture; u.time.value = time; u.frame.value = this.frame++ % 64; u.keep.value = this.fresh ? 0 : 0.9;
+    u.depth.value = depth; u.past.value = this.targets[0].texture; u.time.value = time; u.frame.value = this.frame++ % 64; u.keep.value = this.fresh ? 0 : this.isFlashing ? 0.72 : 0.9;
     this.sheet.paint(this.renderer, this.targets[1]);
     this.targets.reverse(); this.last.copy(this.here); this.fresh = false;
   }
