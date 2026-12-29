@@ -4,7 +4,8 @@ import { isCalm, plain, t, the } from './texts';
 /** What the program looks like. The first one shows the desks in both ways. */
 const PICTURES: { name: string; files: string[] }[] = [
   { name: 'desks', files: ['solid', 'flat'] },
-  ...['plan', 'conflict', 'board', 'task', 'share', 'secrets', 'packages'].map((name) => ({ name, files: [name] })),
+  { name: 'plan', files: ['compare'] },
+  ...['conflict', 'board', 'task', 'share', 'secrets', 'packages'].map((name) => ({ name, files: [name] })),
 ];
 const PACE = 5200;
 const icon = (path: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
@@ -14,7 +15,7 @@ export function show() {
   const box = the('#show');
   let at = 0, timer = 0, isHere = false, isHeld = false, isStopped = isCalm;
   box.style.setProperty('--pace', `${PACE}ms`);
-  box.innerHTML = `<div class="view">${PICTURES.map(({ name, files }) => `<figure class="${files.length > 1 ? 'both' : ''}">${files.map((f, i) => `<img data-shot="${f}" alt="${i ? '' : plain(t(`shot.${name}_alt`))}" width="1360" height="860" decoding="async">`).join('')}</figure>`).join('')}</div>
+  box.innerHTML = `<div class="view">${PICTURES.map(({ name, files }) => `<figure class="${files.length > 1 ? 'both' : ''}">${files.map((f, i) => `<span><img data-shot="${f}" alt="${i ? '' : plain(t(`shot.${name}_alt`))}" width="1360" height="860" decoding="async"></span>`).join('')}</figure>`).join('')}</div>
     <div class="words"><button class="round" data-by="-1" aria-label="${t('now.before')}">${icon('m15 5-7 7 7 7')}</button><p></p><div class="row"><button class="round" data-by="1" aria-label="${t('now.after')}">${icon('m9 5 7 7-7 7')}</button><button class="round" id="hold"></button></div>
     <div class="strip">${PICTURES.map(({ name }, i) => `<button data-to="${i}" aria-label="${plain(t('now.show', { name: t(`shot.${name}`) }))}"><i></i></button>`).join('')}</div></div>`;
   const figures = [...box.querySelectorAll('figure')], strip = [...box.querySelectorAll<HTMLElement>('.strip button')], words = the('.words p', box), hold = the('#hold', box);

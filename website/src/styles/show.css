@@ -4,10 +4,12 @@
 .show figure{position:absolute;inset:0;opacity:0;visibility:hidden;transform:scale(1.045);filter:blur(12px);transition:opacity .9s,filter .9s,transform 1.4s cubic-bezier(.16,1,.3,1),visibility 0s .9s}
 .show figure.on{opacity:1;visibility:visible;transform:none;filter:none;transition-delay:0s}
 .show figure.gone{transform:scale(.97)}
-.show img{display:block;width:100%;height:100%;object-fit:cover;border-radius:18px;box-shadow:0 0 0 1px var(--line),var(--shade);background:var(--card)}
-/* The first picture shows both ways to look at the desks: the office, and in front of it the overview. */
-.show .both img:first-child{width:86%;height:86%}
-.show .both img:last-child{position:absolute;right:0;bottom:0;width:56%;height:56%;border-radius:14px;box-shadow:0 0 0 1px var(--line),0 24px 60px #0b0d1266}
+.show figure span{display:block;width:100%;height:100%;overflow:hidden;border-radius:18px;box-shadow:0 0 0 1px var(--line),var(--shade);background:var(--card)}
+.show img{display:block;width:100%;height:100%;object-fit:cover}
+/* The first picture shows both ways to look at the desks. Each is cut to the desks themselves, wider than the others. */
+.show .both{inset:0 calc((100% - min(1200px,100vw - 100px))/2);display:grid;grid-template-columns:1fr 1fr;gap:16px;align-content:center}
+.show .both span{height:auto;aspect-ratio:1.42}
+.show .both img{width:125%;height:auto;max-width:none;margin-left:-25%;translate:0 -11.5%}
 .show .words{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px 22px;align-items:center;width:min(100%,1000px)}
 .show .words p{grid-column:2;grid-row:1;min-height:3.2em;display:grid;align-content:center;text-align:center;line-height:1.45}
 .show .words b{font-size:19px}.show .words span{color:var(--muted)}
@@ -22,5 +24,5 @@
 .show.paused .strip [aria-current] i::after{animation-play-state:paused}
 @keyframes fill{to{transform:none}}
 #now{padding-bottom:22px}#now h2{text-align:center;margin-bottom:18px}
-@media(max-width:700px){.show .both img:first-child{width:100%;height:100%}.show .both img:last-child{bottom:-12%}.show .words{grid-template-columns:1fr 1fr 1fr;justify-items:center}.show .words p{grid-column:1/-1;margin-top:14px}}
+@media(max-width:700px){.show .both{inset:0;gap:8px}.show .both span{border-radius:12px}.show .words{grid-template-columns:1fr 1fr 1fr;justify-items:center}.show .words p{grid-column:1/-1;margin-top:14px}}
 @media(prefers-reduced-motion:reduce){.show .strip [aria-current] i::after{transform:none}}

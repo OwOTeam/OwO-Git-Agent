@@ -26,7 +26,7 @@ test('every word in the page and the scripts exists', () => {
 });
 
 test('every picture and film is there, in every language and theme, and small', () => {
-  const source = readFileSync(at('src/show.ts'), 'utf8'), names = ['solid', 'flat', ...source.match(/\.\.\.\[(.*?)\]\.map/)[1].match(/\w+/g)];
+  const source = readFileSync(at('src/show.ts'), 'utf8'), names = ['solid', 'flat', 'compare', ...source.match(/\.\.\.\[(.*?)\]\.map/)[1].match(/\w+/g)];
   for (const language of Object.keys(texts)) for (const theme of ['light', 'dark']) {
     for (const file of [...names.map((n) => `${n}-${theme}.webp`), ...['plan', 'board', 'ask'].flatMap((n) => [`${n}-${theme}.webp`, `${n}-${theme}.webm`])]) {
       const path = at(`public/shots/${language}/${file}`);

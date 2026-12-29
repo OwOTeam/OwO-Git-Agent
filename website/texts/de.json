@@ -53,7 +53,7 @@
   "shot.task": "Aufgaben vergeben", "shot.task_text": "Mit deinem Abo für Claude Code oder Codex, deiner eigenen API oder einem lokalen Modell.", "shot.task_alt": "Aufgaben: ein Agent hält an und wartet auf deine Zustimmung für eine Änderung",
   "shot.share": "Agenten fragen einander", "shot.share_text": "Codex darf in Claude-Code-Gespräche schauen – beim ersten Mal fragt er dich.", "shot.share_alt": "Rückfrage, ob ein Agent das Gespräch eines anderen Agenten lesen darf",
   "shot.secrets": "Geheimnisse stoppen", "shot.secrets_text": "Vor dem Commit und Push wird gestoppt, was wie ein Geheimnis aussieht.", "shot.secrets_alt": "Beim Commit wird etwas entdeckt, das wie ein Geheimnis aussieht, mit Rückfrage an dich",
-  "shot.packages": "Pakete", "shot.packages_text": "Welche Pakete in welcher Version und Lizenz drinstecken – auf einer Seite.", "shot.packages_alt": "Pakete: genutzte Pakete und Versionen im Projekt",
+  "shot.packages": "Pakete", "shot.packages_text": "Was du direkt nutzt, was dadurch mitkommt und in welcher Version.", "shot.packages_alt": "Pakete: genutzte Pakete und Versionen im Projekt",
   "get.name": "Download", "get.title": "Auf deinem eigenen Computer installieren", "get.bits": "64-Bit", "get.source": "Quellcode", "get.text": "Die Community-Edition ist kostenlos und Open Source. Du brauchst Git 2.45 oder neuer.", "get.all": "Alle Versionen und Prüfsummen",
   "link.product": "Produktseite", "link.service": "OwO-Dienst", "link.blog": "Blog des Autors", "link.guide": "Anleitung"
 }

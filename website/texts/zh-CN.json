@@ -53,7 +53,7 @@
   "shot.task": "派任务", "shot.task_text": "用 Claude Code、Codex 的订阅，也能用自己的 API 或本地模型。", "shot.task_alt": "任务：智能体停下来，等你批准一项改动",
   "shot.share": "智能体互相问", "shot.share_text": "Codex 可以看 Claude Code 的对话，第一次先问你。", "shot.share_alt": "询问：是否允许一个智能体看另一个智能体的对话",
   "shot.secrets": "拦下密钥", "shot.secrets_text": "提交和推送之前，看起来像密钥的内容会拦下来。", "shot.secrets_alt": "提交时发现像密钥的内容，先问你怎么办",
-  "shot.packages": "依赖包", "shot.packages_text": "用了哪些包、哪个版本、什么许可，一页看完。", "shot.packages_alt": "依赖包：项目用到的包和版本",
+  "shot.packages": "依赖包", "shot.packages_text": "直接用了哪些包，它们又带来哪些，各是什么版本。", "shot.packages_alt": "依赖包：项目用到的包和版本",
   "get.name": "下载", "get.title": "装到自己电脑上", "get.bits": "64 位", "get.source": "源代码", "get.text": "社区版免费、开源。先装好 Git 2.45 或更新版本。", "get.all": "所有版本和校验和",
   "link.product": "产品页", "link.service": "OwO 服务", "link.blog": "作者的博客", "link.guide": "使用指南"
 }

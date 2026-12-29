@@ -53,7 +53,7 @@
   "shot.task": "Assign tasks", "shot.task_text": "Use your Claude Code or Codex subscription, your own API, or a local model.", "shot.task_alt": "Tasks: an agent paused and waiting for you to approve a change",
   "shot.share": "Agents ask each other", "shot.share_text": "Codex can read Claude Code’s chats—it asks you the first time.", "shot.share_alt": "Prompt asking whether one agent may read another agent’s conversation",
   "shot.secrets": "Block secrets", "shot.secrets_text": "Anything that looks like a secret is stopped before a commit or push.", "shot.secrets_alt": "Possible secret caught during a commit, asking what to do",
-  "shot.packages": "Packages", "shot.packages_text": "See every package, version, and license on one page.", "shot.packages_alt": "Packages: dependencies and versions used by the project",
+  "shot.packages": "Packages", "shot.packages_text": "See what you use directly, what that brings along, and every version.", "shot.packages_alt": "Packages: dependencies and versions used by the project",
   "get.name": "Download", "get.title": "Install it on your own computer", "get.bits": "64-bit", "get.source": "Source code", "get.text": "Community edition is free and open source. Requires Git 2.45 or newer.", "get.all": "All versions and checksums",
   "link.product": "Product page", "link.service": "OwO Service", "link.blog": "Author’s blog", "link.guide": "User guide"
 }

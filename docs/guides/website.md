@@ -24,6 +24,16 @@ npm --prefix website run build    # 和发布时一样，结果在 website/dist
 | 角色、家具、零食 | `website/src/scene/animals.ts`、`furniture.ts`、`snacks.ts` |
 | 轮播的顺序 | `website/src/show.ts` |
 
+## 重拍截图和录像
+
+界面变了就重拍。程序是真的，项目和对话是编的，不碰使用者的数据，也不用额度。先编译一次程序，再运行：
+
+```bash
+cd web && SITE_SHOTS=../website/public/shots node_modules/.bin/playwright test e2e/site- --project glass --workers 4 --trace off
+```
+
+三种语言、深浅两套，一共 48 张图、18 段录像和它们的封面，约 5 分钟。平时跑浏览器测试时会跳过。拍完逐张看过再提交。
+
 ## 发布
 
 推送到 `main`、发布新版本，或者手动运行 `website.yml`，都会重新构建并发布。
