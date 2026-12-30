@@ -116,18 +116,6 @@ fn parse_query(raw: &Value) -> Result<Query<'_>> {
     if !raw.is_null() && !raw.is_object() {
         return Err(bad("arguments must be an object"));
     }
-    if let Some(map) = raw.as_object() {
-        for key in map.keys() {
-            if !matches!(
-                key.as_str(),
-                "folder" | "stage" | "offset" | "card" | "numbering"
-            ) {
-                return Err(bad(format!(
-                    "unknown argument \"{key}\", only stage, offset, card, numbering"
-                )));
-            }
-        }
-    }
     let stage_raw = raw.get("stage");
     let offset_raw = raw.get("offset");
     let filter = parse_stage(stage_raw)?;

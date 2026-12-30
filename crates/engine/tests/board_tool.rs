@@ -27,6 +27,11 @@ struct World {
     caller: Caller,
 }
 
+fn write<T: serde::Serialize>(file: &Path, content: &T) {
+    let saved = json!({ "schema_version": 1, "content": content });
+    std::fs::write(file, saved.to_string()).unwrap();
+}
+
 impl World {
     async fn new() -> Self {
         let repo = TestRepo::new();
@@ -52,17 +57,9 @@ impl World {
         let first_bytes = serde_json::to_vec(&first).unwrap();
         rest.first = fingerprint(&first_bytes);
         let beyond = board.beyond();
-        std::fs::write(
-            file.with_extension("beyond.json"),
-            serde_json::to_vec(&beyond).unwrap(),
-        )
-        .unwrap();
-        std::fs::write(
-            file.with_extension("more.json"),
-            serde_json::to_vec(&rest).unwrap(),
-        )
-        .unwrap();
-        std::fs::write(file, first_bytes).unwrap();
+        write(&file.with_extension("beyond.json"), &beyond);
+        write(&file.with_extension("more.json"), &rest);
+        write(&file, &first);
     }
 
     async fn scan_todo(&self, path: &str, text: &str) -> owo_git_engine::workspace::BoardView {
@@ -305,7 +302,6 @@ async fn invalid_arguments_and_renumbered_cards_return_clear_errors() {
     let old_num = scanned.numbering;
 
     for bad in [
-        json!({ "page": 2 }),
         json!({ "stage": "bogus" }),
         json!({ "stage": "" }),
         json!({ "stage": 123 }),
