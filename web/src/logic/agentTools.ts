@@ -12,6 +12,9 @@ export const TOOL_AGENT_NAMES: Record<Program, string> = {
   antigravity: 'Antigravity',
 };
 
+/** Optional flag for `codex exec` so `request_git` reaches this program for approval. */
+export const CODEX_EXEC_FLAG = '-c \'mcp_servers.owo-git-agent.tools.request_git.approval_mode="approve"\'';
+
 /** Which agents of the user can use this program, and letting them or not. */
 export function useAgentTools() {
   const { t } = useI18n();

@@ -1,11 +1,12 @@
 import { Check, Clock } from 'lucide-react';
 import type { AiPolicy } from '../../api/types';
 import { useI18n } from '../../i18n';
-import { TOOL_AGENT_NAMES, useAgentTools, type useToolsQuestion } from '../../logic/agentTools';
+import { CODEX_EXEC_FLAG, TOOL_AGENT_NAMES, useAgentTools, type useToolsQuestion } from '../../logic/agentTools';
 import { useTools } from '../../logic/tools';
 import { useKit } from '../../parts/kit';
 import { RESULTS } from '../../parts/results';
 import { Tick } from '../../parts/Tick';
+import { Address } from '../Address';
 import { PermissionLink } from '../PermissionLink';
 import './pack.css';
 
@@ -57,7 +58,7 @@ export function ToolsQuestion({ tools, policy }: { tools: ReturnType<typeof useT
 /** In the settings, next to the skill: the same for every project. */
 export function ToolsList({ policy }: { policy: AiPolicy | undefined }) {
   const { t, number } = useI18n();
-  const { Button, Problem, Tag, names } = useKit();
+  const { Button, Disclose, Problem, Tag, names } = useKit();
   const { agents, busy, error, reload, set, waitLonger } = useAgentTools();
   if (error && !agents) return <Problem error={error} onRetry={reload} />;
   if (!agents?.length) return null;
@@ -97,6 +98,12 @@ export function ToolsList({ policy }: { policy: AiPolicy | undefined }) {
                     {t('pack.wait_longer')}
                   </Button>
                 </div>
+              )}
+              {agent === 'codex' && (
+                <Disclose summary={t('pack.codex_exec_title')}>
+                  <p className={`${names.muted} pack-note`}>{t('pack.codex_exec_note')}</p>
+                  <Address command text={CODEX_EXEC_FLAG} label={t('pack.codex_exec_copy')} />
+                </Disclose>
               )}
               {agent === 'antigravity' && (
                 <p className={`${names.muted} pack-note`}>{t('pack.antigravity_tools')}</p>

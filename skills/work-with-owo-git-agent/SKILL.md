@@ -32,7 +32,7 @@ and `ask_talk` and `request_git` have their own permission rules. The program ha
 | Tool | Arguments and use |
 | --- | --- |
 | `project_status` | No arguments. Check the branch, uncommitted files and any unfinished Git operation. |
-| `board` | No arguments. Read open work in the user's order. |
+| `board` | Optional `stage`, `offset`, `card` and `numbering`. One line per card (max 6,000 chars); defaults to open work (`doing`, `review`, `planned`, `idea`). Pass `card` for full note and steps. |
 | `preview_integration` | `source` is the branch to bring in, such as `origin/main`. Compare a merge with a rebase. |
 | `conflicts` | No arguments. List conflicts and identify their sides. |
 | `ci_runs` | No arguments. List recent GitHub Actions runs and their failed jobs. |
@@ -77,7 +77,7 @@ model and endpoint. If either changes, let the user reselect the model in the ta
 A writable turn needs a successful tool action before the user can accept it. Asking a question does not count.
 Report the work actually done.
 
-1. **Look.** Read project rules, `project_status` and `board`. Reuse the card's wording when the task is on the board.
+1. **Look.** Read project rules, `project_status` and `board` (pass `offset`, `stage` or `card` with the returned `numbering` if you need more pages or full steps). Reuse the card's wording when the task is on the board.
 2. **Plan before building.** For a new feature or unclear bug, give a short numbered plan with a recommendation and wait
    for a yes. Small fixes at a named place need no plan.
 3. **Stay in scope.** List side ideas separately instead of editing them in.

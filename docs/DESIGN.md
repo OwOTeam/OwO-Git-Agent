@@ -834,6 +834,8 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - 用户自己开的智能体启动 `owo-git-agent mcp`，由它转发到服务，并告诉服务自己是谁、在哪个文件夹（5.74）。它们的设置里没有密钥和端口。Claude Code 和 Codex 由它们自己的命令修改；Antigravity 由本程序直接编辑 `~/.gemini/config/mcp_config.json` 中 `mcpServers.owo-git-agent` 一条（不启动 `agy`，时限 `timeoutSeconds: 1800`）。“设置 → MCP”最上面集中显示本程序自己的服务（`features/mcp/OwnServer.tsx`，FR-180）：已装智能体的连接开关（复用 `ToolsList` 和 `useAgentTools`）、可展开的工具清单以及可复制的 `owo-git-agent mcp` 命令；下面的外部 MCP 服务加单独标题。能接上工具的程序用独立的 `Program`（`domain/programs.rs`：`claude`、`codex`、`antigravity`），不给会落盘的 `domain::board::Agent` 加第三种。
 - 项目只允许本地模型时，涉及该项目的工具会被拒绝。`quotas` 和项目无关。
 - 外部的智能体在项目的某个工作目录里工作时，看到的是那个目录的分支和文件，不是主文件夹的（`place_around`，认得 5.65 的全部工作目录）。看板、许可和“别再问”按项目算。
+- **`board` 工具只给精简结果**（`workspace/tools/board.rs`）：单次回答按 Unicode 字符数不超过 6000，经过 `Masked` 遮盖和 `limit` 截断，藏起来的卡片（`is_covered`）规则不变。不带参数时按“正在做 → 待验收 → 计划 → 想法”排列，栏内沿用用户选的顺序（默认按重要程度降序），每张卡片一行（栏、编号、感叹号重要程度、标签、剩余步骤数和截短的标题），不写空字段，列表里不带说明（note），以便多装卡片、省 token。放不下时末尾写明每一栏还剩几张、下一页的 `offset` 和当前 `numbering`；正在做本身就超过上限时也会按顺序分页，保证单页不超长且每次至少前进一张，翻完所有页一张不少、一张不重。可选参数 `stage`（`doing`、`review`、`planned`、`idea`、`done`、`archived`、`dropped`、`open`）、`offset`、`card`（单张卡片的完整说明和全部未完成步骤，不能与 `stage`/`offset` 同用）、`numbering`（核对编号是否因标记改动而变化，见 5.107）。参数写错或编号对不上时返回报错说明，提示重新读取，不当作没有卡片。“问 AI”共用同一个工具。
+- **`codex exec` 提示**（`features/pack/PackTools.tsx`、`logic/agentTools.ts`）：在 Codex 那一行放进折叠项 `Disclose`，说明一次性模式无人确认、Codex 会自己取消 `request_git`，提供可复制的 `-c 'mcp_servers.owo-git-agent.tools.request_git.approval_mode="approve"'` 供用户自行决定，不替用户写进设置；真正的同意仍在本程序里点。
 
 ### 5.42 订阅的额度（FR-74）
 

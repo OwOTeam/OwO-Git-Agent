@@ -1,5 +1,17 @@
 # The board in detail
 
+## Reading the board with the `board` tool
+
+- Without arguments, `board` lists open work in column order: `doing`, `review`, `planned`, `idea`, keeping the user's order inside each column (by default, higher importance first).
+- Each card is one line with its `stage`, `id`, importance (`!` to `!!!`), labels, open step count and shortened title. Empty fields and notes are omitted so more cards fit.
+- Each response is capped at 6,000 Unicode characters. If cards do not fit, the footer lists how many remain in each column and gives the next `offset` plus the board's `numbering`.
+- Optional arguments:
+  - `stage`: `doing`, `review`, `planned`, `idea`, `done`, `archived`, `dropped`, or `open`.
+  - `offset`: non-negative integer for the next page.
+  - `card`: card `id` to read that card's full note and all open steps (cannot be combined with `stage` or `offset`).
+  - `numbering`: board numbering from the previous response. Card ids can change when marks in a file are edited; if `numbering` no longer matches (or a card is not found), re-read `board` from the start instead of guessing.
+- Covered cards (trashed or merged into another card) are never returned. Invalid arguments return an error message rather than an empty board.
+
 ## Marks
 
 `[state-area-detail] Title`. The first word that names a state decides the column. The other parts become labels, four

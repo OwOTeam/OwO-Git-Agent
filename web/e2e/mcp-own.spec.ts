@@ -5,6 +5,8 @@ import { prepare, question, settings, shop, user } from './pack';
 import { call, expect, open, test, type World } from './world';
 
 const agyFile = (world: World) => join(user(world), '.gemini/config/mcp_config.json');
+const AGENTS = join(import.meta.dirname, '../../crates/engine/tests/agents');
+const CODEX_EXEC_FLAG = '-c \'mcp_servers.owo-git-agent.tools.request_git.approval_mode="approve"\'';
 
 function prepareAntigravity(world: World, more: object = {}, extraAgents: string[] = []) {
   prepare(world, ['.gemini/config', ...extraAgents], more);
@@ -130,4 +132,21 @@ test('project skill pack leaves Antigravity out and says it needs all projects',
   expect((await call(page, 'GET', `/skill-pack?project=${projects[0].id}`)).project).toMatchObject([
     { folder: '.agents/skills', agents: ['Codex'] },
   ]);
+});
+
+test('MCP settings explain the optional codex exec flag without writing it', async ({ page, world }) => {
+  prepare(world, ['.codex'], { offer_skill_pack: false });
+  world.env.OWO_GIT_AGENT_CODEX = join(AGENTS, 'codex');
+  await open(page, world, [shop(world)]);
+  await openMcp(page);
+
+  const agents = page.getByRole('region', { name: 'Agents that may use this program' });
+  await expect(agents).toContainText('Codex');
+  const toggle = agents.getByText('Using request_git with codex exec');
+  await expect(toggle).toBeVisible();
+  await expect(agents.getByText(CODEX_EXEC_FLAG)).toBeHidden();
+  await toggle.click();
+  await expect(agents).toContainText('codex exec cannot confirm and cancels request_git; with this flag, you still approve each Git command in this app.');
+  await expect(agents.getByText(CODEX_EXEC_FLAG)).toBeVisible();
+  await expect(agents.getByRole('button', { name: 'Copy codex exec flag' })).toBeVisible();
 });

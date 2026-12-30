@@ -2,6 +2,8 @@
 //! except for permission requests, Git proposals and questions on copies.
 
 mod approval;
+mod board;
+mod board_format;
 mod conversations;
 mod shape;
 
@@ -62,11 +64,7 @@ pub const TOOLS: &[Tool] = &[
         about: "Files in conflict, and what the two sides are.",
         arguments: &[],
     },
-    Tool {
-        name: "board",
-        about: "Open work of the project: ideas, planned, in progress, and what the user has to check. In the order the user chose. `importance` goes from 0 to 3.",
-        arguments: &[],
-    },
+    board::BOARD,
     Tool {
         name: "ci_runs",
         about: "Latest runs of GitHub Actions, with their failed jobs.",
@@ -259,17 +257,7 @@ impl Workspace {
                     json!(found)
                 }
             }
-            "board" => {
-                let cards = self.board(&repo.id)?.cards.into_iter();
-                let open = cards.filter(|shown| shown.card.stage.is_open());
-                let cards = open.map(|shown| {
-                    let (card, importance) = (shown.card, shown.weight);
-                    json!({ "title": card.title, "note": card.note, "stage": card.stage,
-                        "labels": card.labels, "importance": importance,
-                        "open_steps": card.open_steps })
-                });
-                Value::Array(cards.collect())
-            }
+            "board" => return self.read_board_tool(&repo.id, input),
             "ci_runs" => self.ci_runs(&repo.id).await?,
             "quotas" => self.agent_quotas().await,
             "ci_log" => {
