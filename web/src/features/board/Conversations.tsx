@@ -9,12 +9,10 @@ import type { BoardState } from '../../logic/board';
 import { conversationsFor, type TalkFilter } from '../../logic/board.talks';
 import { talkName } from '../../logic/cardWords';
 import {
-  PARTS,
   useActorLine,
   useConversations,
   useWay,
   WAYS,
-  type BoardPart,
   type Conversations as State,
   type Way,
 } from '../../logic/conversations';
@@ -39,22 +37,6 @@ import './talks.css';
 
 const TalkMap = part(() => import('./TalkMap'));
 const TalkTimeline = part(() => import('./TalkTimeline'));
-
-/** On top of the board: its cards, the conversations behind them, or who sits at which desk. */
-export function PartSwitch({ state }: { state: BoardState }) {
-  const { t } = useI18n();
-  const { Views } = useKit();
-  return (
-    <div className="board-parts" data-tour="board-parts">
-      <Views
-        label={t('talks.parts')}
-        value={state.parts.part}
-        options={PARTS.map((part) => ({ id: part, label: t(`talks.part_${part}`) }))}
-        onChange={(part) => state.parts.show(part as BoardPart)}
-      />
-    </div>
-  );
-}
 
 /** Who worked in the project, and on what. */
 export function Conversations({ project, state }: { project: Project; state: BoardState }) {

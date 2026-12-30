@@ -48,6 +48,7 @@ function Content() {
     <>
       <Card title={t('board_help.from')}>{list(['talks_with_permission', 'from_files', 'from_own', 'from_trash'])}</Card>
       <Card title={t('board_help.move')}>{list(['move_drag', 'move_open', 'move_review', 'move_order', 'move_find', 'move_unsorted'])}</Card>
+      <Card title={t('tab.tasks')}>{list(['tasks_start', 'tasks_waiting'])}</Card>
       <Card title={t('board_help.marks')}>
         <p>{t('board_help.marks_text')}</p>
         <table className="board-marks">

@@ -1,7 +1,7 @@
 import { Bot, Check, FileText } from 'lucide-react';
 import { useI18n } from '../../../../i18n';
 import { AGENT_NAMES } from '../../../../logic/agents';
-import { PARTS } from '../../../../logic/conversations';
+import { PartSwitch } from '../../../board/BoardTools';
 import { useKit } from '../../../../parts/kit';
 import { Tick } from '../../../../parts/Tick';
 import { Asked, Frame, Moving, Told, type SceneProps } from '../parts';
@@ -13,7 +13,7 @@ type Lane = (typeof LANES)[number];
 /** Lines of a file and a conversation become cards. Then one of them is finished. */
 export function BoardScene({ step, beat: moment, still }: SceneProps) {
   const { t } = useI18n();
-  const { Views, names } = useKit();
+  const { names } = useKit();
   const beat = still && step > 0 ? 4 : moment;
   const isBoard = step > 0 || beat > 0;
   /** It is dragged, and stays where it was until the question is answered. */
@@ -32,12 +32,7 @@ export function BoardScene({ step, beat: moment, still }: SceneProps) {
       <Moving moment={`${isBoard} ${isDone}`}>
         {isBoard ? (
           <>
-            <Views
-              label={t('talks.parts')}
-              value="cards"
-              options={PARTS.map((part) => ({ id: part, label: t(`talks.part_${part}`) }))}
-              onChange={() => {}}
-            />
+            <PartSwitch value="cards" onChange={() => {}} />
             <div className="film-lanes">
               {LANES.map((lane) => {
                 const here = cards.filter((card) => card.lane === lane);

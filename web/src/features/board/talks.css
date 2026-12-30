@@ -1,5 +1,4 @@
 /* The conversations behind the cards. Both interfaces share it */
-.board-parts { justify-self: start; width: fit-content; max-width: 100%; min-width: 0; }
 .actors { display: grid; gap: calc(var(--p-gap) * 2); align-content: start; min-width: 0; }
 /* The conversations are one part of the page, with its own head. What is put away stands at its end */
 .actors__part { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(var(--p-gap) * 2); min-width: 0; padding: 16px; border: 1px solid var(--p-line); border-radius: var(--p-radius); }

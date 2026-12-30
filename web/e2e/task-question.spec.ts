@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 import { settled } from './checks';
 import { permit, pickModel } from './taskBox';
-import { call, expect, open, openView, test } from './world';
+import { call, expect, open, openTasks, test } from './world';
 
 const AGENTS = join(import.meta.dirname, '../../crates/engine/tests/agents');
 
@@ -43,7 +43,7 @@ for (const width of [860, 1360]) {
     await call(page, 'PUT', '/plans/claude', { watched: false, threshold: null });
     await page.setViewportSize({ width, height: 600 });
     await page.reload();
-    await openView(page, 'Tasks');
+    await openTasks(page);
     await page.getByRole('textbox', { name: 'What should be done?' }).fill("git add new.txt\ngit commit -m 'feat: new'\ngit add more.txt\ngit commit -m 'feat: more'");
     await pickModel(page, 'Claude Code');
     await permit(page, 'Ask me');

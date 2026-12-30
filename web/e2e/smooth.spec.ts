@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { check, settled } from './checks';
 import { between, faded, fading, film, firstOf, goOn, halfway, lastOf, named, slowDown, stepped, withoutMotion } from './frames';
-import { call, expect, open, openView, test, type World } from './world';
+import { call, expect, open, openTasks, openView, test, type World } from './world';
 import { panel, permit, shut } from './taskBox';
 
 const AGENTS = join(import.meta.dirname, '../../crates/engine/tests/agents');
@@ -301,7 +301,7 @@ test.describe('the form for a new task', () => {
     const { projects } = await call(page, 'GET', '/projects');
     await call(page, 'PUT', `/projects/${projects[0].id}`, { ...projects[0], agent_policy: 'allow' });
     await page.reload();
-    await openView(page, 'Tasks');
+    await openTasks(page);
     await slowDown(page);
   });
 

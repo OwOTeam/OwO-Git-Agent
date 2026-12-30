@@ -75,19 +75,26 @@ export const kit: Kit = {
   Views: ({ label, value, options, onChange }) => (
     <div className="seg" role="group" aria-label={label} onClickCapture={useBrings(value)}>
       {options.map((option) => (
-        <button key={option.id} type="button" aria-pressed={option.id === value} onClick={() => onChange(option.id)}>
+        <button key={option.id} type="button" aria-pressed={option.id === value} aria-description={option.description}
+          data-tour={option.tour} onClick={() => onChange(option.id)}>
           {option.label}
         </button>
       ))}
     </div>
   ),
-  Panes: ({ head, left, right, rightKey, rightLabel }) => (
-    <div className={`split split--hub ${head ? 'split--headed' : ''}`}>
+  Panes: ({ head, left, right, rightKey, rightLabel, pageLabel }) => (
+    <div className={`split split--hub ${head ? 'split--headed' : ''}${right === undefined ? ' split--single' : ''}`}>
       {head && <div className="split__head">{head}</div>}
-      <div className="split__list">{left}</div>
-      <section className="split__detail hub-detail" aria-label={rightLabel} key={rightKey}>
-        {right}
-      </section>
+      {right === undefined ? (
+        <section className={pageLabel ? 'split__body whole' : 'split__body'} aria-label={pageLabel}>{left}</section>
+      ) : (
+        <>
+          <div className="split__list">{left}</div>
+          <section className="split__detail hub-detail" aria-label={rightLabel} key={rightKey}>
+            {right}
+          </section>
+        </>
+      )}
     </div>
   ),
   Page: ({ label, children }) => (

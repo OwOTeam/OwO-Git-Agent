@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { check, settled } from './checks';
 import { hosted, signedIn } from './hub';
 import { test } from './outside';
-import { expect, open, openView, useModel } from './world';
+import { expect, open, openTasks, openView, useModel } from './world';
 
 /** Every page of a project, and something on it that has to stay in sight. */
 const PAGES: Record<string, { go: (page: Page) => Promise<unknown>; stays?: RegExp }> = {
@@ -16,7 +16,7 @@ const PAGES: Record<string, { go: (page: Page) => Promise<unknown>; stays?: RegE
     stays: /Contributors/,
   },
   branches: { go: (page) => openView(page, 'Branches and backups') },
-  tasks: { go: (page) => openView(page, 'Tasks') },
+  tasks: { go: (page) => openTasks(page) },
   board: { go: (page) => openView(page, 'Board') },
   wiki: { go: (page) => openView(page, 'Wiki') },
   'github-home': { go: (page) => openView(page, 'GitHub'), stays: /Words about the shop/ },

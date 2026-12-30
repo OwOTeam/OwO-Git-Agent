@@ -4,7 +4,7 @@ import type { Page } from '@playwright/test';
 import type { InterfaceId } from '../src/api/types';
 import { check } from './checks';
 import { download, moved, note, PLACE, shop, unpushed, used } from './samples-submodules';
-import { agree, call, expect, open, openView, plan, Repo, speak, sync, test as base, type World } from './world';
+import { agree, call, expect, open, openTasks, openView, plan, Repo, speak, sync, test as base, type World } from './world';
 
 // What a commit, a rehearsal, a push and a task say about submodules.
 
@@ -126,7 +126,7 @@ async function task(page: Page, world: World) {
   const settings = { agent: 'codex', permission: 'auto', tree: true, push: false, model: null, check: null };
   const made = await call(page, 'POST', `/projects/${projects[0].id}/tasks`, { ...settings, text: 'make something' });
   await page.reload();
-  await openView(page, 'Tasks');
+  await openTasks(page);
   await expect(page.getByText('Ready to review').first()).toBeVisible();
   const folder: string = made.tree.folder;
   download(world, folder);

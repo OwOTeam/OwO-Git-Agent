@@ -1,7 +1,10 @@
+import { useEffect, useRef } from 'react';
 import { api } from '../api/client';
 import type { Agent, Card, RoutedTask, TaskSummary } from '../api/types';
 import type { Desk } from '../api/desks';
 import type { Translate } from '../i18n';
+import { useChanged } from '../lib/changed';
+import type { Lit } from '../lib/lamps';
 import { sameContent, useResource } from '../lib/useResource';
 import { AGENT_NAMES } from './agents';
 
@@ -19,10 +22,38 @@ export function taskCost(task: RoutedTask, t: Translate, money: (cost: number) =
   return money(task.bill.cost);
 }
 
-export function useTaskList(project: string, enabled = true) {
+export const tasksWaiting = (tasks: readonly Pick<TaskSummary, 'state'>[] = []) =>
+  tasks.filter(({ state }) => state === 'asking' || state === 'ready').length;
+
+/** One list for the badge, tasks and the tasks linked from desks or cards. */
+export function useTaskList(project: string, onBoard: boolean, lamp: Lit | undefined) {
   const path = `/projects/${project}/tasks`;
-  return useResource(enabled ? path : null, () => api.get<TaskSummary[]>(path), 3000, sameContent);
+  const list = useResource(path, () => api.get<TaskSummary[]>(path), onBoard ? 3000 : 0, sameContent);
+  const { reload } = list;
+  useChanged(project, reload);
+  const signal = lamp && [lamp.light, lamp.id, lamp.until, lamp.others].join();
+  const before = useRef(signal);
+  useEffect(() => {
+    // Outside the board, follow news from the lamps the sidebar already reads.
+    if (!onBoard && before.current !== signal && document.visibilityState === 'visible') void reload();
+    before.current = signal;
+  }, [onBoard, signal, reload]);
+  useEffect(() => {
+    if (onBoard) return;
+    const show = () => {
+      if (document.visibilityState === 'visible') void reload();
+    };
+    addEventListener('focus', show);
+    document.addEventListener('visibilitychange', show);
+    return () => {
+      removeEventListener('focus', show);
+      document.removeEventListener('visibilitychange', show);
+    };
+  }, [onBoard, reload]);
+  return list;
 }
+
+export type TaskList = ReturnType<typeof useTaskList>;
 
 export function taskDesks(tasks: ReadonlyMap<string, TaskSummary>, cards: readonly Card[], desks: readonly Desk[], since: string) {
   const links = new Map<string, TaskSummary>();

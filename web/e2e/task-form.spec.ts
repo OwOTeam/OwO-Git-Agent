@@ -1,18 +1,18 @@
 import { join } from 'node:path';
 import { check, settled } from './checks';
 import { mayPush, panel, permit, runCheck, shut, workIn } from './taskBox';
-import { expect, open, openView, speak, test } from './world';
+import { expect, open, openTasks, speak, test } from './world';
 
 const AGENTS = join(import.meta.dirname, '../../crates/engine/tests/agents');
 
 // One test for each, so that they can run beside each other.
-for (const [language, tab, theme, width] of [
-  ['en', 'Tasks', 'light', 1360],
-  ['zh-CN', '任务', 'light', 1360],
-  ['zh-CN', '任务', 'dark', 1360],
-  ['de', 'Aufgaben', 'light', 860],
-  ['de', 'Aufgaben', 'dark', 1360],
-  ['zh-CN', '任务', 'light', 860],
+for (const [language, theme, width] of [
+  ['en', 'light', 1360],
+  ['zh-CN', 'light', 1360],
+  ['zh-CN', 'dark', 1360],
+  ['de', 'light', 860],
+  ['de', 'dark', 1360],
+  ['zh-CN', 'light', 860],
 ] as const) {
   test(`a new task is one box, and its panels stay in the window: ${language}, ${theme}, ${width}px`, async ({ page, world, ui }) => {
     const repo = world.repo('shop');
@@ -24,7 +24,7 @@ for (const [language, tab, theme, width] of [
     await page.setViewportSize({ width, height: width === 860 ? 720 : 860 });
     await page.emulateMedia({ colorScheme: theme });
     await speak(page, language);
-    await openView(page, tab);
+    await openTasks(page);
     await expect(page.locator('.new-task')).toBeVisible();
     if (ui === 'glass' && width === 860) {
       const nav = (await page.locator('header.top').boundingBox())!;
@@ -60,7 +60,7 @@ test('a panel closes when something else is pressed, and Enter in it sends nothi
   repo.commit('feat: start');
   world.env.OWO_GIT_AGENT_CODEX = join(AGENTS, 'codex');
   await open(page, world, [repo]);
-  await openView(page, 'Tasks');
+  await openTasks(page);
   const words = page.getByRole('textbox', { name: 'What should be done?' });
   await words.fill('plan');
   const after = await panel(page, 'Afterwards');
@@ -83,7 +83,7 @@ test('a plan releases writing and pushing, including after switching back', asyn
   repo.commit('feat: start');
   world.env.OWO_GIT_AGENT_CODEX = join(AGENTS, 'codex');
   await open(page, world, [repo]);
-  await openView(page, 'Tasks');
+  await openTasks(page);
   const start = page.getByRole('button', { name: 'Start task' });
   await expect(start).toBeDisabled();
   await page.getByRole('textbox', { name: 'What should be done?' }).fill('plan');
@@ -113,7 +113,7 @@ test('choosing a model of the other agent keeps the list and the focus', async (
   world.env.OWO_GIT_AGENT_CLAUDE = join(AGENTS, 'claude');
   world.env.OWO_GIT_AGENT_CODEX = join(AGENTS, 'codex');
   await open(page, world, [repo]);
-  await openView(page, 'Tasks');
+  await openTasks(page);
   const who = await panel(page, 'Who does it');
   const other = who.getByRole('group', { name: 'Models of Codex' }).getByRole('button');
   await expect.poll(() => other.count()).toBeGreaterThan(2);

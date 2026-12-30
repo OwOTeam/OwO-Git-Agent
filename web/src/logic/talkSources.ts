@@ -16,11 +16,11 @@ export const mayRead = (settings: Settings, agent: Agent) => settings[SETTING[ag
  * Whose conversations may be read. Nobody's until the user agrees, and the
  * answer holds for all projects.
  */
-export function useTalkSources() {
+export function useTalkSources(enabled = true) {
   const { t } = useI18n();
   const { settings, saveSettings, notify } = useShell();
   const tools = useTools();
-  const sources = useResource('talk-sources', () => api.get<TalkSource[]>('/talk-sources'));
+  const sources = useResource(enabled ? 'talk-sources' : null, () => api.get<TalkSource[]>('/talk-sources'));
   const found = (sources.data ?? []).filter((source) => source.found);
   const answered = settings.read_claude !== null || settings.read_codex !== null;
   const decide = async (answers: Partial<Record<Agent, boolean>>, asked: boolean) => {

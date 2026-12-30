@@ -1,0 +1,6 @@
+/* As round as the buttons it stands in, and never taller than their words. */
+.waiting-tasks {
+  display: inline-grid; place-items: center; box-sizing: border-box; min-width: 20px; height: 20px; padding-inline: 6px; margin-inline-start: 6px;
+  border-radius: var(--p-radius-button); background: var(--p-alarm-soft); color: var(--p-alarm);
+  font-size: var(--p-tiny); font-variant-numeric: tabular-nums; font-weight: 600; line-height: 1;
+}

@@ -115,7 +115,8 @@ test('the first start leads through everything and is over afterwards', async ({
   const next = tour.getByRole('button', { name: 'Next' });
   for (let at = 0; at < 10; at++) await next.click();
   await expect(tour.getByRole('heading', { name: 'Tasks' })).toBeVisible();
-  await expect(tour).toContainText('By default, you’re asked before agents can read project code.');
+  await expect(tour).toContainText('Start tasks here and decide whether agents can read your code.');
+  await expect(page.locator('[data-tour="board-part-tasks"]')).toHaveAttribute('aria-pressed', 'true');
   for (let at = 0; at < 6; at++) await next.click();
   await expect(tour).toContainText('17 of 17');
   await tour.getByRole('button', { name: 'Done' }).click();

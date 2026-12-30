@@ -1,6 +1,6 @@
 import type { CommandDisplay, Task, TaskSummary } from '../src/api/taskTypes';
 import { check } from './checks';
-import { call, expect, open, openView, speak, test } from './world';
+import { call, expect, open, openTasks, speak, test } from './world';
 
 const displayed: CommandDisplay = {
   shell: 'PowerShell',
@@ -15,9 +15,9 @@ const stderr = 'This command wrote to its error stream.';
 const title = 'Read notes';
 
 const looks = [
-  { language: 'en', theme: 'dark', width: 1360, tab: 'Tasks', failure: 'failed', output: 'Show the output', error: 'Show error output' },
-  { language: 'zh-CN', theme: 'light', width: 1360, tab: '任务', failure: '失败', output: '看输出', error: '查看错误信息' },
-  { language: 'de', theme: 'dark', width: 860, tab: 'Aufgaben', failure: 'fehlgeschlagen', output: 'Ausgabe zeigen', error: 'Fehlerausgabe zeigen' },
+  { language: 'en', theme: 'dark', width: 1360, failure: 'failed', output: 'Show the output', error: 'Show error output' },
+  { language: 'zh-CN', theme: 'light', width: 1360, failure: '失败', output: '看输出', error: '查看错误信息' },
+  { language: 'de', theme: 'dark', width: 860, failure: 'fehlgeschlagen', output: 'Ausgabe zeigen', error: 'Fehlerausgabe zeigen' },
 ] as const;
 
 /** Replays the task API contract while keeping the real task views and controls. */
@@ -52,7 +52,7 @@ for (const look of looks) {
     await page.route(`${base}/${task.id}`, (route) => route.fulfill({ json: task }));
     await page.route(`${base}/${task.id}/changes`, (route) => route.fulfill({ json: { now: 'a', files: [] } }));
     await speak(page, look.language);
-    await openView(page, look.tab);
+    await openTasks(page);
     await page.getByRole('button', { name: /^Read notes/ }).click();
 
     const course = page.locator('.task__steps');

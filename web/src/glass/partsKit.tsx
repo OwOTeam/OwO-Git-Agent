@@ -72,10 +72,13 @@ export const kit: Kit = {
   Loading,
   Problem,
   Views: Seg,
-  Panes: ({ head, left, right, rightKey, rightLabel }) => {
+  Panes: ({ head, left, right, rightKey, rightLabel, pageLabel }) => {
     const { asking } = useFrame();
+    const split = right !== undefined;
     return (
-      <Columns head={head} left={<div className="stack hub">{left}</div>} right={right ?? (asking ? null : <span />)} rightKey={rightKey} rightLabel={rightLabel} />
+      <Columns head={head} left={split ? <div className="stack hub">{left}</div> : left}
+        right={split ? right ?? (asking ? null : <span />) : undefined}
+        rightKey={rightKey} rightLabel={rightLabel} pageLabel={pageLabel} />
     );
   },
   Page: Whole,

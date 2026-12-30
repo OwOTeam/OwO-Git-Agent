@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { check } from './checks';
-import { call, expect, open, openView, test as base, type World } from './world';
+import { call, expect, open, openTasks, test as base, type World } from './world';
 import { permit, pickModel } from './taskBox';
 
 const AGENTS = join(import.meta.dirname, '../../crates/engine/tests/agents');
@@ -33,7 +33,7 @@ async function start(page: Page, world: World) {
   // Its message about what is left would lie on what the agent may do, sometimes before the click and sometimes after.
   await call(page, 'PUT', '/plans/claude', { watched: false, threshold: null });
   await page.reload();
-  await openView(page, 'Tasks');
+  await openTasks(page);
   return repo;
 }
 

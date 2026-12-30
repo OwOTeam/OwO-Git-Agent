@@ -26,7 +26,7 @@ const EMPTY: Card[] = [];
  * list and typed words all end up here. Nothing of it is kept: whoever comes
  * back must not think that cards are gone.
  */
-export function useFinder(project: Project, board: Board | null | undefined) {
+export function useFinder(project: Project, board: Board | null | undefined, shown: boolean) {
   const cards = board?.cards ?? EMPTY;
   const { t } = useI18n();
   const { fail } = useShell();
@@ -48,7 +48,7 @@ export function useFinder(project: Project, board: Board | null | undefined) {
   const active = words !== '' || query.conditions.length > 0;
 
   useEffect(() => {
-    if (!inTalks || !words) return;
+    if (!shown || !inTalks || !words) return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
       api.get<Mention[]>(`/projects/${project.id}/board/mentions`, { words }, undefined, controller.signal).then(
@@ -65,7 +65,7 @@ export function useFinder(project: Project, board: Board | null | undefined) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [project.id, inTalks, words]);
+  }, [project.id, inTalks, words, shown]);
   const answered = inTalks && mentions?.words === words ? mentions.list : null;
 
   const found = useMemo(() => {

@@ -81,7 +81,7 @@ For updates, removal, file locations, and building from source, see [Installatio
 3. **See the result before you merge.** Under "Branches and backups", choose a branch to merge. Check the outcome and any conflicts, then decide.
 4. **Watch your agents.** Open "Board → Desks" and allow the program to read conversations. The Claude Code and Codex sessions at work take their seats.
 5. **Have them ask you first.** Turn on "Ask before Git" at the desks. From then on, a window asks you before an agent in the terminal commits or pushes.
-6. **Hand out something small.** Under "Tasks", write one sentence and choose a model and permissions. Review the changes before you accept them.
+6. **Hand out something small.** Under "Board → Tasks", write one sentence and choose a model and permissions. Review the changes before you accept them.
 
 The [user guide](https://github.com/OwOTeam/OwO-Git-Agent/wiki/Getting-Started) explains each step with pictures.
 

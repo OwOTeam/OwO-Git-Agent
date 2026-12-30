@@ -1,4 +1,5 @@
 import type { Chapter, Film } from '../lib/film';
+import type { BoardPart } from './boardParts';
 import type { Tab } from './project';
 
 /*
@@ -109,15 +110,14 @@ export const chaptersOf = (ids: readonly ChapterId[]): Shown[] => ALL.filter(({ 
  * The chapter that explains a view, or `null` if there is none yet. A new view
  * does not compile until it has its line here.
  */
-export const EXPLAINED: Record<Tab, ChapterId | null> = {
+export const EXPLAINED = {
   conflicts: 'conflicts',
   changes: 'commit',
   history: 'branches',
   branches: 'merge',
-  board: 'board',
-  tasks: 'tasks',
+  board: { cards: 'board', tasks: 'tasks', talks: 'board', desks: 'desks' },
   // A file explains itself. The other two belong to the second round of chapters.
   file: null,
   wiki: null,
   github: null,
-};
+} satisfies Record<Exclude<Tab, 'board'>, ChapterId | null> & { board: Record<BoardPart, ChapterId> };

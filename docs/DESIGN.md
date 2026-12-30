@@ -167,7 +167,7 @@
 | FR-113 | 外部的智能体能申请 Git 操作：用户看过预演再同意，由本程序执行；每次都问，最多等 10 分钟，能停掉某个智能体的申请 | `domain/requests.rs`、`domain/hidden.rs`、`workspace/proposals.rs`、`workspace/requests`、`workspace/connect.rs`、`app/bridge.rs`、`logic/requests.tsx`、`features/visits/RequestWindow.tsx` | `domain/requests.rs`、`hidden.rs`、`tests/requests`、`connect.rs`、`requests.spec` |
 | FR-137 | “改动”里“未暂存”和“已暂存”各自能收起，两处一起切换成文件夹视图。文件夹能整个暂存、取消暂存和放弃；收起的部分看得出有冲突或选中的文件；提交区一直看得到 | `logic/changeLists.ts`、`logic/changedTree.ts`、`lib/folds.ts`、`lib/tree.ts`、`features/files/ChangeLists`、`ChangedFolders`、`FilesViews` | `work.test`、`change-folders.spec` |
 | FR-138 | 关联图里的文件按文件夹合并，两百个文件也不用滚动；能在原地展开，点文件夹的名字列出全部文件，能查找，点一个去看它的改动；撞车的文件收起时也写出来 | `lib/sharedFolders.ts`、`logic/talkMap.ts`、`features/board/SharedMap`、`SharedFiles` | `sharedFolders.test`、`shared-folders.spec` |
-| FR-139 | 派任务和接着说时选模型和思考档位；列表从智能体那里读，也能自己填；任务页写明实际用的模型 | `domain/agent_model.rs`、`engine/agents/*/models.rs`、`workspace/agent_models.rs`、`features/tasks/ModelFields.tsx` | `agent_model.rs`、`tests/agent_models.rs`、`agentModels.test`、`agent-models.spec` |
+| FR-139 | 派任务和接着说时选模型和思考档位；列表从智能体那里读，也能自己填；任务子页写明实际用的模型 | `domain/agent_model.rs`、`engine/agents/*/models.rs`、`workspace/agent_models.rs`、`features/tasks/ModelFields.tsx` | `agent_model.rs`、`tests/agent_models.rs`、`agentModels.test`、`agent-models.spec` |
 | FR-140 | 模型和档位分三层：这一次、项目、全局，近的优先，并写明用的是哪一层；用不了时停下来说明，不换成别的 | `domain/agent_model.rs` 的 `decide` 和 `was_replaced`、`agents/claude/turn.rs`、`agents/codex/reading.rs`、`lib/agentModels.ts`、`lib/newest.ts`、`store/more.rs` | `tests/agent_models.rs`、`tests/older_files.rs`、`agentModels.test`、`agent-models.spec` |
 | FR-141 | 写明 Claude Code 的套餐；套餐以外的 credits 写还剩多少或已用多少，用完会怎样；用 credits 付的按 API 价格计费 | `domain/plan.rs`、`agents/codex/limits.rs`、`agents/*/count.rs`、`logic/plans.tsx`、`features/usage/Plans.tsx` | `plan.rs`、`limits.rs`、`count.rs`、`tests/usage_agents.rs`、`agent-models.spec` |
 | FR-148 | 别人只改了文件里那一行的标记，还是原来那张卡片：标签、重要程度、指定的对话、AI 建议和手动排的位置都在；Codex 的对话改了名，下次读取就看得到。只写进用户看到的那一行，说不准就不写。把状态写进标题和文件还没做 | `domain/board/same.rs`、`domain/board/lines.rs`、`domain/board/numbering.rs`、`domain/board/away.rs`、`domain/board/title.rs`、`talks/codex.rs` | `same.rs`、`away.rs`、`finished.rs`、`lines/tests.rs`、`tests/same_cards.rs`、`tests/two_windows.rs`、`tests/board_files.rs` |
@@ -197,6 +197,7 @@
 | FR-187 | 禁用当前不能执行的同步操作并说明原因，第一次推送可设置上游 | `logic/syncAvailability.ts`、`logic/sidebarMenus.ts`、`parts/usePress.ts`、`GET /status`、`GET /projects/summaries` | `no-upstream.spec` |
 | FR-188 | “问 AI”按项目接着写，切走后写好或等同意时能从提示回到原对话，收回许可会停 | `logic/assistant.ts`、`logic/chatAnswers.ts`、`logic/openAssistant.ts`、`workspace/chats/answer.rs` | `chatAnswers.test`、`ask-goes-on.spec`、`kept.spec`、`api.spec` |
 | FR-189 | 设置默认终端，或在新建时临时选择本机已安装的 shell。标签显示实际启动的程序，默认程序卸载后回退并提示 | `engine/terminal/shells`、`workspace/terminals.rs`、`store/more.rs`、`logic/terminals.ts`、`features/terminal` | `shells/tests.rs`、`tests/choose_shell.rs`、`older_files.rs`、`choose-shell.spec` |
+| FR-197 | “任务”移到看板，读对话的许可不影响派发或验收，入口显示待处理数 | 5.138、`logic/boardParts.ts`、`logic/handover.ts`、`features/tasks/TasksView.tsx` | `tasks-in-board.spec`、`tasks.spec` |
 | FR-198 | 设置里的反馈按模板预览，用自己的 GitHub 账号公开提交到本项目的 Issue | `domain/feedback.rs`、`workspace/feedback.rs`、`github/feedback.rs`、`logic/feedback.ts`、`features/Feedback.tsx` | `feedback.rs`（单元和模拟 GitHub）、`feedback-entry.spec` |
 | FR-199 | 外部智能体读取项目内容前先检查读许可，新增项目时可选，在设置里管理读许可和派活许可 | 5.140、`workspace/requests/reads.rs`、`workspace/tools.rs`、`logic/requests.tsx`、`logic/addedConsent.ts`、`features/Permissions.tsx` | `read_consent.rs`、`read-consent.spec`、`added-consent.spec`、`permissions.test` |
 | FR-201 | 托盘右键查看等回答的工位、正在做的事和订阅额度，点击直达工位或用量 | 5.29、`domain/work/desks/lamp.rs`、`logic/tray.ts`、`logic/desktop.tsx`、`desktop/src/tray.ts` | `web/tests/tray.test.ts`、`desktop/tests/rules.test.ts`、`desktop/tests/bridge.test.ts`、`shell.spec`、`electron.spec` |
@@ -417,9 +418,9 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - 只适用于文件夹里现有的文件。历史版本和压缩包里的文件不在硬盘上，不为此另存一份。
 - 打开文件也可能是运行它，所以只放行 `domain/media.rs` 里的声音和影片后缀；路径不能离开项目，也不能是符号链接，否则一个叫 `song.mp3` 的链接可以指向程序。后缀和界面认识的格式由测试比对。
 
-### 5.14 看板（FR-29 到 FR-31）
+### 5.14 看板（FR-29 到 FR-31、FR-197）
 
-取舍见 ADR-0011。
+取舍见 ADR-0011。卡片、任务、对话、工位共用看板入口，任务子页见 [5.138](#5138-任务并进看板fr-197)。
 
 ```
  ~/.claude、~/.codex、桌面版的归档 ──只读──▶ engine/talks ──▶ domain/board/trash ──▶ find ──▶ merge ──▶ boards/<项目>.json、.more.json、.beyond.json
@@ -818,6 +819,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
                 └──────── api/mcp ◄─────────────────┘
 ```
 
+- 从“看板 → 任务”派发、批准和验收，卡片、Issue 和失败的 CI 可带着文字跳到这里。
 - 从卡片派任务时，要求按项目和卡片暂存在窗口内，派出后才清掉那一份。选“计划”会清掉单独文件夹和推送的授权，引擎也拒绝两者。切回其他权限后要重新选。
 - **两个程序翻译成同一组事件**（`agents/mod.rs` 的 `Order` 和 `Event`）。其余代码不知道是哪一个。
 - **一轮结束，进程就结束。** 接着说时用它自己的对话编号恢复，所以重启服务后也能继续。
@@ -906,7 +908,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - 智能体自己的文件清单（设置了 `GIT_INDEX_FILE` 的暂存）不算用户的操作。用户同意的命令所启动的程序，例如钩子，不再问一次。
 - 动画在 `lib/flip.ts` 的 `places` 和 `play`：比较切换前后每个 `data-key` 的位置，再从旧位置移到新位置。它不知道画的是什么。消失的元素用副本淡出，被提交的文件飞进新的提交。
 - 决定之后，步骤收成一行，可以展开重看。
-- 预演和任务存在一起，任务页每秒读一次，所以文件名单只存前 200 个，另存总数（`files_total` 等）；界面上的数字用总数。核对“同意之后有没有变”仍看全部文件。
+- 预演和任务存在一起，任务子页每秒读一次，所以文件名单只存前 200 个，另存总数（`files_total` 等）；界面上的数字用总数。核对“同意之后有没有变”仍看全部文件。
 - **被忽略的文件不会被默默盖掉**（`git/spare`）。Git 切换、合并、变基、摘取、撤销、重置、取回储藏时，会直接换掉同名的被忽略文件；`--no-overwrite-ignore` 只对切换和快进有效。它们不在提交里，也不在备份里，所以会丢时就不执行，写明是哪几个（`git_would_replace_ignored`）：
   - 只看“只有这里有”的：被 Git 忽略、不是能重新生成的文件夹、也不是链接（`Git::only_here`）。没有就立刻放行。内容相同也放行。文件和文件夹同名、整个被忽略的文件夹、不分大小写的系统都算在内。
   - 本程序自己的操作在备份之前调用 `Git::spare`，说明会写哪些文件。预演在副本里跑同一个函数，看的是真实文件夹（`Git::stands_for`），所以结果和执行一样。
@@ -949,7 +951,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 
 - 三种接口的格式在 `engine/ai` 里翻译，循环只认 `Call` 和 `Outcome`。模型说过的话原样送回，思考内容也在里面。
 - DeepSeek 一旦有工具，就要求带上以前每次回答的思考内容。那些没有保存，所以以前的对话并成一段文字发过去。
-- 提示词要求从项目根用 `/` 写路径。模型没有写、建、改、删文件的工具，遇到这类要求直接给出文件内容，提示可在“任务”里交给智能体，不尝试 Git 命令。
+- 提示词要求从项目根用 `/` 写路径。模型没有写、建、改、删文件的工具，遇到这类要求直接给出文件内容，提示可在“看板 → 任务”里交给智能体，不尝试 Git 命令。
 - “问 AI”和 `/mcp` 已开放的同名工具共用 `git/model_path.rs`。没有 `path` 时也认 `file`、`file_path`、`filepath` 和 `filename`。去掉两端空白、成对引号或反引号、开头的 `./`、项目根的绝对路径或单个 `/`。先认原名，再把反斜杠当分隔符。大小写或只写了末几段时，只在 Git 清单中找，多个匹配最多列 5 个让模型选。查看某次提交时用那次提交的清单。
 - 读文件只限 Git 跟踪或没有忽略的，最大 4 MB。拒绝 `..`、`.git`、链接和越界路径，认出文件后再查一次敏感路径。搜索用 `git grep`，20 秒为限。
 - 只匹配到一个文件时，模型和界面都看到实际读到的完整项目相对路径。候选和 `find_files` 先排除敏感文件。读不到时第一次就提醒换路径或先用 `find_files`，被忽略或可能含密钥的文件直接说明不给读。同一轮回答里相同的读文件参数失败后不重复读取，调用 Git 或 MCP 后重新查。
@@ -2005,7 +2007,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - **只记做了什么**：哪个项目、哪个工具、什么时候、为什么拒绝。不记参数和回答，不写硬盘，也不写日志。
 - **不在任何项目里时写出文件夹**（`Elsewhere`，所有者 2026-12-27 反馈“看不到具体是哪个文件夹”）：`owo-git-agent mcp` 报的是智能体打开时所在的文件夹，之后它用 `cd` 走到别处也不变。所以分三种，每次读清单时重新判断：在一个没加进列表的 Git 仓库里，给“添加这个项目”的按钮；不在仓库里，例如装着几个项目的上一级文件夹，说明加不了、该在哪里打开；现在已经在列表里的，照实写。每个文件夹各占一行。看不见的字符用 `⟨U+202E⟩` 这样的记号代替，这种文件夹不给按钮。路径只在内存里，不写日志。
 - **暂停在服务这边拒绝**（`refuses_outside`），在读取项目之前。开关存在 `outside-agents.json`，不放进设置：窗口保存设置时会整份写回，另一个还没刷新的窗口会把智能体又放进来。先写硬盘再生效，写不进去就报错。
-- **从本程序派出去的任务不算**：它们有自己的令牌，已经在任务页显示，暂停也不管它们。任务内启动的 `owo-git-agent mcp` 从本轮目录读取独立的限权口令，不能调用 `approve` 或 `request_git`。有任务标记或本轮路径却缺少凭据时拒绝连接，不读取全局令牌。
+- **从本程序派出去的任务不算**：它们有自己的令牌，已经在任务子页显示，暂停也不管它们。任务内启动的 `owo-git-agent mcp` 从本轮目录读取独立的限权口令，不能调用 `approve` 或 `request_git`。有任务标记或本轮路径却缺少凭据时拒绝连接，不读取全局令牌。
 - **提示只说明，不催人**：在项目列表最下面，不弹窗、不发系统通知，读屏软件不主动念。要用户决定的申请例外（5.77）。项目列表收起或在窄屏上看不到时，打开列表的按钮上有一个蓝点，按钮的名称里带着这句话。
 - 设置里能关掉提示，清单照样记。
 
@@ -2139,9 +2141,9 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 - 给 Claude Code 选了档位时，也为这个进程设好 `CLAUDE_CODE_EFFORT_LEVEL`，否则用户环境里的值会盖过它。已知的限制：写在它自己设置文件 `env` 里的同名变量仍可能更优先，没有用真实账号试过。
 - 列表由程序问智能体，不写死，记住 10 分钟。Claude Code 在数据文件夹里启动，不带项目的设置和用户的 MCP 服务器；`initialize` 不会向模型发送任何内容。问不到时照样能自己填名称；**失败不记住**，下次再问，“重新查询”额度时也重新问。
 - **还没允许智能体的项目也列出模型**（所有者 2026-12-27 定）：以前要先允许才去问，所以第一次派任务的人只看到一行“自己的默认”。现在页面不带项目去问（和设置页一样在数据文件夹里启动，不读项目），清单相同；项目可能另有默认，所以写“默认（通常是 Opus 5.6）”，允许以后再写准。只允许本地模型的项目不问。带着项目来问的，没有许可时接口照旧返回 `agent_consent_needed` 或 `ai_local_only`。
-- 清单里只写显示名，例如“Opus 5.6”；短名称现在指哪个，选中以后写在下面。任务页里“换个模型”展开后才问，只是看看不会启动什么。
+- 清单里只写显示名，例如“Opus 5.6”；短名称现在指哪个，选中以后写在下面。任务子页里“换个模型”展开后才问，只是看看不会启动什么。
 - 名称会成为命令的参数，所以只收字母、数字和少数符号，并且不能以 `-` 开头，否则 `--dangerously-skip-permissions` 也能当成模型名。保存设置和派任务时都查，不行返回 `agent_model_invalid`。选了“自己填”却没填，名称是空的，和没选不同：不能开始，也不能保存。
-- **不悄悄换**：Claude Code 开始时报的模型和选的不同（`was_replaced`），就在它工作之前结束，返回 `agent_model_refused`，写明从哪个换成了哪个。只有两边都是 Claude 的名称才能比；网关和云平台的名称分不出来，不拦。做到一半换的（繁忙时用户自己设的后备、OpenAI 改派）不打断，任务页写明实际用的和选的。
+- **不悄悄换**：Claude Code 开始时报的模型和选的不同（`was_replaced`），就在它工作之前结束，返回 `agent_model_refused`，写明从哪个换成了哪个。只有两边都是 Claude 的名称才能比；网关和云平台的名称分不出来，不拦。做到一半换的（繁忙时用户自己设的后备、OpenAI 改派）不打断，任务子页写明实际用的和选的。
 
 ### 5.102 套餐和 credits（FR-141）
 
@@ -2508,7 +2510,7 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 
 - 用真实的控件搭，数据在 `sample.ts`，按 `api/types` 写。不发请求，不读项目。
 - **按真实的流程演**：按钮和询问用程序自己的文案键，程序会先问的地方，场景里也问（`parts.tsx` 的 `Asked`）。读对话要先得到允许，话里要写明。
-- 项目一章演示先查找再添加，冲突分两步演示选择结果和确认保存，再指向“完成合并”。工位字幕说明保留额度和桌面托盘入口；认位置到“任务”时提示读项目先询问，互看对话的范围和许可在看板“用法”中说明。
+- 项目一章演示先查找再添加，冲突分两步演示选择结果和确认保存，再指向“完成合并”。工位字幕说明保留额度和桌面托盘入口；引导在看板上点亮“任务”，说明任务和读代码许可，互看对话的范围和许可在看板“用法”中说明。
 - 整个画面是 `inert`，对读屏软件隐藏：里面的按钮按不了，要说的都在上面那句话里（`aria-live`）。这一处先空着出现，过一会儿才写字，否则第一句读不出来。
 - axe 不看 `inert` 的内容，所以 `film.spec` 先把它去掉，再单独查文字够不够清楚，浅色和深色各一遍。不要用变淡来表示“没选上”。
 - 指针去的位置用 `data-at` 标出，也可以是一行的 `data-key`。窄窗口里没有显示的位置就不指。
@@ -2847,6 +2849,14 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 - 跟随系统沿用原来的启动方式。Windows 用 Windows PowerShell，Linux 和 macOS 用 `SHELL`，找不到时用 `/bin/sh`。如原来一样，macOS 以 `-l` 启动，Linux 不加参数。明确选用时，Git Bash 用 `--login -i` 并设置 `CHERE_INVOKING=1`，cmd 直接启动，PowerShell 7 用 `-NoLogo`，fish 和 Nushell 用 `--login`。
 - Windows 的 ConPTY 通道传 UTF‑8，传统 Windows 程序仍按自身代码页处理窄字符。明确选择的 Unix shell 和 Git Bash 在需要时得到仅本次生效的 UTF‑8 字符区域设置。参见 [ConPTY](https://learn.microsoft.com/en-us/windows/console/pseudoconsoles)、[fish](https://fishshell.com/docs/current/cmds/fish.html) 与 [Nushell](https://www.nushell.sh/book/configuration.html#nu-flags)。
 
+### 5.138 任务并进看板（FR-197）
+
+- 导航里的“看板”下依次是卡片、任务、对话、工位。任务沿用左清单、右详情，首个任务用整页表单。
+- 切换条在看板读取中、读取失败或等待对话许可时仍可用。任务用自己的项目许可，打开任务时暂停卡片、对话和工位的请求。
+- 看板和任务旁的橙色数，来自同一份项目任务清单，只数等待回复或验收的任务。数量为零时隐藏，读屏软件读出含义。打开看板沿用任务清单的刷新，切走后由页面重新可见、侧栏灯变化或项目更新触发读取。
+- 用户选择的起点按所属项目存在 `owo-board-part:<id>`。来自外部的跳转只定位这一次，旧的 `tasks` 跳转也落到任务子页。任务草稿按项目保留。
+- 切换条在两栏上方，放不下可横拖。“读取自”站在右边，空间不足时另起一行。任务子页使用相同的切换条。
+
 ### 5.139 设置里的反馈（FR-198）
 
 - 两套界面都在“关于”之前放“反馈”，“关于”也有入口。沿用 GitHub 账号状态。没登录或发布时账号失效，打开登录提示，跳到“提交签名”里的 GitHub 登录区，也可发邮件或复制邮箱。
@@ -3089,13 +3099,13 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 - 签名、标签和 skills 的面板写在 `web/src/features`，只写一次；两套界面各自提供按钮、标签和卡片（`parts/kit.tsx` 的 `Kit`）。
 - 未签名在列表里不显示，在详情里写明；有问题的签名在列表里就显示。
 - 侧边栏上半是项目，下半是当前项目的文件，可以折叠；两者同时可见，所以选中项目就能看到它的文件，也不影响切换项目。
-- 视图：改动、历史、分支、任务、看板、Wiki、GitHub；有冲突或打开了文件时各多一个。手机底部放前三个（有冲突时四个），其余在“更多”里。底部的名字始终完整：玻璃界面把数量放在图标右边，长的名字分到更多宽度。
+- 视图：改动、历史、分支、看板、Wiki、GitHub；有冲突或打开了文件时各多一个。手机底部放前三个（有冲突时四个），其余在“更多”里。底部的名字始终完整：玻璃界面把数量放在图标右边，长的名字分到更多宽度。
 - Wiki 和 GitHub 都是左边目录、右边内容，写在 `web/src/features`，由各界面的 `Kit` 提供分栏、列表和空状态。
 - 代码的颜色只有四种，加上次要文字。代码编辑器用各界面的 `--code-*` 变量，其他地方用 `preview.css` 的 `--hl-*`。规则见 5.30。
 - 大图的底色几乎不透明，只留一点后面的页面，表示它盖在上面。名称、关闭和缩放是浮在内容上的控件，玻璃界面里用玻璃，经典界面里用浮层的白底和边框。
 - 预览和就地编辑写在 `web/src/features`，布局只有一份，颜色和尺寸由两套界面各自的 `preview.css` 提供。图和 PDF 在深色主题下也是白纸，和打印出来一致。
 - 看板的标签按重要程度上色，规则见 5.55，变量是 `--p-weight-*` 和 `--p-on-weight-3`，对比度都在 4.5:1 以上。红底白字只给最重要的标签，删除按钮是红字或浅红底，两者不会看混：标签小、不带图标，鼠标停上去只在字下面加线，不换底色；编辑时去掉标签的“×”放在色块外面。
-- 看板顶部切换卡片、对话和工位。对话有列表、平铺、关系图和时间线。列表和平铺默认合并各智能体，共用同一套按等待或失败的筛选、排序和按智能体分组。点击对话名打开详情。状态用共用结果色区分正在工作、需要回答和失败。
+- 看板顶部切换卡片、任务、对话和工位，两处待处理数见 5.138。对话有列表、平铺、关系图和时间线。列表和平铺默认合并各智能体，共用同一套按等待或失败的筛选、排序和按智能体分组。点击对话名打开详情。状态用共用结果色区分正在工作、需要回答和失败。
 - 看板的每张卡片都说明来源和理由，点开能看到原话。可能重复时只提醒，不自动合并。没有左右之分，所以占满整宽，按区域宽度排成五栏、三栏、两栏或一栏。拖动之外，在卡片里也能改状态。
 - 会改动仓库的操作，确认框里用分组的清单写明会发生什么（`Question` 的 `groups`，`features/Groups.tsx`）。
 - **提示只有一个位置**（`parts/OnTop.tsx`，两套界面共用，所有者指定）：右上角，离右边 16px，在标题栏和工具栏下面 8px，宽度取 400px 和窗口宽度减 32px 中较小的一个。工具栏到哪里为止由 `lib/windows.ts` 的 `contentTop` 量出来：玻璃界面看 `data-bars`，经典界面看 `data-content`，所以经典界面的标签页也不会被盖住。最多三条，新的排在旧的下面。显示时位置保持稳定，窗口改变大小、提示将盖住关闭按钮，或者顶栏在提示出现以后换成两行时（`barsChanged`）重新量；上面的一条消失后先留着位置，否则正要点的按钮会往上跑。留着的位置加上显示的满四行时才收起来，免得新的掉到窗口外面（`lib/notices.ts`）。打开弹窗时暂时收起超过 1 秒的提示，关闭后恢复未过期的。新提示放进最上面的弹窗，仍能点“撤销”，遇到关闭按钮就让到它下面。同一个开关的新提示替换旧的。简单成功提示显示 2 秒，说明 4 秒，带按钮或正文的 12 秒。失败写明出错时的项目和操作，手动关闭。展开“详情”时暂停计时。测试用 `e2e/checks.ts` 的 `inItsPlace`，两套界面用同样的数字。
@@ -3109,7 +3119,7 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 - Git 标签是黄色加标签图标，两套界面、深浅主题都一样（所有者指定）；分支是中性色。对比度浅色 7.5:1、深色 6.7:1。
 - 当前分支是例外：浅蓝底、蓝框、对勾，并写“当前”，排在最前面（所有者指定）。历史、提交详情和分支列表用同一个样式（`Tone` 的 `current`），不只靠颜色区分。
 - 看板的各栏紧凑排列：打开或宽度变化时，下一栏补到最靠上的空位（`parts/Packed.tsx`），之后保持所在列和页面里的顺序。五栏并排时没有空位可补，底边改为对齐，放卡片的地方也更大。
-- **看板的每一行都从各栏的左边线开始，到右边线结束**：输入框占满剩下的宽度；一行里有几组按钮时，帮助类的靠左，会改内容的靠右（`features/board/BoardTools.tsx`）。“读了几个对话、来自谁”固定在第一行的最右边，卡片、对话、工位三个分页都一样。页边放得下没有底色的按钮多出来的 8px，页面不会左右移动。`even-edges.spec` 会量。
+- **看板的每一行都从各栏的左边线开始，到右边线结束**：输入框占满剩下的宽度；一行里有几组按钮时，帮助类的靠左，会改内容的靠右（`features/board/BoardTools.tsx`）。“读了几个对话、来自谁”固定在第一行的最右边，卡片、对话和工位沿用同一位置，放不下时另起一行。页边放得下没有底色的按钮多出来的 8px，页面不会左右移动。`even-edges.spec` 会量。
 - **一个页面的几个分页，固定放在左右两栏的上方**（`Kit` 的 `Panes` 传 `head`），不放进左栏：左栏放不下时会换行，从只有一栏的“首页”切过去时位置也会跳。GitHub 页就是这样。只显示一边的窄窗口里，它跟着左边走。
 - **对齐的规则，两套界面共用**（所有者 2026-12-26 定；样式在 `parts/edges.css`，新页面不用另写）：
   - 上下排列的提示、卡片和输入框从同一条左边线开始，到同一条右边线结束，不跟着文字的长短变。同一张卡片里的几个下拉框一样宽（玻璃界面最窄 13rem）。

@@ -1,5 +1,14 @@
 /* 项目看板。没有左右之分，所以占满整宽；栏数由区域宽度决定，不看窗口宽度 */
 .app .body:has(>.left :is(.board,.actors,.desks)){grid-template-columns:minmax(0,1fr)} .left .pane.stack:has(.board,.actors,.desks){grid-template-columns:minmax(0,1fr)}
+.body:has(>.over-both .board-line):not(:has(>.right)){grid-template-columns:minmax(0,1fr)}
+@media (max-width:1023px){
+  /* 任务清单和上面的子页按钮从同一条左线开始 */
+  .body:has(>.over-both .board-line)>.left .pane.stack:has(>.hub){grid-template-columns:minmax(0,1fr)}
+  .work[data-see=right] .body:has(>.over-both .board-line){grid-template-rows:auto minmax(0,1fr)}
+  .work[data-see=right] .over-both:has(.board-line){display:block}
+  .work[data-see=right] .body:has(>.over-both .board-line)>.right{grid-area:2/1;--top:0px}
+  .work[data-see=right] .body:has(>.over-both .board-line)>.right::before{display:none}
+}
 .board{display:grid;gap:var(--s4);grid-template-columns:minmax(0,1fr);container:board/inline-size}
 .board-head{display:grid;gap:var(--s3);grid-template-columns:minmax(0,1fr)} .board-head>.stack{gap:var(--s2)} .board-head .btn.small{margin-top:var(--s2)}
 /* 栏是浅灰的区域，卡片是白的，和右栏里的卡片一致 */

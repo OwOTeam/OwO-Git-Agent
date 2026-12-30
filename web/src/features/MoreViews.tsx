@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { useI18n } from '../i18n';
 import type { Tab } from '../logic/project';
 import { Lifted } from '../parts/Lifted';
+import { WaitingTasks } from './tasks/WaitingTasks';
 
 interface Props {
   tabs: Tab[];
@@ -11,16 +12,18 @@ interface Props {
   icons: Record<Tab, LucideIcon>;
   other: LucideIcon;
   onChoose: (tab: Tab) => void;
+  waiting: number;
 }
 
 /** On phones: the views that do not fit along the bottom. */
-export function MoreViews({ tabs, current, icons, other, onChoose }: Props) {
+export function MoreViews({ tabs, current, icons, other, onChoose, waiting }: Props) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const menu = useId();
   const Main = current ? icons[current] : other;
+  const description = waiting ? t('task.waiting_count', { count: waiting }) : undefined;
   useEffect(() => {
     if (!open) return;
     box.current?.querySelector<HTMLElement>('[role=menuitemradio]')?.focus();
@@ -58,10 +61,11 @@ export function MoreViews({ tabs, current, icons, other, onChoose }: Props) {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={menu}
+        aria-description={current === 'board' ? description : undefined}
         onClick={() => setOpen(!open)}
       >
         <Main size={20} className="i" aria-hidden />
-        <span>{current ? t(`tab.${current}`) : t('common.more')}</span>
+        <span>{current ? t(`tab.${current}`) : t('common.more')}{current === 'board' && <WaitingTasks count={waiting} />}</span>
       </button>
       {open && (
         <Lifted at={box} above className="more-views__menu" id={menu} role="menu" aria-label={t('common.more')}>
@@ -73,6 +77,7 @@ export function MoreViews({ tabs, current, icons, other, onChoose }: Props) {
                 type="button"
                 role="menuitemradio"
                 aria-checked={tab === current}
+                aria-description={tab === 'board' ? description : undefined}
                 onClick={() => {
                   setOpen(false);
                   onChoose(tab);
@@ -80,6 +85,7 @@ export function MoreViews({ tabs, current, icons, other, onChoose }: Props) {
               >
                 <Icon size={18} className="i" aria-hidden />
                 {t(`tab.${tab}`)}
+                {tab === 'board' && <WaitingTasks count={waiting} />}
               </button>
             );
           })}

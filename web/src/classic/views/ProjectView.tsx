@@ -2,7 +2,6 @@ import {
   ArrowDownToLine,
   ArrowUpFromLine,
   BookOpen,
-  Bot,
   Ellipsis,
   FileCode,
   FileDiff,
@@ -30,7 +29,7 @@ import { MoreViews } from '../../features/MoreViews';
 import { LeakBar } from '../../features/leaks/LeakBar';
 import { SubmoduleBar, SubmoduleMark } from '../../features/submodules/SubmoduleBar';
 import { FirstCommitHint } from '../../features/takeover/Entries';
-import { TasksView } from '../../features/tasks/TasksView';
+import { WaitingTasks } from '../../features/tasks/WaitingTasks';
 import { TreeMark } from '../../features/trees/Trees';
 import { WikiView } from '../../features/wiki/WikiView';
 import { useTools } from '../../logic/tools';
@@ -59,7 +58,6 @@ const ICONS: Record<Tab, LucideIcon> = {
   history: History,
   branches: GitBranch,
   file: FileCode,
-  tasks: Bot,
   board: SquareKanban,
   wiki: BookOpen,
   github: GitFork,
@@ -85,6 +83,7 @@ export function ProjectView({ project, summary, standing, onChanged, onMenu, cov
   const phone = useMedia('(max-width: 649px)');
   const { first, more } = phone ? splitTabs(state.tabs) : { first: state.tabs, more: [] };
   const { status, data, refresh, tab, setTab } = state;
+  const waiting = state.count('board');
   const { terminals, showTerminal } = useTools();
   // The board and the tasks are the same in every folder.
   const home = useFamily().home(project);
@@ -154,18 +153,20 @@ export function ProjectView({ project, summary, standing, onChanged, onMenu, cov
                   aria-controls="main-content"
                   // The whole name does not fit under the icon.
                   aria-label={phone && name === 'branches' ? t('tab.branches') : undefined}
+                  aria-description={name === 'board' && waiting ? t('task.waiting_count', { count: waiting }) : undefined}
                   onClick={() => setTab(name)}
                 >
                   <Icon size={20} aria-hidden />
                   <span>{t(phone && name === 'branches' ? 'branch.title' : `tab.${name}`)}</span>
-                  {count > 0 && <Badge tone={name === 'conflicts' ? 'warning' : 'plain'}>{count}</Badge>}
+                  {name === 'board' ? <WaitingTasks count={waiting} /> :
+                    count > 0 && <Badge tone={name === 'conflicts' ? 'warning' : 'plain'}>{count}</Badge>}
                 </button>
               </Fragment>
             );
           })}
           </div>
           {more.length > 0 && (
-            <MoreViews tabs={more} current={more.includes(tab) ? tab : null} icons={ICONS} other={Ellipsis} onChoose={setTab} />
+            <MoreViews tabs={more} current={more.includes(tab) ? tab : null} icons={ICONS} other={Ellipsis} onChoose={setTab} waiting={waiting} />
           )}
         </div>
         <main id="main-content" ref={endsBars} data-content role="tabpanel" aria-label={t(`tab.${tab}`)} className="content" tabIndex={-1}>
@@ -181,8 +182,7 @@ export function ProjectView({ project, summary, standing, onChanged, onMenu, cov
           {data && tab === 'file' && file && (
             <FileView key={file.path} project={project} path={file.path} heading={file.heading} onClose={onCloseFile} />
           )}
-          {data && tab === 'tasks' && <TasksView project={home} onChanged={onChanged} />}
-          {data && tab === 'board' && <BoardView key={home.id} project={home} />}
+          {data && tab === 'board' && <BoardView key={home.id} project={home} parts={state.boardParts} taskList={state.taskList} onChanged={onChanged} />}
           {data && tab === 'wiki' && <WikiView project={project} status={data} refresh={refresh} onChanged={onChanged} />}
           {data && tab === 'github' && <GitHubView project={project} status={data} refresh={refresh} />}
         </main>

@@ -1,5 +1,6 @@
 /* Board: columns that fold by the width of the area, not of the window */
-.content:has(> .board [data-tour='board-lanes']) { scrollbar-gutter: stable; }
+.content:has(.board [data-tour='board-lanes']) { scrollbar-gutter: stable; }
+.split__head:has(> .board-line) { padding-block-end: var(--space-xs); border-bottom: 0; }
 .board { container: board / inline-size; display: grid; gap: var(--space-md); align-content: start; padding: var(--space-md) var(--page) var(--page); }
 .board__capture { display: grid; gap: var(--space-sm); min-width: 0; }
 .board > .state--empty { padding-block-end: 0; }

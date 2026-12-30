@@ -30,31 +30,43 @@ import { AwayNote, MoveWindow, StorePanel, StorePick } from '../../features/boar
 import { TalkGate } from '../../features/board/TalkSources';
 import { TrashNews } from '../../features/board/TrashNews';
 import { Badge, Button, Claim, Empty, IconButton, Loading, Problem } from '../components/ui';
+import type { BoardParts } from '../../logic/boardParts';
+import { tasksWaiting, type TaskList } from '../../logic/taskList';
+import { useTaskPanes } from '../../features/tasks/TasksView';
 import { CardDialog } from './CardDialog';
 
 const Desks = part(() => import('../../features/desks/Desks'));
 
 /** What was started, what is left and what was only mentioned. */
-export function BoardView({ project }: { project: Project }) {
-  const state = useBoard(project);
+export function BoardView({ project, parts, taskList, onChanged }: {
+  project: Project; parts: BoardParts; taskList: TaskList; onChanged: () => Promise<void>;
+}) {
+  const state = useBoard(project, parts, taskList);
+  const { Panes } = useKit();
+  const onTasks = parts.part === 'tasks';
+  const taskPanes = useTaskPanes(project, taskList, onTasks, onChanged);
   const lanes = useLanes(state.holding);
   const onMenu = useBoardMenu(project, state);
   const { saved, board } = state;
-  if (saved.error && !board) return <Problem error={saved.error} onRetry={saved.reload} />;
-  if (!board) return <Loading />;
-  if (state.gate) return <TalkGate state={state} />;
-  return (
+  const left = (
     <div className="board">
-      <BoardLine state={state} />
-      {state.parts.part === 'cards' && <Stages project={project} board={board} state={state} onMenu={onMenu} lanes={lanes} />}
-      {state.parts.part === 'talks' && <Conversations project={project} state={state} />}
-      {state.parts.part === 'desks' && <Desks project={project} state={state} />}
-      {state.card && <CardDialog key={state.cardKey} project={project} card={state.card} state={state} />}
-      {state.marking && <MarkWindow key={state.markingKey} card={state.marking} state={state} />}
-      <ClaimWindow project={project} state={state} />
-      <MoveWindow project={project} state={state} />
+      {saved.error && !board && <Problem error={saved.error} onRetry={saved.reload} />}
+      {saved.loading && !board && <Loading />}
+      {board && state.gate && <TalkGate state={state} />}
+      {board && !state.gate && (
+        <>
+          {parts.part === 'cards' && <Stages project={project} board={board} state={state} onMenu={onMenu} lanes={lanes} />}
+          {parts.part === 'talks' && <Conversations project={project} state={state} />}
+          {parts.part === 'desks' && <Desks project={project} state={state} />}
+          {state.card && <CardDialog key={state.cardKey} project={project} card={state.card} state={state} />}
+          {state.marking && <MarkWindow key={state.markingKey} card={state.marking} state={state} />}
+          <ClaimWindow project={project} state={state} />
+          <MoveWindow project={project} state={state} />
+        </>
+      )}
     </div>
   );
+  return <Panes head={<BoardLine state={state} waiting={tasksWaiting(taskList.data)} />} {...(onTasks ? taskPanes : { left })} />;
 }
 
 interface StagesProps {

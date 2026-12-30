@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { stopAgents } from './agents';
 import { permitCode, project, reader } from './sharing';
 import { showDesks } from './workshop';
-import { call, expect, open, openView, test } from './world';
+import { call, expect, open, openTasks, test } from './world';
 import { assertAppearance, conflictResult, conflictRepo, mergeChoice, openPlan, openShot, siteVariants, still } from './site-scenes';
 import { team } from './site-team';
 
@@ -21,7 +21,7 @@ siteVariants((shot) => {
     await call(page, 'PUT', `/projects/${entry.id}`, { ...entry, ai_policy: 'allow', agent_policy: 'allow' });
     await call(page, 'PUT', '/plans/claude', { watched: false, threshold: null });
     await page.reload();
-    await openView(page, shot.t('tab.tasks'));
+    await openTasks(page);
 
     // NewTaskForm.tsx and taskBox.ts: choose the stand-in, then manual permission.
     const who = shot.t('task.who');

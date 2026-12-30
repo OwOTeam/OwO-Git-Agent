@@ -19,6 +19,8 @@ export interface Handover {
 
 const waiting = new Map<string, Handover>();
 
+export const wantsHandover = (project: string) => waiting.has(project);
+
 /** The view of tasks takes it from here, and may not even be open yet. */
 export function handOver(project: Project, handover: Handover) {
   waiting.set(project.id, handover);

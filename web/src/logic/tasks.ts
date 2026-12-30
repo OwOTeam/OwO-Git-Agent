@@ -12,18 +12,17 @@ import { useAction, useShell } from './shell';
 import { usePlans } from './plans';
 import { refreshOnReserve, useTaskReserve } from './reserve';
 import { blank, agentIssue, forTask, remembered, resumeDraft, sentDraft, type Choice, type Draft } from './taskDrafts';
-import { taskLabel, useTaskList } from './taskList';
+import { taskLabel, type TaskList } from './taskList';
 import { blockedRoute, resultFor, routedWish, useTaskModels, useTaskRoute } from './taskModels';
 export { useTask, type TaskControl } from './taskControl';
 export { agentIssue, forTask, isActive, isClosed, resumeDraft, sentDraft } from './taskDrafts';
 
 /** The tasks of a project, and the one that is shown. */
-export function useTasks(project: Project) {
+export function useTasks(project: Project, list: TaskList, shown: boolean) {
   const { t } = useI18n();
   const { changeProject, notify, permit, settings, reloadSettings, reloadProjects } = useShell();
   const { busy, run } = useAction();
   const base = `/projects/${project.id}/tasks`;
-  const list = useTaskList(project.id);
   const [chosen, choose] = useState<string | null>(null);
   const [drafts, setDrafts] = useKept<Draft[]>(`task:${project.id}`, []);
   const draft = drafts[0] ?? blank;
@@ -31,7 +30,7 @@ export function useTasks(project: Project) {
   const [writing, setWriting] = useState(!!draft.card || !!text);
   const usual = () => remembered(project, settings.default_agent ?? 'codex');
   const [choice, setChoice] = useState(usual);
-  const catalog = useTaskModels(project, writing || list.data?.length === 0);
+  const catalog = useTaskModels(project, shown && (writing || list.data?.length === 0));
   const [picked, setRoute] = useState<TaskRoute | null | undefined>();
   const route = picked === undefined ? catalog.last ?? null : picked;
   const source = catalog.sources.find((one) => one.id === route?.provider);
@@ -57,9 +56,12 @@ export function useTasks(project: Project) {
   };
   const [checks, setChecks] = useState(project.check !== null);
   const [check, setCheck] = useState<TaskCheck>(project.check ?? { command: '', rounds: 2 });
+  const [visit, setVisit] = useState(0);
   const take = useCallback(() => {
+    if (!shown) return;
     const handover = takeHandover(project.id);
     if (!handover) return;
+    setVisit((last) => last + 1);
     if (handover.task) {
       choose(handover.task);
       setWriting(false);
@@ -67,7 +69,7 @@ export function useTasks(project: Project) {
     }
     setDrafts((old) => resumeDraft(old, { text: handover.text ?? '', card: handover.card ?? null, prefilled: true }));
     setWriting(true);
-  }, [project.id, setDrafts]);
+  }, [project.id, setDrafts, shown]);
   useEffect(take, [take]);
   useHandover(project.id, take);
   /** The check is switched on, and nobody has said which. A plan is not checked. */
@@ -137,7 +139,7 @@ export function useTasks(project: Project) {
   });
   return {
     retryTrial,
-    project, list, all, current,
+    project, list, all, current, visit,
     choose: (id: string) => {
       choose(id);
       write(false);

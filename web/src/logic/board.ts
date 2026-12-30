@@ -8,6 +8,7 @@ import type { Beside } from '../lib/dropPlace';
 import { cardNow, heldCard } from '../lib/numbering';
 import { placeOf, refusalOf, STAGES, type Place } from '../lib/places';
 import { useResource } from '../lib/useResource';
+import type { BoardParts } from './boardParts';
 import { useFinder } from './boardFinder';
 import { useBoardOrder } from './boardOrder';
 import { useBoardTrash } from './boardTrash';
@@ -19,11 +20,11 @@ import { cardRequests, onRefusal, useHeldCard } from './cardRequests';
 import { cardTitle, hasOpenBox } from './cardWords';
 import { useGuide } from './guide';
 import { useAction, useShell } from './shell';
-import { useBoardParts, useRunning } from './conversations';
+import { useRunning } from './conversations';
 import { useStoring } from './storing';
 import { useOpenTalk } from './talk';
 import { useTalkSources } from './talkSources';
-import { useTaskList } from './taskList';
+import type { TaskList } from './taskList';
 
 /** Finished work piles up. More than this is shown on request. */
 const FIRST_CARDS = 12;
@@ -33,17 +34,19 @@ let asked = false;
 
 type Words = Pick<Card, 'title' | 'note'> & { stage: Place };
 /** What the window of a card changes. */
-type Draft = Words & Pick<Card, 'labels'> & { weight: Weight | null };
+export type Draft = Words & Pick<Card, 'labels'> & { weight: Weight | null };
 
 const NONE: Card[] = [];
 
 /** What was started, what is left and what was only mentioned in a project. */
-export function useBoard(project: Project) {
+export function useBoard(project: Project, parts: BoardParts, taskList: TaskList) {
   const { t, language } = useI18n();
   const { assist, fail, notify } = useShell();
   const { busy, run } = useAction();
   const base = `/projects/${project.id}/board`;
-  const saved = useResource(project.id, () => api.get<Board>(base));
+  const readsBoard = parts.part !== 'tasks';
+  const cardsShown = parts.part === 'cards';
+  const saved = useResource(readsBoard ? project.id : null, () => api.get<Board>(base));
   /** Every change answers with the whole board. */
   const [latest, setLatest] = useState<Board | null>(null);
   /** The same for what goes on after a change, when the page has not followed yet. */
@@ -57,14 +60,14 @@ export function useBoard(project: Project) {
   /** Where the next card goes. */
   const [target, setTarget] = useState<Stage>('idea');
   const capture = useRef<HTMLInputElement>(null);
-  const sources = useTalkSources();
+  const sources = useTalkSources(readsBoard);
   const [hits, setHits] = useState<Hit[]>([]);
   const [all, setAll] = useState<Stage[]>([]);
   const [summarizing, setSummarizing] = useState(false);
   const running = useRef<AbortController | null>(null);
   useEffect(() => () => running.current?.abort(), []);
 
-  const board = latest ?? saved.data;
+  const board = readsBoard ? latest ?? saved.data : undefined;
   const opened = useHeldCard(board ?? null);
   const open = opened.hold;
   /** The card whose labels are being changed, without the rest of it. */
@@ -86,17 +89,24 @@ export function useBoard(project: Project) {
   const started = useRef(false);
   // Reading is cheap after the first time: only files that changed are read.
   useEffect(() => {
-    if (unknown || started.current) return;
+    // Tasks may have ended meanwhile, so whoever comes back sees a board that was read again.
+    if (!readsBoard) started.current = false;
+    if (!readsBoard || unknown || started.current) return;
     started.current = true;
     if (!undecided) void scan();
-  }, [unknown, undecided]);
+    else if (current.current) void api.get<Board>(base).then(follow, fail);
+  }, [readsBoard, unknown, undecided]);
   // The introduction shows the board, too, and must not be interrupted.
   useEffect(() => {
-    if (!undecided || asked || page !== null) return;
+    if (!readsBoard || !undecided || asked || page !== null) return;
     asked = true;
     sources.ask();
-  }, [undecided, page]);
+  }, [readsBoard, undecided, page]);
   useTalksChanged(async (fromQuestion) => {
+    if (!readsBoard) {
+      started.current = false;
+      return;
+    }
     setFollowing(fromQuestion);
     let found: Board | null = null;
     await change('scan', async () => (found = await read()));
@@ -109,7 +119,7 @@ export function useBoard(project: Project) {
 
   useEffect(() => {
     const text = typed.trim();
-    if (text.length < 4) {
+    if (!cardsShown || text.length < 4) {
       setHits([]);
       return;
     }
@@ -125,7 +135,7 @@ export function useBoard(project: Project) {
       current = false;
       clearTimeout(timer);
     };
-  }, [base, typed]);
+  }, [base, typed, cardsShown]);
 
   const put = (card: Card, { title, note, stage }: Words) => {
     const unsorted = stage === 'unsorted';
@@ -136,7 +146,7 @@ export function useBoard(project: Project) {
     run: () => void settle(action).catch(fail),
   });
 
-  const finder = useFinder(project, board);
+  const finder = useFinder(project, board, cardsShown);
   const { found } = finder;
   const matching = useMemo(() => {
     const cards = board?.cards ?? NONE;
@@ -159,12 +169,10 @@ export function useBoard(project: Project) {
   const names = useCardNames(changes);
   const claims = useCardClaims(project, changes);
   const talk = useOpenTalk(project);
-  const parts = useBoardParts(project);
-  const taskList = useTaskList(project.id, parts.part === 'desks' || !!board?.cards.some((card) => card.workers.some((one) => one.task)));
   const tasks = useMemo(() => new Map(taskList.data?.map((task) => [task.id, task])), [taskList.data]);
-  const runningBehind = useRunning(project, sources.read, parts.part === 'cards');
+  const runningBehind = useRunning(project, sources.read, cardsShown);
   const trash = useBoardTrash(changes, finder, talk.read);
-  const storing = useStoring(project, changes, typed, target);
+  const storing = useStoring(project, changes, typed, target, cardsShown);
 
   const add = async () => {
     const title = typed.trim();
@@ -363,36 +371,3 @@ export function useBoard(project: Project) {
 }
 
 export type BoardState = ReturnType<typeof useBoard>;
-
-/** One card in the dialog, with changes that are not saved yet. */
-export function useCard(card: Card, state: BoardState) {
-  const [draft, setDraft] = useState<Draft>({
-    title: card.title,
-    note: card.note,
-    stage: placeOf(card),
-    labels: card.labels,
-    weight: card.own_weight,
-  });
-  const close = () => state.open(null);
-  return {
-    draft,
-    // The label that is being typed is taken when the field is left, together with the click on "Save".
-    change: (part: Partial<Draft>) => setDraft((before) => ({ ...before, ...part })),
-    valid: draft.title.trim() !== '' && !state.lost,
-    save: async () => {
-      if (await state.saveAll(card, draft)) close();
-    },
-    drop: async () => {
-      if (await state.saveAll(card, { ...draft, stage: 'dropped' })) close();
-    },
-    /** Before something else is shown: what was typed is kept. `false` if that did not work. */
-    leave: async () => {
-      const title = draft.title.trim() ? draft.title : card.title;
-      const isSaved = await state.saveAll(card, { ...draft, title });
-      if (isSaved) close();
-      return isSaved;
-    },
-    remove: () => state.remove(card),
-    close,
-  };
-}

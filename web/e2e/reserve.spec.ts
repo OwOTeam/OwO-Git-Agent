@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { check } from './checks';
 import { runs, settingsOf, shop, stopAll, withHooks } from './holds';
 import { CALM, limits, readAgain, teller } from './limits';
-import { call, expect, open, openView, test } from './world';
+import { call, expect, open, openTasks, test } from './world';
 import { desks, needs } from './workshop';
 import { permit, pickModel } from './taskBox';
 
@@ -37,7 +37,7 @@ test('one notice and one desk item, then a task still needs explicit permission'
   await expect(notice(page)).toHaveCount(0);
   await expect(needs(page)).not.toContainText('reserve');
   await page.reload();
-  await openView(page, 'Tasks');
+  await openTasks(page);
   await page.getByRole('textbox', { name: 'What should be done?' }).fill('Please check the notes');
   await pickModel(page, 'Claude Code');
   const form = page.locator('.new-task');
@@ -120,7 +120,7 @@ test('a task finishes its current file and waits before another turn', async ({ 
   await call(page, 'PUT', `/projects/${projects[0].id}`, { ...projects[0], agent_policy: 'allow' });
   await call(page, 'PUT', '/plans/codex', { watched: false });
   await page.reload();
-  await openView(page, 'Tasks');
+  await openTasks(page);
   await page.getByRole('textbox', { name: 'What should be done?' }).fill('write a file');
   await pickModel(page, 'Codex');
   await permit(page, 'Ask me');

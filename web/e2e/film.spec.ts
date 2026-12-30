@@ -313,6 +313,8 @@ test('without motion, nothing in a finished picture keeps turning', async ({ pag
   await page.getByRole('button', { name: 'Watch only “Tasks for agents”' }).click();
   await expect(scene(page)).toHaveAttribute('data-beat', endOf('tasks', 0));
   await expect(scene(page).locator('[data-at=begin]')).toHaveAttribute('title', 'Start task');
+  // It is only a picture, so nothing in it has a role.
+  for (const name of ['Board', 'Tasks']) await expect(scene(page).locator('button[aria-pressed=true]').filter({ hasText: name })).toHaveCount(1);
   const turning = () =>
     scene(page).evaluate(
       (picture) =>

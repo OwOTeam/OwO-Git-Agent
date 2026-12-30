@@ -4,7 +4,7 @@ import { check } from './checks';
 import { panel, shut } from './taskBox';
 import { CLOUD, KEY, MODEL, taskAgents, taskProvider } from './taskModelProvider';
 import { dismissQuota } from './workshop';
-import { agree, call, expect, open, openView, speak, test as base, type World } from './world';
+import { agree, call, expect, open, openBoardPart, openTasks, speak, test as base, type World } from './world';
 
 const GATEWAY = 'Cloud test gateway';
 const startButton = (page: Page) => page.getByRole('button', { name: 'Start task', exact: true });
@@ -34,7 +34,7 @@ async function prepare(page: Page, world: World, url: string, policy = 'allow') 
   await call(page, 'PUT', '/providers/ollama', { base_url: url, model: MODEL, key: KEY });
   await call(page, 'PUT', '/providers/custom', { base_url: url, model: CLOUD, name: GATEWAY, key: KEY });
   await page.reload();
-  await openView(page, 'Tasks');
+  await openTasks(page);
   return { repo, path };
 }
 
@@ -71,7 +71,7 @@ for (const payer of ['local', 'metered', 'unknown'] as const) {
     const label = `${model} · ${source}`;
     const cost = payer === 'local' ? 'Free to use' : 'Cost unknown';
     // The metered alias is served on loopback as well.
-    await openView(page, 'Board');
+    await openBoardPart(page, 'cards');
     const idea = page.getByRole('textbox', { name: 'Note an idea' });
     await idea.fill('Update the shop');
     await idea.press('Enter');
@@ -102,7 +102,7 @@ for (const payer of ['local', 'metered', 'unknown'] as const) {
     const tasks = await call(page, 'GET', `${path}/tasks`) as TaskSummary[];
     expect(tasks[0]).toMatchObject({ route: { model, provider: payer === 'local' ? 'ollama' : 'custom' }, payer });
 
-    await openView(page, 'Board');
+    await openBoardPart(page, 'cards');
     expect(tasks[0]?.bill?.cost).toBe(payer === 'local' ? 0 : null);
     await expect(card).toContainText(label);
     await expect(card).toContainText(cost);
@@ -110,7 +110,7 @@ for (const payer of ['local', 'metered', 'unknown'] as const) {
     await expect(page.locator('.desks')).toContainText(label);
     await expect(page.locator('.desks')).toContainText(cost);
 
-    await openView(page, 'Tasks');
+    await openTasks(page);
     await page.getByRole('button', { name: 'New task' }).click();
     await expect(page.getByRole('button', { name: `Who does it: ${label}` })).toBeVisible();
     expect(provider.probes).toBe(2);
@@ -279,8 +279,8 @@ for (const [language, width, scheme] of [
 ] as const) {
   test(`many sources at ${width}px in ${language} and ${scheme} mode`, async ({ page, world, provider, ui }) => {
     const labels = language === 'de'
-      ? { tasks: 'Aufgaben', source: 'Wer es macht', search: 'Modelle suchen' }
-      : { tasks: 'Tasks', source: 'Who does it', search: 'Search models' };
+      ? { source: 'Wer es macht', search: 'Modelle suchen' }
+      : { source: 'Who does it', search: 'Search models' };
     await prepare(page, world, provider.url);
     const { projects: [project] } = await call(page, 'GET', '/projects');
     const path = `/projects/${project.id}/task-models`;
@@ -299,7 +299,7 @@ for (const [language, width, scheme] of [
     await speak(page, language);
     await page.emulateMedia({ colorScheme: scheme });
     await page.setViewportSize({ width, height: width === 860 ? 720 : 860 });
-    await openView(page, labels.tasks);
+    await openTasks(page);
     const button = page.getByRole('button', { name: new RegExp(`^${labels.source}:`) });
     await button.focus();
     await page.keyboard.press('Enter');
@@ -334,7 +334,7 @@ test('only the two agents appear until a provider is added through settings', as
   repo.write('README.md', 'Shop\n');
   repo.commit('feat: start');
   await open(page, world, [repo]);
-  await openView(page, 'Tasks');
+  await openTasks(page);
   const who = await panel(page, 'Who does it');
   const groups = who.getByRole('group', { name: /^Models of / });
   const search = who.getByRole('searchbox', { name: 'Search models' });

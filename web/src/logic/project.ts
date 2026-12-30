@@ -5,10 +5,12 @@ import type { Outcome, Project, Status, Summary } from '../api/types';
 import { useI18n } from '../i18n';
 import { announce, useChanged } from '../lib/changed';
 import { sameContent, useResource } from '../lib/useResource';
+import { useBoardParts, type BoardPart } from './boardParts';
 import { useGoToCommit } from './goto';
-import { useHandover } from './handover';
+import { useHandover, wantsHandover } from './handover';
+import { useLamp } from './lamps';
 import { wantsAssistant } from './openAssistant';
-import { useOnlyDesksOf, useOpenDesks, wantsDesks } from './openDesks';
+import { showsDesks, useOnlyDesksOf, useOpenDesks, wantsDesks } from './openDesks';
 import { openTab, useOpenTab } from './openTab';
 import { useFetchOf, usePullOf } from './pull';
 import { usePush } from './push';
@@ -19,10 +21,11 @@ import { clearDraft, draftOf, draftText, useWriter } from './writer';
 import { useAction, useShell } from './shell';
 import { syncAvailability } from './syncAvailability';
 import { useSyncButtons } from './syncButtons';
+import { tasksWaiting, useTaskList } from './taskList';
 import { useTransferWords } from './transferWords';
 import { useFamily } from './trees';
 
-export type Tab = 'conflicts' | 'changes' | 'history' | 'branches' | 'file' | 'tasks' | 'board' | 'wiki' | 'github';
+export type Tab = 'conflicts' | 'changes' | 'history' | 'branches' | 'file' | 'board' | 'wiki' | 'github';
 
 /** What fits along the bottom of a phone. The rest is one step further away. */
 const EVERY_DAY: Tab[] = ['conflicts', 'changes', 'history', 'branches'];
@@ -56,10 +59,21 @@ export function useProject(
   const words = useTransferWords();
   // Tasks and the board belong to the project, whichever of its folders is open.
   const home = useFamily().home(project).id;
+  const [cameToBoard] = useState(() => wantsDesks(home) || wantsHandover(home));
   /** A lamp or an answer brought us here. A previous file or conflict must not cover it. */
-  const [came] = useState(() => (wantsDesks(home) || wantsAssistant(project.id) ? { fileAt: file?.at } : null));
+  const [came] = useState(() => (cameToBoard || wantsAssistant(project.id) ? { fileAt: file?.at } : null));
   useOnlyDesksOf(home);
-  const [chosen, setTab] = useState<Tab>(() => (wantsDesks(home) ? 'board' : 'changes'));
+  const [chosen, chooseTab] = useState<Tab>(cameToBoard ? 'board' : 'changes');
+  const chosenView = useRef(chosen);
+  chosenView.current = chosen;
+  const boardParts = useBoardParts(home);
+  const { bring, reset } = boardParts;
+  useEffect(() => showsDesks(home), [home]);
+  const setTab = useCallback((next: Tab, part?: BoardPart) => {
+    if (next === 'board' && part) bring(part);
+    else if (next !== chosenView.current && (next === 'board' || chosenView.current === 'board')) reset();
+    chooseTab(next);
+  }, [bring, reset]);
   /** Branch whose merge or rebase is being considered. */
   const [source, setSource] = useState<string | null>(null);
   const base = `/projects/${project.id}`;
@@ -89,25 +103,30 @@ export function useProject(
     if (!isKnown) return;
     if (hasConflicts && !keepsTab.current) setTab('conflicts');
     keepsTab.current = false;
-  }, [hasConflicts, isKnown]);
-  useHandover(home, useCallback(() => setTab('tasks'), []));
-  useGoToCommit(home, useCallback(() => setTab('history'), []));
-  useOpenTab(project.id, setTab);
-  useOpenDesks(home, useCallback(() => setTab('board'), []));
+  }, [hasConflicts, isKnown, setTab]);
+  useHandover(home, useCallback(() => setTab('board', 'tasks'), [setTab]));
+  useGoToCommit(home, useCallback(() => setTab('history'), [setTab]));
+  useOpenTab(project.id, home, setTab);
+  useOpenDesks(home, useCallback((desk?: string | null) => {
+    bring('desks', desk);
+    chooseTab('board');
+  }, [bring]));
   // A file that is chosen in the tree is what the user wants to see.
   const fileAt = file?.at;
   useEffect(() => {
     if (fileAt !== undefined && fileAt !== came?.fileAt) setTab('file');
-  }, [fileAt, came]);
+  }, [fileAt, came, setTab]);
   const gone = (chosen === 'conflicts' && !hasConflicts) || (chosen === 'file' && !file);
   const tab: Tab = gone ? 'changes' : chosen;
+  const lamp = useLamp(home);
+  const taskList = useTaskList(home, tab === 'board', lamp);
+  const waitingTasks = tasksWaiting(taskList.data);
   const tabs: Tab[] = [
     ...(hasConflicts ? (['conflicts'] as const) : []),
     'changes',
     'history',
     'branches',
     ...(file ? (['file'] as const) : []),
-    'tasks',
     'board',
     'wiki',
     'github',
@@ -157,8 +176,10 @@ export function useProject(
     tab,
     tabs,
     setTab,
+    boardParts,
+    taskList,
     /** Numbers next to the names of views. */
-    count: (name: Tab) => (name === 'conflicts' ? conflicts : name === 'changes' ? changed : 0),
+    count: (name: Tab) => (name === 'board' ? waitingTasks : name === 'conflicts' ? conflicts : name === 'changes' ? changed : 0),
     conflicts,
     changed,
     source,

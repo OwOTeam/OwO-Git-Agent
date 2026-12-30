@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 import { check, colourOf } from './checks';
 import { codexTalk, talk } from './talks';
-import { call, expect, open, openView, speak, test as base, type World } from './world';
+import { call, expect, open, openBoardPart, openView, speak, test as base, type World } from './world';
 import { pickModel } from './taskBox';
 
 const AGENTS = join(import.meta.dirname, '../../crates/engine/tests/agents');
@@ -161,7 +161,7 @@ test('a task that begins from a card is on the card', async ({ page, world, ui }
   await page.reload();
   await page.setViewportSize({ width: 860, height: 720 });
   const give = async (title: string) => {
-    await openView(page, 'Board');
+    await openBoardPart(page, 'cards');
     await menu(page, card(lane(page, 'Planned'), title), 'Give to an agent');
   };
   const draft = page.getByRole('textbox', { name: 'What should be done?' });
@@ -179,12 +179,12 @@ test('a task that begins from a card is on the card', async ({ page, world, ui }
   await page.getByRole('button', { name: 'Start task', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Export as a spreadsheet' })).toBeVisible();
 
-  await openView(page, 'Board');
+  await openBoardPart(page, 'cards');
   await menu(page, card(lane(page, 'Planned'), 'Paging'), 'Give to an agent');
   await expect(draft).toBeInViewport();
   await expect(draft).toHaveValue('Paging, ten rows at once');
   await page.setViewportSize({ width: 1360, height: 900 });
-  await openView(page, 'Board');
+  await openBoardPart(page, 'cards');
   const doing = card(lane(page, 'In progress'), 'Export as a spreadsheet');
   await expect(doing).toContainText('Claude Code');
   await doing.locator('.card-open').click();

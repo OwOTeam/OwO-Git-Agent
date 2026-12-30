@@ -23,7 +23,7 @@ export function TasksScene({ step, beat: moment, still }: SceneProps) {
   const isAccepted = isReady && beat > 3;
   if (!isBegun) {
     return (
-      <Frame view="tasks">
+      <Frame view="board" boardPart="tasks">
         <div className="film-ask">
           <h3>{t('task.what')}</h3>
           <div className="task-box">
@@ -55,7 +55,7 @@ export function TasksScene({ step, beat: moment, still }: SceneProps) {
     { name: 'tool_command', about: 'npm test' },
   ].slice(0, isReady || beat > 2 ? 3 : 1);
   return (
-    <Frame view="tasks">
+    <Frame view="board" boardPart="tasks">
       <div className="film-two" data-show={isReady ? 'both' : undefined}>
         <div className="film-course">
           <h3>

@@ -51,7 +51,7 @@ function usePlan(project: Project, wish: TaskWish | null) {
 }
 
 /** New tasks and own cards, if they belong into a to-do list of the project. See ADR-0035. */
-export function useStoring(project: Project, { base, board, change }: Changes, typed: string, stage: Stage) {
+export function useStoring(project: Project, { base, board, change }: Changes, typed: string, stage: Stage, shown: boolean) {
   const { t, explain } = useI18n();
   const { notify, fail } = useShell();
   const check = useSecretCheck();
@@ -69,9 +69,9 @@ export function useStoring(project: Project, { base, board, change }: Changes, t
   };
   const { inFile, path } = choice;
   const title = typed.trim();
-  const capture = usePlan(project, inFile ? { path, title, stage } : null);
+  const capture = usePlan(project, shown && inFile ? { path, title, stage } : null);
   // Asked once, because it can mean a question to GitHub.
-  const readers = useResource(inFile || moving ? project.id : null, () => api.get<Readers>(`/projects/${project.id}/readers`)).data;
+  const readers = useResource(shown && (inFile || moving) ? project.id : null, () => api.get<Readers>(`/projects/${project.id}/readers`)).data;
 
   const commit = async (file: string, words: string, others: boolean) => {
     const later = (reason?: string) =>

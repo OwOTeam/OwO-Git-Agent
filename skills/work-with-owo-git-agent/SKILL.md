@@ -77,6 +77,10 @@ model and endpoint. If either changes, let the user reselect the model in the ta
 A writable turn needs a successful tool action before the user can accept it. Asking a question does not count.
 Report the work actually done.
 
+Open **Board → Tasks** to start a task, answer a request, or review the result. A card’s
+“Give to an agent” action opens Tasks with the card’s text. The orange count shows tasks
+that need a reply or review.
+
 1. **Look.** Read project rules, `project_status` and `board` (pass `offset`, `stage` or `card` with the returned `numbering` if you need more pages or full steps). Reuse the card's wording when the task is on the board.
 2. **Plan before building.** For a new feature or unclear bug, give a short numbered plan with a recommendation and wait
    for a yes. Small fixes at a named place need no plan.

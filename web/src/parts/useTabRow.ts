@@ -18,7 +18,7 @@ export function useTabRow(chosen: string) {
     const row = ref.current!;
     // Who looks at the other tabs is not taken back when a number changes.
     let follows = true;
-    const place = () => row.querySelector('[aria-selected=true]')?.getBoundingClientRect();
+    const place = () => row.querySelector('[aria-selected=true], [aria-pressed=true]')?.getBoundingClientRect();
     const mark = () => markMore(row);
     const show = () => {
       const tab = place();

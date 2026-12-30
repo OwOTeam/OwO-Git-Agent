@@ -262,6 +262,15 @@ export async function openView(page: Page, name: string) {
   }).toPass();
 }
 
+export async function openBoardPart(page: Page, part: 'cards' | 'tasks' | 'talks' | 'desks') {
+  const language = await page.locator('html').getAttribute('lang');
+  await openView(page, language === 'zh-CN' ? '看板' : 'Board');
+  const tab = page.locator(`[data-tour="board-part-${part}"]`);
+  if (await tab.getAttribute('aria-pressed') !== 'true') await tab.click();
+}
+
+export const openTasks = (page: Page) => openBoardPart(page, 'tasks');
+
 /** Agrees to the question on top. Everything that changes a repository asks first. */
 export const agree = (page: Page, name: string) =>
   page.getByRole('dialog').last().getByRole('button', { name, exact: true }).click();

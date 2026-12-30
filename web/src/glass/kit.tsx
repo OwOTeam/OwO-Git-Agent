@@ -74,7 +74,7 @@ export function IconBtn({ icon, label, glass, className = '', ...rest }: IconBtn
 export interface SegProps<T extends string> {
   label: string;
   value: T;
-  options: { id: T; label: ReactNode; count?: number }[];
+  options: { id: T; label: ReactNode; count?: number; description?: string; tour?: string }[];
   onChange: (id: T) => void;
   /** Switches between views, so it is announced as tabs. */
   tabs?: string;
@@ -109,7 +109,8 @@ export function Seg<T extends string>({ label, value, options, onChange, tabs, g
           ? { role: 'tab', 'aria-selected': chosen, 'aria-controls': tabs, tabIndex: chosen ? 0 : -1, 'data-tour': `view-${option.id}` }
           : { 'aria-pressed': chosen };
         return (
-          <button key={option.id} type="button" onClick={() => onChange(option.id)} data-count={option.count || undefined} {...state}>
+          <button key={option.id} type="button" onClick={() => onChange(option.id)} data-count={option.count || undefined}
+            aria-description={option.description} data-tour={option.tour} {...state}>
             {option.label}
             {option.count ? ` ${option.count}` : ''}
           </button>

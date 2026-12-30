@@ -41,10 +41,10 @@ for (const width of [320, 390]) {
     }
     for (let at = 0; at < 120; at++) repo.write(`extra/file-${at}.txt`, 'x\n');
     await open(page, world, [repo]);
-    for (const [language, conflicts, changes, more, tasks] of [
-      ['de', 'Konflikte', 'Änderungen', 'Mehr', 'Aufgaben'],
-      ['zh-CN', '冲突', '改动', '更多', '任务'],
-      ['en', 'Conflicts', 'Changes', 'More', 'Tasks'],
+    for (const [language, conflicts, changes, more, board] of [
+      ['de', 'Konflikte', 'Änderungen', 'Mehr', 'Board'],
+      ['zh-CN', '冲突', '改动', '更多', '看板'],
+      ['en', 'Conflicts', 'Changes', 'More', 'Board'],
     ] as const) {
       await speak(page, language);
       await page.getByRole('tab', { name: new RegExp(`^${conflicts} \\d+$`) }).click();
@@ -53,8 +53,8 @@ for (const width of [320, 390]) {
       await check(page, `tab-bar-${width}-${language}`);
       // The last button takes the name of the view that was chosen from it.
       await page.getByRole('button', { name: more, exact: true }).click();
-      await page.getByRole('menuitemradio', { name: tasks, exact: true }).click();
-      await expect(page.getByRole('button', { name: tasks, exact: true })).toBeVisible();
+      await page.getByRole('menuitemradio', { name: board, exact: true }).click();
+      await expect(page.getByRole('button', { name: board, exact: true })).toBeVisible();
       await expect.poll(() => badNames(page)).toEqual([]);
     }
   });

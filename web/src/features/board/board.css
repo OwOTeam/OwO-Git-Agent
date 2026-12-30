@@ -125,6 +125,10 @@ li[data-drop='after']::before { top: auto; bottom: calc(var(--p-gap) / -2 - 1.5p
    room around its words, which goes beyond the edge so that the words stand on it.
    It must fit into the edge of the page, or the page could be moved sideways. */
 .board-line { display: flex; flex-wrap: wrap; gap: 4px calc(var(--p-gap) * 2); align-items: center; justify-content: space-between; min-width: 0; }
+.board-parts { display: flex; width: fit-content; max-width: 100%; min-width: 0; overflow: auto hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
+.board-parts .seg.seg { flex: none; flex-wrap: nowrap; max-width: none; }
+.board-parts button { white-space: nowrap; }
+.board-parts button:focus-visible { outline-offset: -2px; }
 .board-line__read { display: flex; flex-wrap: wrap; gap: 0 var(--p-gap); align-items: center; min-width: 0; font-size: var(--p-small); }
 /* On one line the first part takes the room that is left. In a line of its own the second one does, and fills it. */
 .board-tools__line, .board-tools__help, .board-tools__fill { display: flex; flex-wrap: wrap; gap: var(--p-gap); align-items: center; min-width: 0; }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
 import type { Agent, Card, Project, WorkActor, WorkPage, WorkView } from '../api/types';
 import { useI18n, type Translate } from '../i18n';
@@ -9,14 +9,12 @@ import { sameContent, useResource } from '../lib/useResource';
 import type { BoardState } from './board';
 import { tiesOf } from './bonds';
 import { talkName } from './cardWords';
-import { requestedDesk, showsDesks, useOpenDesks, wantsDesks } from './openDesks';
 import { useTalkArchive } from './talkArchive';
 
 /** A new look at who is at work. Only files that changed are read again. */
 const FRESH = 10_000;
 /** The cards only say how much runs, and are open all day. */
 const FRESH_CARDS = 30_000;
-const SHOWN = 'owo-board-part:';
 
 const ENDS = ['running', 'done', 'failed', 'stopped', 'unclear'] as const;
 
@@ -40,46 +38,6 @@ export function useWay() {
   return { way, choose };
 }
 
-export const PARTS = ['cards', 'talks', 'desks'] as const;
-export type BoardPart = (typeof PARTS)[number];
-
-/** Whether the board shows its cards, the conversations behind them or their desks, and which one is open. */
-export function useBoardParts(project: Project) {
-  const [part, setPart] = useState<BoardPart>(() =>
-    wantsDesks(project.id) ? 'desks' : (PARTS.find((one) => one === localStorage.getItem(SHOWN + project.id)) ?? 'cards'),
-  );
-  const [requested, request] = useState(() => ({ desk: requestedDesk(project.id) }));
-  const [opened, open] = useState<ActorId | null>(null);
-  const show = (next: BoardPart) => {
-    localStorage.setItem(SHOWN + project.id, next);
-    request({ desk: undefined });
-    setPart(next);
-  };
-  // As with `visit`, the next visit begins where the user chose to.
-  useEffect(() => showsDesks(project.id), [project.id]);
-  useOpenDesks(
-    project.id,
-    useCallback((desk?: string | null) => {
-      request({ desk });
-      setPart('desks');
-      showsDesks(project.id);
-    }, [project.id]),
-  );
-  return {
-    part,
-    requested,
-    show,
-    opened,
-    open,
-    /** From a card to a conversation behind it. The next visit begins where the user chose to. */
-    visit: (id: ActorId) => {
-      request({ desk: undefined });
-      setPart('talks');
-      open(id);
-    },
-  };
-}
-
 /**
  * How much runs in the background behind each card. Only conversations with
  * news within the hour are read for it, and only while the cards are shown.
@@ -87,7 +45,7 @@ export function useBoardParts(project: Project) {
 export function useRunning(project: Project, read: Agent[], isShown: boolean) {
   const url = `/projects/${project.id}/board/work`;
   const key = isShown && read.length ? `${url} now ${read.join()}` : null;
-  const { data } = useResource(key, () => api.get<WorkView>(url, { lately: 'now' }), FRESH_CARDS, sameContent);
+  const { data } = useResource(key, () => api.get<WorkView>(url, { lately: 'now' }), key ? FRESH_CARDS : 0, sameContent);
   return (card: Card) => runningBehind(data?.actors ?? [], card);
 }
 

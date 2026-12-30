@@ -1,6 +1,5 @@
 import {
   BookOpen,
-  Bot,
   ChevronLeft,
   Ellipsis,
   FileCode,
@@ -14,7 +13,7 @@ import {
   TriangleAlert,
   type LucideIcon,
 } from 'lucide-react';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
 import type { Project, Standing, Summary } from '../api/types';
 import { useI18n } from '../i18n';
 import { TerminalDock } from '../features/terminal/Dock';
@@ -25,10 +24,11 @@ import { GitHubView } from '../features/github/GitHubView';
 import { LeakBar } from '../features/leaks/LeakBar';
 import { SubmoduleBar, SubmoduleMark } from '../features/submodules/SubmoduleBar';
 import { FirstCommitHint } from '../features/takeover/Entries';
-import { TasksView } from '../features/tasks/TasksView';
+import { WaitingTasks } from '../features/tasks/WaitingTasks';
 import { TreeMark } from '../features/trees/Trees';
 import { WikiView } from '../features/wiki/WikiView';
 import { useOpenDesks } from '../logic/openDesks';
+import { useHandover } from '../logic/handover';
 import { splitTabs, useProject, type OpenedFile, type Tab } from '../logic/project';
 import { useTools } from '../logic/tools';
 import { useFamily } from '../logic/trees';
@@ -53,7 +53,6 @@ const ICONS: Record<Tab, LucideIcon> = {
   history: History,
   branches: GitBranch,
   file: FileCode,
-  tasks: Bot,
   board: SquareKanban,
   wiki: BookOpen,
   github: GitFork,
@@ -80,7 +79,7 @@ export function ProjectFrame({ project, summary, standing, onChanged, covered, s
   const [asking, setAsking] = useState(false);
   /** Which side is visible where only one fits. */
   const [see, setSee] = useState<'left' | 'right'>('left');
-  const { status, data, refresh, tab, tabs } = state;
+  const { status, data, refresh, tab, tabs, boardParts, taskList } = state;
   const brings = useBrings(`${tab} ${typing} ${asking}`);
 
   const { source, setTab, setSource } = state;
@@ -90,17 +89,18 @@ export function ProjectFrame({ project, summary, standing, onChanged, covered, s
   }, [source, setTab]);
   // Every view starts with its list, also when conflicts bring theirs to the
   // front. Only a decision starts with what has to be decided.
-  useEffect(() => {
+  useLayoutEffect(() => {
     setAsking(false);
     setSee(tab === 'branches' && source ? 'right' : 'left');
     // Choosing another branch in the list must not count as a new view.
-  }, [tab]);
+  }, [tab, boardParts.part]);
   const showLeft = useCallback(() => {
     setAsking(false);
     setSee('left');
   }, []);
   // The board can be open already, below a conversation that covers it.
   useOpenDesks(home.id, showLeft);
+  useHandover(home.id, showLeft);
   useOpenAssistant(project.id, () => {
     setAsking(true);
     setSee('left');
@@ -111,6 +111,13 @@ export function ProjectFrame({ project, summary, standing, onChanged, covered, s
     showLeft();
   };
   const options = tabs.map((name) => ({ id: name, label: t(`tab.${name}`), count: state.count(name) }));
+  const waiting = state.count('board');
+  const topOptions = options.map((option) => option.id === 'board' ? {
+    ...option,
+    count: 0,
+    label: <>{option.label}<WaitingTasks count={waiting} /></>,
+    description: waiting ? t('task.waiting_count', { count: waiting }) : undefined,
+  } : option);
   const { first, more } = splitTabs(tabs);
   const common = data && { project, status: data, refresh };
 
@@ -154,7 +161,7 @@ export function ProjectFrame({ project, summary, standing, onChanged, covered, s
             </>
           }
           center={
-            <Views value={tab} options={options} onChange={go} />
+            <Views value={tab} options={topOptions} onChange={go} />
           }
           end={
             <>
@@ -212,8 +219,7 @@ export function ProjectFrame({ project, summary, standing, onChanged, covered, s
             {common && tab === 'file' && file && (
               <FileView key={file.path} project={project} path={file.path} heading={file.heading} onClose={onCloseFile} />
             )}
-            {common && tab === 'tasks' && <TasksView project={home} onChanged={onChanged} />}
-            {common && tab === 'board' && <BoardPane project={home} />}
+            {common && tab === 'board' && <BoardPane project={home} parts={boardParts} taskList={taskList} onChanged={onChanged} />}
             {common && tab === 'wiki' && <WikiView {...common} onChanged={onChanged} />}
             {common && tab === 'github' && <GitHubView {...common} />}
           </FrameProvider>
@@ -244,7 +250,7 @@ export function ProjectFrame({ project, summary, standing, onChanged, covered, s
                 );
               })}
           </div>
-          <MoreViews tabs={more} current={more.includes(tab) ? tab : null} icons={ICONS} other={Ellipsis} onChoose={go} />
+          <MoreViews tabs={more} current={more.includes(tab) ? tab : null} icons={ICONS} other={Ellipsis} onChoose={go} waiting={waiting} />
         </Bar>
       </div>
       <TerminalDock project={project} inert={covered} />

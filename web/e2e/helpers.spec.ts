@@ -5,7 +5,7 @@ import { check, colourOf, settled } from './checks';
 import { hosted, signedIn } from './hub';
 import { test as base } from './outside';
 import { onPhone } from './phones';
-import { call, expect, open, openView, useModel, type World } from './world';
+import { call, expect, open, openBoardPart, openView, useModel, type World } from './world';
 import { permit, runCheck } from './taskBox';
 
 const AGENTS = join(import.meta.dirname, '../../crates/engine/tests/agents');
@@ -337,7 +337,7 @@ test('a card goes to an agent, and the check sends it back until it passes', asy
   await expect(course).toContainText('exit code 1');
   await checkBoth(page, `${ui}-task-checked`);
   // The card moves by itself, and the project remembers the check.
-  await openView(page, 'Board');
+  await openBoardPart(page, 'cards');
   await expect(page.getByRole('region', { name: 'In progress' })).toContainText('Greet in the evening');
   expect((await call(page, 'GET', '/projects')).projects[0].check).toEqual({ command: 'test -e fixed.txt', rounds: 1 });
 });

@@ -1,12 +1,14 @@
 import { NotebookText, RefreshCw, Square } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import type { BoardState } from '../../logic/board';
+import { PARTS, type BoardPart } from '../../logic/boardParts';
 import { Tick } from '../../parts/Tick';
 import { useKit } from '../../parts/kit';
+import { useTabRow } from '../../parts/useTabRow';
+import { WaitingTasks } from '../tasks/WaitingTasks';
 import { BoardHelp } from './BoardHelp';
-import { PartSwitch } from './Conversations';
 import { NamingButton } from './Naming';
 import { PaperChoice } from './Papers';
 import { ReadFrom } from './TalkSources';
@@ -14,23 +16,44 @@ import { TrashButton } from './Trash';
 import './board.css';
 
 /** The first line: the parts of the board, and at its end, in the same place for all of them, what they were read from. */
-export function BoardLine({ state }: { state: BoardState }) {
+export function BoardLine({ state, waiting }: { state: BoardState; waiting: number }) {
   const { t, ago } = useI18n();
   const { names } = useKit();
-  const board = state.board!;
+  const { board, parts } = state;
+  const readFrom = board && !state.gate && (
+    <div className="board-line__read">
+      {parts.part === 'cards' && (
+        <span className={names.muted} role="status">
+          {state.busy === 'scan'
+            ? t('board.scanning')
+            : board.scanned_at && state.sources.read.length > 0 && t('board.scanned', { count: board.talks, ago: ago(board.scanned_at) })}
+        </span>
+      )}
+      <ReadFrom state={state.sources} />
+    </div>
+  );
+  return <PartSwitch value={parts.part} onChange={parts.show} waiting={waiting} readFrom={readFrom} />;
+}
+
+export function PartSwitch({ value, onChange, waiting = 0, readFrom }: {
+  value: BoardPart; onChange: (part: BoardPart) => void; waiting?: number; readFrom?: ReactNode;
+}) {
+  const { t } = useI18n();
+  const { Views } = useKit();
+  const row = useTabRow(value);
   return (
     <div className="board-line">
-      <PartSwitch state={state} />
-      <div className="board-line__read">
-        {state.parts.part === 'cards' && (
-          <span className={names.muted} role="status">
-            {state.busy === 'scan'
-              ? t('board.scanning')
-              : board.scanned_at && state.sources.read.length > 0 && t('board.scanned', { count: board.talks, ago: ago(board.scanned_at) })}
-          </span>
-        )}
-        <ReadFrom state={state.sources} />
+      <div ref={row} className="board-parts" data-tour="board-parts">
+        <Views label={t('talks.parts')} value={value}
+          options={PARTS.map((part) => ({
+            id: part,
+            tour: `board-part-${part}`,
+            label: part === 'tasks' ? <>{t('tab.tasks')}<WaitingTasks count={waiting} /></> : t(`talks.part_${part}`),
+            description: part === 'tasks' && waiting ? t('task.waiting_count', { count: waiting }) : undefined,
+          }))}
+          onChange={(part) => onChange(part as BoardPart)} />
       </div>
+      {readFrom}
     </div>
   );
 }

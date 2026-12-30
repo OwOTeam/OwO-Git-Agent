@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { check } from './checks';
-import { call, expect, open, openView, speak, test as base, type World } from './world';
+import { call, expect, open, openTasks, speak, test as base, type World } from './world';
 import { panel, pickModel, shut } from './taskBox';
 
 const AGENTS = join(import.meta.dirname, '../../crates/engine/tests/agents');
@@ -23,7 +23,7 @@ async function start(page: Page, world: World, agent_policy = 'allow', ai_policy
   const { projects } = await call(page, 'GET', '/projects');
   await call(page, 'PUT', `/projects/${projects[0].id}`, { ...projects[0], agent_policy, ...(ai_policy && { ai_policy }) });
   await page.reload();
-  await openView(page, 'Tasks');
+  await openTasks(page);
 }
 
 /** What the button for the model says. */
@@ -70,13 +70,13 @@ test('a task gets the chosen model, and the project can keep it', async ({ page,
   await expect(counts(page)).toHaveText('Default: GPT-5.5 · medium');
   await page.keyboard.press('Escape');
   // German has the longest words, so it gets the narrowest page.
-  for (const [language, view, another, width] of [
-    ['de', 'Aufgaben', 'Neue Aufgabe', 320],
-    ['zh-CN', '任务', '新任务', 360],
+  for (const [language, another, width] of [
+    ['de', 'Neue Aufgabe', 320],
+    ['zh-CN', '新任务', 360],
   ] as const) {
     await page.setViewportSize({ width, height: 800 });
     await speak(page, language);
-    await openView(page, view);
+    await openTasks(page);
     // Codex can say meanwhile that little is left. A message stays as long as the mouse is over it.
     await page.mouse.move(0, 0);
     await page.getByRole('button', { name: another }).first().click();
@@ -109,7 +109,7 @@ test('the settings have a model for each agent', async ({ page, world, ui }) => 
     codex: { model: 'gpt-5.5-mini', effort: null },
   });
   await page.reload();
-  await openView(page, 'Tasks');
+  await openTasks(page);
   await pickModel(page, 'Claude Code');
   await expect(shown(page)).toHaveAccessibleName('Who does it: Claude Code · Opus · xhigh');
 });
@@ -149,7 +149,7 @@ test('goes back to what the agent takes by itself, and asks for the list only th
     if (/\/agents\/\w+\/models/.test(request.url())) asked.push(request.url());
   });
   await page.reload();
-  await openView(page, 'Tasks');
+  await openTasks(page);
   await expect(shown(page)).toHaveAccessibleName('Model: Codex · gpt-5.5-mini · high');
   await expect(page.getByText('Model: gpt-5.5-mini · Level: high')).toBeVisible();
   expect(asked).toEqual([]);
@@ -244,7 +244,7 @@ test('says why Claude Code shows no limits when only the desktop app is signed i
     await route.fulfill({ response, json: plans });
   });
   await page.reload();
-  await openView(page, 'Tasks');
+  await openTasks(page);
   await write(page, 'check sign-in');
   const begin = page.getByRole('button', { name: 'Start task' });
   await expect(page.getByText('Not installed on this computer.')).toBeVisible();

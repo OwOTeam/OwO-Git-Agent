@@ -1,12 +1,14 @@
-import { Bot, FileDiff, FolderGit2, GitBranch, History, MousePointer2, SquareKanban, TriangleAlert, type LucideIcon } from 'lucide-react';
+import { FileDiff, FolderGit2, GitBranch, History, MousePointer2, SquareKanban, TriangleAlert, type LucideIcon } from 'lucide-react';
 import { Component, createRef, useLayoutEffect, useRef, type ReactNode } from 'react';
 import type { HistoryPicture } from '../../../api/taskTypes';
 import { useI18n } from '../../../i18n';
 import type { Step } from '../../../lib/film';
 import { places, play, type Places } from '../../../lib/flip';
+import type { BoardPart } from '../../../logic/boardParts';
 import type { Tab } from '../../../logic/project';
 import { useShell } from '../../../logic/shell';
 import { useKit } from '../../../parts/kit';
+import { PartSwitch } from '../../board/BoardTools';
 import '../../rehearsal/rehearsal.css';
 import { PROJECT } from './sample';
 
@@ -83,11 +85,12 @@ const ICONS: Partial<Record<Tab, LucideIcon>> = {
   branches: GitBranch,
   conflicts: TriangleAlert,
   board: SquareKanban,
-  tasks: Bot,
 };
 
 /** A small window of the program with an invented project. */
-export function Frame({ view, branch = 'main', tools, children }: { view: Tab; branch?: string; tools?: ReactNode; children: ReactNode }) {
+export function Frame({ view, branch = 'main', tools, children, boardPart }: {
+  view: Tab; branch?: string; tools?: ReactNode; children: ReactNode; boardPart?: BoardPart;
+}) {
   const { t } = useI18n();
   const { Views, names } = useKit();
   const { settings } = useShell();
@@ -125,6 +128,7 @@ export function Frame({ view, branch = 'main', tools, children }: { view: Tab; b
         <div className="film-window__tools">{tools}</div>
       </header>
       {!glass && nav}
+      {boardPart && <div className="film-window__parts"><PartSwitch value={boardPart} onChange={() => {}} /></div>}
       <div className="film-window__body">{children}</div>
     </div>
   );

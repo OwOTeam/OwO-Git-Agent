@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { check, colourOf } from './checks';
-import { call, expect, open, openView, test as base, type World } from './world';
+import { call, expect, open, openTasks, openView, test as base, type World } from './world';
 import { mayPush, panel, permit, pickModel, runCheck, workIn } from './taskBox';
 
 const AGENTS = join(import.meta.dirname, '../../crates/engine/tests/agents');
@@ -26,7 +26,7 @@ async function start(page: Page, world: World, allowed = true) {
     await call(page, 'PUT', `/projects/${projects[0].id}`, { ...projects[0], agent_policy: 'allow' });
     await page.reload();
   }
-  await openView(page, 'Tasks');
+  await openTasks(page);
   return repo;
 }
 
@@ -141,7 +141,7 @@ test('agents are asked about separately, in words that are true for them', async
   // Somebody who has said yes to "Ask AI" before there was a second question.
   await call(page, 'PUT', `/projects/${projects[0].id}`, { ...projects[0], ai_policy: 'allow' });
   await page.reload();
-  await openView(page, 'Tasks');
+  await openTasks(page);
   await expect(page.getByText('Codex opens files by itself, .env and keys included.')).toBeVisible();
   await runCheck(page, 'true');
   await begin(page, 'make something', 'Codex', 'Automatic');
@@ -169,7 +169,7 @@ test('an agent that asks for nothing is chosen anew for every task', async ({ pa
   // As it was saved when this was still remembered.
   await page.evaluate((id) => localStorage.setItem(`owo-task-${id}`, JSON.stringify({ permission: 'full', tree: true })), projects[0].id);
   await page.reload();
-  await openView(page, 'Tasks');
+  await openTasks(page);
   await expect(page.getByRole('button', { name: 'Permissions: Automatic' })).toBeVisible();
   // The other choices are still there.
   await expect(page.getByRole('button', { name: 'Where it works: Work in a separate folder' })).toBeVisible();
@@ -270,7 +270,7 @@ test('what was written for an agent is still there after looking elsewhere', asy
   const wanted = page.getByRole('textbox', { name: 'What should be done?' });
   await wanted.fill('Please greet people');
   await openView(page, 'History');
-  await openView(page, 'Tasks');
+  await openTasks(page);
   await expect(wanted).toHaveValue('Please greet people');
   await begin(page, 'Please greet people', 'Claude Code', 'Ask me');
   await page.getByRole('alert').getByRole('button', { name: 'Allow' }).click();
@@ -278,7 +278,7 @@ test('what was written for an agent is still there after looking elsewhere', asy
   const more = page.locator('form textarea');
   await more.fill('And say goodbye');
   await openView(page, 'History');
-  await openView(page, 'Tasks');
+  await openTasks(page);
   await expect(more).toHaveValue('And say goodbye');
 });
 
@@ -297,7 +297,7 @@ test('a new task is shown at once, and a list that failed is not an empty one', 
 
   await page.route(/\/tasks$/, (route) => route.fulfill({ status: 500, json: { code: 'io_failed', message: 'no' } }));
   await page.reload();
-  await openView(page, 'Tasks');
+  await openTasks(page);
   await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
   await expect(page.locator('.new-task')).toHaveCount(0);
 });
@@ -312,7 +312,7 @@ test('the task on screen stays there when another one has news', async ({ page, 
   const asked = async (id: string) => (await call(page, 'GET', `${tasks}/${id}`)).steps.find((step: { kind: string }) => step.kind === 'request');
   await expect.poll(async () => (await asked(first.id)) && (await asked(second.id))).toBeTruthy();
   await page.reload();
-  await openView(page, 'Tasks');
+  await openTasks(page);
   const list = page.getByRole('list', { name: 'Tasks' }).getByRole('button');
   await expect(list).toHaveCount(2);
   const shown = page.getByRole('heading', { level: 2, name: /^Please/ });
@@ -330,7 +330,7 @@ test('says that the program was closed, and not that the user refused', async ({
   await begin(page, 'Please greet people', 'Claude Code', 'Ask me');
   await expect(page.getByRole('alert').filter({ hasText: 'Claude Code asks for permission' })).toBeVisible();
   await page.goto(await world.startAgain());
-  await openView(page, 'Tasks');
+  await openTasks(page);
   await page.getByRole('button', { name: /Please greet people/ }).first().click();
   await expect(page.getByText('The task ended before you answered:')).toBeVisible();
   await expect(page.getByText('OwO! Git Agent was closed or restarted')).toBeVisible();

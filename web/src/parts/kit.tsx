@@ -49,6 +49,17 @@ export const iconFor = (tone: Tone, icon?: LucideIcon) => icon ?? (tone === 'war
  * What both interfaces build in their own way. Larger parts, such as the
  * signing settings, are written once with these and look at home in each.
  */
+export interface PanesProps {
+  head?: ReactNode;
+  left: ReactNode;
+  /** Omit the right pane for a single column. */
+  right?: ReactNode;
+  rightKey?: string;
+  rightLabel?: string;
+  /** Names a single-column form and gives it the whole-page layout. */
+  pageLabel?: string;
+}
+
 export interface Kit {
   Button: ComponentType<ButtonProps>;
   /** Only a picture. The label is read aloud and shown on hover. */
@@ -110,12 +121,12 @@ export interface Kit {
   Views: ComponentType<{
     label: string;
     value: string;
-    options: { id: string; label: ReactNode }[];
+    options: { id: string; label: ReactNode; description?: string; tour?: string }[];
     onChange: (id: string) => void;
   }>;
   /** A list or form on the left and what is chosen on the right. */
   /** `head` stands above both sides, so that it keeps its place whatever they show. */
-  Panes: ComponentType<{ head?: ReactNode; left: ReactNode; right: ReactNode; rightKey?: string; rightLabel?: string }>;
+  Panes: ComponentType<PanesProps>;
   /** One thing that needs the whole width. */
   Page: ComponentType<{ label: string; children: ReactNode }>;
   /** Brings the right side forward where only one side fits. */

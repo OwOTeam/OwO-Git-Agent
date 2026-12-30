@@ -2,10 +2,16 @@ import { expect, test, vi } from 'vitest';
 import { api } from '../src/api/client';
 import type { NewTask, TaskPreview, TaskSource, TaskSummary } from '../src/api/types';
 import { blockedRoute, canAdopt, unavailableModel, needsLocalCheck, routedWish, routeWarnings, taskLabel, taskSources, tryTools } from '../src/logic/taskModels';
-import { taskCost } from '../src/logic/taskList';
+import { taskCost, tasksWaiting } from '../src/logic/taskList';
 import { translate } from '../src/i18n';
 
 vi.mock('../src/logic/shell', () => ({}));
+
+test('only tasks that need a reply or review are counted in the board', () => {
+  const states = ['asking', 'ready', 'working', 'failed', 'stopped', 'accepted', 'discarded'] as const;
+  expect(tasksWaiting(states.map((state) => ({ state })))).toBe(2);
+  expect(tasksWaiting()).toBe(0);
+});
 
 const route = { provider: 'custom', model: 'writer' };
 const context = { tokens: 8192, known: true };

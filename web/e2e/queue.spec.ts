@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import type { QueueView } from '../src/api/queue';
 import { check, colourOf, settled } from './checks';
-import { agree, call, expect, open, openView, speak, test, type World } from './world';
+import { agree, call, expect, open, openTasks, speak, test, type World } from './world';
 
 const AGENTS = join(import.meta.dirname, '../../crates/engine/tests/agents');
 const LONG = ['cargo', 'test', '--workspace', '--features', 'everything,with-a-very-long-name-that-nobody-wants-to-shorten', '--', '--skip', 'slow'];
@@ -194,7 +194,7 @@ test('the check of a task waits for its turn, and says so', async ({ page, world
   const wish = { agent: 'codex', permission: 'auto', tree: false, push: false, model: null, text: 'make something' };
   await call(page, 'POST', `/projects/${projects[0].id}/tasks`, { ...wish, check: { command: 'true', rounds: 0 } });
   await page.reload();
-  await openView(page, 'Tasks');
+  await openTasks(page);
   await page.getByRole('button', { name: /make something/ }).first().click();
   await expect(page.getByText('The check has not started yet. 1 before it')).toBeVisible(patient);
   await expect(page.locator('.task__check').getByText('Waiting', { exact: true })).toBeVisible();

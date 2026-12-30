@@ -29,6 +29,7 @@
 .hub-rows .badge { flex: none; }
 /* The sections keep the place they have on the first page, which has only one side */
 .split--headed { grid-template-rows: auto minmax(0, 1fr); }
+.split.split--single { grid-template-columns: minmax(0, 1fr); height: auto; min-height: 100%; }
 .split__head { grid-column: 1 / -1; min-width: 0; padding: var(--space-md) var(--page); border-bottom: 1px solid var(--color-border); }
 .split__list .wiki-bar .seg { flex-wrap: nowrap; }
 .split__list .wiki-bar .seg button { flex: 0 1 auto; min-width: 0; padding-inline: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

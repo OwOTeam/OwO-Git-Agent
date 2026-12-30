@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { check } from './checks';
 import { onPhone } from './phones';
-import { call, expect, open, openView, test as base, type World } from './world';
+import { call, expect, open, openTasks, test as base, type World } from './world';
 
 const test = base.extend({
   world: async ({ world }, use) => {
@@ -25,7 +25,7 @@ async function ready(page: Page, world: World, rules = '') {
   const settings = { agent: 'codex', permission: 'auto', tree: true, push: false, model: null, check: null };
   const task = await call(page, 'POST', `/projects/${projects[0].id}/tasks`, { ...settings, text: 'make something' });
   await page.reload();
-  await openView(page, 'Tasks');
+  await openTasks(page);
   await expect(page.getByText('Ready to review').first()).toBeVisible();
   // The changes are read once. What comes later is not among them.
   await expect(page.getByText('1 changed file')).toBeVisible();
@@ -200,7 +200,7 @@ for (const language of ['zh-CN', 'de'] as const) {
     await call(page, 'PUT', '/settings', { ...(await call(page, 'GET', '/settings')), language });
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('lang', language);
-    await page.locator('[data-tour~="view-tasks"]:visible').first().click();
+    await openTasks(page);
     for (const [does, title] of [['accept', 'ignored_title'], ['discard', 'discard_title']] as const) {
       await page.setViewportSize({ width: 1360, height: 860 });
       await page.getByRole('button', { name: words[does === 'accept' ? 'task.accept_result' : 'task.discard'], exact: true }).click();

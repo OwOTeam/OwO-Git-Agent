@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { pageTop, showWindow } from '../../lib/windows';
+import { PARTS, type BoardPart } from '../../logic/boardParts';
 import { openTab } from '../../logic/openTab';
 import type { Tab } from '../../logic/project';
 import { useKit } from '../../parts/kit';
@@ -17,6 +18,7 @@ interface Stop {
   inside?: string;
   /** View that has to be open. */
   view?: Tab;
+  part?: BoardPart;
 }
 
 const STOPS: Stop[] = [
@@ -26,11 +28,11 @@ const STOPS: Stop[] = [
   { id: 'history', target: 'view-history', view: 'history' },
   { id: 'branches', target: 'view-branches', view: 'branches' },
   { id: 'board', target: 'view-board', view: 'board' },
-  { id: 'lanes', target: 'view-board', inside: 'board-lanes', view: 'board' },
-  { id: 'marks', target: 'view-board', inside: 'board-help', view: 'board', text: 'tour.board_marks' },
+  { id: 'lanes', target: 'view-board', inside: 'board-lanes', view: 'board', part: 'cards' },
+  { id: 'marks', target: 'view-board', inside: 'board-help', view: 'board', part: 'cards', text: 'tour.board_marks' },
   { id: 'talks', target: 'view-board', inside: 'board-parts', view: 'board', text: 'tour.board_parts' },
   { id: 'github', target: 'view-github', view: 'github', text: 'tour.github_work' },
-  { id: 'tasks', title: 'tab.tasks', target: 'view-tasks', view: 'tasks', text: 'tour.agent_permissions' },
+  { id: 'tasks', title: 'tab.tasks', target: 'view-board', inside: 'board-part-tasks', view: 'board', part: 'tasks', text: 'tour.agent_permissions' },
   { id: 'files', target: 'files', text: 'tour.project_files' },
   { id: 'sync', target: 'sync' },
   { id: 'menus', target: 'project' },
@@ -50,6 +52,8 @@ const openView = () =>
     document.querySelector<HTMLElement>('.more-views > [data-current]')?.dataset.current ??
     null) as Tab | null;
 
+const openPart = () => PARTS.find((part) => visible(`board-part-${part}`)?.getAttribute('aria-pressed') === 'true');
+
 const GAP = 12;
 const ROOM = 6;
 
@@ -60,7 +64,7 @@ const ROOM = 6;
 export function Tour({ projects, onLeave }: { projects: Project[]; onLeave: () => void }) {
   const { t } = useI18n();
   const { Button, names } = useKit();
-  const [route, setRoute] = useState<{ stops: Stop[]; before: Tab } | null>(null);
+  const [route, setRoute] = useState<{ stops: Stop[]; before: Tab; part?: BoardPart } | null>(null);
   const [at, setAt] = useState(0);
   const [light, setLight] = useState<DOMRect | null>(null);
   const [place, setPlace] = useState({ left: GAP, top: GAP });
@@ -72,8 +76,12 @@ export function Tour({ projects, onLeave }: { projects: Project[]; onLeave: () =
   /** Whoever was shown around finds what was open before, and not the last view that was lit up. */
   const leave = () => {
     onLeave();
-    const before = route?.before;
-    if (!before) return;
+    if (!route) return;
+    const { before, part } = route;
+    if (part) {
+      for (const project of projects) openTab(project, 'board', part);
+      return;
+    }
     if (before === openView()) return;
     const tab = visible(`view-${before}`);
     if (tab?.getAttribute('role') === 'tab') return tab.click();
@@ -83,7 +91,8 @@ export function Tour({ projects, onLeave }: { projects: Project[]; onLeave: () =
 
   useLayoutEffect(() => {
     // Measure after settings have closed and the phone's view tabs are visible again.
-    setRoute({ stops: STOPS.filter((stop) => visible(stop.target)), before: openView() ?? 'changes' });
+    const before = openView() ?? 'changes';
+    setRoute({ stops: STOPS.filter((stop) => visible(stop.target)), before, part: before === 'board' ? openPart() : undefined });
   }, []);
   useEffect(() => {
     if (route?.stops.length && dialog.current) return showWindow(dialog.current);
@@ -94,7 +103,9 @@ export function Tour({ projects, onLeave }: { projects: Project[]; onLeave: () =
       leave();
       return;
     }
-    if (stop.view) {
+    if (stop.part) {
+      for (const project of projects) openTab(project, 'board', stop.part);
+    } else if (stop.view) {
       const tab = visible(`view-${stop.view}`);
       if (tab?.getAttribute('aria-selected') === 'false') tab.click();
     }

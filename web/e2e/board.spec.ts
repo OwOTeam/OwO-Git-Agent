@@ -209,7 +209,7 @@ test('asks once for all projects before it reads conversations', async ({ page, 
   // Closing it is no permission: nothing is read, and there are no columns.
   await page.keyboard.press('Escape');
   await expect(question).toHaveCount(0);
-  await expect(page.getByText('The board needs your permission first')).toBeVisible();
+  await expect(page.getByText('Choose which conversations to read')).toBeVisible();
   await expect(page.getByRole('heading', { name: /^Done/ })).toHaveCount(0);
   expect((await call(page, 'GET', '/settings')).read_claude).toBeNull();
   await check(page, `${ui}-board-gate`);
@@ -289,7 +289,7 @@ test('the question waits for the introduction, and comes back for a card that st
   await page.getByRole('button', { name: 'Show me around' }).click();
   const tour = page.getByRole('dialog', { name: 'Tour' });
   while (!(await tour.getByRole('heading', { name: 'Board' }).isVisible())) await next.click();
-  await expect(page.getByText('The board needs your permission first')).toBeVisible();
+  await expect(page.getByText('Choose which conversations to read')).toBeVisible();
   await expect(question).toHaveCount(0);
   await tour.getByRole('button', { name: 'Skip the tour' }).click();
   await page.getByRole('button', { name: 'Start', exact: true }).click();
