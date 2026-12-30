@@ -161,9 +161,11 @@ impl Workspace {
             true => spec.base_url,
             false => &choice.base_url,
         };
-        // Saving a key always leaves a record, and a model on this computer
-        // rarely has one. A keyring that never answers must not stop them.
-        let rarely_there = !is_known || (!spec.needs_key && is_local_url(address));
+        // Saving a key always leaves a record, and Ollama on this computer rarely
+        // has one. A keyring that never answers must not stop them. A gateway
+        // often has one, also on this computer.
+        let is_open = matches!(spec.id, "ollama" | "lmstudio") && is_local_url(address);
+        let rarely_there = !is_known || is_open;
         let mut entries = choice.keys;
         let is_named = entries.iter().any(|entry| entry.id == MAIN_KEY);
         if !is_named {

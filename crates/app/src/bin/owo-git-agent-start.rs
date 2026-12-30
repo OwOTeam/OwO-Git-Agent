@@ -206,7 +206,7 @@ mod tests {
             popup
                 .words
                 .iter()
-                .all(|word| word.ends_with('?') && !word.contains("https://"))
+                .all(|word| word.ends_with(['?', '？']) && !word.contains("https://"))
         );
         assert!(!Popup::failure("A file could not be read (00002_io_failed)").ask_for_git);
         assert!(SHOW.contains("Start-Process 'https://git-scm.com/downloads'"));
