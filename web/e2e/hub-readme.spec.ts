@@ -85,6 +85,9 @@ for (const { language, scheme, width, label, fallback, picked, heading } of LOOK
     await expect(guide(page, heading)).toBeVisible();
     await expect(choice(page, picked, label)).toHaveAttribute('aria-pressed', 'true');
     await expect(choices(page, label).getByRole('button')).toHaveCount(4);
+    // Cutting a name is for very long ones. These have room.
+    const cut = await choices(page, label).locator('button > span').evaluateAll((all) => all.filter((one) => one.scrollWidth > one.clientWidth).map((one) => one.textContent));
+    expect(cut).toEqual([]);
     await check(page, `${ui}-readme-${language}-${scheme}-${width}`);
     await choice(page, fallback, label).click();
     await expect(guide(page, 'Shop guide')).toBeVisible();
