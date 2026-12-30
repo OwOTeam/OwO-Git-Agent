@@ -18,6 +18,8 @@
 /* The bars run below it, so it must not let them through */
 .timeline__who:hover { background: linear-gradient(var(--p-hover), var(--p-hover)), var(--p-ground); }
 .timeline__who .actor__name { font-size: .9375rem; }
+/* Too long for one line, but no word of it is taken apart, in Chinese either. */
+.timeline__when { word-break: keep-all; }
 .timeline__who:has(.actor__name:focus-visible) { outline: 3px solid var(--p-accent); outline-offset: -3px; }
 .timeline__track { position: relative; min-height: 44px; overflow: clip; }
 .timeline__line { position: absolute; inset-block: 0; border-inline-start: 1px solid var(--p-line); opacity: .5; }

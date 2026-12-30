@@ -100,7 +100,7 @@ function Row({ line: { row, busy, clashes, words, label }, times: { axis, when }
         <button type="button" className="actor__name" title={talkName(row, t)} onClick={() => onOpen(row)}>
           <CodeText text={talkName(row, t)} inline />
         </button>
-        <span className={`${names.muted} no-break`}>{time}</span>
+        <span className={`${names.muted} timeline__when`}>{time}</span>
         {inTheWay.map((text) => (
           <span key={text} className="clash-line">
             <TriangleAlert size={14} aria-hidden />
