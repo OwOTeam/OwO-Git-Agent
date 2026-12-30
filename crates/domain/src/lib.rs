@@ -44,6 +44,7 @@ pub mod proposal;
 pub mod pushed;
 pub mod queue;
 pub mod quota;
+pub mod readme;
 pub mod redact;
 pub mod reflog;
 pub mod rehearsal;

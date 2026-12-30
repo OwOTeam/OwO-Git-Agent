@@ -2921,6 +2921,8 @@
   "wiki.sync_both": "Both sides have new commits. Yours are put on top of those from GitHub and then sent.",
   "hub.sections": "Parts of GitHub",
   "hub.home": "Home",
+  "hub.readme_default": "Default",
+  "hub.readme_language": "README language",
   "hub.runs": "CI",
   "hub.pulls": "Pull requests",
   "hub.issues": "Issues",

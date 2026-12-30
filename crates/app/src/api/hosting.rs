@@ -58,10 +58,20 @@ async fn read(State(app): State<App>, Path(id): Path<String>) -> Reply<Repositor
     reply(github.repository(&place).await?)
 }
 
-/// `null` if there is none.
-async fn readme(State(app): State<App>, Path(id): Path<String>) -> Reply<Option<Readme>> {
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ReadmeQuery {
+    path: Option<String>,
+}
+
+/// `null` if requesting the default and there is none.
+async fn readme(
+    State(app): State<App>,
+    Path(id): Path<String>,
+    Query(query): Query<ReadmeQuery>,
+) -> Reply<Option<Readme>> {
     let (github, place) = app.workspace.on_github(&id).await?;
-    reply(github.readme(&place).await?)
+    reply(github.readme(&place, query.path.as_deref()).await?)
 }
 
 #[derive(Deserialize)]

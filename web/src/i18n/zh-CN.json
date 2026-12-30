@@ -2921,6 +2921,8 @@
   "wiki.sync_both": "两边都有新提交。你的提交会接在 GitHub 的后面，再发上去。",
   "hub.sections": "GitHub 的各部分",
   "hub.home": "首页",
+  "hub.readme_default": "默认",
+  "hub.readme_language": "README 语言",
   "hub.runs": "CI",
   "hub.pulls": "PR",
   "hub.issues": "Issue",

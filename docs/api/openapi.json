@@ -13429,7 +13429,7 @@
   },
   "/projects/{id}/github/readme": {
    "get": {
-    "summary": "The README that GitHub shows, or null",
+    "summary": "The default README or a listed translation on GitHub",
     "operationId": "getProjectsIdGithubReadme",
     "parameters": [
      {
@@ -13439,11 +13439,20 @@
       "schema": {
        "type": "string"
       }
+     },
+     {
+      "name": "path",
+      "in": "query",
+      "required": false,
+      "description": "Exact path from the translations listed beside the default README. An unlisted path is rejected with bad_path.",
+      "schema": {
+       "type": "string"
+      }
      }
     ],
     "responses": {
      "200": {
-      "description": "Done",
+      "description": "The requested README, or null when the default README does not exist",
       "content": {
        "application/json": {
         "schema": {
@@ -25860,7 +25869,9 @@
     "additionalProperties": false,
     "required": [
      "path",
-     "text"
+     "text",
+     "language",
+     "others"
     ],
     "properties": {
      "path": {
@@ -25868,6 +25879,33 @@
      },
      "text": {
       "type": "string"
+     },
+     "language": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The language tag from the filename, if recognised"
+     },
+     "others": {
+      "type": "array",
+      "description": "Translations beside GitHub's default README. Empty for a default read when the directory is unavailable.",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "path",
+        "language"
+       ],
+       "properties": {
+        "path": {
+         "type": "string"
+        },
+        "language": {
+         "type": "string"
+        }
+       }
+      }
      }
     }
    },

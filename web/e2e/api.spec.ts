@@ -339,7 +339,13 @@ async function useGitHub(on: On, outside: Outside) {
   await on('get', '/github');
   expect((await on('get', '/github/readme')).data).toBeNull();
   outside.hub.readme = '# Shop\n';
-  expect((await on('get', '/github/readme')).data).toEqual({ path: 'README.md', text: '# Shop\n' });
+  const translation = { path: 'README.de.md', language: 'de', text: '# Laden\n' };
+  const others = [{ path: translation.path, language: translation.language }];
+  outside.hub.readmeFiles.set(translation.path, translation.text);
+  expect((await on('get', '/github/readme')).data).toEqual({ path: 'README.md', text: '# Shop\n', language: null, others });
+  const translated = await on('get', '/github/readme', { path: translation.path });
+  expect([translated.status, translated.data]).toEqual([200, { ...translation, others }]);
+  expect((await on('get', '/github/readme', { path: 'README.en.md' })).data.code).toMatch(/_bad_path$/);
   expect((await on('get', '/github/file', { path: 'docs/plan.svg' })).data).toContain('<svg');
   expect((await on('get', '/github/file', { path: '../../user' })).data.code).toMatch(/_bad_path$/);
   await on('get', '/github/runs', { branch: 'main' });

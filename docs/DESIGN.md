@@ -92,7 +92,7 @@
 | FR-59 | 每个项目的“问 AI”可以单独选模型 | `RepoEntry.chat_model`、`logic/chatModel.ts`、`features/chats/ModelPicker` | `usage.rs`、`usage.spec` |
 | FR-60 | 文件太大时写出大小、字节数和 MD5 | `engine/measure.rs`、`git/content.rs`、`features/files/TooLarge` | `files.rs`、`archives.rs`、`files.spec` |
 | FR-61 | 额度监控：按密钥和币种显示每个云端服务商还剩多少，低于临界值时提醒 | `domain/quota.rs`、`ai/balance.rs`、`workspace/quota.rs`、`logic/quota.tsx`、`features/usage/Quotas` | `quota.rs`、`quota.test`、`usage.spec` |
-| FR-62 | GitHub 页面的首页显示 README | `github/readme.rs`、`features/github/Home` | `hosting.rs`、`hub.spec` |
+| FR-62 | GitHub 首页可读默认 README、切换语言，并在切换后继续查找 | `domain/readme.rs`、`github/readme.rs`、`logic/readme.ts`、`features/github/Home` | `hosting.rs`、`readme.test`、`hub-readme.spec` |
 | FR-63 | 自己的桌面窗口：标题栏、任务栏图标、单实例、记住大小；打不开时退回浏览器窗口 | `desktop/`、`app/desktop.rs`、`parts/WindowBar`、`lib/desktop.ts` | `rules.test`、`bridge.test`、`shell.spec`、`electron.spec`、`desktop.rs`、`opening.rs` |
 | FR-64 | 托盘和系统通知，关闭窗口时询问一次 | `desktop/src/tray.ts`、`logic/desktop.tsx`、`lib/news.ts` | `news.test`、`shell.spec` |
 | FR-66 | 看板读取项目里的 TODO、PLAN 等文件，可以选择文件、拖动归类、把方框勾回文件 | `domain/board/shelf.rs`、`domain/board/paper.rs`、`workspace/papers.rs`、`features/board/Papers` | `papers.rs`、`papers.spec` |
@@ -728,10 +728,12 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 
 ### 5.35 GitHub 的首页（FR-62）
 
-- 内容来自 GitHub 的 `/readme`，和 github.com 上显示的是同一份，不是本机的文件。
+- 默认内容来自 GitHub 的 `/readme`。找到后才查一次同目录的 [Contents 接口](https://docs.github.com/en/rest/repos/contents#get-repository-content)，最多拿到 1,000 项。只列同目录的文件，识别 `README.<语言>.md`、`README_<语言>.md`、`README-<语言>.md`，也认 `.markdown` 和大小写变体。语言、可选的书写系统和地区用 `domain/readme.rs` 的固定代码表核对，`README.dev.md` 和 `README.old.md` 不入选。目录读不到时仍显示默认正文，隐藏切换。
 - 每次进入 GitHub 页面都从首页开始。没有 README 时没有这一项，从上次看的部分开始。
+- README 栏头保留当前文件名。只有一份时隐藏语言切换，两到五份用分段控件，更多时用下拉。语言按各自的名称显示，默认文件名没有语言时显示“默认”。初次打开依次采用同窗口为该项目记住的文件、和界面语言最接近的文件、GitHub 的默认文件。找不到记住的文件时继续按这个顺序选，切换成功才记住。
+- 选择另一份时，服务重新读取清单，只按默认分支读取列出的路径，令牌只发给 GitHub 接口。旧正文一直留到新正文到达，多次切换只接收最后一次的结果，读取失败时保留正在看的正文并提示原因。查找栏和关键词保留，在新正文上重新查找。
 - 图片通过服务从默认分支读取，因为私有仓库需要令牌。图片地址是别人写的，所以含有 `..` 的路径一律拒绝，否则会带着令牌访问别的接口。网络图片按 5.13 的开关处理。
-- 指向仓库里其他文件的链接在浏览器里打开 github.com；指向本页标题的就地滚动。
+- 相对链接以及同仓库同默认分支的 github.com 链接，指向清单里的 README 或默认那份时在这里切换，带标题地址时切换后滚过去。其他仓库文件仍在浏览器里打开，指向本页标题的链接就地滚动。
 - 仓库的地址不直接写在页面上。各部分的左边有一个 GitHub 标志，点一下打开仓库；鼠标停在上面或用键盘选中时，弹出归属、名称、公开或私有、说明和地址，地址可以复制。触屏没有悬停，第一次点只弹出详情，从里面再打开。
 - 首页分成两块，各有边框（所有者 2026-12-27 提出）：上面是仓库（所有者和名称、介绍），下面是 README，栏头写文件名，正文里只有它自己的内容。公开仓库的 star 和 fork 数量是两个胶囊标签，跟在上面那块的仓库名后面，不放进 README 的标题，来自已经在读的 `/repos` 接口，不多发请求。没有 README 就没有首页，数量只在标志的详情里显示。私有仓库没有。点它们打开仓库首页，不打开 `/stargazers` 和 `/forks`：没登录 GitHub 的人打开加星名单会得到 404（2026-12-27 查证）。
 - 详情由 `parts/HoverCard.tsx` 显示：放在浏览器的顶层，不会被窄栏裁掉；鼠标可以移进去；Esc、滚动和点别处都会关闭。只读的短提示仍用 `title`。

@@ -45,9 +45,9 @@ export const forgetSection = () => {
 export function useHosting(project: Project) {
   const repository = useResource(project.id, () => api.get<Repository>(`/projects/${project.id}/github`), 300_000);
   const readme = useResource(
-    repository.data ? project.id : null,
+    repository.data ? JSON.stringify([project.id, repository.data.url, repository.data.default_branch]) : null,
     // In an object: "there is none" is an answer, too, and not the same as none yet.
-    async () => ({ found: await api.get<Readme | null>(`/projects/${project.id}/github/readme`) }),
+    async () => ({ found: await readHostedReadme(project) }),
     300_000,
     sameContent,
   );
@@ -77,6 +77,10 @@ export function useHosting(project: Project) {
       choose(next);
     },
   };
+}
+
+export function readHostedReadme(project: Project, path?: string, signal?: AbortSignal): Promise<Readme | null> {
+  return api.get(`/projects/${project.id}/github/readme`, { path }, undefined, signal);
 }
 
 /** A picture of the README. Null if there is none at this place. */

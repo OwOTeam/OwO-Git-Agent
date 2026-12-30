@@ -266,7 +266,7 @@
 | --- | --- |
 | `GET /github/owners`（无前缀） | 账号和它的组织 `[{ login, organization }]` |
 | `GET`、`POST` | 仓库信息；新建 `{ owner, name, description?, private, ssh?, push?, accepted? }` → `{ url, pushed, error, detail }`。`push` 默认为 `true`；为 `false` 时只新建并关联，不推送。推送失败不影响仓库已建好 |
-| `GET /readme` | `{ path, text }`，没有 README 时是 `null` |
+| `GET /readme?path` | 不带 `path` 时读默认 README，没有时返回 `null`。返回 `{ path, text, language, others: [{ path, language }] }`。文件名看不出语言时 `language` 为 `null`，同目录读不到时 `others` 为空。带 `path` 时读取 `others` 中的一份，服务重新核对清单，路径未列出时返回 `bad_path`。`others` 始终相对默认 README |
 | `GET /file?path` | 默认分支上一个文件的原始字节，给 README 里的图片用；上限 20 MB，含有 `..` 的路径返回 `bad_path` |
 | `GET /runs?branch&cursor`、`GET /runs/{run}` | 运行；一次运行的任务和步骤 |
 | `POST /runs/{run}/rerun`、`/cancel` | `{ only_failed }`；停止 |

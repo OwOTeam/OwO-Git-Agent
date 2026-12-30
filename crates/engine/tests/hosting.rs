@@ -20,6 +20,90 @@ fn on_github() -> TestRepo {
     repo
 }
 
+fn default_readme(path: &str) -> Answer {
+    answer(200, json!({ "path": path, "content": "IyBEZW1vCg==" }))
+}
+
+#[tokio::test]
+async fn lists_readme_languages_once_and_reads_only_listed_paths() {
+    const CONTENTS: &str = "GET /repos/ann/demo/contents/docs%20%23";
+    let hub = FakeHub::start(|line, _, _| match line {
+        "GET /repos/ann/demo/readme" => default_readme("docs #/README.zh-CN.md"),
+        CONTENTS => answer(
+            200,
+            json!([
+                { "type": "file", "path": "docs #/README.zh-CN.md" },
+                { "type": "file", "path": "docs #/README_en.markdown" },
+                { "type": "file", "path": "docs #/README.dev.md" },
+                { "type": "file", "path": "docs #/nested/README.de.md" },
+                { "type": "dir", "path": "docs #/README-pt_BR.md" },
+                { "type": "symlink", "path": "docs #/README.it.md" },
+            ]),
+        ),
+        "GET /repos/ann/demo/contents/docs%20%23/README_en.markdown" => Answer {
+            status: 200,
+            headers: Vec::new(),
+            body: b"# English\n".to_vec(),
+        },
+        _ => not_found(),
+    })
+    .await;
+    let github = GitHub::new(&hub.url, "good".to_owned()).unwrap();
+    let place = ("ann".to_owned(), "demo".to_owned());
+    let readme = github.readme(&place, None).await.unwrap().unwrap();
+    assert_eq!(readme.language.as_deref(), Some("zh-CN"));
+    assert_eq!(readme.text, "# Demo\n");
+    assert_eq!(readme.others.len(), 1);
+    let other = &readme.others[0];
+    assert_eq!(other.path, "docs #/README_en.markdown");
+    assert_eq!(other.language, "en");
+    assert_eq!(hub.asked("GET /repos/ann/demo/contents").len(), 1);
+
+    for path in [
+        "docs #/README.de.md",
+        "docs #/README.dev.md",
+        "../README.en.md",
+    ] {
+        let error = github.readme(&place, Some(path)).await.unwrap_err();
+        assert_eq!(error.code, "bad_path", "{path}");
+    }
+    assert_eq!(hub.asked("GET /repos/ann/demo/contents").len(), 4);
+    assert!(hub.asked(&format!("{CONTENTS}/")).is_empty());
+
+    let translation = github
+        .readme(&place, Some(&other.path))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(translation.path, other.path);
+    assert_eq!(translation.language.as_deref(), Some("en"));
+    assert_eq!(translation.text, "# English\n");
+    assert_eq!(translation.others, readme.others);
+    assert_eq!(hub.asked(&format!("{CONTENTS}/")).len(), 1);
+}
+
+#[tokio::test]
+async fn readme_remains_when_its_folder_cannot_be_listed() {
+    let hub = FakeHub::start(|line, _, _| match line {
+        "GET /repos/ann/demo/readme" => default_readme("README.md"),
+        "GET /repos/ann/demo/contents" => answer(403, json!({ "message": "Forbidden" })),
+        _ => not_found(),
+    })
+    .await;
+    let github = GitHub::new(&hub.url, "good".to_owned()).unwrap();
+    let place = ("ann".to_owned(), "demo".to_owned());
+    let readme = github.readme(&place, None).await.unwrap().unwrap();
+    assert_eq!(readme.path, "README.md");
+    assert_eq!(readme.text, "# Demo\n");
+    assert_eq!(readme.language, None);
+    assert!(readme.others.is_empty());
+    assert_eq!(hub.asked("GET /repos/ann/demo/contents").len(), 1);
+
+    let empty = ("ann".to_owned(), "empty".to_owned());
+    assert_eq!(github.readme(&empty, None).await.unwrap(), None);
+    assert!(hub.asked("GET /repos/ann/empty/contents").is_empty());
+}
+
 fn run(status: &str, conclusion: Value) -> Value {
     json!({
         "id": 51_493_793_629_u64, "name": "CI", "display_title": "fix", "head_branch": "main",

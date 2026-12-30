@@ -39,6 +39,10 @@ export class Hub {
   ended: (string | null)[] = [];
   /** The first page. Without it, the view begins with the runs. */
   readme: string | null = null;
+  readmePath = 'README.md';
+  /** Sibling files with their text, or the reply when reading a listed file fails. */
+  readonly readmeFiles = new Map<string, string | Reply>();
+  readmeFolderAvailable = true;
   /** What is different about the repository. */
   details: Record<string, unknown> = {};
   readonly rules = new HubRules();
@@ -78,13 +82,33 @@ export class Hub {
     const path = address.replace(/^\/repos\/ann\/[\w-]+/, '');
     if (path === address) return undefined;
     if (method === 'GET' && path === '') return { body: this.repository() };
-    if (path === '/readme' && this.readme !== null) {
-      return { body: { path: 'README.md', encoding: 'base64', content: Buffer.from(this.readme).toString('base64') } };
-    }
+    const readme = method === 'GET' ? this.readmeReply(path) : undefined;
+    if (readme) return readme;
     if (path === '/contents/docs/plan.svg') {
       return { body: '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="60"><rect width="120" height="60" fill="teal"/></svg>' };
     }
     return this.rules.answer(method!, path, body) ?? this.actions(method!, path, url) ?? this.publishing(method!, path, body, url) ?? this.changes(method!, path, body);
+  }
+
+  private readmeReply(path: string): Reply | undefined {
+    if (this.readme === null) return undefined;
+    if (path === '/readme') {
+      return { body: { path: this.readmePath, encoding: 'base64', content: Buffer.from(this.readme).toString('base64') } };
+    }
+    if (!path.startsWith('/contents')) return undefined;
+    const folderOf = (file: string) => file.slice(0, Math.max(0, file.lastIndexOf('/')));
+    const folder = folderOf(this.readmePath);
+    const address = decodeURIComponent(path);
+    if (address === (folder ? `/contents/${folder}` : '/contents')) {
+      if (!this.readmeFolderAvailable) return { status: 403, body: { message: 'Cannot list contents' } };
+      const files = [this.readmePath, ...this.readmeFiles.keys()].filter((file) => folderOf(file) === folder);
+      return { body: files.map((path) => ({ type: 'file', path, name: path.slice(path.lastIndexOf('/') + 1) })) };
+    }
+    if (address.startsWith('/contents/')) {
+      const file = this.readmeFiles.get(address.slice('/contents/'.length));
+      return typeof file === 'string' ? { body: file } : file;
+    }
+    return undefined;
   }
 
   private repository() {

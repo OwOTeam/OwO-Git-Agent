@@ -183,8 +183,15 @@ export type PullDetail = Pull &
     check_list: Check[];
   };
 
-/** The first page of a repository. */
+export interface ReadmeLanguage {
+  path: string;
+  language: string;
+}
+
+/** A README on the default branch, with the languages beside GitHub's default README. */
 export interface Readme {
   path: string;
   text: string;
+  language: string | null;
+  others: ReadmeLanguage[];
 }

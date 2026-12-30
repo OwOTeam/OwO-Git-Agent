@@ -31,7 +31,7 @@ async fn the_first_page_is_the_readme_with_its_pictures() {
     workspace.save_github_token("good").await.unwrap();
     let id = workspace.add(&repo.path).await.unwrap().id;
     let (github, place) = workspace.on_github(&id).await.unwrap();
-    let readme = github.readme(&place).await.unwrap().unwrap();
+    let readme = github.readme(&place, None).await.unwrap().unwrap();
     assert_eq!(
         (readme.path.as_str(), readme.text.as_str()),
         ("docs/README.md", "# Demo ✓\n")
@@ -44,5 +44,5 @@ async fn the_first_page_is_the_readme_with_its_pictures() {
         assert_eq!(error.code, "bad_path", "{path}");
     }
     let nobody = ("ann".to_owned(), "empty".to_owned());
-    assert_eq!(github.readme(&nobody).await.unwrap(), None);
+    assert_eq!(github.readme(&nobody, None).await.unwrap(), None);
 }
