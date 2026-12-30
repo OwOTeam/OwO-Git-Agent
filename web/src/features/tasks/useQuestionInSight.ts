@@ -30,14 +30,20 @@ export function useQuestionInSight(view: RefObject<HTMLElement | null>, question
     follows.current = state;
     const box = view.current!.querySelector<HTMLElement>('.task-say');
     const target = area === document.documentElement ? window : area;
+    const course = view.current!;
+    /** What the keyboard has reached. */
+    let reached: HTMLElement | null = null;
+    const isOut = (element: HTMLElement) => {
+      const [one, around] = [element.getBoundingClientRect(), area.getBoundingClientRect()];
+      return one.top >= Math.min(around.bottom, innerHeight) || one.bottom <= Math.max(around.top, 0);
+    };
     const scrolled = () => {
       // What `show` did is not the user.
       if (Math.abs(area.scrollTop - state.top) > 2) state.isOn = isAtEnd(area);
       state.top = area.scrollTop;
+      // Scrolled away from it, with the keyboard for example: whoever reads somewhere else stays there.
+      if (reached && isOut(reached)) reached = null;
     };
-    const course = view.current!;
-    /** What the keyboard has reached. */
-    let reached: HTMLElement | null = null;
     const clear = () => {
       if (!box || !reached) return;
       const below = reached.getBoundingClientRect().bottom - (box.getBoundingClientRect().top - GAP);

@@ -88,6 +88,14 @@ for (const width of [860, 1360]) {
 
     // Whoever reads further up stays there.
     await scrolled(page, 0);
+    // Also if a button further down still has the focus, and something gets higher.
+    await asks.evaluate((question) => {
+      const higher = document.createElement('div');
+      higher.style.height = '40px';
+      question.before(higher);
+    });
+    await settled(page);
+    expect(await scrolled(page), 'with the focus further down').toBeLessThan(5);
     await asks.getByRole('button', { name: 'Go ahead' }).dispatchEvent('click');
     await expect(question(page, 'Stage files')).toBeVisible();
     await settled(page);
