@@ -22,6 +22,13 @@ async function launch(world: World, link: string, ...more: string[]): Promise<El
   });
 }
 
+/** On a busy computer, two windows that start at the same time need more than the usual six seconds for their first page. */
+async function firstPage(app: ElectronApplication) {
+  const page = await app.firstWindow();
+  await expect(page.locator('.winbar')).toBeVisible({ timeout: 30_000 });
+  return page;
+}
+
 /** How the window's program ends, without anything watching it. */
 const run = (world: World, argument: string) =>
   new Promise<number | null>((resolve) =>
@@ -51,8 +58,7 @@ const visible = (app: ElectronApplication) =>
 test('the window shows only the service and gives the page nothing else', async ({ world }) => {
   const link = await world.start();
   const app = await launch(world, link);
-  const page = await app.firstWindow();
-  await expect(page.locator('.winbar')).toBeVisible();
+  const page = await firstPage(app);
   expect(await page.evaluate(() => [typeof process, typeof require, typeof module])).toEqual(
     Array(3).fill('undefined'),
   );
@@ -92,8 +98,7 @@ test('the window shows only the service and gives the page nothing else', async 
 test('the user picks a folder in the window of the system, and the page learns only its path', async ({ world }) => {
   const shop = world.repo('group/shop');
   const app = await launch(world, await world.start());
-  const page = await app.firstWindow();
-  await expect(page.locator('.winbar')).toBeVisible();
+  const page = await firstPage(app);
   // The real one would wait for somebody. This one notes what it was asked for.
   await app.evaluate(({ dialog, BrowserWindow }, picked) => {
     const asked: object[] = [];
@@ -147,7 +152,7 @@ test('the user picks a folder in the window of the system, and the page learns o
 test('the window reaches this computer only and loads nothing by itself', async ({ world }) => {
   const link = await world.start();
   const app = await launch(world, link);
-  await expect((await app.firstWindow()).locator('.winbar')).toBeVisible();
+  await firstPage(app);
   // `localhost` needs no network, so nothing is asked for if this fails.
   const found = (host: string) =>
     app.evaluate(
@@ -170,8 +175,7 @@ test('the window reaches this computer only and loads nothing by itself', async 
 test('there is one window, which hides in the tray and comes back', async ({ world }) => {
   const link = await world.start();
   const app = await launch(world, link);
-  const page = await app.firstWindow();
-  await expect(page.locator('.winbar')).toBeVisible();
+  const page = await firstPage(app);
   await expect.poll(() => visible(app)).toEqual([true]);
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.close());
   await expect(page.locator('dialog[open]').filter({ hasText: 'What should closing the window do?' })).toHaveCount(1);
@@ -191,8 +195,7 @@ test('quitting ends the service as well', async ({ world }) => {
   const origin = new URL(link).origin;
   const lives = () => fetch(`${origin}/api/v1/health`).then((answer) => answer.ok, () => false);
   const app = await launch(world, link);
-  const page = await app.firstWindow();
-  await expect(page.locator('.winbar')).toBeVisible();
+  const page = await firstPage(app);
   expect(await lives()).toBe(true);
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.close());
   await page.getByRole('radio', { name: /^Quit/ }).check();
@@ -205,8 +208,7 @@ test('quitting ends the service as well', async ({ world }) => {
 test('at the start of the system only the tray appears, and an update can close it', async ({ world }) => {
   const link = await world.start();
   const app = await launch(world, link, '--in-tray');
-  const page = await app.firstWindow();
-  await expect(page.locator('.winbar')).toHaveCount(1);
+  await firstPage(app);
   expect(await visible(app)).toEqual([false]);
   // Starting it like that again does not bring it forward.
   const again = await launch(world, link, '--in-tray').catch(() => null);
@@ -242,8 +244,7 @@ test('another program on the port never gets the link', async ({ world }) => {
 
 test('a window whose page did not arrive loads it again, and asks in the end', async ({ world }) => {
   const app = await launch(world, await world.start());
-  const page = await app.firstWindow();
-  await expect(page.locator('.winbar')).toBeVisible();
+  const page = await firstPage(app);
   /** Loads the page again, and breaks that off this many times. */
   const breakOff = (times: number) =>
     app.evaluate(({ BrowserWindow, session }, left) => {
@@ -283,8 +284,7 @@ test('the native tray restores the hidden window and opens the desk that asked',
   works(world, shop);
   limits(world, { codex: [CALM] });
   const app = await launch(world, await world.start(), '--in-tray');
-  const page = await app.firstWindow();
-  await expect(page.locator('.winbar')).toHaveCount(1);
+  const page = await firstPage(app);
   type Item = { label: string; enabled: boolean; click: () => void };
   type Capture = { entries?: Item[] };
   // Capture the real menu built in the main process. Xvfb has no panel to click.
