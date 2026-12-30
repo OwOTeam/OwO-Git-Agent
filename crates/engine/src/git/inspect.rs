@@ -41,6 +41,8 @@ pub struct Operation {
     pub total: Option<u32>,
     /// Branch being rebased. HEAD is detached while the rebase runs.
     pub branch: Option<String>,
+    /// Somebody may have solved conflicts in it. Aborting loses that.
+    pub resolved: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -92,12 +94,27 @@ impl Git {
     }
 
     pub async fn operation(&self) -> Result<Option<Operation>> {
+        let Some(mut operation) = self.unfinished().await? else {
+            return Ok(None);
+        };
+        // Git keeps the sides of a conflict that somebody has solved, but not of
+        // what it merged itself. Of earlier steps of a rebase nothing is left.
+        operation.resolved = operation.step.is_some_and(|step| step > 1)
+            || !self
+                .run(&["ls-files", "--resolve-undo", "-z"])
+                .await?
+                .is_empty();
+        Ok(Some(operation))
+    }
+
+    async fn unfinished(&self) -> Result<Option<Operation>> {
         let git_dir = self.git_dir().await?;
         let simple = |kind| Operation {
             kind,
             step: None,
             total: None,
             branch: None,
+            resolved: false,
         };
         // A rebase that stops on a commit also leaves CHERRY_PICK_HEAD, so it
         // has to be checked first.
@@ -116,6 +133,7 @@ impl Git {
                 total: number(total),
                 branch: read_line(&folder.join("head-name"))
                     .and_then(|name| name.strip_prefix("refs/heads/").map(str::to_owned)),
+                resolved: false,
             }));
         }
         let kind = if git_dir.join("MERGE_HEAD").exists() {

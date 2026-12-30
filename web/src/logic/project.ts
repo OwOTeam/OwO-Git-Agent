@@ -12,7 +12,7 @@ import { useOnlyDesksOf, useOpenDesks, wantsDesks } from './openDesks';
 import { openTab, useOpenTab } from './openTab';
 import { useFetchOf, usePullOf } from './pull';
 import { usePush } from './push';
-import { afterAbort, changedPaths, mayDropResolved } from './restore';
+import { afterAbort, changedPaths } from './restore';
 import { useSecretCheck } from './secrets';
 import { useTurnCheck } from './submodules';
 import { clearDraft, draftOf, draftText, useWriter } from './writer';
@@ -226,12 +226,9 @@ export function useOperation(project: Project, status: Status, refresh: () => Pr
           continue;
         }
         const groups = name === 'abort' ? afterAbort(t, forecast, status) : undefined;
-        const notice = decision
-          ? t(decision.stage ? 'operation.included' : 'operation.excluded')
-          : name === 'abort' && !mayDropResolved(status)
-            ? t('operation.abort_plain')
-            : t(`operation.${name}_text`);
-        const lines = [groups ? t('operation.abort_warning') : notice];
+        const notice = decision ? t(decision.stage ? 'operation.included' : 'operation.excluded') : t(`operation.${name}_text`);
+        const lost = groups ? t('operation.abort_warning') : notice;
+        const lines = [name === 'abort' && !operation.resolved ? t('operation.abort_plain') : lost];
         if (message) lines.push(message);
         const agreed = await confirm({
           title: groups ? t('operation.abort') : t(`operation.${name}_title`),

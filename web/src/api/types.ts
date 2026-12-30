@@ -120,6 +120,8 @@ export interface Operation {
   step: number | null;
   total: number | null;
   branch: string | null;
+  /** Somebody may have solved conflicts in it. Aborting loses that. */
+  resolved: boolean;
 }
 
 export interface Status {

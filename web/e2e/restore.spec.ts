@@ -1,3 +1,4 @@
+import { check } from './checks';
 import { agree, diverged, expect, open, openView, restore, test } from './world';
 
 test('a backup compares the current branch with the destination including files leaving the folder', async ({ page, world, ui }) => {
@@ -85,13 +86,14 @@ test('aborting with no resolved conflicts uses the plain wording and keeps resto
 
   if (ui === 'glass') {
     repo.git('cherry-pick', '--abort');
-    repo.git('update-ref', 'refs/owo-backup/1798000000000/merge/main', repo.git('rev-parse', 'HEAD'));
+    repo.git('update-ref', 'refs/owo-backup/1798000000000/merge/topic', repo.git('rev-parse', 'HEAD'));
     await page.reload();
     await openView(page, 'Branches and backups');
     await page.getByRole('button', { name: 'Backups' }).click();
-    await page.getByRole('button', { name: /Before a merge into main/ }).click();
+    await page.getByRole('button', { name: /Before a merge into topic/ }).click();
     const restoreBtn = page.locator('.right .pane').getByRole('button', { name: 'Restore' });
     await expect(restoreBtn).toBeVisible();
     await expect(page.locator('.right .foot')).toHaveCount(0);
+    await check(page, `${ui}-restore-beside-files`);
   }
 });

@@ -139,7 +139,8 @@ test('a button with nothing left to do keeps the focus until one goes on', async
   await button.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog')).toBeVisible();
-  await expect(button).not.toHaveAttribute('aria-busy', 'true');
+  // The one behind the question, which has a button of the same name.
+  await expect(button.first()).not.toHaveAttribute('aria-busy', 'true');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(button).toBeFocused();

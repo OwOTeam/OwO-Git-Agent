@@ -18930,7 +18930,8 @@
      "kind",
      "step",
      "total",
-     "branch"
+     "branch",
+     "resolved"
     ],
     "properties": {
      "kind": {
@@ -18967,6 +18968,10 @@
         "type": "null"
        }
       ]
+     },
+     "resolved": {
+      "type": "boolean",
+      "description": "Conflicts may have been solved in it, and aborting loses that."
      }
     }
    },

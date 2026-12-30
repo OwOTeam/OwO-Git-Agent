@@ -168,3 +168,35 @@ async fn the_same_guard_applies_to_rebase_and_pick_after_editing() {
         assert_eq!(repo.read("file.txt"), "edited\n");
     }
 }
+
+/// What aborting loses is only said if there is something to lose.
+#[tokio::test]
+async fn a_running_operation_knows_whether_conflicts_were_solved() {
+    let repo = TestRepo::diverged();
+    let resolved = async || repo.engine().operation().await.unwrap().unwrap().resolved;
+    // Git puts what it merges itself into the index, which is no solution of anybody.
+    repo.git(&["switch", "-q", "main"]);
+    repo.write("alone.txt", "1\n");
+    repo.commit("alone");
+    repo.git(&["switch", "-q", "-"]);
+    assert!(!repo.try_git(&["merge", "main"]).0);
+    assert!(
+        repo.git(&["diff", "--cached", "--name-only"])
+            .contains("alone.txt")
+    );
+    assert!(!resolved().await);
+
+    repo.write("file.txt", "both\n");
+    assert!(!resolved().await);
+    repo.git(&["add", "file.txt"]);
+    assert!(resolved().await);
+    repo.git(&["restore", "--staged", "file.txt"]);
+    assert!(resolved().await);
+    repo.git(&["merge", "--abort"]);
+    // What is not staged survives that, and no rebase would begin.
+    repo.git(&["restore", "file.txt"]);
+
+    // The second step of a rebase: what was solved in the first is not known any more.
+    assert!(!repo.try_git(&["rebase", "main"]).0);
+    assert!(resolved().await);
+}

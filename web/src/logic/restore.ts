@@ -30,10 +30,6 @@ export function changedPaths({ unstaged, staged, conflicts }: Changed) {
   return [...new Set([...unstaged, ...staged, ...conflicts].map(({ path }) => path))];
 }
 
-/** Whether aborting can discard work already resolved in this run. */
-export const mayDropResolved = ({ operation, staged, unstaged }: Pick<Status, 'operation' | 'staged' | 'unstaged'>) =>
-  (operation?.step ?? 0) > 1 || staged.length > 0 || unstaged.length > 0;
-
 /** Git abort can leave manual edits in the working tree after unstaging. */
 export function afterAbort(t: Translate, { rehearsal }: Forecast, status: Changed): Question['groups'] {
   const after = rehearsal && !rehearsal.unknown ? rehearsal.after : undefined;
