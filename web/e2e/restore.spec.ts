@@ -71,3 +71,27 @@ test('abort warns about an unstaged resolution and links back to the remaining c
   await expect(page.getByRole('region', { name: 'Changes in greeting.txt' })).toContainText('resolved by hand');
   expect(repo.read('greeting.txt')).toBe('resolved by hand\n');
 });
+
+test('aborting with no resolved conflicts uses the plain wording and keeps restore near files in glass', async ({ page, world, ui }) => {
+  const repo = diverged(world);
+  expect(() => repo.git('cherry-pick', 'main')).toThrow();
+  await page.setViewportSize({ width: 860, height: 720 });
+  await open(page, world, [repo]);
+  await page.getByRole('button', { name: 'Abort', exact: true }).click();
+  const question = page.getByRole('dialog');
+  await expect(question).toContainText('Files in conflict go back to how they were before.');
+  await expect(question).not.toContainText('Conflicts you already resolved in this run are lost.');
+  await agree(page, 'Cancel');
+
+  if (ui === 'glass') {
+    repo.git('cherry-pick', '--abort');
+    repo.git('update-ref', 'refs/owo-backup/1798000000000/merge/main', repo.git('rev-parse', 'HEAD'));
+    await page.reload();
+    await openView(page, 'Branches and backups');
+    await page.getByRole('button', { name: 'Backups' }).click();
+    await page.getByRole('button', { name: /Before a merge into main/ }).click();
+    const restoreBtn = page.locator('.right .pane').getByRole('button', { name: 'Restore' });
+    await expect(restoreBtn).toBeVisible();
+    await expect(page.locator('.right .foot')).toHaveCount(0);
+  }
+});

@@ -105,7 +105,7 @@ test('only an existing legacy grant shows the reading-only setting', async ({ pa
   await expect(own.locator('option:checked')).toContainText('Allow reading, ask before questions');
   await all.selectOption('first');
   await expect(all.locator('option[value="read"]')).toHaveCount(0);
-  await expect(own.locator('option:checked')).toContainText('Ask me the first time');
+  await expect(own.locator('option:checked')).toContainText('Ask the first time');
 });
 
 test('a subscription question opens at the desk and history can stop and clear it', async ({ page, world, ui }) => {

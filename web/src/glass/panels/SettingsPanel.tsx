@@ -8,6 +8,7 @@ import { onTabKeys } from '../../lib/tabKeys';
 import { About } from '../../features/about/About';
 import { Feedback } from '../../features/Feedback';
 import { useBrings } from '../../parts/useBrings';
+import { useMoreBelow } from '../../parts/useMore';
 import { useTabRow } from '../../parts/useTabRow';
 import { Permissions, type ProjectList } from '../../features/Permissions';
 import { SigningSettings } from '../../features/SigningSettings';
@@ -59,9 +60,12 @@ export function SettingsPanel({ list }: { list: ProjectList }) {
   const { section: selected, settingsTarget } = useShell();
   const section = selected ?? 'general';
   const panel = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
-    if (selected && !settingsTarget) panel.current?.parentElement?.scrollTo(0, 0);
+    body.current = panel.current?.parentElement ?? null;
+    if (selected && !settingsTarget) body.current?.scrollTo(0, 0);
   }, [selected, settingsTarget]);
+  useMoreBelow(body, selected, panel);
   return (
     <div ref={panel} id="settings-panel" role="tabpanel" aria-label={t(settingsLabel(section))} className="stack">
       {selected === 'general' && <General />}

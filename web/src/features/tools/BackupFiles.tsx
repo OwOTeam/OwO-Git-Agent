@@ -84,7 +84,7 @@ function SavedFiles({ project, backup }: Omit<Props, 'from'>) {
           selected={path}
           onSelect={(one) => pick(one.path)}
           note={({ added, removed }) => (
-            <span className={names.mono}>{added === null || removed === null ? '—' : `+${added} −${removed}`}</span>
+            <span className={`${names.mono} no-break`}>{added === null || removed === null ? '—' : `+${added} −${removed}`}</span>
           )}
         />
       ) : <p className={names.muted}>{t(files ? 'history.no_files' : 'backup.unknown')}</p>}

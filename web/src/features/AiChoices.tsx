@@ -26,7 +26,7 @@ export function CloudChoice({ value, onChange, label, busy, first }: Choice<AiPo
       onChange={(event) => !refuses && onChange(event.target.value as AiPolicy)}
     >
       <option value="ask">{t(label ? 'permissions.ask' : 'project.ai_ask')}</option>
-      <option value="allow">{t(label ? 'sources.allow' : 'project.ai_allow')}</option>
+      <option value="allow">{t(label ? 'permissions.allow' : 'project.ai_allow')}</option>
       <option value="local_only">{t('project.ai_local_only')}</option>
     </select>
   );
@@ -47,7 +47,7 @@ export function TaskChoice({ value, onChange, label, busy, local }: Choice<Agent
     >
       {local && label && <option value="">{t('rule_change.may_not')}</option>}
       <option value="ask">{t(label ? 'permissions.ask' : 'project.agents_ask')}</option>
-      <option value="allow">{t(label ? 'sources.allow' : 'project.agents_allow')}</option>
+      <option value="allow">{t(label ? 'permissions.allow' : 'project.agents_allow')}</option>
     </select>
   );
 }

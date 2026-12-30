@@ -12,15 +12,18 @@ const COVERED = '.actor, .talk-node';
 
 /** The button of the row that a label belongs to. Looking for its id in the whole page would take long for hundreds of rows. */
 const buttonOf = (label: Element | null) =>
-  label?.closest(`${COVERED}, .actor-thing__line`)?.querySelector<HTMLElement>('button[aria-describedby]') ?? null;
+  label?.closest(`${COVERED}, .actor-thing__line`)?.querySelector<HTMLElement>('button[aria-describedby]')
+  ?? label?.closest<HTMLElement>('button')
+  ?? null;
 
 /**
  * Explains a label in a row that has one button. The words appear when the
  * mouse rests on the label or the keyboard comes to that button. A screen
  * reader reads them with the button, which has `aria-describedby` with this id.
  */
-export function Tip({ id, text, children }: { id: string; text: string; children: ReactNode }) {
+export function Tip({ id, text, children }: { id?: string; text: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
+  const [ownFocus, setOwnFocus] = useState(false);
   const area = useRef<HTMLSpanElement>(null);
   const words = useRef<HTMLSpanElement>(null);
   const timer = useRef(0);
@@ -35,6 +38,7 @@ export function Tip({ id, text, children }: { id: string; text: string; children
 
   useEffect(() => {
     const button = buttonOf(area.current);
+    setOwnFocus(!button);
     if (!button) return;
     const come = ({ relatedTarget: from }: FocusEvent) => {
       // A window that closes gives the focus back. Nobody has asked for the words then.
@@ -55,7 +59,8 @@ export function Tip({ id, text, children }: { id: string; text: string; children
     const onKeys = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       // Under the mouse only, the key is meant for something else as well.
-      if (document.activeElement === buttonOf(area.current)) {
+      const host = buttonOf(area.current) ?? area.current;
+      if (document.activeElement === host) {
         event.preventDefault();
         event.stopPropagation();
       }
@@ -70,6 +75,9 @@ export function Tip({ id, text, children }: { id: string; text: string; children
       className="tip"
       id={id}
       ref={area}
+      tabIndex={ownFocus ? 0 : undefined}
+      onFocus={(event) => ownFocus && event.target === event.currentTarget && event.currentTarget.matches(':focus-visible') && change(true, OPEN)}
+      onBlur={() => ownFocus && shut()}
       onPointerEnter={(event) => event.pointerType === 'mouse' && change(true, open ? 0 : OPEN)}
       onPointerLeave={(event) => event.pointerType === 'mouse' && change(false, CLOSE)}
       onClick={(event) => {

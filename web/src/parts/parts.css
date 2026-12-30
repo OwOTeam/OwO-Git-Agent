@@ -84,6 +84,7 @@ input.switch.switch:is(:disabled, [aria-disabled='true']) { opacity: 0.55; curso
 .link-button { display: inline-flex; gap: var(--p-gap); align-items: center; min-height: var(--p-control-height); padding-inline: 16px; border-radius: var(--p-radius-button); background: var(--p-accent); color: var(--p-on-accent); font-weight: 600; text-decoration: none; }
 
 .break-anywhere { overflow-wrap: anywhere; }
+.no-break { white-space: nowrap; overflow-wrap: normal; }
 
 /* Names of branches and tags: never cut, whatever the width */
 .labels { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; min-width: 0; white-space: normal; }
@@ -279,13 +280,29 @@ html[data-desktop] dialog:modal, html[data-desktop] dialog::backdrop { inset-blo
 .close-button:hover { background: var(--p-hover); }
 
 /* Fade only the last 16px of padding. At the end even the final line is above it. */
-.sheet-b, .window-b, .dialog__body:not(:has(> .settings)), .dialog__body > .settings {
+.sheet-b:not(:has(> #settings-panel)), .window-b, .dialog__body:not(:has(> .settings)) {
   scroll-padding-bottom: 20px;
   mask-image: linear-gradient(to top, transparent, currentColor 16px);
 }
-:is(.sheet-b, .window-b):not(:has(+ .window-f)), .dialog__body:not(:has(+ .dialog__footer, > .settings)), .dialog__body > .settings {
+:is(.sheet-b:not(:has(> #settings-panel)), .window-b):not(:has(+ .window-f)), .dialog__body:not(:has(+ .dialog__footer, > .settings)) {
   border-bottom: 1px solid var(--p-line);
   mask-image: linear-gradient(to top, currentColor 1px, transparent 1px, currentColor 16px);
+}
+/* Settings: fade the bottom edge only while more content lies below, disappearing at the end. */
+.sheet-b:has(> #settings-panel), .dialog__body > .settings {
+  scroll-padding-bottom: 36px;
+}
+.dialog__body > .settings {
+  border-bottom: 1px solid var(--p-line);
+}
+:is(.sheet-b:has(> #settings-panel), .dialog__body > .settings)[data-more-below] {
+  mask-image: linear-gradient(to top, transparent, #000 40px);
+}
+@media (forced-colors: active) {
+  :is(.sheet-b:has(> #settings-panel), .dialog__body > .settings)[data-more-below] {
+    border-bottom: 2px dashed CanvasText;
+    mask-image: none;
+  }
 }
 
 /* Disk usage alone. Other charts reuse the original fourth swatch for cached tokens. */

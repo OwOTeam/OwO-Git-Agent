@@ -155,15 +155,15 @@ export function Backups({ project, status, refresh, head }: PartProps) {
             <p className="muted">{dateTime(chosen.time)}</p>
             <BackupFiles key={chosen.id} project={project} backup={chosen} from={state.compareFrom(chosen)} />
             {!state.needsSwitch(chosen) && <p className="muted">{state.describe(chosen)}</p>}
+            <div className="row">
+              <Btn icon={state.needsSwitch(chosen) ? ArrowRightLeft : History}
+                busy={busy === chosen.id} onClick={() => restore(chosen)}>
+                {state.label(chosen)}
+              </Btn>
+            </div>
           </>
         ) : null
       }
-      foot={chosen && (
-        <Btn icon={state.needsSwitch(chosen) ? ArrowRightLeft : History}
-          busy={busy === chosen.id} onClick={() => restore(chosen)}>
-          {state.label(chosen)}
-        </Btn>
-      )}
     />
   );
 }

@@ -46,6 +46,7 @@ export function CardBody({ desk, state, words }: Props) {
       <div className="desk-card__doing">
         <p data-copyable><CodeText text={doing} /></p>
         {act !== doing && <p className={names.muted}><CodeText text={act} /></p>}
+        {question && question !== 'confirmed' && <p className={names.muted}>{t('desks.maybe_question_hint')}</p>}
         {task && <Button icon={MessageSquare} onClick={() => handOver(project, { task: task.id })}>{t('board.who_task')}</Button>}
         {!task && question && state.replay.at === null && (
           <div className={names.row}>
@@ -81,7 +82,7 @@ export function CardBody({ desk, state, words }: Props) {
                 <span data-copyable><CodeText text={words.item(one)} /></span>
                 <small>
                   <span className="visually-hidden sr">{t(`desks.item_state_${one.state}`)} </span>
-                  {words.itemTime(one)}
+                  <span className="no-break">{words.itemTime(one)}</span>
                 </small>
               </li>
             ))}

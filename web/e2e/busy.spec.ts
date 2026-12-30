@@ -138,6 +138,12 @@ test('a button with nothing left to do keeps the focus until one goes on', async
   const button = page.locator('button[type=submit]').filter({ hasText: 'Commit' });
   await button.focus();
   await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(button).not.toHaveAttribute('aria-busy', 'true');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(button).toBeFocused();
+  await page.keyboard.press('Enter');
   await agree(page, 'Commit');
   await expect(page.getByLabel('Commit message')).toHaveValue('');
   await expect(button).toBeDisabled();

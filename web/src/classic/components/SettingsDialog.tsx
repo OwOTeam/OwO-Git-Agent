@@ -9,6 +9,7 @@ import { SECTIONS, settingsLabel, useShell, type SettingsSection } from '../../l
 import { About } from '../../features/about/About';
 import { Feedback } from '../../features/Feedback';
 import { useBrings } from '../../parts/useBrings';
+import { useMoreBelow } from '../../parts/useMore';
 import { useTabRow } from '../../parts/useTabRow';
 import { Permissions, type ProjectList } from '../../features/Permissions';
 import { SigningSettings } from '../../features/SigningSettings';
@@ -44,6 +45,7 @@ export function SettingsDialog({ list, section, onSection, onClose }: Props) {
   useLayoutEffect(() => {
     if (!settingsTarget) body.current?.scrollTo(0, 0);
   }, [section, settingsTarget]);
+  useMoreBelow(body, section);
   return (
     <Dialog title={t('settings.title')} size="large" onClose={onClose}>
       <div ref={row} className="tabs" role="tablist" aria-label={t('settings.title')} onKeyDown={onTabKeys} onClickCapture={useBrings(section)}>

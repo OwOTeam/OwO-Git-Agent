@@ -292,7 +292,7 @@ for (const { language, scheme, width } of LOOKS) {
     await check(page, `${name}-list`);
     const ways = page.locator('.actors__ways').getByRole('button');
     await ways.nth(1).click();
-    await expect(page.locator('.actor-tiles')).toHaveCount(2);
+    await expect(page.locator('.actor-tiles')).toHaveCount(1);
     await check(page, `${name}-tiles`);
     await ways.nth(2).click();
     await page.locator('.talk-node__more').first().click();

@@ -30,7 +30,7 @@ export function Steps({ project }: { project: Project }) {
               </span>
               <span className={names.muted}>
                 <time title={dateTime(step.date)}>{ago(step.date)}</time> ·{' '}
-                <span className={names.mono}>{step.commit.slice(0, 8)}</span>
+                <span className={`${names.mono} no-break`}>{step.commit.slice(0, 8)}</span>
               </span>
             </span>
             {at > 0 && (

@@ -100,16 +100,8 @@ export function Conversations({ project, state }: { project: Project; state: Boa
         )}
         {way === 'map' && groups.length > 0 && <TalkMap project={project} state={state} talks={talks} />}
         {way === 'time' && groups.length > 0 && <TalkTimeline project={project} state={state} onOpen={open} />}
-        {way === 'list' && count > 0 && <List talks={talks} menu={menu} onOpen={open} />}
-        {way === 'tiles' && (
-          <div className="actors__groups actors__groups--tiles">
-            {groups.map(({ agent, talks: members }) => (
-              <section key={agent} className="actors__group" aria-label={AGENT_NAMES[agent]}>
-                <Heading agent={agent} count={members.length} />
-                <TalkTiles actors={members} talks={talks} menu={menu} onOpen={open} />
-              </section>
-            ))}
-          </div>
+        {(way === 'list' || way === 'tiles') && count > 0 && (
+          <List way={way} talks={talks} menu={menu} onOpen={open} />
         )}
         {view && (
           <div className="actors__rest">
@@ -144,7 +136,7 @@ interface ListProps {
   onOpen: (actor: WorkActor) => void;
 }
 
-function List({ talks, menu, onOpen }: ListProps) {
+function List({ way, talks, menu, onOpen }: ListProps & { way: 'list' | 'tiles' }) {
   const { t } = useI18n();
   const { Views, Button, Empty, names } = useKit();
   const [filter, setFilter] = useState<TalkFilter>('all');
@@ -173,15 +165,19 @@ function List({ talks, menu, onOpen }: ListProps) {
           <Button kind="quiet" onClick={() => setFilter('all')}>{t('desks.show_all')}</Button>
         </Empty>
       )}
-      <div className="actors__groups actors__groups--list">
+      <div className={`actors__groups actors__groups--${way}`}>
         {shown.map(({ agent, talks: members }) => (
-          <section key={agent ?? 'all'} className="actors__group" aria-label={agent ? AGENT_NAMES[agent] : t('talks.way_list')}>
+          <section key={agent ?? 'all'} className="actors__group" aria-label={agent ? AGENT_NAMES[agent] : t(`talks.way_${way}`)}>
             {agent && <Heading agent={agent} count={members.length} />}
-            <Gliding flock="board-talks">
-              {members.map((actor) => (
-                <Line key={keyOf(actor)} actor={actor} talks={talks} menu={menu} onOpen={onOpen} grouped={grouped} />
-              ))}
-            </Gliding>
+            {way === 'tiles' ? (
+              <TalkTiles actors={members} talks={talks} menu={menu} onOpen={onOpen} grouped={grouped} />
+            ) : (
+              <Gliding flock="board-talks">
+                {members.map((actor) => (
+                  <Line key={keyOf(actor)} actor={actor} talks={talks} menu={menu} onOpen={onOpen} grouped={grouped} />
+                ))}
+              </Gliding>
+            )}
           </section>
         ))}
       </div>

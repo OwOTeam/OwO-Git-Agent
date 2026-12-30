@@ -153,7 +153,7 @@ function CommitRow({ commit, labels, checked, row, current, onSelect, onMenu }: 
               <time dateTime={commit.date} title={dateTime(commit.date)}>
                 {ago(commit.date)}
               </time>{' '}
-              · <span className="mono">{commit.id.slice(0, 8)}</span>
+              · <span className="mono no-break">{commit.id.slice(0, 8)}</span>
             </span>
             <SignatureMark checked={checked} quiet />
           </span>

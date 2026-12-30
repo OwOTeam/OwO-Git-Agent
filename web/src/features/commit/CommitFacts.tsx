@@ -103,7 +103,7 @@ export function CommitFacts({ project, status, detail, subject, body, checked, o
             <Fact name={t(commit.parents.length > 1 ? 'commit.parents' : 'commit.parent')}>
               <span className={names.row}>
                 {commit.parents.map((parent) => (
-                  <button key={parent} type="button" className="commit-link" onClick={() => onSelect(parent)}>
+                  <button key={parent} type="button" className="commit-link no-break" onClick={() => onSelect(parent)}>
                     {parent.slice(0, 8)}
                   </button>
                 ))}

@@ -125,7 +125,7 @@ function Details({ page, project, state, talks }: Omit<Props, 'id' | 'menu'> & {
         <Card title={t('talks.commits_title', { count: commits.length })}>
           <Things>
             {commits.map(({ id, subject }) => (
-              <Thing key={id} icon={GitCommitHorizontal} onOpen={() => goToCommit(project, id)} note={<span className={names.mono}>{id.slice(0, 8)}</span>}>
+              <Thing key={id} icon={GitCommitHorizontal} onOpen={() => goToCommit(project, id)} note={<span className={`${names.mono} no-break`}>{id.slice(0, 8)}</span>}>
                 {subject || id.slice(0, 8)}
               </Thing>
             ))}

@@ -61,5 +61,6 @@ test('only what the user can still do something about is orange', () => {
 test('no language says any more that a conversation is only open', () => {
   for (const words of [de, en, zh] as Record<string, string>[]) {
     expect(Object.keys(words).filter((key) => /^talks\.is_(idle|recent)$/.test(key))).toEqual([]);
+    expect(words['desks.maybe_question_hint']?.trim().length).toBeGreaterThan(0);
   }
 });

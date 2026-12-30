@@ -13,6 +13,7 @@ import { announceUsage } from '../lib/changed';
 import { countDeed } from '../lib/deeds';
 import { tellOutside } from '../lib/desktop';
 import type { Consent } from './consent';
+import { holdSpinner, markStep, useWaitingAfter } from './waiting';
 
 export type { Notice };
 
@@ -229,11 +230,13 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
   const ask = useCallback(
     (next: Question) =>
       new Promise<Answer | null>((resolve) => {
+        const release = holdSpinner();
         const asked = {
           ...next,
           id: ++counter.current,
           answer: (answer: Answer | null) => {
             questions.done(asked);
+            release();
             resolve(answer);
           },
         };
@@ -267,6 +270,7 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
         const agent = error.code === 'agent_consent_needed';
         if (!agent && error.code !== 'ai_consent_needed') throw error;
         const policy = await new Promise<Parameters<Consent['answer']>[0]>((resolve) => {
+          const release = holdSpinner();
           const asked: Consent = {
             id: ++counter.current,
             project,
@@ -274,6 +278,7 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
             agent,
             answer: (policy) => {
               consents.done(asked);
+              release();
               resolve(policy);
             },
           };
@@ -340,27 +345,8 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
       openSettings,
       settingsTarget,
     }),
-    [
-      settings,
-      saveSettings,
-      reloadSettings,
-      notices,
-      notify,
-      dismiss,
-      unfold,
-      fail,
-      confirm,
-      ask,
-      question,
-      consent,
-      changeProject,
-      onProjectChanged,
-      permit,
-      assist,
-      section,
-      openSettings,
-      settingsTarget,
-    ],
+    [settings, saveSettings, reloadSettings, notices, notify, dismiss, unfold, fail, confirm, ask, question, consent,
+      changeProject, onProjectChanged, permit, assist, section, openSettings, settingsTarget],
   );
   return <Context value={value}>{children}</Context>;
 }
@@ -368,7 +354,8 @@ export function ShellProvider({ settings, onSettings, onProjectChanged, children
 /** Tracks a running action, so that its button is busy and cannot run twice. */
 export function useAction() {
   const { fail, dismiss } = useShell();
-  const [busy, setBusy] = useState<string | null>(null);
+  const [active, setActive] = useState<{ name: string; at: number } | null>(null);
+  const waiting = useWaitingAfter(active?.at ?? null);
   /** What still says that an action failed. */
   const failures = useRef(new Map<string, number>());
   const run = useCallback(
@@ -377,7 +364,7 @@ export function useAction() {
       const name = typeof what === 'string' ? what : what.name;
       const context = typeof what === 'string' ? undefined : { project: what.project.name, operation: what.operation };
       const key = typeof what === 'string' ? name : JSON.stringify([what.project.id, name, what.operation]);
-      setBusy(name);
+      setActive({ name, at: markStep() });
       try {
         await action();
         if (isDeed) countDeed();
@@ -391,10 +378,10 @@ export function useAction() {
         if (failure !== undefined) failures.current.set(key, failure);
         return false;
       } finally {
-        setBusy(null);
+        setActive(null);
       }
     },
     [dismiss, fail],
   );
-  return { busy, run };
+  return { busy: waiting ? null : (active?.name ?? null), run };
 }

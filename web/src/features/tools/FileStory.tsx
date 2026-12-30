@@ -88,7 +88,7 @@ function Past({ project, path, history }: { project: Project; path: string; hist
               <span className="plain-list__text">{commit.subject}</span>
               <span className={names.muted}>
                 {commit.author} · <time title={dateTime(commit.date)}>{ago(commit.date)}</time> ·{' '}
-                <span className={names.mono}>{commit.id.slice(0, 8)}</span>
+                <span className={`${names.mono} no-break`}>{commit.id.slice(0, 8)}</span>
               </span>
             </button>
           </li>
@@ -132,7 +132,7 @@ function Lines({ project, path, commit }: { project: Project; path: string; comm
                   <span className="origins-table__subject">{block.commit ? block.subject : t('file.not_committed')}</span>
                   {block.commit && (
                     <span className={names.muted}>
-                      {block.author} · <span className={names.mono}>{block.commit.slice(0, 8)}</span> · {ago(block.date)}
+                      {block.author} · <span className={`${names.mono} no-break`}>{block.commit.slice(0, 8)}</span> · {ago(block.date)}
                     </span>
                   )}
                 </div>

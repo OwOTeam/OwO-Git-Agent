@@ -2,6 +2,8 @@ import { useId } from 'react';
 import { CodeText } from '../code';
 import type { WorkActor } from '../../api/types';
 import { useI18n } from '../../i18n';
+import { keyOf } from '../../lib/bonds';
+import { AGENT_NAMES } from '../../logic/agents';
 import { talkName } from '../../logic/cardWords';
 import { useActorLine, type Conversations } from '../../logic/conversations';
 import type { TalkMenu } from '../../logic/talkMenu';
@@ -18,20 +20,21 @@ interface Props {
   talks: Conversations;
   menu: TalkMenu;
   onOpen: (actor: WorkActor) => void;
+  grouped: boolean;
 }
 
 /** The same conversations with a few more words each, for keeping an eye on several. */
-export function TalkTiles({ actors, talks, menu, onOpen }: Props) {
+export function TalkTiles({ actors, talks, menu, onOpen, grouped }: Props) {
   return (
     <ul className="actor-tiles">
       {actors.map((actor) => (
-        <Tile key={actor.id} actor={actor} talks={talks} menu={menu} onOpen={() => onOpen(actor)} />
+        <Tile key={keyOf(actor)} actor={actor} talks={talks} menu={menu} onOpen={() => onOpen(actor)} grouped={grouped} />
       ))}
     </ul>
   );
 }
 
-function Tile({ actor, talks, menu, onOpen }: { actor: WorkActor; talks: Conversations; menu: TalkMenu; onOpen: () => void }) {
+function Tile({ actor, talks, menu, onOpen, grouped }: { actor: WorkActor; talks: Conversations; menu: TalkMenu; onOpen: () => void; grouped: boolean }) {
   const { t } = useI18n();
   const { names } = useKit();
   const line = useActorLine();
@@ -52,7 +55,10 @@ function Tile({ actor, talks, menu, onOpen }: { actor: WorkActor; talks: Convers
       <ClashLines actor={actor} talks={talks} />
       <Features names={talks.features(actor)} />
       <BesideLine actor={actor} />
-      <span className={names.muted}>{line(actor, talks.helpers(actor))}</span>
+      <span className={names.muted}>
+        {!grouped && <><span className="actor__agent">{AGENT_NAMES[actor.agent]}</span> · </>}
+        {line(actor, talks.helpers(actor))}
+      </span>
     </li>
   );
 }

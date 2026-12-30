@@ -167,7 +167,7 @@ function CommitRow({ commit, labels, checked, row, current, onSelect, onMenu }: 
                 {ago(commit.date)}
               </time>
             </span>
-            <span className="mono">{commit.id.slice(0, 8)}</span>
+            <span className="mono no-break">{commit.id.slice(0, 8)}</span>
             <SignatureMark checked={checked} quiet />
           </span>
           {labels.length > 0 && <Labels labels={labels} most={MOST_LABELS} />}

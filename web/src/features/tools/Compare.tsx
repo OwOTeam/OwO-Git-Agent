@@ -88,7 +88,7 @@ function Result({ project, base, from, to, direct, sides, found, shown }: Result
               <li key={commit.id}>
                 <span className="plain-list__text">{commit.subject}</span>
                 <span className={names.muted}>
-                  {commit.author} · {ago(commit.date)} · <span className={names.mono}>{commit.id.slice(0, 8)}</span>
+                  {commit.author} · {ago(commit.date)} · <span className={`${names.mono} no-break`}>{commit.id.slice(0, 8)}</span>
                 </span>
               </li>
             ))}

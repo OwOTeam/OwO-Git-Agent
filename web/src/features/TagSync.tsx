@@ -240,7 +240,7 @@ function Side({ name, commit, subject }: { name: string; commit: string; subject
   const { names } = useKit();
   return (
     <span className="tag-sides__one" data-copyable>
-      {name} <span className={names.mono}>{commit.slice(0, 8)}</span> {subject}
+      {name} <span className={`${names.mono} no-break`}>{commit.slice(0, 8)}</span> {subject}
     </span>
   );
 }

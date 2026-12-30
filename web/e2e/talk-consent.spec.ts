@@ -166,7 +166,7 @@ test('the global default keeps project exceptions and excludes local-only projec
   await expect(choice('local')).toHaveValue('closed');
   await check(page, `${ui}-share-settings`);
   await all.selectOption('first');
-  await expect(choice('garden').locator('option:checked')).toContainText('Ask me the first time');
+  await expect(choice('garden').locator('option:checked')).toContainText('Ask the first time');
   await expect(choice('shop')).toHaveValue('each');
   await expect(choice('local')).toBeDisabled();
 });

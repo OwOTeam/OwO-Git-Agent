@@ -29,6 +29,9 @@ test('the tab after Board can be used from the keyboard, including after a row m
   await expect(search).toBeFocused();
   const rows = permissions(page).getByRole('listitem');
   await expect(rows).toHaveCount(3);
+  await expect(permissions(page).getByRole('heading', { name: 'Project permissions' })).toBeVisible();
+  await expect(cloud(page, 'apple').locator('option')).toHaveText(['Ask the first time', 'Always allow', 'Local models only']);
+  await expect(tasks(page, 'apple').locator('option')).toHaveText(['Ask the first time', 'Always allow']);
   await expect(rows.locator('.logo')).toHaveCount(3);
   await page.keyboard.press('Tab');
   const code = cloud(page, 'apple');

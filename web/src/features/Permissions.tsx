@@ -52,7 +52,7 @@ function Projects({ list, sharing }: { list: ProjectList; sharing: Sharing }) {
   const shown = byPermission(list.projects, query, language);
   const labels = projectLabels(shown);
   return (
-    <Card>
+    <Card title={t('permissions.projects')}>
       <input
         ref={search}
         data-focus

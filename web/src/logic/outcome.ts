@@ -11,6 +11,8 @@ export interface Came {
   waits: boolean;
   /** What the label means here, in a sentence. Nothing at work, where the row says what it does. */
   why: string | null;
+  /** Extra explanation shown in the tooltip only, when the row already has a line of its own. */
+  hint?: string;
   /** That sentence has news, such as the question. It is worth a line where there is room. */
   hasNews: boolean;
 }
@@ -23,7 +25,7 @@ export function useOutcome() {
     const how = howOf(actor);
     const { doing, state, waits = false } = actor.outcome ?? {};
     const said = doing ? words.doing(doing, Date.now() / 1000, state) : '';
-    const about = (label: string, why: string | null = null, hasNews = false): Came => ({ how, label, waits, why, hasNews });
+    const about = (label: string, why: string | null = null, hasNews = false, hint?: string): Came => ({ how, label, waits, why, hint, hasNews });
     switch (how) {
       case 'working':
         return about(t('talks.is_busy'));
@@ -32,7 +34,7 @@ export function useOutcome() {
       case 'asked_you':
         return about(t('talks.asked_you'));
       case 'question':
-        return about(t(waits ? 'talks.how_question' : 'desks.maybe_question'), said, true);
+        return about(t(waits ? 'talks.how_question' : 'desks.maybe_question'), said, true, waits ? undefined : t('desks.maybe_question_hint'));
       case 'halted':
         return about(t('desks.state_halted'), said || null, Boolean(said));
       case 'failed':

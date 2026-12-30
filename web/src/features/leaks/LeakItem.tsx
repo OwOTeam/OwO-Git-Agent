@@ -103,7 +103,7 @@ function Places({ places }: { places: LeakPlace[] }) {
           <span className={names.mono}>{path}</span>
           <span className={names.muted}>
             {line !== null && <span>{t('secrets.line', { number: number(line) })}</span>}
-            <span className={names.mono}>{commit.slice(0, 8)}</span>
+            <span className={`${names.mono} no-break`}>{commit.slice(0, 8)}</span>
             {date && <time dateTime={date} title={dateTime(date)}>{ago(date)}</time>}
           </span>
         </li>

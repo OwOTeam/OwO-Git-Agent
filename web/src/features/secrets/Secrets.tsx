@@ -109,7 +109,7 @@ function Row({ finding, busy, onNotSecret }: { finding: Finding; busy: boolean; 
         <strong>{service ? t('secrets.kind_service', { service }) : t(`secrets.kind_${kind}`)}</strong>
         <span className={names.muted}>
           {line !== null && <span>{t('secrets.line', { number: number(line) })}</span>}
-          {commit && <span className={names.mono}>{commit.slice(0, 8)}</span>}
+          {commit && <span className={`${names.mono} no-break`}>{commit.slice(0, 8)}</span>}
           {hint && <span className={names.mono}>{hint}</span>}
         </span>
       </span>

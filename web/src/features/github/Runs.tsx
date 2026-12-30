@@ -128,7 +128,7 @@ export function RunView({ hub, id, onChanged }: { hub: HubProps; id: number; onC
         <p className={names.muted}>
           {run.workflow} #{run.number}
           {run.attempt > 1 && ` · ${t('run.attempt', { number: run.attempt })}`} · {run.branch} ·{' '}
-          <span className={names.mono}>{run.commit.slice(0, 8)}</span> · {run.actor} · {dateTime(run.started_at)}
+          <span className={`${names.mono} no-break`}>{run.commit.slice(0, 8)}</span> · {run.actor} · {dateTime(run.started_at)}
         </p>
         <div className={`${names.row} run-actions`}>
           {run.state === 'failed' && (

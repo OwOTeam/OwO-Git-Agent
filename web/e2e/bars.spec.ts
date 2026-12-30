@@ -68,3 +68,12 @@ test('who asked for more contrast sees the bars all the time', async ({ page, wo
   await page.mouse.move(900, 300);
   await expect.poll(() => bar(page.locator('[data-tour=projects]'))).toEqual({ lane: 10, hidden: false, round: true, scrolls: true });
 });
+
+test('settings fades the bottom edge while more content lies below and clears it at the end', async ({ page, world, ui }) => {
+  await open(page, world, [world.repo('shop')]);
+  await page.keyboard.press('Control+,');
+  const scroller = page.locator(ui === 'glass' ? '.sheet-b' : '.dialog__body > .settings');
+  await expect(scroller).toHaveAttribute('data-more-below', '');
+  await scroller.evaluate((element) => element.scrollTo({ top: element.scrollHeight, behavior: 'instant' }));
+  await expect(scroller).not.toHaveAttribute('data-more-below');
+});

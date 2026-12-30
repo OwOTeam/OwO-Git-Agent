@@ -179,7 +179,7 @@ export const parts = (page: Page) => page.getByRole('group', { name: 'What the b
 /** The combined list, or the agent's own section in the grouped list and tiles. */
 export const list = (page: Page, agent: string) =>
   page.getByRole('region', { name: agent, exact: true }).or(
-    page.getByRole('region', { name: 'List', exact: true }).filter({ has: page.getByText(agent, { exact: true }) }),
+    page.getByRole('region', { name: /^(List|Tiles)$/ }).filter({ has: page.getByText(agent, { exact: true }) }),
   );
 export const details = (page: Page, name: string) => page.getByRole('dialog', { name });
 

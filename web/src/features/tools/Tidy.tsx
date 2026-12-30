@@ -76,7 +76,7 @@ export function Tidy({ project, onClose }: { project: Project; onClose: () => vo
                 <span className="tidy__text">
                   <span>{row.subject}</span>
                   <span className={names.muted}>
-                    <span className={names.mono}>{row.commit.slice(0, 8)}</span>
+                    <span className={`${names.mono} no-break`}>{row.commit.slice(0, 8)}</span>
                     {row.message !== null && ` · ${t('tidy.reworded')}`}
                   </span>
                 </span>

@@ -26,6 +26,11 @@ for (const [language, tab, theme, width] of [
     await speak(page, language);
     await openView(page, tab);
     await expect(page.locator('.new-task')).toBeVisible();
+    if (ui === 'glass' && width === 860) {
+      const nav = (await page.locator('header.top').boundingBox())!;
+      const heading = (await page.locator('.new-task h2').boundingBox())!;
+      expect(heading.y - (nav.y + nav.height)).toBeGreaterThanOrEqual(16);
+    }
     await check(page, `${ui}-task-box-${language}-${width}-${theme}`);
     const chips = page.locator('.new-task .chip');
     await expect(chips).toHaveCount(4);

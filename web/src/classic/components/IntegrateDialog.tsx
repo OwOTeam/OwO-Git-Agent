@@ -134,7 +134,7 @@ export function IntegrateDialog({ project, source, onClose, onDone }: Props) {
               <ul className="bullets">
                 {data.incoming.map((commit) => (
                   <li key={commit.id}>
-                    <span className="mono muted">{commit.id.slice(0, 8)}</span> {commit.subject}{' '}
+                    <span className="mono muted no-break">{commit.id.slice(0, 8)}</span> {commit.subject}{' '}
                     <span className="muted">({commit.author})</span>
                   </li>
                 ))}

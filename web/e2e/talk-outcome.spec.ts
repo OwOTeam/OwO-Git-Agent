@@ -36,6 +36,17 @@ test('waiting and failed conversations come first and both counts filter the lis
   await expect(rows).toContainText('Check the sums');
   await page.getByRole('group', { name: 'State', exact: true }).getByRole('button', { name: 'All' }).click();
   await expect(rows).toHaveCount(ROWS.length);
+
+  await way(page, 'Tiles').click();
+  const tiles = page.getByRole('region', { name: 'Tiles', exact: true }).getByRole('listitem');
+  await expect(tiles.nth(waiting.length)).toContainText('Check the sums');
+  await named(page, `Awaiting my reply ${waiting.length}`).click();
+  await expect(tiles).toHaveCount(waiting.length);
+  await named(page, 'Failed 1').click();
+  await expect(tiles).toHaveCount(1);
+  await expect(tiles).toContainText('Check the sums');
+  await page.getByRole('group', { name: 'State', exact: true }).getByRole('button', { name: 'All' }).click();
+  await expect(tiles).toHaveCount(ROWS.length);
 });
 
 test('the list says of each conversation how its last turn came out', async ({ page, world }) => {
@@ -102,6 +113,21 @@ test('a label says what it means, to the mouse, the keyboard and a screen reader
   await labelIn(left).hover();
   await expect(words(page)).toHaveText(means);
   await page.mouse.move(0, 0);
+  await expect(words(page)).toHaveCount(0);
+
+  // An unconfirmed question explains why it is grey on hover and keyboard focus.
+  const maybe = line(page, 'Order the ink');
+  const maybeName = named(page, 'Order the ink');
+  await labelIn(maybe).hover();
+  await expect(words(page)).toContainText('Only guessed from its last message');
+  await page.mouse.move(0, 0);
+  await expect(words(page)).toHaveCount(0);
+  await maybeName.focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Tab');
+  await expect(maybeName).toBeFocused();
+  await expect(words(page)).toContainText('Only guessed from its last message');
+  await page.keyboard.press('Escape');
   await expect(words(page)).toHaveCount(0);
 
   // The keyboard comes to the name, not to the label.

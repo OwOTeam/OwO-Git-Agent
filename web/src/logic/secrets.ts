@@ -6,6 +6,7 @@ import { useI18n } from '../i18n';
 import { announce } from '../lib/changed';
 import { useAction, useShell } from './shell';
 import { useTools } from './tools';
+import { holdSpinner } from './waiting';
 
 const at = (project: Project) => `/projects/${project.id}/secrets`;
 const look = (project: Project, before: Before) => api.post<Screening>(`${at(project)}/check`, before);
@@ -26,7 +27,19 @@ export function useSecretCheck() {
     if (isClean(first)) return [];
     const known = first.findings.every(({ id }) => agreed.includes(id));
     if (known && !first.failed) return agreed;
-    return new Promise((answer) => open({ kind: 'secrets', project, before, first, answer }));
+    return new Promise((answer) => {
+      const release = holdSpinner();
+      open({
+        kind: 'secrets',
+        project,
+        before,
+        first,
+        answer: (accepted) => {
+          release();
+          answer(accepted);
+        },
+      });
+    });
   };
 }
 

@@ -23,18 +23,28 @@ interface Props {
 export function Presence({ actor, id, roomy }: Props) {
   const came = useOutcome()(actor);
   const label = <Label came={came} />;
-  if (!id) return label;
-  if (!came.why) {
+  const tip = [came.why, came.hint].filter(Boolean).join(' · ');
+  if (!id) {
+    if (!came.hint) return label;
+    return (
+      <Tip text={came.hint}>
+        {label}
+        <span className="tip__aloud"> {came.hint}</span>
+      </Tip>
+    );
+  }
+  if (!tip) {
     return (
       <span id={id} className="tip-label">
         {label}
       </span>
     );
   }
+  const aloud = roomy && came.hasNews ? came.hint : tip;
   return (
-    <Tip id={id} text={came.why}>
+    <Tip id={id} text={tip}>
       {label}
-      {!(roomy && came.hasNews) && <span className="tip__aloud"> <CodeText text={came.why} inline /></span>}
+      {aloud && <span className="tip__aloud"> <CodeText text={aloud} inline /></span>}
     </Tip>
   );
 }
