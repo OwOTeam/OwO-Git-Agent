@@ -264,6 +264,7 @@ Git 和服务：
 | 看板的规则、对话记录的格式、读取哪些计划文件 | `docs/DESIGN.md` 5.14、ADR-0011、ADR-0021、三种语言的 `board_help.*` 和 `tour.*`、`lib/boardMarks.ts` 的用法说明；改阈值或词表后用真实对话核对一次误报 |
 | 版本、代号 | 版本以 `Cargo.toml` 为准，代号以 `domain/release.rs` 的 `CODE_NAME` 为准，运行 `scripts/check_versions.py` |
 | 更新、安装、发布的压缩包 | `crates/app/tests/update.rs`（真的替换一次）、`scripts/windows/no-consoles.ps1`（只在 CI 的 Windows 上运行）、`domain/release.rs` 与 `release.yml` 的文件名、`docs/DESIGN.md` 5.37、ADR-0022 |
+| Windows 单文件安装程序 | `scripts/windows/setup.iss`、`scripts/check_versions.py`、Windows CI 的安装和卸载、`website/scripts/site.test.mjs`、两份 README、`docs/DESIGN.md` 5.147、ADR-0083。Inno Setup 版本或许可有变时更新 `docs/THIRD_PARTY.md` |
 | `clear-glass-ui` 有更新 | `web/src/glass/styles`、`scripts/check_ui.py`（规范里脚本的副本） |
 | `ui-ux-design` 有更新 | `web/src/classic/styles/tokens.css`、`scripts/check_classic.py` |
 | 标志 `web/public/icon.svg` | 重新生成 `crates/app/assets` 的 256 和 512 像素 PNG |

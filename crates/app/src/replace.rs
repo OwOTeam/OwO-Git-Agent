@@ -10,6 +10,7 @@ use std::process::{Child, Command};
 use std::time::{Duration, Instant};
 
 use clap::Args;
+use owo_git_domain::opening::REGISTRATION_WARNING;
 use owo_git_engine::hidden::hide;
 use owo_git_engine::store::Home;
 use owo_git_engine::update::clear;
@@ -143,9 +144,12 @@ async fn replace(
         command.arg("--shell").arg(order.staged.join(WINDOW));
     }
     let output = hide(&mut command).output()?;
+    let said = String::from_utf8_lossy(&output.stderr);
     if !output.status.success() {
-        let text = String::from_utf8_lossy(&output.stderr).into_owned();
-        return Err(EngineError::new("install_failed", text));
+        return Err(EngineError::new("install_failed", said.into_owned()));
+    }
+    if said.lines().any(|line| line == REGISTRATION_WARNING) {
+        tracing::warn!("{REGISTRATION_WARNING}");
     }
     let child = trial.insert(launch::start(&install::installed()?, port)?);
     let started = Instant::now();

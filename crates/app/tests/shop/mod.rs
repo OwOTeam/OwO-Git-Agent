@@ -117,6 +117,12 @@ impl World {
         let folder = self.at(name);
         std::fs::create_dir_all(&folder).unwrap();
         write_program(&folder.join(PROGRAM), program);
+        #[cfg(windows)]
+        std::fs::copy(
+            env!("CARGO_BIN_EXE_owo-git-agent-start"),
+            folder.join("owo-git-agent-start.exe"),
+        )
+        .unwrap();
         if let Some(shell) = std::env::var_os("OWO_TEST_SHELL") {
             // The real one, for example in CI on Windows.
             copy_folder(Path::new(&shell), &folder.join("window"));

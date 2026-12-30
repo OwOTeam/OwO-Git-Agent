@@ -6,7 +6,7 @@ import { remember } from '../src/milestones.mjs';
 
 const FILE = new URL('../release.json', import.meta.url);
 const LIVE = 'https://agent.owoserver.com/stars.json';
-const SYSTEMS = [['Windows', /x86_64-pc-windows-msvc\.zip$/], ['Linux', /x86_64-unknown-linux-gnu\.tar\.gz$/]];
+const DOWNLOADS = 'https://github.com/OwOTeam/OwO-Git-Agent/releases/download/';
 
 /** The milestone that the site already knows. Losing it only means that one show is not repeated for new visitors. */
 export async function before(load = fetch) {
@@ -20,14 +20,17 @@ export async function before(load = fetch) {
 export function fromAnswer(answer, about) {
   const stars = about.stargazers_count;
   if (!Number.isInteger(stars) || stars < 0) throw new Error(`Not a number of stars: ${stars}`);
-  const packages = SYSTEMS.map(([system, name]) => {
-    const file = answer.assets.find((a) => name.test(a.name));
-    if (!file) throw new Error(`${answer.tag_name} has no package for ${system}`);
-    if (!file.browser_download_url.startsWith('https://github.com/OwOTeam/OwO-Git-Agent/releases/download/')) throw new Error(`Unexpected address: ${file.browser_download_url}`);
-    return { system, address: file.browser_download_url, megabytes: Math.round(file.size / 1e6) };
-  });
   const version = answer.tag_name.replace(/^v/, '');
   if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error(`Not a version: ${answer.tag_name}`);
+
+  const asset = (suffix) => answer.assets.find((file) => file.name === `owo-git-agent-v${version}-${suffix}`);
+  const windows = asset('windows-setup.exe') ?? asset('x86_64-pc-windows-msvc.zip');
+  const linux = asset('x86_64-unknown-linux-gnu.tar.gz');
+  const packages = [['Windows', windows], ['Linux', linux]].map(([system, file]) => {
+    if (!file) throw new Error(`${answer.tag_name} has no package for ${system}`);
+    if (file.browser_download_url !== `${DOWNLOADS}${answer.tag_name}/${file.name}`) throw new Error(`Unexpected address: ${file.browser_download_url}`);
+    return { system, address: file.browser_download_url, megabytes: Math.round(file.size / 1e6) };
+  });
   return { version, stars, packages };
 }
 

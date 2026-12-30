@@ -108,6 +108,10 @@ jobs:
         if: runner.os == 'Windows'
         shell: bash
         run: scripts/package.sh out/owo-git-agent target/release
+      - name: Build the installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/windows/build-setup.ps1 -Package out/owo-git-agent -Output out
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: runner.os == 'Windows'
         with: { name: owo-git-agent-windows-to-try, path: out, retention-days: 7, if-no-files-found: error }
@@ -132,7 +136,9 @@ jobs:
       - name: Nobody sees the window of a console
         if: runner.os == 'Windows'
         shell: powershell
-        run: scripts\windows\no-consoles.ps1 -Package out\owo-git-agent
+        run: |
+          $setup = Get-Item out\owo-git-agent-v*-windows-setup.exe
+          scripts\windows\no-consoles.ps1 -Package out\owo-git-agent -Setup $setup.FullName
 
   security:
     name: Secrets and known vulnerabilities

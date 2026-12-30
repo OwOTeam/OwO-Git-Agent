@@ -8,6 +8,7 @@
 use std::path::Path;
 use std::time::{Duration, Instant};
 
+use owo_git_domain::opening::unfinished_work;
 use owo_git_engine::store::Home;
 use owo_git_engine::workspace::remove_hooks;
 use owo_git_engine::{EngineError, Result};
@@ -36,14 +37,29 @@ pub async fn install(port: u16, shell: Option<&Path>, force: bool) -> Result<()>
     let ours = matches!(service, Service::Ours(_));
     // Windows does not replace the files of a window that is open.
     let closes = ours || (cfg!(windows) && shell.is_some());
-    let had_window = match install::installed_shell() {
+    let installed_shell = install::installed_shell();
+    let was_installed = installed_shell.is_some();
+    let old_shell = installed_shell.or_else(|| {
+        // The extracted and installed windows use the same desktop data and
+        // single-instance lock, so the incoming window can close either one.
+        if cfg!(windows) && !matches!(service, Service::Other(_)) && desktop::was_used(&home) {
+            shell.and_then(|folder| std::path::absolute(folder).ok())
+        } else {
+            None
+        }
+    });
+    let had_window = match old_shell {
         Some(old) if closes => desktop::leave(&old, &home).await,
         _ => false,
     };
     let result = put_in_place(port, shell, &service, &home).await;
-    if had_window {
-        // Also after a failure: then the old program is still there.
-        launch::reopen(&install::installed()?, port, &[])?;
+    if had_window && (result.is_ok() || was_installed) {
+        // On failure reopen only from an existing install. The incoming
+        // program could be in an installer's temporary folder.
+        let reopened = install::installed().and_then(|program| launch::reopen(&program, port, &[]));
+        if result.is_ok() {
+            reopened?;
+        }
     }
     result
 }
@@ -138,44 +154,12 @@ async fn find(port: u16, home: &Home, force: bool) -> Service {
 
 fn may_end(service: &Service) -> Result<()> {
     match service {
-        Service::Ours(unfinished) => match in_the_way(unfinished.as_deref()) {
+        Service::Ours(unfinished) => match unfinished_work(unfinished.as_deref()) {
             Some(detail) => Err(EngineError::new("service_busy", detail)),
             None => Ok(()),
         },
         _ => Ok(()),
     }
-}
-
-/// What to tell somebody whose work would be broken off.
-fn in_the_way(unfinished: Option<&[String]>) -> Option<String> {
-    let Some(reasons) = unfinished else {
-        return Some(
-            "It is an older version that cannot say whether something is unfinished. If nothing is,\n\
-             run this again with --force."
-                .to_owned(),
-        );
-    };
-    if reasons.is_empty() {
-        return None;
-    }
-    let lines: String = reasons
-        .iter()
-        .map(|reason| {
-            let text = match reason.as_str() {
-                "git" => "Git is at work",
-                "answers" => "the AI is writing an answer",
-                "tasks" => "an agent is working on a task",
-                "terminals" => "a command is running in a terminal",
-                "text" => "the window has text that is not saved",
-                // A later version may know more.
-                other => other,
-            };
-            format!("- {text}\n")
-        })
-        .collect();
-    Some(format!(
-        "{lines}Nothing was changed. Finish it and run this again, or add --force to break it off."
-    ))
 }
 
 fn left_alone(port: u16, error: &EngineError) -> String {
@@ -197,9 +181,9 @@ mod tests {
 
     #[test]
     fn says_what_is_in_the_way_and_how_to_go_on() {
-        assert_eq!(in_the_way(Some(&[])), None);
+        assert_eq!(unfinished_work(Some(&[])), None);
         let reasons = ["tasks", "text", "something new"].map(str::to_owned);
-        let text = in_the_way(Some(&reasons)).unwrap();
+        let text = unfinished_work(Some(&reasons)).unwrap();
         for part in [
             "- an agent is working on a task\n",
             "- the window has text that is not saved\n",
@@ -208,6 +192,6 @@ mod tests {
         ] {
             assert!(text.contains(part), "{text}");
         }
-        assert!(in_the_way(None).unwrap().contains("--force"));
+        assert!(unfinished_work(None).unwrap().contains("--force"));
     }
 }

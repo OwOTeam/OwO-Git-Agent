@@ -8,6 +8,10 @@ const at = (path) => new URL(`../${path}`, import.meta.url);
 const texts = Object.fromEntries(['zh-CN', 'en', 'de'].map((l) => [l, JSON.parse(readFileSync(at(`texts/${l}.json`), 'utf8'))]));
 const marks = (text) => [...(text.match(/\{+\w+\}+|\|/g) ?? [])].sort();
 const files = (folder) => readdirSync(at(folder), { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => `${f.parentPath}/${f.name}`);
+const releaseFile = (tag, suffix, size = 200_000_000) => {
+  const name = `owo-git-agent-${tag}-${suffix}`;
+  return { name, size, browser_download_url: `https://github.com/OwOTeam/OwO-Git-Agent/releases/download/${tag}/${name}` };
+};
 
 test('every language says the same things', () => {
   for (const language of ['en', 'de']) {
@@ -59,8 +63,8 @@ test('no file grows too long, and nothing comes from elsewhere', () => {
 });
 
 test('reads the published version, and refuses anything strange', () => {
-  const base = 'https://github.com/OwOTeam/OwO-Git-Agent/releases/download/v1.2.3/owo-git-agent-v1.2.3-', file = (name, size = 2e8) => ({ name: `x-${name}`, size, browser_download_url: base + name });
-  const answer = { tag_name: 'v1.2.3', assets: [file('x86_64-pc-windows-msvc.zip', 179_706_378), file('x86_64-unknown-linux-gnu.tar.gz'), file('x86_64-pc-windows-msvc.zip.minisig')] };
+  const tag = 'v1.2.3';
+  const answer = { tag_name: tag, assets: [releaseFile(tag, 'x86_64-pc-windows-msvc.zip', 179_706_378), releaseFile(tag, 'x86_64-unknown-linux-gnu.tar.gz')] };
   const about = { stargazers_count: 12 };
   assert.equal(fromAnswer(answer, about).stars, 12);
   assert.throws(() => fromAnswer(answer, { stargazers_count: '<b>' }), /Not a number/);
@@ -68,6 +72,26 @@ test('reads the published version, and refuses anything strange', () => {
   assert.throws(() => fromAnswer({ ...answer, assets: [] }, about), /no package/);
   assert.throws(() => fromAnswer({ ...answer, tag_name: 'v1.2.3"><script>' }, about), /Not a version/);
   assert.throws(() => fromAnswer({ ...answer, assets: answer.assets.map((a) => ({ ...a, browser_download_url: `https://example.com/${a.name}` })) }, about), /Unexpected address/);
+});
+
+test('FR-208 uses the published Windows installer when available and the 1.0.0 ZIP otherwise', () => {
+  const zip = (tag) => releaseFile(tag, 'x86_64-pc-windows-msvc.zip', 180_000_000);
+  const linux = (tag) => releaseFile(tag, 'x86_64-unknown-linux-gnu.tar.gz', 151_000_000);
+  const about = { stargazers_count: 12 };
+  const old = 'v1.0.0';
+  const older = fromAnswer({ tag_name: old, assets: [zip(old), linux(old)] }, about);
+  assert.equal(older.packages[0].address, zip(old).browser_download_url);
+
+  const current = 'v1.0.1';
+  const installer = releaseFile(current, 'windows-setup.exe', 170_000_000);
+  const download = (extra) => fromAnswer({ tag_name: current, assets: [zip(current), linux(current), extra] }, about).packages;
+  assert.deepEqual(download(installer), [
+    { system: 'Windows', address: installer.browser_download_url, megabytes: 170 },
+    { system: 'Linux', address: linux(current).browser_download_url, megabytes: 151 },
+  ]);
+  assert.equal(download(releaseFile(current, 'windows-setup.exe.minisig'))[0].address, zip(current).browser_download_url);
+  assert.equal(download(releaseFile(old, 'windows-setup.exe'))[0].address, zip(current).browser_download_url);
+  assert.throws(() => download({ ...installer, browser_download_url: zip(current).browser_download_url }), /Unexpected address/);
 });
 
 test('celebrates a round number once for everybody, and no old ones for new visitors', () => {

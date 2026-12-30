@@ -99,10 +99,19 @@ pub async fn leave(shell: &Path, home: &Home) -> bool {
     found
 }
 
+/// Even an extracted window uses this folder, and it may outlive its service.
+pub fn was_used(home: &Home) -> bool {
+    data_folder(home).is_dir()
+}
+
+fn data_folder(home: &Home) -> PathBuf {
+    home.data.join("desktop")
+}
+
 fn command(shell: &Path, home: &Home) -> Command {
     let mut command = Command::new(shell);
     detach(&mut command);
-    command.arg(format!("--data={}", home.data.join("desktop").display()));
+    command.arg(format!("--data={}", data_folder(home).display()));
     command
 }
 

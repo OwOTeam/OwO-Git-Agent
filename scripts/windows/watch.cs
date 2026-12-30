@@ -103,12 +103,21 @@ public static class Watch
     /// The text in a message box of the system, and closes it. Null if there is none.
     public static string CloseBox(string title)
     {
+        return CloseBox(title, false);
+    }
+
+    /// Also used to check a Yes/No question without opening the offered URL.
+    public static string CloseBox(string title, bool answerNo)
+    {
         IntPtr box = FindWindow("#32770", title);
         if (box == IntPtr.Zero || !IsWindowVisible(box)) return null;
-        // 65535 is the text, 13 asks for it and 16 closes.
+        IntPtr no = GetDlgItem(box, 7);
+        if (answerNo && (no == IntPtr.Zero || GetDlgItem(box, 6) == IntPtr.Zero)) return null;
+        // 65535 is the text, WM_GETTEXT asks for it and WM_CLOSE closes.
         var text = new StringBuilder(4000);
         SendMessageW(GetDlgItem(box, 65535), 13, new IntPtr(text.Capacity), text);
-        PostMessage(box, 16, IntPtr.Zero, IntPtr.Zero);
+        if (answerNo) PostMessage(box, 0x0111, new IntPtr(7), no); // WM_COMMAND, IDNO
+        else PostMessage(box, 16, IntPtr.Zero, IntPtr.Zero);
         return text.ToString();
     }
 

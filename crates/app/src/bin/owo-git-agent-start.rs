@@ -20,7 +20,10 @@ use std::fs::File;
 use std::process::{Command, ExitCode};
 
 use owo_git_domain::model::Language;
-use owo_git_domain::opening::{ended_at_once, not_started, told};
+use owo_git_domain::opening::{
+    REGISTRATION_WARNING, ended_at_once, git_download_question, git_is_missing, not_started,
+    registration_warning, told, unpack_first,
+};
 use owo_git_engine::follow::answer_hook;
 use owo_git_engine::hidden::hide;
 use owo_git_engine::hold::answer_hold;
@@ -35,8 +38,55 @@ $text = switch -Wildcard ($PSUICulture) {
     'de*' { $env:OWO_TEXT_DE }
     default { $env:OWO_TEXT }
 }
-[void](New-Object -ComObject WScript.Shell).Popup($text, 0, $env:OWO_TITLE, 48 + 4096)
+$shell = New-Object -ComObject WScript.Shell
+if ($env:OWO_ASK_FOR_GIT -eq 'yes') {
+    # Yes/No, question, No by default, system modal. 6 is Yes.
+    if ($shell.Popup($text, 0, $env:OWO_TITLE, 4 + 32 + 256 + 4096) -eq 6) {
+        Start-Process 'https://git-scm.com/downloads'
+    }
+} else {
+    [void]$shell.Popup($text, 0, $env:OWO_TITLE, 48 + 4096)
+}
 ";
+
+struct Popup {
+    words: Words,
+    ask_for_git: bool,
+}
+
+impl Popup {
+    fn warning(words: impl Fn(Language) -> String) -> Self {
+        Self {
+            words: in_all(words),
+            ask_for_git: false,
+        }
+    }
+
+    fn failure(said: &str) -> Self {
+        if git_is_missing(said) {
+            return Self {
+                words: in_all(|language| git_download_question(language).into()),
+                ask_for_git: true,
+            };
+        }
+        Self::warning(|language| told(said, language))
+    }
+
+    fn show(self) {
+        let [english, chinese, german] = self.words;
+        let _ = hide(&mut Command::new("powershell"))
+            .args(["-NoProfile", "-NonInteractive", "-Command", SHOW])
+            .env("OWO_TITLE", TITLE)
+            .env("OWO_TEXT", english)
+            .env("OWO_TEXT_ZH", chinese)
+            .env("OWO_TEXT_DE", german)
+            .env(
+                "OWO_ASK_FOR_GIT",
+                if self.ask_for_git { "yes" } else { "no" },
+            )
+            .status();
+    }
+}
 
 /// Waits for the other one, so that the pointer shows that something happens.
 fn main() -> ExitCode {
@@ -47,33 +97,45 @@ fn main() -> ExitCode {
     if answer_hook(&options) || answer_hold(&options) {
         return ExitCode::SUCCESS;
     }
-    let Err([english, chinese, german]) = start(&options) else {
-        return ExitCode::SUCCESS;
-    };
-    // Nobody asked for it when the system starts it. It is in the log.
-    if !options.iter().any(|option| option == "--in-tray") {
-        let _ = hide(&mut Command::new("powershell"))
-            .args(["-NoProfile", "-NonInteractive", "-Command", SHOW])
-            .env("OWO_TITLE", TITLE)
-            .env("OWO_TEXT", english)
-            .env("OWO_TEXT_ZH", chinese)
-            .env("OWO_TEXT_DE", german)
-            .status();
+    #[cfg(windows)]
+    if options.first().is_some_and(|option| option == "uninstall") {
+        // A process whose working directory is the install folder keeps it
+        // open even after its executable has been moved out of it.
+        let _ = std::env::set_current_dir(std::env::temp_dir());
     }
-    ExitCode::FAILURE
+    // Nobody asked for it when the system starts it. It is in the log.
+    let show = !options.iter().any(|option| option == "--in-tray");
+    match start(&options) {
+        Ok(warn) => {
+            if warn && show {
+                Popup::warning(|language| registration_warning(language).into()).show();
+            }
+            ExitCode::SUCCESS
+        }
+        Err(popup) => {
+            if show {
+                popup.show();
+            }
+            ExitCode::FAILURE
+        }
+    }
 }
 
-/// Why it failed: in English, Chinese and German.
+/// A message in English, Chinese and German.
 type Words = [String; 3];
 
 fn in_all(words: impl Fn(Language) -> String) -> Words {
     [Language::English, Language::Chinese, Language::German].map(words)
 }
 
-fn start(options: &[OsString]) -> Result<(), Words> {
-    let own = std::env::current_exe().map_err(|error| in_all(|_| error.to_string()))?;
+/// A successful command can still carry the nonfatal registration warning.
+fn start(options: &[OsString]) -> Result<bool, Popup> {
+    let own = std::env::current_exe().map_err(|error| Popup::warning(|_| error.to_string()))?;
     let name = format!("owo-git-agent{}", std::env::consts::EXE_SUFFIX);
     let program = own.with_file_name(name);
+    if matches!(program.try_exists(), Ok(false)) {
+        return Err(Popup::warning(|language| unpack_first(language).into()));
+    }
     let mut command = Command::new(&program);
     command.args(options);
     // Not a pipe: the service that is started keeps it open as well, so reading
@@ -85,15 +147,18 @@ fn start(options: &[OsString]) -> Result<(), Words> {
     let status = hide(&mut command).status();
     let said = std::fs::read(&words).unwrap_or_default();
     let _ = std::fs::remove_file(&words);
+    let said = String::from_utf8_lossy(&said);
     match status {
-        Ok(status) if status.success() => Ok(()),
-        Ok(status) => Err(match reason(&String::from_utf8_lossy(&said)) {
-            Some(said) => in_all(|language| told(&said, language)),
-            None => in_all(|language| ended_at_once(&status.to_string(), language)),
+        Ok(status) if status.success() => Ok(said.lines().any(|line| line == REGISTRATION_WARNING)),
+        Ok(status) => Err(match reason(&said) {
+            Some(said) => Popup::failure(&said),
+            None => Popup::warning(|language| ended_at_once(&status.to_string(), language)),
         }),
         Err(error) => {
             let (program, error) = (program.display().to_string(), error.to_string());
-            Err(in_all(|language| not_started(&program, &error, language)))
+            Err(Popup::warning(|language| {
+                not_started(&program, &error, language)
+            }))
         }
     }
 }
@@ -129,5 +194,21 @@ mod tests {
         for name in ["OWO_TEXT ", "OWO_TEXT_ZH ", "OWO_TEXT_DE ", "OWO_TITLE,"] {
             assert!(SHOW.contains(&format!("$env:{name}")), "{name}");
         }
+    }
+
+    #[test]
+    fn offers_only_the_fixed_download_page_for_missing_git() {
+        let missing =
+            "Git is not installed or not in the PATH (00101_git_not_found)\nhttps://example.com";
+        let popup = Popup::failure(missing);
+        assert!(popup.ask_for_git);
+        assert!(
+            popup
+                .words
+                .iter()
+                .all(|word| word.ends_with('?') && !word.contains("https://"))
+        );
+        assert!(!Popup::failure("A file could not be read (00002_io_failed)").ask_for_git);
+        assert!(SHOW.contains("Start-Process 'https://git-scm.com/downloads'"));
     }
 }

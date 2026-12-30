@@ -64,10 +64,16 @@ jobs:
       - run: rustup target add ${{ matrix.target }}
       - run: cargo build --release --locked --target ${{ matrix.target }}
       - run: npm --prefix desktop ci && npm --prefix desktop run pack -- --arch=${{ startsWith(matrix.target, 'x86_64') && 'x64' || 'arm64' }}
+      - name: Stage package
+        run: scripts/package.sh "out/owo-git-agent-$GITHUB_REF_NAME-${{ matrix.target }}" target/${{ matrix.target }}/release
+      - name: Build Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env: { RELEASE_TARGET: "${{ matrix.target }}" }
+        run: ./scripts/windows/build-setup.ps1 -Package "out/owo-git-agent-$env:GITHUB_REF_NAME-$env:RELEASE_TARGET" -Output out
       - name: Pack
         run: |
           name="owo-git-agent-$GITHUB_REF_NAME-${{ matrix.target }}"
-          scripts/package.sh "out/$name" target/${{ matrix.target }}/release
           cd out
           if [[ "$RUNNER_OS" == Windows ]]; then 7z a "$name.zip" "$name" > /dev/null; else tar czf "$name.tar.gz" "$name"; fi
           rm -r "$name"
@@ -90,6 +96,7 @@ jobs:
       - name: Checksums and draft
         env: { GH_TOKEN: "${{ github.token }}", OWO_BUILD: "${{ needs.checked.outputs.build }}" }
         run: |
+          test -f "out/owo-git-agent-$GITHUB_REF_NAME-windows-setup.exe"
           (cd out && sha256sum * > SHA256SUMS && cat SHA256SUMS)
           python3 scripts/check_versions.py --notes > notes.md
           gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$GITHUB_REF_NAME $(python3 scripts/check_versions.py --name) (Community) (build ${OWO_BUILD%-*})" --notes-file notes.md out/*

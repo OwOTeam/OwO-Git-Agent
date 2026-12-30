@@ -206,6 +206,7 @@
 | FR-205 | 用 API 或本地模型派任务 | 5.144、`ai/relay`、`workspace/relay`、`app/src/relay.rs`、`features/tasks` | `engine/tests/relay.rs`、`app/tests/task_routes.rs`、`app/tests/real_routes.rs`、`web/e2e/task-models.spec.ts`、`web/e2e/agent-models.spec.ts` |
 | FR-206 | 公开的产品网站 | 5.145、`website/`、`.github/workflows/website.yml` | `website/scripts/site.test.mjs` |
 | FR-207 | 任务中的命令显示和失败输出 | 5.146、`domain/task/command.rs`、`workspace/tasks/live/reports.rs`、`features/tasks/TaskView.tsx` | `task_commands.rs`、`older_files.rs`、`taskCommands.test.ts`、`task-commands.spec.ts` |
+| FR-208 | Windows 上双击安装并自动打开，从系统设置卸载 | 5.147、`app/src/renew.rs`、`app/src/install/windows.rs`、`app/src/bin/owo-git-agent-start.rs`、`scripts/windows/setup.iss` | `app/tests/update.rs`、`domain/src/opening.rs`、`scripts/windows/no-consoles.ps1`、`website/scripts/site.test.mjs` |
 
 编号 FR-39 和章节 5.19 没有使用过，不补。
 
@@ -634,6 +635,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - **Windows 上第一次打开**：病毒扫描会在新程序第一次运行之前把它从头读一遍，在慢的电脑上点开后将近一分钟没有动静（2026-12-25 在 Windows 11 虚拟机里量到 50 秒）。所以安装的最后把启动程序、主程序和窗口各跑一次（`install/first_run.rs`），在大家本来就会等的时候等完，最多 2 分钟；没跑成不算安装失败。窗口用 `--leave` 和一个临时的数据文件夹，不会关掉正开着的窗口。找正在运行的服务最多等 0.5 秒（`client.rs`），因为 Windows 连没人监听的端口会重试 2 秒。
 - **打不开时要说出来**：从菜单打开，没有人看得到命令行里印的字。Windows 上由小启动器弹出系统的消息框，经过 PowerShell，因为直接调用系统函数要写 `unsafe` 代码；Linux 和 macOS 上由主程序发系统通知（`engine/speak.rs`）。消息用系统的语言写，有中文、英文和德文，其他语言用英文；命令行里照旧是英文。命令行印出来的英文就是源头，`domain/opening.rs` 的 `told` 按错误码换成译文，自己写的说明也一起换，系统和别的程序的原话不动。系统的语言（`engine/language.rs`）在 Linux 依次看 `LC_ALL`、`LC_MESSAGES`、`LANG`；`LANGUAGE` 是一串愿望，排在它们前面，取其中第一种有译文的，但按惯例，语言环境是 `C` 或 `POSIX` 时不算。在 macOS 再问 `AppleLanguages`，因为访达启动的程序没有这几个变量；Windows 上启动器把三种译文都交给 PowerShell，由它按 `$PSUICulture` 选，不用多启动一个程序。开机启动时不打扰，只写日志。启动服务之前先查 Git，否则服务自己退出，只剩一句“没有及时启动”。Git 低于 2.45 只在 Windows 上拦下：macOS 从菜单启动时找到的是苹果自带的旧版，不一定是用户装的那个。
 - **外壳里没有业务**：看到的一切都是服务的网页。页面只能使用 `desktop/src/bridge.ts` 声明的操作，包括设置标题栏颜色和托盘菜单、显示窗口、处理关闭和退出、接收托盘等入口的请求、打开系统文件夹选择器。加操作时同步 `desktop/src/preload.ts`、`web/src/lib/desktop.ts` 和 `desktop/tests/bridge.test.ts`。
+- **Windows 启动器的提示**：找不到旁边的主程序时，请用户解压整个文件夹或下载安装程序。找不到 Git 时给“是／否”，默认选“否”，点“是”才打开固定的 Git 下载页。双击安装和系统卸载也经过这个启动器（5.147）。
 - **选择文件夹**：由外壳打开系统的窗口，从输入框里的文件夹或它上面最近的一个开始（`rules.ts` 的 `startFolder`）。页面只得到用户选中的路径，不知道别的文件夹在不在。同时只开一个；开着时页面重新加载过，再点一次得到的就是这一个的答案。断开的网络盘可能很久才回答，所以最多等 1 秒，等不到就由系统决定从哪里开始。网络上的路径（`\\` 开头）不去看，否则 Windows 会拿用户的身份去登录那台电脑。
 - **安全**：沙盒和上下文隔离都打开，页面没有 Node。只显示本机服务的地址，其他链接交给系统，并且只限 `https`、`http` 和 `mailto`。发送登录链接之前先确认端口上是本程序。权限只给通知、剪贴板和全屏。窗口只能连接 `127.0.0.1`（`host-resolver-rules`），拼写检查也关掉，否则 Chromium 第一次启动会自己从 Google 下载词典。打包时关掉“当作 Node 运行”等开关。
 - **标题栏**：高 36px，由页面画（`parts/WindowBar`，两套界面各有样式）；上面的按钮由系统画，所以弹窗盖住页面时照样能用，样式和左右位置也跟随系统。页面的内容都在 `#root` 里，从标题栏下面开始；弹窗、菜单和悬浮卡片在最上层，自己避开标题栏：页面的高度一律用 `--page-height`（已经减去标题栏），不用 `100dvh`；用脚本算位置时从 `lib/windows.ts` 的 `pageTop` 开始。
@@ -763,7 +765,8 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - **替换**：旧程序先把自己复制到 `updates/previous`，由副本接手：等服务停下，关掉窗口，备份设置和数据，运行新程序的 `install`，启动它并核对版本。备份不成就不更新，直接启动原来的服务。30 秒内不对就全部换回来。原来开着窗口的再打开；自动安装的只回到托盘。
 - **页面**：服务重启时盖住页面，免得点了没反应。新版本先试一次、再正式启动，所以页面等它连续答应几秒后才重新加载。有没保存的内容时不自动加载，只提醒。
 - **自己动手安装**（`app/renew.rs`）：只换文件没有用，正在运行的服务还是旧程序，而且版本号可能一样，谁也看不出来。所以 `install` 先问同一个端口上的服务有没有会被打断的事（`GET /unfinished`），有就写明并停下，`--force` 才继续。如果只有 Git 操作，就等它做完，加了 `--force` 也等。然后关窗口、换文件、让旧服务退出，最后启动新的，把窗口打开。先换文件再停服务，这样换不成时旧服务一直都在。Windows 上正在运行的旧程序会先改名为 `.old`；这个名字可能还被更早留下的程序占着，那就用 `.old2`、`.old3`，等它们结束后再删，下次安装也会再删一遍（`install/aside.rs`）。窗口的文件夹在用时不能改名，所以最先换它，换不成就什么都还没动。用别的设置文件夹的服务、或者不回答的程序不去碰，只说明。更新时调用的 `install` 也走这里，但那时服务已经停了，所以只换文件。
-- **卸载**：同样先问、先停，再删文件，免得没有文件的程序继续运行。Windows 不能删除正在运行的程序，但可以移动，所以程序把自己移到 `%LOCALAPPDATA%\Temp`，由系统以后清理；其余文件、快捷方式和文件夹当场删掉。
+- **卸载**：同样先问、先停，再删文件，免得没有文件的程序继续运行。Windows 移除“已安装的应用”条目、快捷方式和安装文件。主程序和启动器还在运行时都能先移到 `%LOCALAPPDATA%\Temp`，由系统以后清理。设置和数据留在原处。
+- **Windows 应用条目**：覆盖安装、自动更新和退回旧版都经过 `install`。版本号随安装的主程序写入，退回也允许降级；安装程序自己的降级询问见 5.147。
 - **两个开关**：“自动检查新版本”和“自动更新”，都存在 `Settings::updates` 里：关掉检查是 `never`，只检查是 `ask`，自动更新是 `auto`。打开自动更新也就打开了检查。不能自己更新的程序（macOS，或者没有安装过的）第二个开关按不动，写明要自己下载。
 - **更新内容**：按 Markdown 显示，直接展开，放在按钮下面，因为可能很长。变更记录先写中文，最后一节 `### English summary` 是英文；界面是中文时只显示前面的部分，其他语言只显示英文（`lib/changelog.ts`）。改这个标题就要一起改。
 - **更新以后**：第一次打开时出现一个窗口，祝贺并列出这一版多了什么，取代原来的一行提示。内容来自随程序分发的 `CHANGELOG.md`，不联网。判断的办法是窗口记着上次的版本号（`lib/lastVersion.ts`），所以自己下载安装的也会出现；第一次安装和装回旧版不出现。关掉窗口才算看过：更新后留在托盘里的窗口没有人看到，下次打开还会出现。
@@ -2927,6 +2930,16 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 - Codex 失败时取完成项的 `aggregatedOutput`。Claude Code 的 Bash 和 PowerShell 失败时取 `tool_result` 中的错误文本。两家当前的进程输出都合并了标准输出和标准错误。Codex v2 的输出增量也没有流标记，Claude Bash 结构的 `stderr` 是工具自身的提示。退出码为 0 时，只有来源明确区分了进程的错误输出才保留并显示“查看错误信息”，成功状态照旧。现有两条协议都无法可靠触发这一条，成功的合并输出不保存。[Codex 执行项](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/app-server-protocol/src/protocol/v2/item.rs#L396-L412) · [Codex 输出增量](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/app-server-protocol/src/protocol/event_mapping.rs#L456-L466) · [Claude Bash 输出](https://code.claude.com/docs/en/agent-sdk/typescript#bash) · [Claude 命令失败](https://code.claude.com/docs/en/hooks#posttoolusefailure)
 - 输出沿用任务检查的密钥遮盖函数，再取最后 4000 个字符。每个任务最多保留最近 32 条带输出的命令，合计至多 128,000 个字符的输出正文，足够保留几轮排错且限制每秒刷新和磁盘用量。每条输出可在过程里点开。日志不写命令输出。
 - 用步骤在 `steps` 里的零基序号关联显示和输出。这个文件读不懂时照样打开任务，只是少了这些说明。1.0.0 对任务主文件和已有 `MoreOfTask` 都严格解码，因此新增数据只写次级目录里的 `<任务 id>.commands.json`。订阅任务用 `tasks.more/<项目 id>/`，转发任务用 `routed-tasks.more/<项目 id>/`。停止、重启和续做以后仍可读，删除任务时一并删除。
+
+### 5.147 Windows 双击安装（FR-208）
+
+取舍见 [ADR-0083](adr/0083-windows-setup.md)。
+
+- **双击安装**：x64 安装程序使用当前用户权限，按系统语言显示简体中文、英文或德文，自动开始并显示进度。用临时文件夹解包，启动 `owo-git-agent-start.exe install --shell`，等待它退出，结束时清理解包文件。命令成功后从安装目录打开程序，命令失败由启动器说明。`/SILENT` 和 `/VERYSILENT` 可供自动化使用。
+- **覆盖安装**：先检查已有服务是否在忙，有未完成的工作就说明原因。用过解压版时，新旧窗口共用桌面数据和单实例锁，因此安装时也能请求它退出。装回较低的版本前由安装程序询问，默认保留当前版本。
+- **系统设置**：`install` 在 `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\owo-git-agent` 写入带 `(Community)` 的名称、版本、图标和指向启动器的卸载命令。登记失败会提醒，安装仍可完成。文件夹仍叫 `OwO! Git Agent`。
+- **发布**：Inno Setup 7.1.1 经 SHA-256 校验后用于打包。安装程序是 `owo-git-agent-v<版本>-windows-setup.exe`，压缩包继续发布并供自动更新使用。网站优先采用同版本的安装程序，缺少时使用该版本的 Windows ZIP。
+- **验收**：Windows CI 检查全新安装、覆盖正在运行的版本和通过登记命令卸载，记录黑窗口及卸载后留下的数据。浏览器下载后的 SmartScreen、Smart App Control、Defender、Windows Terminal 和慢电脑上的表现需要 Windows 11 真机验收。
 
 ## 6. 数据
 

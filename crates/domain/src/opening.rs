@@ -7,6 +7,12 @@
 
 use crate::model::Language;
 
+mod installation;
+pub use installation::{
+    CLOSE_WINDOW, NO_WINDOW, REGISTRATION_WARNING, registration_warning, unfinished_work,
+    unpack_first,
+};
+
 const NOT_OURS: &str = "It does not answer like this program.";
 
 /// What to do, for people who see nothing but this.
@@ -64,9 +70,10 @@ pub fn told(said: &str, language: Language) -> String {
 }
 
 fn translated(said: &str, language: Language) -> Option<String> {
-    let (first, detail) = said.split_once('\n').unwrap_or((said, ""));
-    let (_, code) = first.strip_suffix(')')?.rsplit_once('(')?;
-    let (_, name) = code.split_once('_')?;
+    let (code, name, detail) = parts(said)?;
+    if name == "service_busy" {
+        return Some(installation::busy_popup(detail, language));
+    }
     let (_, chinese, german) = WORDS.iter().find(|(known, ..)| *known == name)?;
     let sentence = match language {
         Language::English => return None,
@@ -77,6 +84,25 @@ fn translated(said: &str, language: Language) -> Option<String> {
     let more = advice(name, detail, language).unwrap_or_else(|| detail.to_owned());
     let text = format!("{sentence} ({code})\n{more}");
     Some(text.trim_end().to_owned())
+}
+
+fn parts(said: &str) -> Option<(&str, &str, &str)> {
+    let (first, detail) = said.split_once('\n').unwrap_or((said, ""));
+    let (_, code) = first.trim_end().strip_suffix(')')?.rsplit_once('(')?;
+    let (_, name) = code.split_once('_')?;
+    (code == crate::codes::find(name).full()).then_some((code, name, detail))
+}
+
+pub fn git_is_missing(said: &str) -> bool {
+    matches!(parts(said), Some((_, "git_not_found", _)))
+}
+
+pub fn git_download_question(language: Language) -> &'static str {
+    match language {
+        Language::English => "Git was not found. Open the download page?",
+        Language::Chinese => "找不到 Git，要打开下载页吗？",
+        Language::German => "Git wurde nicht gefunden. Möchtest du die Downloadseite öffnen?",
+    }
 }
 
 /// Everything that can happen between the click and the window.
@@ -100,6 +126,11 @@ const WORDS: &[(&str, &str, &str)] = &[
         "start_failed",
         "服务没有及时启动",
         "Der Dienst ist nicht rechtzeitig gestartet",
+    ),
+    (
+        "install_failed",
+        "无法安装程序",
+        "Das Programm konnte nicht installiert werden",
     ),
     ("not_running", "服务没有在运行", "Der Dienst läuft nicht"),
     (
@@ -149,6 +180,7 @@ fn advice(name: &str, detail: &str, language: Language) -> Option<String> {
         }
     };
     match name {
+        "install_failed" => installation::install_advice(detail, language),
         "git_not_found" => (detail == GET_GIT).then(|| get_git.to_owned()),
         "git_too_old" => {
             let found = detail.strip_prefix("This one is ")?;
@@ -289,6 +321,46 @@ mod tests {
         for (name, chinese, german) in WORDS {
             assert_eq!(codes::find(name).name, *name);
             assert!(!chinese.is_ascii() && !german.is_empty());
+        }
+    }
+
+    #[test]
+    fn busy_install_explains_the_work_without_offering_to_interrupt_it() {
+        let unfinished = ["tasks".into(), "terminals".into(), "text".into()];
+        let detail = unfinished_work(Some(&unfinished)).unwrap();
+        let said = printed("service_busy", &detail);
+        for (language, work) in [
+            (Language::English, "an agent is working on a task"),
+            (Language::Chinese, "智能体正在做任务"),
+            (Language::German, "Ein Agent arbeitet noch"),
+        ] {
+            let popup = told(&said, language);
+            assert!(
+                popup.contains(work) && !popup.contains("--force"),
+                "{popup}"
+            );
+            let old = printed("service_busy", &unfinished_work(None).unwrap());
+            assert!(!told(&old, language).contains("--force"));
+        }
+    }
+
+    #[test]
+    fn the_extraction_and_registration_messages_are_localized() {
+        for (language, unpack, apps) in [
+            (
+                Language::English,
+                "Unzip the whole folder",
+                "Installed apps",
+            ),
+            (Language::Chinese, "解压整个文件夹", "已安装的应用"),
+            (
+                Language::German,
+                "Entpacke den ganzen Ordner",
+                "Installierte Apps",
+            ),
+        ] {
+            assert!(unpack_first(language).contains(unpack));
+            assert!(registration_warning(language).contains(apps));
         }
     }
 }

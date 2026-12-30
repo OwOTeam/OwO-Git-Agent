@@ -56,34 +56,23 @@ The projects and names in the pictures are made up.
 
 ## Install
 
-Install Git 2.45 or later first.
+Install Git 2.45 or later first. Download the file for your system from the [releases page](https://github.com/OwOTeam/OwO-Git-Agent/releases/latest).
 
-1. Download the archive for your system from the [releases page](https://github.com/OwOTeam/OwO-Git-Agent/releases/latest) and extract it:
+On **64-bit Windows**, double-click `owo-git-agent-v<version>-windows-setup.exe`. The app opens when installation finishes. You can uninstall it from Settings → Apps → Installed apps and keep your settings and data.
 
-   | System | The file name contains |
-   | --- | --- |
-   | Windows, 64-bit | `x86_64-pc-windows-msvc.zip` |
-   | Linux, 64-bit (glibc 2.35 or later, such as Ubuntu 22.04) | `x86_64-unknown-linux-gnu.tar.gz` |
+SmartScreen warns that the installer is unsigned. After checking that you downloaded it from the releases page above, choose “More info → Run anyway.” With Smart App Control on, Windows blocks this unsigned installer.
 
-2. Open a terminal in the extracted folder and run one command:
+On **64-bit Linux** (glibc 2.35 or later, such as Ubuntu 22.04), download the archive ending in `x86_64-unknown-linux-gnu.tar.gz`, extract it, and run this in the extracted folder:
 
-   Linux:
+```bash
+./owo-git-agent install --shell window
+```
 
-   ```bash
-   ./owo-git-agent install --shell window
-   ```
+Then open "OwO! Git Agent (Community)" from the menu of your system. You can delete the archive and the extracted folder. `window` is the program's own window and takes about 320 MB. Without `--shell window` the interface opens in your browser.
 
-   Windows (PowerShell):
+Older releases have no Windows installer. Use the archive ending in `x86_64-pc-windows-msvc.zip` instead: extract the whole folder, open PowerShell in it, and run `.\owo-git-agent.exe install --shell window`.
 
-   ```powershell
-   .\owo-git-agent.exe install --shell window
-   ```
-
-3. Open "OwO! Git Agent (Community)" from the menu of your system. You can delete the archive and the extracted folder.
-
-Windows warns about an unknown publisher the first time, because the program does not have a paid signature yet. Choose "More info → Run anyway". `window` is the program's own window and takes about 320 MB. Without `--shell window` the interface opens in your browser and works the same.
-
-For updates, removal and file locations, and for building from source, see [Installation, commands and data](https://github.com/OwOTeam/OwO-Git-Agent/wiki/Reference-Install-and-Commands).
+For updates, removal, file locations, and building from source, see [Installation, commands and data](https://github.com/OwOTeam/OwO-Git-Agent/wiki/Reference-Install-and-Commands).
 
 ## Get started in five minutes
 

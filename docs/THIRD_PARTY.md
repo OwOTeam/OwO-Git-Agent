@@ -55,6 +55,8 @@ Apache-2.0 全文：<https://www.apache.org/licenses/LICENSE-2.0>
 
 自带窗口使用 [Electron](https://github.com/electron/electron) 45.8.2（MIT，Copyright (c) Electron contributors、2013-2020 GitHub Inc.），其中包含 Chromium、Node.js 和 FFmpeg（LGPL-2.1，作为单独的动态库）。许可文件 `LICENSE` 和 `LICENSES.chromium.html` 随 Electron 分发。
 
+Windows 单文件安装程序由 [Inno Setup](https://jrsoftware.org/inno-setup) 7.1.1 生成，编译器只用于打包。Copyright © 1997–2026 Jordan Russell、2000–2026 Martijn Laan。许可允许商用、修改和再分发，要求保留原有版权与网站地址并标记修改。[Inno Setup 7.1.1 许可](https://github.com/jrsoftware/issrc/blob/is-7_1_1/license.txt)
+
 Mermaid 里照着别的项目写成的部分：[d3-sankey、d3-shape、d3-array](https://github.com/d3)（BSD-3-Clause）和 [d3-hierarchy、d3-format](https://github.com/d3)（ISC），Copyright 2010-2026 Mike Bostock；[venn.js](https://github.com/upsetjs/venn.js)（MIT，Copyright (c) 2013 Ben Frederickson、2021 Samuel Gratzl）和 [fmin](https://github.com/benfred/fmin)（BSD-3-Clause，Copyright 2016 Ben Frederickson）；[ZenUML Core](https://github.com/mermaid-js/zenuml-core)（MIT，Copyright (c) 2022 Peng Xiao）；[sanitize-url](https://github.com/braintree/sanitize-url)（MIT，Copyright (c) 2017 Braintree）；[mermaid-ascii](https://github.com/AlexanderGrooff/mermaid-ascii)（MIT，Copyright (c) 2023 Alexander Grooff）。MIT 的条款同上，另外两种的全文：
 
 ```

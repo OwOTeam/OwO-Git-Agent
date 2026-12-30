@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Puts everything a download contains into one folder. Both the release and the
 # package for trying a version use it, so what was tried is what is published.
+# On Windows, build-setup.ps1 takes its payload from this folder too.
 #   scripts/package.sh <folder to make> <folder with the built program>
 # Build the program and `desktop/out/shell` first.
 set -euo pipefail

@@ -15,6 +15,7 @@ mod windows;
 
 use std::path::{Path, PathBuf};
 
+use owo_git_domain::opening::{CLOSE_WINDOW, NO_WINDOW};
 use owo_git_engine::{EngineError, Result};
 
 use crate::desktop;
@@ -207,7 +208,7 @@ fn install_shell(from: &Path, program: &Path) -> Result<()> {
         let place = from.display().to_string();
         return Err(EngineError::new(
             "install_failed",
-            format!("{place}: no window"),
+            format!("{place}: {NO_WINDOW}"),
         ));
     }
     let to = shell_folder(program);
@@ -237,10 +238,9 @@ fn install_shell(from: &Path, program: &Path) -> Result<()> {
 fn move_away(shell: &Path) -> Result<PathBuf> {
     let old = aside::free_name(shell);
     patiently(|| gone(std::fs::rename(shell, &old))).map_err(|error| {
-        let text = "Is a window still open? Close it and run this again.";
         EngineError::new(
             "install_failed",
-            format!("{}: {error}\n{text}", shell.display()),
+            format!("{}: {error}\n{CLOSE_WINDOW}", shell.display()),
         )
     })?;
     Ok(old)

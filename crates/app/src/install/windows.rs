@@ -3,6 +3,8 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use owo_git_domain::opening::REGISTRATION_WARNING;
+use owo_git_domain::release;
 use owo_git_engine::hidden::hide;
 use owo_git_engine::{EngineError, Result};
 
@@ -58,6 +60,27 @@ const STARTER: &str = "owo-git-agent-start.exe";
 /// Other programs that lie next to this one.
 pub const BESIDE: [&str; 1] = [STARTER];
 
+/// Read by the setup program when it checks whether this is a downgrade.
+const UNINSTALL_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\owo-git-agent";
+
+const REGISTER: &str = r#"
+$key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($env:OWO_UNINSTALL_KEY)
+try {
+    $key.SetValue('DisplayName', $env:OWO_NAME)
+    $key.SetValue('DisplayVersion', $env:OWO_VERSION)
+    $key.SetValue('DisplayIcon', ('"' + $env:OWO_ICON + '"'))
+    $key.SetValue('InstallLocation', $env:OWO_LOCATION)
+    $key.SetValue('UninstallString', ('"' + $env:OWO_STARTER + '" uninstall'))
+    $key.SetValue('NoModify', 1)
+    $key.SetValue('NoRepair', 1)
+} finally {
+    $key.Dispose()
+}
+"#;
+
+const UNREGISTER: &str = "$ErrorActionPreference = 'Stop'; \
+    [Microsoft.Win32.Registry]::CurrentUser.DeleteSubKeyTree($env:OWO_UNINSTALL_KEY, $false)";
+
 pub fn program(folders: &Folders) -> PathBuf {
     let folder = folders.data.join("Programs").join(NAME);
     folder.join("owo-git-agent.exe")
@@ -79,24 +102,50 @@ pub fn install(from: &Path, folders: &Folders) -> Result<PathBuf> {
         powershell(KEEP_CHOICE, START, &program, "")?;
         powershell(MAKE_SHORTCUT, START, &program, &COMMAND.join(" "))?;
     }
+    if !register(&program) {
+        eprintln!("{REGISTRATION_WARNING}");
+    }
     Ok(program)
+}
+
+fn register(program: &Path) -> bool {
+    let starter = program.with_file_name(STARTER);
+    let Some(folder) = program.parent().filter(|_| starter.is_file()) else {
+        return false;
+    };
+    let script = format!("$ErrorActionPreference = 'Stop'; {REGISTER}");
+    registry(&script)
+        .env("OWO_NAME", SHOWN)
+        .env("OWO_VERSION", release::own())
+        .env("OWO_ICON", picture(program))
+        .env("OWO_LOCATION", folder)
+        .env("OWO_STARTER", starter)
+        .output()
+        .is_ok_and(|output| output.status.success())
+}
+
+fn registry(script: &str) -> Command {
+    let mut command = Command::new("powershell");
+    hide(&mut command)
+        .args(["-NoProfile", "-NonInteractive", "-Command", script])
+        .env("OWO_UNINSTALL_KEY", UNINSTALL_KEY);
+    command
 }
 
 pub fn uninstall(folders: &Folders) -> Result<()> {
     let program = program(folders);
     powershell(REMOVE_SHORTCUT, MENU, &program, "")?;
-    if super::is_installed() {
-        // This very program. Windows does not delete one that runs, but lets it
-        // be moved on the same disk. In its folder for such things, it cleans up
-        // by itself some day.
-        let name = format!("owo-git-agent-{}.old", std::process::id());
-        let away = folders.data.join("Temp").join(name);
-        std::fs::rename(&program, &away).map_err(failed_at(&program))?;
-        println!("Windows deletes the rest later: {}", away.display());
-    } else {
-        patiently(|| gone(std::fs::remove_file(&program))).map_err(failed_at(&program))?;
+    // Keep the command available for a retry if Windows refuses to unregister.
+    let removed = registry(UNREGISTER).output()?;
+    if !removed.status.success() {
+        return Err(EngineError::new(
+            "io_failed",
+            String::from_utf8_lossy(&removed.stderr).into_owned(),
+        ));
     }
-    remove_file(&program.with_file_name(STARTER))?;
+    let temp = folders.data.join("Temp");
+    remove_program(&program, &temp)?;
+    remove_program(&program.with_file_name(STARTER), &temp)?;
     remove_file(&picture(&program))?;
     // Only if nothing of somebody else is in it. A terminal that is in this
     // folder keeps it, and then it stays empty.
@@ -104,6 +153,24 @@ pub fn uninstall(folders: &Folders) -> Result<()> {
         let _ = std::fs::remove_dir(folder);
     }
     Ok(())
+}
+
+/// Windows lets a running executable move on the same volume. The main
+/// program and the starter from Installed apps can both be running here.
+fn remove_program(program: &Path, temp: &Path) -> Result<()> {
+    patiently(|| {
+        if gone(std::fs::remove_file(program)).is_ok() {
+            return Ok(());
+        }
+        std::fs::create_dir_all(temp)?;
+        let stem = program.file_stem().unwrap_or_default().to_string_lossy();
+        let place = temp.join(format!("{stem}-{}", std::process::id()));
+        let away = super::aside::free_name(&place);
+        gone(std::fs::rename(program, &away))?;
+        println!("Windows deletes the rest later: {}", away.display());
+        Ok(())
+    })
+    .map_err(failed_at(program))
 }
 
 /// What a shortcut starts, and how. The program itself is one of the console,

@@ -22,6 +22,8 @@ async fn a_click_installs_the_new_version() {
     let program = built(world.folder.path());
     let first = world.download("first", &program);
     world.install(&first);
+    #[cfg(windows)]
+    assert_eq!(registered_version(), owo_git_domain::release::own());
     world.release(&made_later(&program));
     world.start().await;
     if cfg!(unix) {
@@ -64,6 +66,8 @@ async fn a_click_installs_the_new_version() {
     }
     let state = world.state(true).await;
     assert_eq!(state["result"]["succeeded"], true, "{state}");
+    #[cfg(windows)]
+    assert_eq!(registered_version(), later());
     assert!(state["found"].is_null() && state["progress"].is_null());
     let start = world.call("GET", "/autostart", Value::Null, true).await;
     assert_eq!(start["on"], true);
@@ -76,6 +80,24 @@ async fn a_click_installs_the_new_version() {
             !world.at("agent/updates").exists()
         })
         .await;
+}
+
+#[cfg(windows)]
+fn registered_version() -> String {
+    use owo_git_engine::hidden::hide;
+    use std::process::Command;
+
+    let script = r"(Get-ItemProperty -ErrorAction Stop -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\owo-git-agent').DisplayVersion";
+    let output = hide(&mut Command::new("powershell"))
+        .args(["-NoProfile", "-NonInteractive", "-Command", script])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    String::from_utf8(output.stdout).unwrap().trim().to_owned()
 }
 
 /// The files alone would change nothing: the old service would go on.

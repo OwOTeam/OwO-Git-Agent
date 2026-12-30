@@ -58,32 +58,21 @@ OwO! Git Agent 是在你自己电脑上运行的 Git 客户端。Claude Code、C
 
 ## 安装
 
-先装好 Git 2.45 或更新版本。
+先装好 Git 2.45 或更新版本。从[发布页](https://github.com/OwOTeam/OwO-Git-Agent/releases/latest)下载对应的文件。
 
-1. 从[发布页](https://github.com/OwOTeam/OwO-Git-Agent/releases/latest)下载压缩包并解压：
+在 **64 位 Windows** 上，双击 `owo-git-agent-v<版本>-windows-setup.exe`，等进度走完，程序会自动打开。从“设置 → 应用 → 已安装的应用”卸载可以保留设置和数据。
 
-   | 系统 | 文件名里有 |
-   | --- | --- |
-   | Windows，64 位 | `x86_64-pc-windows-msvc.zip` |
-   | Linux，64 位（glibc 2.35 或更新，例如 Ubuntu 22.04） | `x86_64-unknown-linux-gnu.tar.gz` |
+SmartScreen 会提醒这是未签名的程序。确认来自上面的发布页后，点“更多信息 → 仍要运行”。开启 Smart App Control 的电脑会拦截这份未签名的安装程序，无法安装。
 
-2. 在解压出来的文件夹里打开终端，运行一条命令：
+在 **64 位 Linux**（glibc 2.35 或更新，例如 Ubuntu 22.04）上，下载 `x86_64-unknown-linux-gnu.tar.gz` 结尾的压缩包，解压后在那个文件夹里运行：
 
-   Linux：
+```bash
+./owo-git-agent install --shell window
+```
 
-   ```bash
-   ./owo-git-agent install --shell window
-   ```
+再从系统菜单打开“OwO! Git Agent (Community)”，压缩包和解压的文件夹可以删掉。`window` 是自带的窗口，约占 320 MB；去掉 `--shell window` 就在浏览器里显示。
 
-   Windows（PowerShell）：
-
-   ```powershell
-   .\owo-git-agent.exe install --shell window
-   ```
-
-3. 从系统菜单打开“OwO! Git Agent (Community)”。压缩包和解压的文件夹可以删掉。
-
-Windows 第一次打开时会提醒来源不明，因为程序还没有买系统认可的签名，点“更多信息 → 仍要运行”。`window` 是自带的窗口，约占 320 MB；去掉 `--shell window` 就在浏览器里显示，功能一样。
+发布页里没有 Windows 安装程序的旧版本，用 `x86_64-pc-windows-msvc.zip` 压缩包：解压整个文件夹，在里面打开 PowerShell，运行 `.\owo-git-agent.exe install --shell window`。
 
 更新、卸载和文件位置见[装好之后](https://github.com/OwOTeam/OwO-Git-Agent/wiki/Reference-Install-and-Commands.zh#装好之后)，自己编译见[从源码构建](https://github.com/OwOTeam/OwO-Git-Agent/wiki/Reference-Install-and-Commands.zh#从源码构建)。
 
