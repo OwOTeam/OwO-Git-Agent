@@ -43,11 +43,18 @@ pub async fn fixture() -> Fixture {
     }
 }
 
+thread_local! {
+    /// Each test has a thread of its own, and looks at the clock once. Otherwise
+    /// the second can change between two events, and ten minutes are 601 seconds.
+    static NOW: i64 = {
+        let now = std::time::SystemTime::now();
+        now.duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64
+    };
+}
+
 /// So many minutes ago.
 pub fn ago(minutes: i64) -> String {
-    let now = std::time::SystemTime::now();
-    let now = now.duration_since(std::time::UNIX_EPOCH).unwrap();
-    rfc3339(now.as_secs() as i64 - minutes * 60)
+    rfc3339(NOW.with(|now| now - minutes * 60))
 }
 
 pub fn user(at: i64, content: Value) -> Value {
