@@ -64,7 +64,7 @@ siteVariants((shot) => {
     talked(world, repo, shot);
     await openShot(page, world, shot, [repo]);
     await openView(page, shot.t('tab.board'));
-    await page.locator('.board-parts').getByRole('button').nth(1).click();
+    await page.locator('[data-tour="board-part-talks"]').click();
     await page.locator('.fact > summary').first().click();
     await page.getByText(shot.t('tokens.more')).click();
     await page.getByRole('group', { name: shot.t('tokens.by') }).getByRole('button', { name: shot.t('tokens.by_talks') }).click();

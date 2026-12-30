@@ -85,7 +85,7 @@ test('the toolbar does not need another row because a number appears', async ({ 
   await page.setViewportSize({ width: 1360, height: 860 });
   await open(page, world, [repo]);
   const height = () => page.locator('.top').evaluate((bar) => (bar as HTMLElement).offsetHeight);
-  await expect(page.locator('.top').getByRole('tab')).toHaveCount(7);
+  await expect(page.locator('.top').getByRole('tab')).toHaveCount(6);
   await settled(page);
   const before = await height();
   for (let at = 0; at < 12; at++) repo.write(`new-${at}.txt`, 'x\n');

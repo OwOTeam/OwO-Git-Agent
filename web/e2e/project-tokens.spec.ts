@@ -51,8 +51,8 @@ const rows = (page: Page) => page.locator('.tokens__list > li');
 
 async function openCard(page: Page, board = 'Board') {
   await openView(page, board);
-  // "Conversations" is the second one in every language, and stays chosen.
-  await page.locator('.board-parts').getByRole('button').nth(1).click();
+  // It stays chosen.
+  await page.locator('[data-tour="board-part-talks"]').click();
   // One line, until somebody wants to know more.
   await expect(card(page)).toBeHidden();
   await line(page).click();

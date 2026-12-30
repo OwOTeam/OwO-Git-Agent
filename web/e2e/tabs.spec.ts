@@ -68,7 +68,7 @@ for (const [width, scheme] of [
 }
 
 test('tabs that do not fit are reached by dragging, and the chosen one stays in sight', async ({ page, world, ui }) => {
-  await page.setViewportSize({ width: ui === 'glass' ? 1100 : 860, height: 800 });
+  await page.setViewportSize({ width: 1000, height: 800 });
   const repo = world.repo('online-shop');
   repo.write('menu.txt', 'one\n');
   repo.commit('feat: a menu');
@@ -76,9 +76,16 @@ test('tabs that do not fit are reached by dragging, and the chosen one stays in 
   await speak(page, 'de');
   await settled(page);
   const now = () => places(page, PLACES[ui]);
+  const row = page.locator(PLACES[ui].row);
+  // Narrow enough that a good part is out of sight, however many views there are and however long their names.
+  const hidden = () => row.evaluate((area) => area.scrollWidth - area.clientWidth);
+  for (let width = 980; width >= 660 && (await hidden()) < 60; width -= 20) {
+    await page.setViewportSize({ width, height: 800 });
+    await settled(page);
+  }
+  expect(await hidden()).toBeGreaterThanOrEqual(60);
   expect(await now()).toMatchObject({ fits: false, left: 0 });
 
-  const row = page.locator(PLACES[ui].row);
   const box = (await row.boundingBox())!;
   const drag = async (from: number, to: number) => {
     await page.mouse.move(box.x + box.width * from, box.y + box.height / 2);

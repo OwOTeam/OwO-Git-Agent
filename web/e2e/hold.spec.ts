@@ -24,11 +24,11 @@ async function services(page: Page) {
  */
 const warnings = (page: Page) => page.locator('.toast, .notice').filter({ hasText: /1[25]\s?%/ });
 
-async function closeWarnings(page: Page) {
+async function closeWarnings(page: Page, count = 2) {
   // A program is started for each of them, which takes its time on a busy computer.
-  await expect(warnings(page)).toHaveCount(2, { timeout: 20_000 });
+  await expect(warnings(page)).toHaveCount(count, { timeout: 20_000 });
   // The place of the upper one is kept as long as there is one below it.
-  for (const left of [1, 0]) {
+  for (let left = count - 1; left >= 0; left--) {
     await warnings(page).last().getByRole('button').last().click();
     await expect(warnings(page)).toHaveCount(left);
   }
@@ -225,11 +225,14 @@ for (const [language, theme] of [
     again.stop();
     await expect(dialog).toHaveCount(0, { timeout: 10_000 });
 
+    // One can come before the settings ask for the other. A window hides what was said earlier, until it closes.
+    const early = await warnings(page).count();
+    await closeWarnings(page, early);
     // The list of projects has made room when the window was narrow, and only comes back when it is asked for.
     if (ui === 'glass') await page.getByRole('button', { name: words.projects }).click();
     await page.getByRole('button', { name: words.settings, exact: true }).first().click();
     await page.getByRole('tab', { name: words.section }).click();
-    await closeWarnings(page);
+    await closeWarnings(page, 2 - early);
     await page.getByRole('button', { name: words.connect }).click();
     await shots('entries');
     await page.getByRole('button', { name: words.write }).click();
