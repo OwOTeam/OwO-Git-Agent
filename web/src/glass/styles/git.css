@@ -93,7 +93,7 @@
 .permission-list__name>span:last-child>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 .glass-tint{display:flex;align-items:center;gap:var(--s2);color:var(--muted);font-size:var(--f2)} .glass-tint input{width:9rem;margin:0;accent-color:var(--act);border-radius:var(--pill)}
-/* 弹窗的末尾只淡出，不画线 */ :is(.sheet-b,.window-b):not(:has(+.window-f),:has(>#settings-panel)){border-bottom:0;mask-image:linear-gradient(to top,transparent,currentColor 16px)}
+/* 弹窗的末尾只淡出，不画线 */ :is(.sheet-b,.window-b):not(:has(+.window-f)){border-bottom:0;mask-image:linear-gradient(to top,transparent,currentColor 16px)}
 /* 还没有任务时整页只有一个输入框，底下的环境光全部露出来 */ .app:has(.whole>.new-task){--page:transparent} .app:has(.whole>.new-task) .left::before{display:none}
 .pane:has(>.new-task){padding-top:calc(var(--top) + var(--s6))}
 /* 任务的输入框是一块玻璃，对话从它后面滚过去。开关和里面的按钮不再加边 */
