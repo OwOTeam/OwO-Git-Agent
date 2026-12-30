@@ -20218,6 +20218,7 @@
      "current_url",
      "current_model",
      "key_place",
+     "key_unread",
      "keys",
      "local",
      "this_computer",
@@ -20278,6 +20279,10 @@
         "type": "null"
        }
       ]
+     },
+     "key_unread": {
+      "type": "boolean",
+      "description": "The keyring does not say right now whether there is a key, or which. Nothing is sent then, and no other key is used in its place"
      },
      "keys": {
       "type": "array",
@@ -27762,6 +27767,7 @@
      "on",
      "allowed",
      "has_secret",
+     "secret_unread",
      "starting",
      "origin"
     ],
@@ -27788,6 +27794,10 @@
      "has_secret": {
       "type": "boolean",
       "description": "A token or variables are stored. They are never shown"
+     },
+     "secret_unread": {
+      "type": "boolean",
+      "description": "The keyring does not say right now whether there is one. The server is not started then"
      },
      "starting": {
       "type": "boolean",

@@ -62,6 +62,8 @@ pub struct ServerView {
     pub server: ToolServer,
     /// There is a token, or there are variables. They are never shown.
     pub has_secret: bool,
+    /// The keyring does not say right now whether there are any.
+    pub secret_unread: bool,
     /// It is being connected right now, which can take minutes.
     pub starting: bool,
     /// Only for a server from the directory.
@@ -122,8 +124,11 @@ impl Workspace {
 
     async fn server_view(&self, server: ToolServer) -> ServerView {
         let secret = self.kept_secret(&server.id).await;
+        let secret_unread = secret.is_err();
+        let secret = secret.unwrap_or_default();
         let origin = self.origin_of(&server);
         ServerView {
+            secret_unread,
             has_secret: !secret.is_empty(),
             starting: self.servers.starting.has(&server.id),
             origin: origin.map(|origin| {
@@ -149,9 +154,9 @@ impl Workspace {
     }
 
     /// Empty if there is none.
-    async fn kept_secret(&self, id: &str) -> String {
-        let secret = self.secrets.get(&secret_of(id), None).await;
-        secret.map(|(secret, _)| secret).unwrap_or_default()
+    async fn kept_secret(&self, id: &str) -> Result<String> {
+        let secret = self.secrets.get(&secret_of(id)).await?;
+        Ok(secret.map(|(secret, _)| secret).unwrap_or_default())
     }
 
     async fn keep_secret(&self, id: &str, secret: &str) -> Result<()> {
@@ -204,7 +209,7 @@ impl Workspace {
         write_list: impl FnOnce() -> Result<()>,
     ) -> Result<()> {
         let secret_before = match secret {
-            Some(_) => Some(self.kept_secret(id).await),
+            Some(_) => Some(self.kept_secret(id).await?),
             None => None,
         };
         let origins = &self.servers.origins;

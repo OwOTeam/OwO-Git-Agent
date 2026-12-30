@@ -6,7 +6,7 @@ use owo_git_domain::model::{AiPolicy, ModelChoice, RepoEntry};
 use owo_git_domain::usage::{Feature, MAIN_KEY};
 use serde::{Deserialize, Serialize};
 
-use super::keys::{FoundKey, KeyEntry, KeyView, short};
+use super::keys::{FoundKey, KeyEntry, KeyView, Keys, short};
 use super::{Workspace, lock};
 use crate::ai::{
     CUSTOM, Connected, Connection, Effort, Message, PROVIDERS, ProviderSpec, Request, Speaker,
@@ -29,7 +29,7 @@ pub(super) struct Choice {
     #[serde(default, skip_serializing_if = "String::is_empty")]
     name: String,
     #[serde(default)]
-    base_url: String,
+    pub(super) base_url: String,
     #[serde(default)]
     model: String,
     /// Names of the keys, in the order they were added.
@@ -58,6 +58,9 @@ pub struct ProviderView {
     pub local: bool,
     /// Runs on this computer. `local` without this is the own network.
     pub this_computer: bool,
+    /// The keyring does not say right now whether there is a key, or which. That
+    /// is not the same as having none.
+    pub key_unread: bool,
     /// Keep a configured provider visible even before it can answer.
     pub set_up: bool,
     /// Has everything it needs for a request.
@@ -88,11 +91,18 @@ impl Workspace {
         views
     }
 
+    /// Something was saved for it once: an address, a model or a key.
+    pub(super) fn has_record(&self, id: &str) -> bool {
+        lock(&self.providers).providers.contains_key(id)
+    }
+
     /// A catalog address or an empty record left by removing a key is not a choice.
-    fn is_set_up(&self, spec: &ProviderSpec, choice: &Choice, keys: &[FoundKey]) -> bool {
+    fn is_set_up(&self, spec: &ProviderSpec, choice: &Choice, keys: &Keys) -> bool {
         !choice.base_url.is_empty()
             || !choice.model.is_empty()
-            || keys.iter().any(|key| key.place != KeyPlace::Environment)
+            || keys.found.iter().any(|key| key.place != KeyPlace::Environment)
+            // Saving a key always leaves a record, and the keyring cannot be asked.
+            || (keys.used_unread && self.has_record(spec.id))
             || lock(&self.settings).default_provider.as_deref() == Some(spec.id)
             || (matches!(spec.id, "ollama" | "lmstudio") && self.tries.has_list(spec.id))
     }
@@ -136,13 +146,14 @@ impl Workspace {
             // without agreeing that the plan is used.
             view.keys.clear();
             let session = self.chatgpt_session().await;
-            view.ready &= session.is_some_and(|session| session.plan);
-            view.set_up = view.ready;
+            view.key_unread |= session.is_err();
+            view.ready &= matches!(session, Ok(Some(session)) if session.plan);
+            view.set_up = view.ready || (view.key_unread && view.set_up);
         }
         view
     }
 
-    pub(super) fn view_with(&self, spec: &ProviderSpec, keys: Vec<FoundKey>) -> ProviderView {
+    pub(super) fn view_with(&self, spec: &ProviderSpec, keys: Keys) -> ProviderView {
         let choice = self.choice(spec.id);
         let set_up = self.is_set_up(spec, &choice, &keys);
         let or = |value: String, default: &str| {
@@ -159,7 +170,8 @@ impl Workspace {
             or(choice.base_url, spec.base_url)
         };
         let current_model = or(choice.model, spec.model);
-        let key_place = keys.iter().find(|key| key.used).map(|key| key.place);
+        let used = keys.found.iter().find(|key| key.used);
+        let key_place = used.map(|key| key.place);
         ProviderView {
             spec: *spec,
             name: self.name_of(spec.id),
@@ -169,11 +181,13 @@ impl Workspace {
             set_up,
             ready: !current_url.is_empty()
                 && !current_model.is_empty()
+                && !keys.used_unread
                 && (key_place.is_some() || !spec.needs_key),
             current_url,
             current_model,
             key_place,
-            keys: keys.into_iter().map(KeyView::from).collect(),
+            key_unread: keys.used_unread,
+            keys: keys.found.into_iter().map(KeyView::from).collect(),
         }
     }
 
@@ -197,8 +211,11 @@ impl Workspace {
             .map(str::trim)
             .filter(|key| !key.is_empty());
         let _access = self.provider_access.write().await;
-        if spec.needs_key && !spec.plan && key.is_none() && self.keys(spec).await.is_empty() {
-            return Err(EngineError::code("ai_key_missing"));
+        if spec.needs_key && !spec.plan && key.is_none() {
+            let keys = self.keys(spec).await;
+            if keys.found.is_empty() {
+                return Err(keys.none_found());
+            }
         }
         let model = change.model.trim().to_owned();
         let save = || {
@@ -230,9 +247,7 @@ impl Workspace {
     pub(super) async fn connection(&self, id: &str) -> Result<Connection> {
         let spec = known(id)?;
         let access = self.provider_access.read().await;
-        let mut keys = self.keys(spec).await;
-        let used = keys.iter().position(|key| key.used);
-        let mut key = used.map(|at| keys.swap_remove(at));
+        let mut key = self.keys(spec).await.used()?;
         if spec.plan {
             // Plans have a fixed URL. Do not block edits during token renewal.
             drop(access);
@@ -249,7 +264,7 @@ impl Workspace {
         spec: &'static ProviderSpec,
         key: Option<FoundKey>,
     ) -> Result<Connection> {
-        let view = self.view_with(spec, Vec::new());
+        let view = self.view_with(spec, Keys::default());
         Self::connection_at(spec, &view, key)
     }
 

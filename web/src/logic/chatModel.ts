@@ -53,7 +53,9 @@ export function useModelPicker(project: Project, onDone: () => void) {
   /** The project must not leave this computer. */
   const refuses = (one: Provider) => localOnly && !one.local;
   // Only the selected provider (including the current default) may be asked.
+  const unread = provider?.key_unread ?? false;
   const issue = !provider || provider.ready ? null : !provider.current_url ? t('error.ai_not_configured')
+    : unread ? t('error.key_unreadable')
     : missingProviderKey(provider, '') ? t('error.ai_key_missing') : null;
   const asked = provider && !issue && !refuses(provider) && (chosen || provider.ready) ? provider : undefined;
   const names = useResource(asked ? `chat-models:${asked.id}` : null, () => api.get<string[]>(`/providers/${asked!.id}/models`));
@@ -68,6 +70,8 @@ export function useModelPicker(project: Project, onDone: () => void) {
     provider,
     chosen,
     issue,
+    /** The keyring did not answer. It can be asked again. */
+    unread,
     usual,
     follow,
     model,

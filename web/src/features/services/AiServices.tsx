@@ -19,6 +19,7 @@ import { PermissionLink } from '../PermissionLink';
 import { ProviderKeys } from '../ProviderKeys';
 import { AccountMark } from '../usage/AccountMark';
 import { VisitsCard } from '../visits/VisitsCard';
+import { KeyUnread } from './KeyUnread';
 import { Subscriptions } from './Subscriptions';
 import '../usage/usage.css';
 import './services.css';
@@ -48,7 +49,7 @@ export function AiServices() {
   const { providers, all, isUsed } = state;
   if (providers.error && !providers.data) return <Problem error={providers.error} onRetry={providers.reload} />;
   if (!providers.data) return <Loading />;
-  const ready = all.filter((item) => item.ready || isUsed(item));
+  const ready = all.filter((item) => item.ready || isUsed(item) || (item.key_unread && item.set_up));
   const keyed = all.filter((item) => !item.plan);
   const chosen = ready.find((item) => item.id === settings.default_provider);
   return (
@@ -82,7 +83,7 @@ export function AiServices() {
       </Card>
       <Rehearsing />
       <Subscriptions onAccount={providers.reload} target={destination === 'claude' || destination === 'codex' ? destination : undefined} />
-      <Keys all={keyed} shown={ready.filter((item) => !item.plan && (item.key_place || !item.needs_key || isUsed(item)))} state={state} />
+      <Keys all={keyed} shown={ready.filter((item) => !item.plan && (item.key_place || item.key_unread || !item.needs_key || isUsed(item)))} state={state} />
       <SettingsTarget label={t('servers.title')} from={() => destination === 'servers'}>
         <ServersLine />
       </SettingsTarget>
@@ -142,7 +143,7 @@ function Rehearsing() {
 
 function Keys({ all, shown, state }: { all: Provider[]; shown: Provider[]; state: ReturnType<typeof useProviders> }) {
   const { t, money } = useI18n();
-  const { Button, Card, Tag, names } = useKit();
+  const { Button, Card, IconButton, Tag, names } = useKit();
   const quotas = useQuotas();
   const [open, setOpen] = useState<string | null>(null);
   /** Of the key in use, in every currency that was ever paid in. */
@@ -165,14 +166,15 @@ function Keys({ all, shown, state }: { all: Provider[]; shown: Provider[]; state
                   {state.isUsed(item) && <Tag icon={Check}>{t('models.in_use')}</Tag>}
                 </span>
                 <span className={names.muted}>
-                  {[item.current_model, alias(item), credit && t('services.left', { left: credit })]
-                    .filter(Boolean)
-                    .join(' · ')}
+                  {item.key_unread
+                    ? t('error.key_unreadable')
+                    : [item.current_model, alias(item), credit && t('services.left', { left: credit })].filter(Boolean).join(' · ')}
                 </span>
               </span>
               <span className="usage-list__end">
                 <Where provider={item} />
               </span>
+              {item.key_unread && <IconButton icon={RefreshCw} label={t('common.try_again')} onClick={() => void state.providers.reload()} />}
               <Button icon={Settings2} label={t('services.set_up_one', { name: item.name })} onClick={() => setOpen(item.id)}>
                 {t('services.set_up')}
               </Button>
@@ -244,6 +246,7 @@ function ProviderWindow({ all, first, state, onClose }: { all: Provider[]; first
       )}
       {/* First, because changing the key is what people come back for. */}
       {provider.keys.some((key) => key.place !== 'environment') && <ProviderKeys provider={provider} onSaved={state.providers.reload} />}
+      {provider.key_unread && <KeyUnread onRetry={state.providers.reload} />}
       <ProviderForm current={state.all.find(state.isUsed)?.name} key={id} provider={provider} form={form} fields={fields} />
     </Window>
   );
@@ -301,7 +304,7 @@ function ProviderForm({ provider, current, form, fields }: {
             className={names.input}
             type="password"
             autoComplete="off"
-            required={provider.needs_key && !provider.key_place}
+            required={provider.needs_key && !provider.key_place && !provider.key_unread}
             value={form.key}
             onChange={(event) => form.setKey(event.target.value)}
           />

@@ -121,12 +121,17 @@ impl Workspace {
         self
     }
 
-    async fn github_token(&self) -> Option<(String, AccountSource)> {
-        if let Some((token, _)) = self.secrets.get(TOKEN, None).await {
-            return Some((token, AccountSource::Token));
+    /// `None` without a sign-in. If the keyring does not answer, `gh` is not
+    /// asked instead: it can be signed in with another account.
+    async fn github_token(&self) -> Result<Option<(String, AccountSource)>> {
+        if let Some((token, _)) = self.secrets.get(TOKEN).await? {
+            return Ok(Some((token, AccountSource::Token)));
         }
-        let token = self.github.gh.as_ref()?.token().await?;
-        Some((token, AccountSource::Gh))
+        let Some(gh) = &self.github.gh else {
+            return Ok(None);
+        };
+        let token = gh.token().await;
+        Ok(token.map(|token| (token, AccountSource::Gh)))
     }
 
     pub async fn github_client(&self) -> Result<GitHub> {
@@ -137,7 +142,7 @@ impl Workspace {
         }
         let (token, _) = self
             .github_token()
-            .await
+            .await?
             .ok_or_else(|| EngineError::code("github_signed_out"))?;
         let client = GitHub::new(&self.github.base_url, token)?;
         *lock(&self.github.client) = Some((Instant::now(), client.clone()));
@@ -148,7 +153,7 @@ impl Workspace {
     pub(super) async fn feedback_client(&self) -> Result<GitHub> {
         let (token, _) = self
             .github_token()
-            .await
+            .await?
             .ok_or_else(|| EngineError::code("github_signed_out"))?;
         GitHub::for_feedback(&self.github.base_url, token)
             .map_err(|error| EngineError::code(error.code))
@@ -173,7 +178,7 @@ impl Workspace {
             login_error,
             keys: Vec::new(),
         };
-        let Some((token, source)) = self.github_token().await else {
+        let Some((token, source)) = self.github_token().await? else {
             return Ok(state);
         };
         state.source = Some(source);

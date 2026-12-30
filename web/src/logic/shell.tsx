@@ -124,6 +124,8 @@ const NEEDS_SETUP: Record<string, SettingsSection> = {
 const PASSING = [
   'service_unreachable',
   'io_failed',
+  'key_unreadable',
+  'keyring_failed',
   'git_locked',
   'git_no_permission',
   'git_timeout',

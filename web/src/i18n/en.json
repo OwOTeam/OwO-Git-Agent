@@ -1126,6 +1126,7 @@
   "error.ai_not_configured": "No AI model is set up yet",
   "error.ai_no_model": "No model is selected",
   "error.ai_key_missing": "The API key is missing",
+  "error.key_unreadable": "The key cannot be read right now. Try again.",
   "error.ai_key_rejected": "The provider does not accept the API key",
   "error.talk_read_off": "Conversation reading is turned off.",
   "error.talk_consent_needed": "Conversation sharing hasn’t been allowed.",

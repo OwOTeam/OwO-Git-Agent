@@ -96,7 +96,7 @@
 | FR-63 | 自己的桌面窗口：标题栏、任务栏图标、单实例、记住大小；打不开时退回浏览器窗口 | `desktop/`、`app/desktop.rs`、`parts/WindowBar`、`lib/desktop.ts` | `rules.test`、`bridge.test`、`shell.spec`、`electron.spec`、`desktop.rs`、`opening.rs` |
 | FR-64 | 托盘和系统通知，关闭窗口时询问一次 | `desktop/src/tray.ts`、`logic/desktop.tsx`、`lib/news.ts` | `news.test`、`shell.spec` |
 | FR-66 | 看板读取项目里的 TODO、PLAN 等文件，可以选择文件、拖动归类、把方框勾回文件 | `domain/board/shelf.rs`、`domain/board/paper.rs`、`workspace/papers.rs`、`features/board/Papers` | `papers.rs`、`papers.spec` |
-| FR-65 | 一个服务商可以存多个密钥，起别名，切换使用哪个 | `workspace/keys.rs`、`logic/keys.ts`、`features/ProviderKeys` | `models.rs`、`quota.rs`、`usage.spec` |
+| FR-65 | 一个服务商可以存多个密钥，起别名，切换使用哪个；密钥环暂时读不到时照实说，不当作没有 | `store/secrets.rs`、`store/keyring.rs`、`workspace/keys.rs`、`logic/keys.ts`、`features/ProviderKeys`、`features/services/KeyUnread` | `keyring.rs`、`models.rs`、`quota.rs`、`providerKey.test`、`usage.spec`、`key-unread.spec` |
 | FR-67 | 检查新版本，一键更新或自动更新，装不好就换回来 | `domain/release.rs`、`engine/update`、`workspace/updates.rs`、`app/update.rs`、`app/replace.rs`、`app/renew.rs`、`logic/update.tsx`、`lib/changelog.ts`、`lib/lastVersion.ts`、`features/UpdateSettings` | `updates.rs`、`app/tests/update.rs`、`changelog.test`、`lastVersion.test`、`updates.spec`、`opening.spec` |
 | FR-68 | 登录电脑后自动在后台启动 | `app/install/autostart.rs`、`linux.rs`、`macos.rs`、`windows.rs` | `linux.rs`、`macos.rs`、`app/tests/update.rs`、`updates.spec`、`electron.spec` |
 | FR-69 | 分析一个项目占用多少磁盘空间，是什么占的 | `domain/storage.rs`、`engine/space.rs`、`workspace/storage.rs`、`lib/storage.ts`、`logic/storage.ts`、`features/storage` | `domain/storage.rs`、`tests/storage.rs`、`storage.test`、`storage.spec` |
@@ -333,7 +333,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - 私钥和口令不经过本程序：密钥由 GnuPG 保存，口令由它自己的窗口询问。
 - 用的是 Git 会用的那个 GnuPG：先看 `gpg.program`，没有就用 `gpg`。Windows 上再问 Git 它在哪（`Git::finds_program`），因为 Git for Windows 自带一份，只有 Git 自己知道位置；另装的 Gpg4win 有自己的密钥，两边不通用。 启动它时把它所在的文件夹放在 `PATH` 最前面（`gpg.rs` 的 `with_own_folder`）：全新的 GnuPG 要用另一个文件夹里的 `keyboxd`，而它的运行库只在 `gpg` 旁边，找不到就一把密钥也列不出、建不了。
 - 项目自己的 Git 设置优先于全局设置。这时提交框会说明，并可单独为该项目开启。
-- 登录 GitHub 借用 `gh`（ADR-0008），只多要 `write:gpg_key` 一项权限；也可以使用令牌，保存在密钥环。
+- 登录 GitHub 借用 `gh`（ADR-0008），只多要 `write:gpg_key` 一项权限；也可以使用令牌，保存在密钥环。令牌读不到时返回 `key_unreadable`，不显示成未登录，也不改用 `gh` 的登录：那可能是另一个账号（5.36）。
 
 ### 5.10 图标（FR-19）
 
@@ -745,7 +745,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 
 ### 5.36 多个密钥（FR-65）
 
-- **密钥环直接用三个系统各自的库**（`store/secrets.rs`）：Linux 是 `zbus-secret-service-keyring-store`，Windows 是 `windows-native-keyring-store`，macOS 是 `apple-native-keyring-store`。`keyring` 只是把它们合在一起，2026-12-27 时它的正式版还带着有漏洞的 Linux 库（RUSTSEC-2026-0724：同一个用户的程序能让本程序读不到密钥环，不会泄露）。旧库存的新库读得到，改和删也互认，在单独的密钥环里两个方向都试过。
+- **密钥环直接用三个系统各自的库**（`store/keyring.rs`）：Linux 是 `zbus-secret-service-keyring-store`，Windows 是 `windows-native-keyring-store`，macOS 是 `apple-native-keyring-store`。`keyring` 只是把它们合在一起，2026-12-27 时它的正式版还带着有漏洞的 Linux 库（RUSTSEC-2026-0724：同一个用户的程序能让本程序读不到密钥环，不会泄露）。旧库存的新库读得到，改和删也互认，在单独的密钥环里两个方向都试过。
 - 没有密钥环时，所有密钥在同一个 `keys.json` 里，改一个要读写整份。所以改动排队（`SecretStore::alone`）：以前两处同时写，例如第一次检查历史和保存服务商的密钥，后写的会盖掉先写的。
 - 第一个密钥的编号是 `main`，在密钥环里仍叫服务商的名称，所以升级后不用重新填写。之后的叫 `<服务商>/<编号>`。
 - 设置里只存别名和正在使用的编号。接口从不返回密钥，也不返回它的一部分，靠别名辨认。
@@ -753,6 +753,27 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - 环境变量里的密钥排在最后，只能选用，不能改名或删除。
 - 用量记录里写明用的是哪个密钥的编号，不能查询余额的服务商按它估算。以前的记录算在 `main` 上。
 - 没有自动换用另一个密钥：花谁的钱应该由用户决定。
+- **“没有”和“读不到”是两种回答**（`SecretStore::get`，2026-12-30）。以前密钥环报任何错都当作没有，于是忙的时候会叫人重新填密钥，标记“不是密钥”用的那把会被换掉，以前的标记全部失效。
+
+  | 密钥环 | 算什么 | 接着做什么 |
+  | --- | --- | --- |
+  | 给出密钥 | 有 | 用它 |
+  | 明确说没有这一条 | 没有 | 再看 `keys.json`，那里也没有才是没有 |
+  | 这个系统没有密钥环（服务器上常见） | 没有密钥环 | `keys.json` 就是正式的存放处 |
+  | 锁着、被拒绝 | 读不到 | 不重试，否则输密码的窗口会再弹一次 |
+  | 不回答，或者连接坏了 | 读不到 | 重新连接，150 毫秒和 450 毫秒后各再问一次 |
+
+  - 读不到的错误码是 `key_unreadable`，界面写“暂时读不到密钥，再试一次”，旁边有按钮。`keys.json` 坏了也是它。
+  - 重新连接是因为密钥环自己重启以后不认旧的连接（`NoSession`，2026-12-30 在单独的总线上用真的 gnome-keyring 试出来的）：以前从那时起所有密钥都变成“没有”，直到重启本程序。
+  - 只等 0.6 秒：忙一下能等过去，页面也不会停很久。一页要读所有服务商的密钥，所以一次没等到以后，5 秒内其他的只问一遍。
+  - **读不到时不拿别的顶替**，哪怕文件或环境变量里有：密钥环里可能是另一把，两把可能是两个账号，用错了是别人付钱，用户也看不出来。GitHub 的令牌读不到时，也不改用 `gh` 的登录。没在使用的那几把读不到，不影响正在用的。
+  - **从没存过密钥的照常用**：存密钥一定会在 `providers.json` 留下那家的记录，所以没有记录就当作没有；本机和内网地址上不需要密钥的模型也一样，除非给密钥起过名字。环境变量里的因此不受影响。
+  - 代价：密钥环一直不回答的电脑上，存过密钥的那几家要等它回答才能用。没有密钥环的不受影响。Linux 上怎样算“没有”：没有会话总线、总线已经结束、总线上没有密钥环或者它启动不了（`keyring.rs` 的 `is_missing`，后两种按错误的文字认，因为那个类型在库的库里）。认不出的算不回答。
+  - **读不到时不新建、不覆盖、不删除**。密钥环不肯收新的一把时（例如 Windows 放不下很长的），改存文件，但要先确认密钥环里没有留着旧的，否则下次先读到的是旧的；确认不了就恢复原样，返回 `keyring_failed`。移除时密钥环没回答，文件里的也不动。
+  - 改密钥之前先读出旧的，读不到就不改：后面出错要靠它恢复，把“读不到”当成“原来没有”就会删掉它。
+  - 转发中的任务遇到读不到，这一次请求返回错误，不发出去，任务不停。
+  - 密钥环自己的错误文字不进日志、错误和接口：那是别的程序写的，有的错误还带着条目的原文。只写“没有回答”或“被拒绝”。`keys.json` 坏了也只写它在哪，因为解析的错误会引用里面的内容。
+  - 测试用 `tests/common/keyring.rs` 的替身，它能只对某一条、只在头几次或只在写的时候不回答。用 `SecretStore::with_keyring` 或 `Workspace::with_keyring` 换上。
 
 ### 5.37 更新和开机启动（FR-67、FR-68）
 
@@ -959,6 +980,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - **接收浏览器的回答时同时处理几个连接**。浏览器会提前打开不说话的连接，一个一个处理会让真正的回答等上 10 秒。
 - **续期**：通行证有效一小时。剩不到 5 分钟、并且过了 OpenAI 给的 `earliest_refresh_at` 才续；更早会被拒绝，续期的凭证也作废。续期被拒绝时不再用同一个凭证去问，剩下的时间照常用完，然后请用户重新登录，带上上次的账号，OpenAI 不必再问一遍。
 - 续期被拒绝是 OpenAI 那边还没有解决的问题（[它的示例项目的 issue 5](https://github.com/openai/sign-in-with-chatgpt-devkit/issues/5)），所以现在可能每小时要登录一次。
+- **密钥环没回答不等于已退出**（5.36）：读不到登录信息时返回 `key_unreadable`，不显示成“未登录”，退出也不做。续期后新的登录信息存不进去时先留在内存里，下一次提问再存：旧的那份已经用过一次，丢掉新的就只能重新登录。退出时先删本机的，删成了再请 OpenAI 结束会话。
 - 被拒绝时，日志里记下状态码、错误码、说明和 OpenAI 的请求编号，授权码和令牌先去掉（`chatgpt/requests.rs`）。
 - `chatgpt.json` 记住这台电脑的编号（随机）和上次的账号，退出后保留。
 - 测试用 `tests/agents/openai` 代替 OpenAI，它会真的签名。
@@ -1071,7 +1093,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
   - 智能体的 `git commit`、`git push`，以及“问 AI”提议的同类命令，在询问用户之前先查（`git/screen.rs` 的 `screen_wish`）。查到的位置写在问题里（`Rehearsal.secrets`），只有文件、行号和种类。即使用户关掉了这种操作的演练，查到了也会问。
   - 命令里有看不懂的写法时，按“会提交全部改动”来查，宁可多查。
   - 用户同意后，`git` 替身告诉钩子已经问过，不会再问第二次。
-- **编号**：同一个文件里的同一个密钥编号相同，换了行也一样。它是带本机密钥的摘要（HMAC-SHA256），不是普通摘要，否则拿到文件的人可以逐个猜出弱密码。
+- **编号**：同一个文件里的同一个密钥编号相同，换了行也一样。它是带本机密钥的摘要（HMAC-SHA256），不是普通摘要，否则拿到文件的人可以逐个猜出弱密码。那把密钥只在确定没有时才新做；读不到时检查返回 `key_unreadable`，不换掉它，否则以前标的全部失效（5.36）。
 - **不外传**：接口、日志和错误里都没有密钥，只有位置和种类。长密钥显示开头四个字符，方便辨认；短的一个字符也不显示。
 - **没有检查不等于没有问题**：读不懂的配置文件、超过 1 MB 的行会列出来；检查失败时写明，要用户另外勾选才继续。界面上写明“不能保证找全”。
 - **Git 钩子**，按项目打开，默认关闭。它在 `.git/hooks/pre-commit` 里运行 `owo-git-agent check-secrets`，从 Git 给的暂存区（`GIT_INDEX_FILE`）读，所以 `git commit -a` 也查得对。已经有别的钩子，或设置了 `core.hooksPath` 时，不覆盖，只说明原因。程序被删掉或检查失败时只提醒，不拦住人。本程序自己的提交已经问过，用 `OWO_GIT_AGENT_CHECKED` 跳过。`--no-verify` 能绕过它，所以推送前的检查仍然需要。
@@ -2393,6 +2415,7 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 - **修改只传改了的部分**（`ServerChange`，每一项都可以没有）。窗口里的内容可能是旧的，整条写回会把旧命令和刚收回的许可又写回来。许可只能在这里收回（`forbid`），放行只发生在询问的地方。
 - 命令、来历和密钥存在三处，合起来才有意义。读或写都拿着同一把锁（`Servers::whole`），一处没存成就三处都退回。
 - 移除时先停下它、再删密钥、最后改清单：后面出了错，密钥也不会留在密钥环里没人能删。
+- 密钥环没回答时（5.36），清单里写“暂时读不到密钥”（`secret_unread`），服务器不启动，也不会不带密钥就去连。添加时先存密钥，再放进清单。
 
 ### 5.120 MCP 市场（FR-167）
 
@@ -2970,7 +2993,7 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 | `leaks/<项目 id>.json` | 历史里的密钥：摘要、种类、位置、处理结果，以及查到了哪里；不含内容本身。从列表移除项目后，下次启动时删除 |
 | `tags/<项目 id>.json` | 服务器上的标签：上次的回答、时间和远程的地址，不含密码。从列表移除项目后，下次启动时删除 |
 | `branch-rules/<项目 id>/<时间>-<编号>.json` | 规则集在这里被改掉或删掉之前的原文，每个项目最多 30 份。从列表移除项目后保留 |
-| `keys.json` | 仅在没有系统密钥环时使用，只有本人可读；包括 GitHub 令牌 |
+| `keys.json` | 没有系统密钥环，或者它不肯收这一条时使用，只有本人可读；包括 GitHub 令牌 |
 | `plans.json` | 每个订阅的提醒设置和上次查到的额度 |
 | `paces.json` | 每种额度这一期的读数：时间和百分比，重置后清空 |
 | `tasks/<项目 id>/<任务 id>.json` | 交给智能体的任务：设置、过程、用量和没通过的检查的最后 4000 个字符，只有本人可读。从列表移除项目后保留 |

@@ -100,7 +100,7 @@ impl Workspace {
         let (server, origin, detail) = self.newer(id).await?;
         let way = WayKind::of(&server.reach).find(&detail.server);
         let other = detail.server.refusal.unwrap_or(Refusal::OtherKind);
-        let secret = self.kept_secret(id).await;
+        let secret = self.kept_secret(id).await?;
         let kept = kept_pairs(&server.reach, &secret, &origin.headers);
         Ok(MarketUpdate {
             now: Shown::of(&server.reach.as_place(), &kept, &origin.clear),
@@ -216,7 +216,7 @@ impl Workspace {
         if elsewhere.is_some() {
             known.retain(|id, _| !id.starts_with("header."));
         } else {
-            let secret = self.kept_secret(&server.id).await;
+            let secret = self.kept_secret(&server.id).await?;
             known.extend(way.recover(&kept_pairs(&server.reach, &secret, &origin.headers)));
         }
         let settings = way.settings().iter();

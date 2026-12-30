@@ -63,7 +63,7 @@ export function ToolServers({ state, market }: { state: ToolServersState; market
 
 function Row({ server, state, onOpen }: { server: ToolServer; state: ToolServersState; onOpen: (what: 'settings' | 'run' | 'update') => void }) {
   const { t } = useI18n();
-  const { Button, Tag, names } = useKit();
+  const { Button, IconButton, Tag, names } = useKit();
   const { name, reach, on, origin } = server;
   const { news } = origin ?? {};
   const program = reach.kind === 'program';
@@ -82,8 +82,10 @@ function Row({ server, state, onOpen }: { server: ToolServer; state: ToolServers
         </span>
         <span className={names.muted}>{program ? <Command text={reach.line} /> : reach.url}</span>
         <span className={names.muted}>{origin ? t('mcp.from_market', { version: origin.version }) : t('mcp.from_hand')}</span>
+        {server.secret_unread && <span className={names.muted}>{t('error.key_unreadable')}</span>}
       </span>
       <span className="mcp-end">
+        {server.secret_unread && <IconButton icon={RefreshCw} label={t('common.try_again')} onClick={() => void state.list.reload()} />}
         {news?.kind === 'newer' && (
           <Button kind="quiet" label={t('mcp.see_update_one', { name })} onClick={() => onOpen('update')}>
             {t('mcp.see_update')}

@@ -37,7 +37,7 @@
 | `3xxxx` | 项目当前的状态不允许 | 409 |
 | `4xxxx` | 模型等外部服务 | 502 |
 
-全部错误码在 `crates/domain/src/codes/`，编号的含义不再改变。Git 原文到错误码的对应在 `crates/domain/src/failure.rs`。
+全部错误码在 `crates/domain/src/codes/`，编号的含义不再改变。`key_unreadable` 表示密钥可能有，只是现在读不到，可以再试；`ai_key_missing`、`github_signed_out` 和 `chatgpt_signed_out` 只在确定没有时返回。Git 原文到错误码的对应在 `crates/domain/src/failure.rs`。
 
 ## 重复请求
 
@@ -486,7 +486,7 @@
 
 | 方法与路径 | 内容 |
 | --- | --- |
-| `GET /providers` | 列表；只返回密钥存放位置，不返回密钥。已保存的自定义名称也会返回。非订阅提供商保存了密钥、地址或型号，选为默认值，或本次启动以来读到过 Ollama、LM Studio 的模型清单时，`set_up` 为真。只有内置值、环境变量或空记录时为假。`ready` 表示具备发起问答的条件 |
+| `GET /providers` | 列表；只返回密钥存放位置，不返回密钥。已保存的自定义名称也会返回。非订阅提供商保存了密钥、地址或型号，选为默认值，或本次启动以来读到过 Ollama、LM Studio 的模型清单时，`set_up` 为真。只有内置值、环境变量或空记录时为假。`ready` 表示具备发起问答的条件。`key_unread` 为真表示系统的密钥环没回答，不知道有没有密钥：这时 `ready` 为假，也不会改用别的密钥 |
 | `PUT /providers/{id}` | `{ name, base_url, model, key }`；`key` 替换正在使用的密钥，为 `null` 时不变。`name` 只有 `custom` 能有，最多 40 个字符，为空时用原来的名称，不写时不变 |
 | `POST /providers/{id}/keys` | `{ alias, key }`，再存一个密钥；别名最多 40 个字符，可以为空 |
 | `PUT /providers/{id}/keys/{key}` | `{ alias, key?, used }`，`key` 为 `null` 或省略时保留密钥，`used` 为 `true` 时改用它。`environment` 是环境变量里的，只能选用 |
@@ -608,6 +608,6 @@
 
 `PUT` 只传改了的部分，因为窗口里的内容可能是旧的。`forbid` 列出要重新询问的工具；这里不能放行工具，放行只发生在询问的地方。
 
-`secret` 只写不读：接口只说有没有（`has_secret`）。提供商 `chatgpt` 不能设置地址和密钥。
+`secret` 只写不读：接口只说有没有（`has_secret`），系统的密钥环没回答时 `secret_unread` 为真。提供商 `chatgpt` 不能设置地址和密钥。
 
 失败时最后一行是 `{"type":"error","error":{…}}`，里面和普通错误的结构相同，HTTP 状态仍是 200。断开连接会取消请求。项目还没有许可云端模型时返回 `ai_consent_needed`，`details` 里是提供商名称。

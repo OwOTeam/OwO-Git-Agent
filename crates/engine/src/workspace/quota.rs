@@ -10,7 +10,7 @@ use owo_git_domain::quota::{Balance, Level, Quota};
 use owo_git_domain::usage::MAIN_KEY;
 use serde::{Deserialize, Serialize};
 
-use super::keys::FoundKey;
+use super::keys::{FoundKey, Keys};
 use super::{ProviderView, Workspace, lock};
 use crate::ai::{PROVIDERS, ProviderSpec, balances, find_provider};
 use crate::error::{EngineError, Result};
@@ -222,7 +222,7 @@ impl Workspace {
             if !provider.ready || spec.plan || (provider.local && spec.balance.is_none()) {
                 continue;
             }
-            let keys = self.keys(spec).await;
+            let keys = self.keys(spec).await.found;
             drop(access);
             if keys.is_empty() {
                 views.extend(self.credit(spec, &provider, None, refresh).await?);
@@ -345,8 +345,8 @@ impl Workspace {
             return Err(wrong("amount"));
         }
         let access = self.provider_access.read().await;
-        let mut keys = self.keys(spec).await.into_iter();
-        let provider = self.view_with(spec, Vec::new());
+        let mut keys = self.keys(spec).await.found.into_iter();
+        let provider = self.view_with(spec, Keys::default());
         drop(access);
         let key = keys.find(|key| key.id == change.key);
         if key.is_none() && change.key != MAIN_KEY {

@@ -121,6 +121,7 @@ Git 和服务：
 - `codex mcp add` 会重写我们的那一段，所以每次接上后都要重新写 `tool_timeout_sec`。值的类型写错会让 Codex 整个打不开，写完必须读一遍。Claude Code 的 `timeout` 用毫秒，已有条目要先读取、移除再用 `claude mcp add-json` 写入，失败时恢复。Antigravity 的 `timeoutSeconds` 用秒，只修改自己的 MCP 条目。对应代码在 `workspace/connect/`。
 - MCP 市场的内容不可信：命令只在 `domain/mcp_market` 里拼，用允许清单，不要让目录决定运行哪个程序，也不要在用户点“运行一次”之前启动什么。给用户看的命令只用 `Way::shown` 或 `Shown::of`，页面不要自己拼。读写它的命令、来历和密钥时拿着 `Servers::whole`；改 MCP 服务器只传改了的字段（`ServerChange`）。目录的地址只在 `engine/mcp/market.rs` 的 `ADDRESS`。测试不能问真的目录，也不能启动真的 `npx`、`uvx`、`docker`：引擎用 `tests/common/directory.rs`，浏览器测试用 `e2e/directory.ts`。
 - MCP 服务器的令牌和 ChatGPT 的登录信息和密钥一样对待：只进密钥环，不进日志，也不给界面。ChatGPT 的通行证只发给 `chatgpt::API`。
+- 密钥只经过 `SecretStore` 读写。`get` 出错（`key_unreadable`）是“读不到”，不是“没有”：不要用 `.ok()` 或 `unwrap_or_default` 把它变成没有，也不要在这时新建、覆盖、删除，或改用另一个密钥、另一个账号（设计文档 5.36）。测试用 `tests/common/keyring.rs` 的替身。
 - 向模型提问一律经过 `Workspace::ask`，它负责记账；不要直接调用 `ai::ask`。查不到的价格是“未知”，不能当作 0。
 - 界面里让模型写一段内容，用 `logic/writer.ts` 的 `useWriter` 和 `features/WriteWithAi.tsx`，不要把写到一半的放进视图自己的状态：换个视图就丢了，还停不下来。结果在 `write` 里放到它该去的地方，那时视图可能已经不在。
 - 界面里要获取、拉取、推送，只用 `logic/pull.ts` 的 `useFetchOf`、`useFetchEach`、`usePullOf` 和 `logic/push.ts` 的 `usePushOf`，不要直接请求接口：它们经过 `logic/transfers.tsx` 的 `watch`，否则同一个结果会说两遍，断线也没有说明。

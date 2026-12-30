@@ -53,7 +53,7 @@ impl Workspace {
         let mut names = BTreeMap::new();
         let mut credit = Vec::new();
         for spec in PROVIDERS {
-            let keys = self.keys(spec).await;
+            let keys = self.keys(spec).await.found;
             if keys.is_empty() {
                 credit.extend(self.estimated(spec, None, whole)?);
             }

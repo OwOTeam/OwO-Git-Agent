@@ -16,6 +16,7 @@ import { useKit } from '../../parts/kit';
 import { OutLink } from '../../parts/OutLink';
 import { PickField } from '../../parts/PickField';
 import { PermissionLink } from '../PermissionLink';
+import { KeyUnread } from '../services/KeyUnread';
 import { ProviderOptions } from '../services/ProviderOptions';
 
 /** Says who will answer, and lets the user choose somebody else. */
@@ -128,8 +129,9 @@ export function ModelWindow({ project, onClose }: { project: Project; onClose: (
           <PermissionLink onClose={onClose} />
         </div>
       )}
+      {!providers.loading && !providers.error && picker.unread && <KeyUnread onRetry={providers.reload} />}
       {!providers.loading && !providers.error && (
-        <Field label={t('model.model')} hint={picker.issue || said || undefined}>
+        <Field label={t('model.model')} hint={(picker.unread ? null : picker.issue || said) || undefined}>
           <PickField
             label={t('model.model')}
             className={names.input}

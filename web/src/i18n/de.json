@@ -1126,6 +1126,7 @@
   "error.ai_not_configured": "Es ist noch kein KI-Modell eingerichtet",
   "error.ai_no_model": "Es ist kein Modell ausgewählt",
   "error.ai_key_missing": "Der API-Schlüssel fehlt",
+  "error.key_unreadable": "Der Schlüssel ist gerade nicht lesbar. Versuch es noch einmal.",
   "error.ai_key_rejected": "Der Anbieter akzeptiert den API-Schlüssel nicht",
   "error.talk_read_off": "Das Lesen von Gesprächen ist ausgeschaltet.",
   "error.talk_consent_needed": "Du hast das Teilen von Gesprächen nicht erlaubt.",

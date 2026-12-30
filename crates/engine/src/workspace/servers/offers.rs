@@ -156,7 +156,7 @@ impl Workspace {
         let _whole = self.servers.whole.lock().await;
         self.is_still(server)?;
         let origin = self.origin_of(server);
-        let secret = self.kept_secret(&server.id).await;
+        let secret = self.kept_secret(&server.id).await?;
         let way = match &server.reach {
             Reach::Program { line } => {
                 let mut words = words::split(line).unwrap_or_default();

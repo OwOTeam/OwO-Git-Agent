@@ -7,9 +7,9 @@ use serde::{Deserialize, Serialize};
 use super::Workspace;
 use super::providers::{ProviderView, known};
 use super::terminals::random_id;
-use crate::ai::ProviderSpec;
+use crate::ai::{ProviderSpec, is_local_url};
 use crate::error::{EngineError, Result};
-use crate::store::KeyPlace;
+use crate::store::{KeyPlace, UNREADABLE};
 
 /// The key in the environment. It belongs to the system, so it can be used but
 /// not changed.
@@ -33,6 +33,47 @@ pub(super) struct FoundKey {
     pub place: KeyPlace,
     pub used: bool,
     pub secret: String,
+}
+
+/// The keys of a provider, as far as they can be read right now.
+#[derive(Default)]
+pub(super) struct Keys {
+    pub found: Vec<FoundKey>,
+    /// Ids that the keyring said nothing about. Each may be a key or not.
+    pub unread: Vec<String>,
+    /// The key in use is one of these. Then none of the others is used in its
+    /// place: it can belong to another account, and somebody else would pay.
+    pub used_unread: bool,
+}
+
+impl Keys {
+    fn find(&self, id: &str) -> Result<Option<&FoundKey>> {
+        if self.unread.iter().any(|unread| unread == id) {
+            return Err(EngineError::code(UNREADABLE));
+        }
+        Ok(self.found.iter().find(|key| key.id == id))
+    }
+
+    /// The one for a request. `None` if there is certainly no key.
+    pub fn used(self) -> Result<Option<FoundKey>> {
+        if self.used_unread {
+            return Err(EngineError::code(UNREADABLE));
+        }
+        Ok(self.found.into_iter().find(|key| key.used))
+    }
+
+    /// Why there is none to work with.
+    pub fn none_found(&self) -> EngineError {
+        EngineError::code(match self.unread.is_empty() {
+            true => "ai_key_missing",
+            false => UNREADABLE,
+        })
+    }
+
+    fn in_use(&self) -> Option<(&str, &str)> {
+        let used = self.found.iter().find(|key| key.used)?;
+        Some((&used.id, &used.secret))
+    }
 }
 
 /// A key as the interface sees it: its name, never the key.
@@ -98,44 +139,69 @@ impl Workspace {
         if spec.plan || !spec.needs_key || outside(spec).is_some() {
             return Ok(());
         }
-        if self.secrets.has_saved_key(id)
-            || self.choice(id).keys.iter().any(|key| {
-                key.id != MAIN_KEY && self.secrets.has_saved_key(&secret_name(id, &key.id))
-            })
-        {
-            return Ok(());
+        let choice = self.choice(id);
+        let others = choice.keys.iter().filter(|key| key.id != MAIN_KEY);
+        let names = others.map(|key| secret_name(id, &key.id));
+        let mut unread = None;
+        for name in std::iter::once(id.to_owned()).chain(names) {
+            match self.secrets.has_saved_key(&name) {
+                Ok(true) => return Ok(()),
+                Ok(false) => {}
+                Err(error) => unread = Some(error),
+            }
         }
-        Err(EngineError::code("ai_key_missing"))
+        Err(unread.unwrap_or_else(|| EngineError::code("ai_key_missing")))
     }
 
     /// All keys of a provider that exist, the one in the environment last.
-    pub(super) async fn keys(&self, spec: &ProviderSpec) -> Vec<FoundKey> {
+    pub(super) async fn keys(&self, spec: &ProviderSpec) -> Keys {
+        let is_known = self.has_record(spec.id);
         let choice = self.choice(spec.id);
+        let address = match choice.base_url.is_empty() {
+            true => spec.base_url,
+            false => &choice.base_url,
+        };
+        // Saving a key always leaves a record, and a model on this computer
+        // rarely has one. A keyring that never answers must not stop them.
+        let rarely_there = !is_known || (!spec.needs_key && is_local_url(address));
         let mut entries = choice.keys;
-        if !entries.iter().any(|entry| entry.id == MAIN_KEY) {
+        let is_named = entries.iter().any(|entry| entry.id == MAIN_KEY);
+        if !is_named {
             let main = KeyEntry {
                 id: MAIN_KEY.to_owned(),
                 alias: String::new(),
             };
             entries.insert(0, main);
         }
-        let mut found = Vec::new();
+        let mut keys = Keys::default();
+        // In the order of the list, whether they could be read or not.
+        let mut ids = Vec::new();
         for KeyEntry { id, alias } in entries {
-            // Somebody may have tidied up the keyring.
-            if let Some((secret, place)) = self.secrets.get(&secret_name(spec.id, &id), None).await
-                && !secret.trim().is_empty()
-            {
-                found.push(FoundKey {
-                    id,
-                    alias,
-                    place,
-                    secret,
-                    used: false,
-                });
+            match self.secrets.get(&secret_name(spec.id, &id)).await {
+                Ok(Some((secret, place))) if !secret.trim().is_empty() => {
+                    ids.push(id.clone());
+                    keys.found.push(FoundKey {
+                        id,
+                        alias,
+                        place,
+                        secret,
+                        used: false,
+                    });
+                }
+                // Somebody may have tidied up the keyring.
+                Ok(_) => {}
+                Err(_) => {
+                    let is_guess = id == MAIN_KEY && !is_named;
+                    if !(is_guess && rarely_there) {
+                        ids.push(id.clone());
+                    }
+                    keys.unread.push(id);
+                }
             }
         }
         if let Some(secret) = outside(spec) {
-            found.push(FoundKey {
+            ids.push(ENVIRONMENT.to_owned());
+            keys.found.push(FoundKey {
                 id: ENVIRONMENT.to_owned(),
                 alias: spec.variable.unwrap_or_default().to_owned(),
                 place: KeyPlace::Environment,
@@ -143,13 +209,14 @@ impl Workspace {
                 used: false,
             });
         }
-        let chosen = found
-            .iter()
-            .position(|key| Some(&key.id) == choice.key.as_ref());
-        if let Some(key) = found.get_mut(chosen.unwrap_or(0)) {
-            key.used = true;
+        let chosen = ids.iter().find(|id| Some(*id) == choice.key.as_ref());
+        if let Some(chosen) = chosen.or(ids.first()) {
+            keys.used_unread = keys.unread.contains(chosen);
+            for key in &mut keys.found {
+                key.used = key.id == *chosen;
+            }
         }
-        found
+        keys
     }
 
     pub async fn add_key(&self, provider: &str, new: NewKey) -> Result<ProviderView> {
@@ -158,10 +225,11 @@ impl Workspace {
         let alias = short_alias(&new.alias)?;
         let secret = new.key.trim();
         let keys = self.keys(spec).await;
-        if secret.is_empty() || keys.len() >= MOST {
+        if secret.is_empty() || keys.found.len() + keys.unread.len() >= MOST {
             return Err(EngineError::new("bad_request", "key"));
         }
-        let id = if keys.iter().any(|key| key.id == MAIN_KEY) {
+        // One that cannot be read right now may be there, and must not be replaced.
+        let id = if !matches!(keys.find(MAIN_KEY), Ok(None)) {
             random_id()?[..8].to_owned()
         } else {
             MAIN_KEY.to_owned()
@@ -230,15 +298,21 @@ impl Workspace {
         save: impl FnOnce() -> Result<()>,
     ) -> Result<()> {
         let keys = self.keys(spec).await;
-        let used = keys.iter().find(|key| key.used && key.id != ENVIRONMENT);
+        if keys.used_unread {
+            return Err(EngineError::code(UNREADABLE));
+        }
+        let used = keys.found.iter().find(|key| key.used);
+        let used = used.filter(|key| key.id != ENVIRONMENT);
         let id = used.map_or(MAIN_KEY, |key| &key.id);
         let name = secret_name(spec.id, id);
-        let old = keys.iter().find(|key| key.id == id);
+        // Known before anything is written: if this fails later, the old key
+        // comes back, and one that was only unread would be deleted instead.
+        let old = keys.find(id)?;
         // Keep readers out until both writes (or the rollback) have finished.
         // A keyring entry can shadow a successful file fallback.
         let result = async {
             self.secrets.set(&name, secret).await?;
-            let saved = self.secrets.get(&name, None).await;
+            let saved = self.secrets.get(&name).await?;
             if saved.is_none_or(|(value, _)| value != secret) {
                 return Err(EngineError::code("ai_key_missing"));
             }
@@ -258,20 +332,16 @@ impl Workspace {
         Ok(())
     }
 
-    async fn check_used_key(&self, spec: &ProviderSpec, before: &[FoundKey]) {
-        fn used(keys: &[FoundKey]) -> Option<(&str, &str)> {
-            keys.iter()
-                .find(|k| k.used)
-                .map(|k| (k.id.as_str(), k.secret.as_str()))
-        }
-        if used(before) != used(&self.keys(spec).await) {
+    /// A key that cannot be read any more counts as another one.
+    async fn check_used_key(&self, spec: &ProviderSpec, before: &Keys) {
+        if before.in_use() != self.keys(spec).await.in_use() {
             self.provider_changed(spec.id);
         }
     }
 
-    async fn has_key(&self, spec: &ProviderSpec, id: &str) -> Result<Vec<FoundKey>> {
+    async fn has_key(&self, spec: &ProviderSpec, id: &str) -> Result<Keys> {
         let keys = self.keys(spec).await;
-        if !keys.iter().any(|key| key.id == id) {
+        if keys.find(id)?.is_none() {
             return Err(EngineError::new("ai_key_missing", id));
         }
         Ok(keys)

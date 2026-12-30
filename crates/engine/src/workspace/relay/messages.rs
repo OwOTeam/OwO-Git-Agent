@@ -30,7 +30,7 @@ impl Workspace {
             let (target, local) = self
                 .checked(&turn)
                 .await
-                .inspect_err(|_| turn.stopped.cancel())?;
+                .inspect_err(|error| turn.refused(error))?;
             let request = Request::new(&target, count, headers, body)?;
             if count {
                 let mut bill = ai::Bill::default();

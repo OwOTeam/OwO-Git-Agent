@@ -40,7 +40,7 @@ export function MarketServerWindow({ server, state, onClose }: { server: ToolSer
         <p className={names.muted}>{t('mcp.place_stays')}</p>
       </Part>
       {server.origin!.fields.map(({ name, filled }) => (
-        <Field key={name} label={name} hint={t(filled ? 'servers.secret_kept' : 'mcp.key_kept')}>
+        <Field key={name} label={name} hint={t(form.secretUnread ? 'error.key_unreadable' : filled ? 'servers.secret_kept' : 'mcp.key_kept')}>
           <input
             className={names.input}
             type="password"

@@ -373,6 +373,8 @@ export interface Provider {
   current_model: string;
   /** Of the key in use. */
   key_place: ProviderKey['place'] | null;
+  /** The keyring does not say right now whether there is a key. That is not the same as none. */
+  key_unread: boolean;
   keys: ProviderKey[];
   local: boolean;
   /** `local` without this is the own network. */

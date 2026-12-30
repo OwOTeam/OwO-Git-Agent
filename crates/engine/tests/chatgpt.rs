@@ -9,8 +9,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use common::TestRepo;
+use common::keyring::FakeKeyring;
 use owo_git_domain::model::{AiPolicy, Language};
-use owo_git_engine::store::Home;
+use owo_git_engine::store::{Home, Refusal};
 use owo_git_engine::workspace::{ProviderChange, Workspace};
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
@@ -302,4 +303,47 @@ async fn access_to_the_plan_never_goes_anywhere_else() {
     assert!(workspace.chatgpt().await.unwrap().url.is_some());
     workspace.chatgpt_cancel();
     assert!(workspace.chatgpt().await.unwrap().url.is_none());
+}
+
+#[tokio::test]
+async fn an_unread_session_is_not_a_signed_out_one() {
+    let openai = OpenAi::start().await;
+    let home = tempfile::tempdir().unwrap();
+    let keyring = FakeKeyring::new();
+    let open = || {
+        let workspace = Workspace::open(Home::isolated_in(home.path())).unwrap();
+        let workspace = workspace.with_chatgpt(&openai.url);
+        Arc::new(workspace.with_keyring(keyring.clone()))
+    };
+    let workspace = open();
+    sign_in(&workspace, false, "").await;
+
+    keyring.always(Refusal::Silent);
+    let unread = workspace.chatgpt().await.unwrap_err();
+    assert_eq!(unread.code, "key_unreadable");
+    let views = workspace.providers().await;
+    let view = views.iter().find(|view| view.spec.plan).unwrap();
+    assert!(view.key_unread && view.set_up && !view.ready);
+    let asked = workspace.provider_models("chatgpt").await.unwrap_err();
+    assert_eq!(asked.code, "key_unreadable");
+    let failed = workspace.chatgpt_sign_out().await.unwrap_err();
+    assert_eq!(failed.code, "key_unreadable");
+    assert_eq!(openai.get("/seen").await["revoked"], 0);
+
+    // Every request renews the access, and each token for that works only once.
+    // So what the keyring does not take must not be lost.
+    keyring.takes_nothing(Refusal::Silent);
+    let failed = workspace.chatgpt_sign_out().await.unwrap_err();
+    assert_eq!(failed.code, "keyring_failed");
+    assert_eq!(openai.get("/seen").await["revoked"], 0);
+    let before = keyring.entry("chatgpt");
+    for _ in 0..2 {
+        workspace.provider_models("chatgpt").await.unwrap();
+    }
+    assert_eq!(keyring.entry("chatgpt"), before);
+    keyring.works();
+    workspace.provider_models("chatgpt").await.unwrap();
+    assert_ne!(keyring.entry("chatgpt"), before);
+    // Also known after a new start.
+    open().provider_models("chatgpt").await.unwrap();
 }

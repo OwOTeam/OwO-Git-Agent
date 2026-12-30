@@ -1,6 +1,7 @@
 //! A task remembers the destination it was given. Compare it before even
 //! asking a provider about its context window. Never persist an API key or URL.
 use super::{Connection, Destination, Ticket, ToolAbility, ToolTrial, Workspace, keyed};
+use crate::store::UNREADABLE;
 use crate::{EngineError, Result};
 pub use owo_git_domain::model::ModelChoice as TaskRoute;
 use owo_git_domain::model::{AgentPolicy, AiPolicy, RepoEntry};
@@ -108,7 +109,11 @@ impl Workspace {
         self.checked(turn)
             .await
             .map(|(_, local)| local)
-            .map_err(|_| EngineError::code("relay_choice_changed"))
+            .map_err(|error| match error.code {
+                // Nobody knows whether the key has changed.
+                UNREADABLE => error,
+                _ => EngineError::code("relay_choice_changed"),
+            })
     }
 
     async fn identity(

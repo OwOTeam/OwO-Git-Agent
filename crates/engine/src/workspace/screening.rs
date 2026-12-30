@@ -266,7 +266,8 @@ impl Workspace {
     /// guessed; with this key, the file with the marks says nothing.
     pub(super) async fn marks_key(&self) -> Result<Vec<u8>> {
         let _guard = self.marks_lock.lock().await;
-        if let Some((key, _)) = self.secrets.get(KEY, None).await {
+        // A new key would make all marks invalid, so only if there is certainly none.
+        if let Some((key, _)) = self.secrets.get(KEY).await? {
             return Ok(key.into_bytes());
         }
         let key = new_key()?;

@@ -146,6 +146,7 @@ export function useServerForm(server: ToolServer | null, servers: ToolServersSta
     secret,
     setSecret,
     hasSecret: stored?.has_secret ?? false,
+    secretUnread: stored?.secret_unread ?? false,
     allowed,
     forbid,
     tools,
@@ -181,6 +182,7 @@ export function useMarketServerForm(server: ToolServer, servers: ToolServersStat
     error,
     busy,
     ran,
+    secretUnread: stored.secret_unread,
     valid: name.trim() !== '',
     /** One that has never run is only saved: running it is a step of its own. */
     save: () =>

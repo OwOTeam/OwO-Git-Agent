@@ -27,8 +27,9 @@ export function useProviders() {
   };
 }
 
-export function missingProviderKey(provider: Pick<Provider, 'needs_key' | 'plan' | 'key_place'>, typed: string) {
-  return provider.needs_key && !provider.plan && !provider.key_place && !typed.trim();
+/** One that is only unread is not missing: whoever types it again would replace it for nothing. */
+export function missingProviderKey(provider: Pick<Provider, 'needs_key' | 'plan' | 'key_place' | 'key_unread'>, typed: string) {
+  return provider.needs_key && !provider.plan && !provider.key_place && !provider.key_unread && !typed.trim();
 }
 
 /** Address, model and key of one provider. */
@@ -101,9 +102,11 @@ export function useProviderForm(provider: Provider, onSaved: () => Promise<void>
       }),
     /** With a stored key, there is a list instead of one field. */
     hasKeys: provider.keys.some((key) => key.place !== 'environment'),
-    keyHint: provider.key_place
-      ? t('models.key_from', { variable: provider.variable ?? '' })
-      : t(provider.needs_key ? 'models.need_key' : 'models.key_optional'),
+    keyHint: provider.key_unread
+      ? undefined
+      : provider.key_place
+        ? t('models.key_from', { variable: provider.variable ?? '' })
+        : t(provider.needs_key ? 'models.need_key' : 'models.key_optional'),
   };
 }
 

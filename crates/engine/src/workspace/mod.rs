@@ -164,7 +164,7 @@ use crate::git::Git;
 use crate::ledger::Ledger;
 use crate::one_thread::OneThread;
 use crate::queue::Line;
-use crate::store::{Home, Registry, SecretStore, new_entry, read_json, read_settings};
+use crate::store::{Home, Keyring, Registry, SecretStore, new_entry, read_json, read_settings};
 use fetching::FetchState;
 use providers::ProviderSettings;
 use tokio_util::task::TaskTracker;
@@ -307,6 +307,12 @@ impl Workspace {
     /// Another program in place of Antigravity (`agy`), for tests.
     pub fn with_antigravity(mut self, antigravity: &Path) -> Self {
         self.antigravity = antigravity.to_owned();
+        self
+    }
+
+    /// Another keyring in place of the one of the system, for tests.
+    pub fn with_keyring(mut self, keyring: std::sync::Arc<dyn Keyring>) -> Self {
+        self.secrets = self.secrets.with_keyring(keyring);
         self
     }
 

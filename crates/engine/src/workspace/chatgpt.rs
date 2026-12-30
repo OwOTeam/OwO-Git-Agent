@@ -26,6 +26,9 @@ pub(super) struct Access {
     attempt: Mutex<Attempt>,
     /// The token for new access works only once, so one asks for it at a time.
     renewing: tokio::sync::Mutex<()>,
+    /// Renewed, but the keyring did not take it. What is in there has been used
+    /// up, so without this one the user would have to sign in again.
+    unsaved: Mutex<Option<Session>>,
 }
 
 #[derive(Default)]
@@ -70,6 +73,7 @@ impl Access {
             api: other.map_or_else(|| API.to_owned(), |url| format!("{url}/v1")),
             attempt: Mutex::default(),
             renewing: tokio::sync::Mutex::default(),
+            unsaved: Mutex::default(),
         }
     }
 }
@@ -83,7 +87,7 @@ impl Workspace {
     }
 
     pub async fn chatgpt(&self) -> Result<ChatGptView> {
-        let session = self.chatgpt_session().await;
+        let session = self.chatgpt_session().await?;
         let known = self.remembered()?.known;
         let model = self.chosen_model(ID);
         let attempt = lock(&self.chatgpt.attempt);
@@ -103,6 +107,7 @@ impl Workspace {
     /// `other` lets the user choose another account.
     pub async fn chatgpt_sign_in(self: &Arc<Self>, other: bool) -> Result<String> {
         self.chatgpt_cancel();
+        let before = self.kept_session().await?;
         let mut remembered = self.remembered()?;
         if remembered.host.is_empty() {
             remembered.host = chatgpt::new_host()?;
@@ -113,7 +118,6 @@ impl Workspace {
         write_json(&self.home.config.join(FILE), &remembered)?;
         let known = remembered.known.filter(|_| !other);
         let known = known.or(refused.map(Known::unfinished));
-        let before = self.kept_session().await;
         let is_same = |session: &&Session| {
             known
                 .as_ref()
@@ -209,9 +213,12 @@ impl Workspace {
     pub async fn chatgpt_sign_out(&self) -> Result<bool> {
         self.chatgpt_cancel();
         let _guard = self.chatgpt.renewing.lock().await;
-        let Some(session) = self.kept_session().await else {
+        let Some(session) = self.kept_session().await? else {
             return Ok(true);
         };
+        // First here. If the keyring does not answer, nothing has happened yet.
+        self.secrets.remove(ID).await?;
+        *lock(&self.chatgpt.unsaved) = None;
         let ended = if session.refresh.is_empty() {
             Ok(())
         } else {
@@ -220,14 +227,14 @@ impl Workspace {
         if let Err(error) = &ended {
             tracing::warn!(%error, "session with ChatGPT not ended");
         }
-        self.secrets.remove(ID).await?;
         Ok(ended.is_ok())
     }
 
     /// Access for the next request, renewed if it ends soon.
     pub(super) async fn chatgpt_access(&self) -> Result<String> {
         let _guard = self.chatgpt.renewing.lock().await;
-        let session = self.chatgpt_session().await;
+        self.save_renewed().await;
+        let session = self.chatgpt_session().await?;
         let session = session.ok_or_else(|| EngineError::code("chatgpt_signed_out"))?;
         if !session.plan {
             return Err(EngineError::code("chatgpt_declined"));
@@ -239,7 +246,8 @@ impl Workspace {
         }
         match chatgpt::renew(&self.chatgpt.issuer, &session).await {
             Ok(next) => {
-                self.keep(&next, None).await?;
+                *lock(&self.chatgpt.unsaved) = Some(next.clone());
+                self.save_renewed().await;
                 Ok(next.access)
             }
             Err(error) if error.code == "chatgpt_signed_out" => {
@@ -263,29 +271,45 @@ impl Workspace {
         }
     }
 
-    pub(super) async fn chatgpt_session(&self) -> Option<Session> {
-        let session = self.kept_session().await;
-        session.filter(|session| !session.is_over())
+    /// `None` if nobody is signed in, and an error if that cannot be said now.
+    pub(super) async fn chatgpt_session(&self) -> Result<Option<Session>> {
+        let session = self.kept_session().await?;
+        Ok(session.filter(|session| !session.is_over()))
     }
 
     /// The address of the account whose plan answers questions.
     pub(super) async fn chatgpt_payer(&self) -> Option<String> {
-        self.chatgpt_session()
-            .await
-            .filter(|session| session.plan)?;
+        let session = self.chatgpt_session().await.ok()??;
+        if !session.plan {
+            return None;
+        }
         let known = self.remembered().ok()?.known?;
         Some(known.email).filter(|email| !email.is_empty())
     }
 
     /// Also one that is over.
-    async fn kept_session(&self) -> Option<Session> {
-        let (text, _) = self.secrets.get(ID, None).await?;
-        serde_json::from_str(&text).ok()
+    async fn kept_session(&self) -> Result<Option<Session>> {
+        if let Some(session) = &*lock(&self.chatgpt.unsaved) {
+            return Ok(Some(session.clone()));
+        }
+        let kept = self.secrets.get(ID).await?;
+        Ok(kept.and_then(|(text, _)| serde_json::from_str(&text).ok()))
+    }
+
+    /// Does nothing if everything is saved. Otherwise the next question tries again.
+    async fn save_renewed(&self) {
+        let renewed = lock(&self.chatgpt.unsaved).clone();
+        if let Some(session) = renewed
+            && let Err(error) = self.keep(&session, None).await
+        {
+            tracing::warn!(code = error.code, "access to ChatGPT not saved");
+        }
     }
 
     async fn keep(&self, session: &Session, known: Option<Known>) -> Result<()> {
         let text = serde_json::to_string(session).map_err(std::io::Error::from)?;
         self.secrets.set(ID, &text).await?;
+        *lock(&self.chatgpt.unsaved) = None;
         if known.is_some() {
             let remembered = Remembered {
                 known,

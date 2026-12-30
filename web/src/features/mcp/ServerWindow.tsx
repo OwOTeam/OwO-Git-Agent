@@ -54,7 +54,7 @@ export function ServerWindow({ server, state, onClose }: { server: ToolServer | 
           </span>
         )}
       </Field>
-      <Field label={t(program ? 'servers.variables' : 'servers.token')} hint={t(kept ? 'servers.secret_kept' : program ? 'servers.variables_hint' : 'servers.token_hint')}>
+      <Field label={t(program ? 'servers.variables' : 'servers.token')} hint={t(form.secretUnread ? 'error.key_unreadable' : kept ? 'servers.secret_kept' : program ? 'servers.variables_hint' : 'servers.token_hint')}>
         {program ? (
           <WritingField
             contents="env"

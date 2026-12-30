@@ -59,8 +59,10 @@ impl Workspace {
             allowed: new.allowed.clone(),
         };
         let _whole = self.servers.whole.lock().await;
-        self.push_server(&server)?;
-        self.keep_secret(&server.id, secret).await?;
+        // Not on the list if its key could not be kept: it would start without.
+        let secret = (!secret.is_empty()).then_some(secret);
+        let push = || self.push_server(&server);
+        self.store(&server.id, secret, None, push).await?;
         Ok(self.server_view(server).await)
     }
 
@@ -84,7 +86,7 @@ impl Workspace {
             }
             Some(mut origin) => {
                 if !change.fields.is_empty() {
-                    let kept = self.kept_secret(id).await;
+                    let kept = self.kept_secret(id).await?;
                     let fresh = refilled(&reach, &kept, &origin, &change.fields)?;
                     secret = Some(fresh.0);
                     origin.headers = fresh.1;

@@ -62,7 +62,7 @@ export function NewTaskForm({ state }: { state: TasksState }) {
         }
       />
       {route && (!catalog.loading || trying) && (
-        <RouteStatus route={route} source={source} trial={trial} retryTrial={state.retryTrial} retry={catalog.error ? catalog.reload : undefined}
+        <RouteStatus route={route} source={source} trial={trial} retryTrial={state.retryTrial} retry={catalog.error || source?.reason === 'key_unreadable' ? catalog.reload : undefined}
           permissionBlocked={source?.permissions.some((level) => level.permission === choice.permission && !level.available)} />
       )}
       {!route && state.needsCatalog && catalog.error && <Problem error={catalog.error} onRetry={catalog.reload} />}

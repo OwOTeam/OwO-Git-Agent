@@ -204,7 +204,7 @@ impl Workspace {
         }
         let _access = self.provider_access.read().await;
         let selected = self.choice(provider).key;
-        let key = self.keys(spec).await.into_iter().find(|k| k.used);
+        let key = self.keys(spec).await.used()?;
         check_key(key.as_ref(), selected.as_deref(), spec.needs_key)?;
         let mut connection = self.connection_with(spec, key)?;
         connection.model = model.to_owned();
@@ -334,7 +334,7 @@ impl Workspace {
             let connection = self
                 .checked(&turn)
                 .await
-                .inspect_err(|_| turn.stopped.cancel())?;
+                .inspect_err(|error| turn.refused(error))?;
             self.relay_request(connection, Some(&turn), &body, &mut thoughts, Some(output))
                 .await?;
             Ok(())

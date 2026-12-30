@@ -12,6 +12,7 @@ pub mod held;
 pub mod hosted;
 pub mod hub;
 pub mod ignored;
+pub mod keyring;
 pub mod lost;
 pub mod pack;
 pub mod rulesets;

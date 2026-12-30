@@ -305,7 +305,7 @@ function Say({ project, task, control }: { project: Project; task: Task; control
       />
       {selected && !active && (!catalog.loading || trying) && (
         <RouteStatus route={selected} source={source} trial={trial} retryTrial={control.retryTrial}
-          boundPayer={control.route ? undefined : task.payer ?? 'unknown'} retry={catalog.error ? catalog.reload : undefined} />
+          boundPayer={control.route ? undefined : task.payer ?? 'unknown'} retry={catalog.error || source?.reason === 'key_unreadable' ? catalog.reload : undefined} />
       )}
     </div>
   );

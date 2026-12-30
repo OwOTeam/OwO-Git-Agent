@@ -1,6 +1,7 @@
 //! The two client protocols share billing and interruption rules.
 use super::lock;
-use super::{Result, Turn, Workspace};
+use super::{EngineError, Result, Turn, Workspace};
+use crate::store::UNREADABLE;
 use owo_git_domain::usage::Feature;
 
 impl Workspace {
@@ -48,6 +49,14 @@ impl Turn {
             }
         }
         (key, retry)
+    }
+
+    /// The project, the address or the key is not what was agreed to. If the
+    /// keyring only does not answer, nothing is sent, and the task may ask again.
+    pub(super) fn refused(&self, error: &EngineError) {
+        if error.code != UNREADABLE {
+            self.stopped.cancel();
+        }
     }
 
     pub(super) fn finished<T>(

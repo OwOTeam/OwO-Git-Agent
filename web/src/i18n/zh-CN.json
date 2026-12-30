@@ -1126,6 +1126,7 @@
   "error.ai_not_configured": "还没有设置 AI 模型",
   "error.ai_no_model": "还没有选择模型",
   "error.ai_key_missing": "缺少 API 密钥",
+  "error.key_unreadable": "暂时读不到密钥，再试一次",
   "error.ai_key_rejected": "提供商不接受这个 API 密钥",
   "error.talk_read_off": "用户没有打开读取对话",
   "error.talk_consent_needed": "还没有允许互看对话",

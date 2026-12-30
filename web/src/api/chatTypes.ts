@@ -63,6 +63,8 @@ export interface ToolServer {
   /** Tools that are used without asking. */
   allowed: string[];
   has_secret: boolean;
+  /** The keyring does not say right now whether there is one. */
+  secret_unread: boolean;
   /** It is being connected right now, which can take minutes. */
   starting: boolean;
   /** Only for a server from the directory. */

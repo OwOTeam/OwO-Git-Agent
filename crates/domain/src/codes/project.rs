@@ -217,6 +217,11 @@ pub(super) const CODES: &[Code] = &[
     code(30_312, "ai_ignored_path", "Git ignores this path"),
     code(30_313, "ai_tool_failed", "The tool reported an error"),
     code(
+        30_314,
+        "key_unreadable",
+        "The key cannot be read right now, try again",
+    ),
+    code(
         30_401,
         "skill_unreadable",
         "The folder has no readable SKILL.md",

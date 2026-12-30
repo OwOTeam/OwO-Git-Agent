@@ -293,3 +293,20 @@ async fn spare_keys_and_reselecting_the_same_key_leave_the_ticket_alive() {
     .unwrap();
     assert!(ws.relay_access(ticket.id(), ticket.word()).is_err());
 }
+
+#[tokio::test]
+async fn a_silent_keyring_sends_nothing_and_does_not_end_the_task() {
+    use super::common::keyring::FakeKeyring;
+    use owo_git_engine::store::Refusal;
+    let fake = fake_stream(&chat_reply("ok")).await;
+    let mut test = Test::new("custom", &fake.url, AiPolicy::Allow).await;
+    let keyring = FakeKeyring::with("custom", &secret());
+    test.workspace = test.workspace.with_keyring(keyring.clone());
+    let ticket = test.ticket("custom").await;
+    keyring.always(Refusal::Silent);
+    let (_, error) = test.send(&ticket, request()).await;
+    assert_eq!(error.unwrap().code, "key_unreadable");
+    assert!(fake.requests.lock().unwrap().is_empty());
+    keyring.works();
+    assert_eq!(test.send(&ticket, request()).await.1, None);
+}
