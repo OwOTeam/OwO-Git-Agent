@@ -190,8 +190,9 @@ fn whoever_runs_for_very_long_lets_the_others_start_and_goes_on() {
     let read =
         || -> serde_json::Value { serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap() };
     // Right after the start the program writes down which process it is, and
-    // would take back what is said here in the same moment.
-    let is_noted = || read()["content"]["tickets"][0]["process"].is_object();
+    // would take back what is said here in the same moment. On Windows
+    // nobody can say which one it is, so nothing is written there.
+    let is_noted = || cfg!(windows) || read()["content"]["tickets"][0]["process"].is_object();
     world.wait("the process is not written down", is_noted);
     let mut line = read();
     line["content"]["tickets"][0]["gave_way"] = true.into();
