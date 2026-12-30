@@ -18,7 +18,8 @@ use crate::cli::OpenOptions;
 use crate::client::{self, Running};
 use crate::{desktop, install, logging, window};
 
-const START_TRIES: u32 = 100;
+/// Longer than `LAST_ENDS_WITHIN`: a new service waits for the one before it.
+const START_TRIES: u32 = 150;
 const TRY_EVERY: Duration = Duration::from_millis(100);
 
 /// Opens the interface. From the menu of the system, nobody sees what is

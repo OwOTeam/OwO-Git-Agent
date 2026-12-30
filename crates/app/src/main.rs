@@ -26,6 +26,7 @@ mod window;
 use std::ffi::OsString;
 use std::process::ExitCode;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use clap::Parser;
 use owo_git_engine::follow::answer_hook;
@@ -38,6 +39,10 @@ use access::Access;
 use cli::{Cli, Command};
 use client::Running;
 use server::Server;
+
+/// How long the service before this one may need to end. It closes its port first,
+/// so whoever starts the next one cannot see that it still works on its files.
+const LAST_ENDS_WITHIN: Duration = Duration::from_secs(12);
 
 /// An agent calls the program at each of its steps and may wait for it. So this
 /// comes before anything else is prepared, and is not among the commands.
@@ -111,7 +116,7 @@ async fn serve(port: u16) -> Result<()> {
         return Err(EngineError::new("already_running", port.to_string()));
     }
     let git = owo_git_engine::git::git_version().await?;
-    let workspace = Arc::new(Workspace::open_service(home.clone())?);
+    let workspace = Arc::new(take_over(&home).await?);
     let access = Arc::new(Access::load(&home)?);
     match guard::install(&home.data) {
         Ok(folder) => workspace.guards_git_with(folder),
@@ -149,6 +154,26 @@ async fn serve(port: u16) -> Result<()> {
         replace::hand_over(port, &order)?;
     }
     result
+}
+
+/// Opens the data as the only service. Nobody sees the console of a service that
+/// was started in the background, so a failure is also in the log.
+async fn take_over(home: &Home) -> Result<Workspace> {
+    let started = Instant::now();
+    loop {
+        match Workspace::open_service(home.clone()) {
+            Err(error)
+                if error.code == "already_running" && started.elapsed() < LAST_ENDS_WITHIN =>
+            {
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+            Err(error) => {
+                tracing::error!(code = error.code, "the service cannot start");
+                return Err(error);
+            }
+            Ok(workspace) => return Ok(workspace),
+        }
+    }
 }
 
 async fn link(port: u16) -> Result<()> {
