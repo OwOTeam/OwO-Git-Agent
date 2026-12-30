@@ -3583,6 +3583,7 @@
   "task.refuse": "Ablehnen",
   "task.outcome_running": "läuft",
   "task.outcome_failed": "fehlgeschlagen",
+  "task.error_output": "Fehlerausgabe zeigen",
   "task.outcome_refused": "abgelehnt",
   "task.tool_command": "Befehl",
   "task.tool_edit": "Ändern",

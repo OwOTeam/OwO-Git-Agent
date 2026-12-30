@@ -267,7 +267,9 @@ impl Workspace {
                 }
                 _ => {}
             }
-            if let Event::Asks { id, name, about } = &event
+            if let Event::Asks {
+                id, name, about, ..
+            } = &event
                 && name == "command"
                 && self.is_asked_later(live, about)
             {

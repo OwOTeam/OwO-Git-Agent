@@ -27,6 +27,25 @@ def use(rounds):
 def say(text):
     tell("item/completed", item={"id": "m", "type": "agentMessage", "text": text})
 
+def command_results(text):
+    # App-server v2 final items have merged output, even on exit 0.
+    launcher = "powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "
+    command = launcher + "'$xs -split '" + "\"' '\""
+    count = {"many": 35, "again": 0}.get(text.split()[-1], 1)
+    for number in range(count):
+        run = item(id=f"failed-{number}", type="commandExecution", command=command,
+                   cwd=os.getcwd(), source="agent", status="inProgress", commandActions=[])
+        secret = "ghp_" + "0123456789abcdefghij"
+        output = "beginning\n" + "字" * 4200 + "\nCannot open file; token: " + secret
+        tell("item/completed", item={**run, "status": "failed", "aggregatedOutput": output,
+                                    "exitCode": 1, "durationMs": 5})
+    run = item(id="completed", type="commandExecution", command=launcher + "'Write-Error notice; exit 0'",
+               cwd=os.getcwd(), source="agent", status="inProgress", commandActions=[])
+    tell("item/completed", item={**run, "status": "completed", "aggregatedOutput": "Write-Error: notice",
+                                "exitCode": 0, "durationMs": 5})
+    if not text.endswith("wait"):
+        end()
+
 args = sys.argv[1:]
 if os.environ.get("OWO_GIT_AGENT_ASK_COPY") == "1":
     import runpy
@@ -138,6 +157,8 @@ for line in sys.stdin:
             tell("account/rateLimits/updated", rateLimits={"primary": window, "secondary": None, **told})
             use(1)
             end()
+        elif text.startswith("show command results"):
+            command_results(text)
         elif text.startswith("write"):
             waiting = item(id="f", type="fileChange", changes=[{"path": "hello.txt"}])
             send(id=99, method="item/fileChange/requestApproval", params={"itemId": "f"})

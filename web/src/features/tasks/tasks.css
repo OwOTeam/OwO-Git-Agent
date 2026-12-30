@@ -17,6 +17,9 @@
 .task__tool { display: flex; gap: var(--p-gap); align-items: center; min-width: 0; margin: 0; font-size: var(--p-small); }
 .task__tool > :first-child { flex: none; }
 .task__tool code { overflow: hidden; min-width: 0; font-family: var(--p-mono); text-overflow: ellipsis; white-space: nowrap; }
+.task-command { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; white-space: break-spaces; overflow-wrap: anywhere; }
+.task-command__launcher { display: flex; flex-wrap: wrap; gap: 0 var(--p-gap); }
+.task-command__launcher > span { min-width: 0; }
 .task__request { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-gap); padding: 12px 14px; border: 1px solid var(--p-line); border-radius: var(--p-radius); background: var(--p-ground); }
 /* Waits for somebody, which is orange everywhere */
 .task__request[role='alert'] { border-color: var(--p-alarm); }

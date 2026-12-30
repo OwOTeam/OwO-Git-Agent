@@ -7,16 +7,16 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use owo_git_domain::rehearsal::Traces;
-use owo_git_domain::task::{
-    Outcome, Permission, State, Step, cut_off, finish, settle, without_folder,
-};
+use owo_git_domain::task::{Outcome, State, Step, cut_off, finish, without_folder};
 use tokio::sync::{Notify, mpsc, oneshot};
 
 use super::super::board::now_exactly;
 use super::super::lock;
-use crate::agents::{End, Event, Order};
+use crate::agents::Order;
 use crate::error::{EngineError, Result};
 use crate::store::second_of_task;
+
+mod reports;
 
 /// An agent reports many small things. Writing each one down at once would
 /// slow it down, and little is lost if the computer goes off.
@@ -174,7 +174,11 @@ impl Live {
     }
 
     pub fn delete(&self) -> Result<()> {
-        for file in [second_of_task(&self.file), self.file.clone()] {
+        for file in [
+            super::record::commands_of(&self.file),
+            second_of_task(&self.file),
+            self.file.clone(),
+        ] {
             if let Err(error) = std::fs::remove_file(file)
                 && error.kind() != std::io::ErrorKind::NotFound
             {
@@ -252,7 +256,7 @@ impl Live {
         }
         let answer = self.in_round(connection, |_| {
             let answer = self.listen(id);
-            self.request(id, name, about)?;
+            self.request(id, name, about, None)?;
             Ok::<_, EngineError>(answer)
         })??;
         // The sender goes away when the agent is stopped.
@@ -285,19 +289,6 @@ impl Live {
         without_folder(about, &lock(&self.place))
     }
 
-    fn request(&self, id: &str, name: &str, about: &str) -> Result<()> {
-        self.change(|task| {
-            task.steps.push(Step::Request {
-                id: id.to_owned(),
-                name: name.to_owned(),
-                about: self.short(about),
-                allowed: None,
-                unanswered: false,
-            });
-            task.state = State::Asking;
-        })
-    }
-
     pub async fn answer(&self, wanted: &str, allow: bool) -> Result<()> {
         let known = self.change(|task| {
             let open = task.steps.iter_mut().find_map(|step| match step {
@@ -310,7 +301,7 @@ impl Live {
             });
             let known = open.map(|allowed| *allowed = Some(allow)).is_some();
             if !allow {
-                finish(&mut task.steps, wanted, Outcome::Refused);
+                let _ = finish(&mut task.steps, wanted, Outcome::Refused);
             }
             let asks = |step: &Step| {
                 matches!(
@@ -344,53 +335,5 @@ impl Live {
         }
         let id = wanted.to_owned();
         self.order(Order::Answer { id, allow }).await
-    }
-
-    /// Writes down what the agent reported.
-    pub fn follow(&self, event: Event) -> Result<()> {
-        let ended = matches!(event, Event::Ended(_));
-        if let Event::Asks { id, name, about } = &event {
-            return self.request(id, name, about);
-        }
-        let urgent = ended || matches!(event, Event::Known(_));
-        let mut task = lock(&self.task);
-        match event {
-            Event::Known(conversation) => task.conversation = Some(conversation),
-            Event::Text(text) => task.steps.push(Step::Agent { text }),
-            Event::Tool { id, name, about } => task.steps.push(Step::Tool {
-                about: self.short(&about),
-                id,
-                name,
-                outcome: Outcome::Running,
-            }),
-            Event::ToolEnded { id, outcome } => finish(&mut task.steps, &id, outcome),
-            Event::Used(used) => {
-                task.tokens += used.tokens;
-                task.counted = used.total.or(task.counted);
-            }
-            Event::Works(model) => task.works = Some(model),
-            Event::Ended(end) => {
-                settle(&mut task.steps);
-                if end == End::Done {
-                    task.result = None;
-                }
-                match end {
-                    // It is only ready after the check.
-                    End::Done if task.check.is_some() && task.permission != Permission::Plan => {
-                        task.state = State::Working
-                    }
-                    End::Done => task.state = State::Ready,
-                    End::Stopped => task.state = State::Stopped,
-                    End::Failed { code, detail } => task.problem(code, detail),
-                };
-            }
-            // Handled elsewhere.
-            Event::Asks { .. } | Event::Limits { .. } => {}
-        }
-        task.updated_at = now_exactly();
-        if urgent || lock(&self.saved).elapsed() > PAUSE {
-            self.save(&mut task)?;
-        }
-        Ok(())
     }
 }

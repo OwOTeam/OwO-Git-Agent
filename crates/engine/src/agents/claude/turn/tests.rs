@@ -19,7 +19,8 @@ fn follows_a_turn() {
             Event::Tool {
                 id: "t".into(),
                 name: "Read".into(),
-                about: "/a.rs".into()
+                about: "/a.rs".into(),
+                display: None,
             }
         ]
     );
@@ -29,7 +30,8 @@ fn follows_a_turn() {
         run.read(&back),
         [Event::ToolEnded {
             id: "t".into(),
-            outcome: Outcome::Failed
+            outcome: Outcome::Failed,
+            output: None,
         }]
     );
     let mut helper = message.clone();

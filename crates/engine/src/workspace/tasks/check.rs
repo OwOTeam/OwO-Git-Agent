@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use owo_git_domain::model::RepoEntry;
 use owo_git_domain::queue::{End, Importance, Who};
-use owo_git_domain::redact::Masked;
+use owo_git_domain::task::command::{OUTPUT_CHARS, mask_output, tail};
 use owo_git_domain::task::{Outcome, State, Step, check_failed};
 use tokio::process::Command;
 use tokio::sync::Notify;
@@ -25,7 +25,6 @@ use crate::queue::{Caller, Line, Notice, Request, Reuse, Wishes};
 const TIMEOUT: Duration = Duration::from_secs(30 * 60);
 /// The end says what went wrong.
 const SENT_CHARS: usize = 12_000;
-const KEPT_CHARS: usize = 4_000;
 const READ_BYTES: u64 = 200_000;
 
 enum Checked {
@@ -88,7 +87,7 @@ impl Workspace {
         let (result, text) = match end {
             Ok(Checked::Passed(note)) => (Outcome::Done, note),
             Ok(Checked::Stopped) => (Outcome::Refused, String::new()),
-            Ok(Checked::Failed { text, .. }) => (Outcome::Failed, Masked::default().mask(&text)),
+            Ok(Checked::Failed { text, .. }) => (Outcome::Failed, mask_output(&text)),
             Err(error) => (Outcome::Failed, error.to_string()),
         };
         let changed = live.change(|task| {
@@ -96,7 +95,7 @@ impl Workspace {
                 output, outcome, ..
             }) = task.steps.last_mut()
             {
-                *output = end_of(&text, KEPT_CHARS);
+                *output = tail(&text, OUTPUT_CHARS);
                 *outcome = result;
             }
             if again {
@@ -111,7 +110,7 @@ impl Workspace {
             tracing::warn!(%error, "check not written down");
         }
         tracing::info!(passed = result == Outcome::Done, again, "check of a task");
-        again.then(|| check_failed(&check.command, &end_of(&text, SENT_CHARS)))
+        again.then(|| check_failed(&check.command, &tail(&text, SENT_CHARS)))
     }
 }
 
@@ -248,11 +247,6 @@ fn shell(line: &str, folder: &Path, routed: bool) -> Command {
     }
     command.args(args).arg(line);
     command
-}
-
-fn end_of(text: &str, most: usize) -> String {
-    let letters = text.chars().count();
-    text.chars().skip(letters.saturating_sub(most)).collect()
 }
 
 #[cfg(all(test, unix))]

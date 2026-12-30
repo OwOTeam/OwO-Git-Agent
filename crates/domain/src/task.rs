@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
+pub mod command;
 pub mod route;
 
 use crate::git_command::Operation;
@@ -147,16 +148,21 @@ pub fn without_folder(about: &str, folder: &str) -> String {
 }
 
 /// Marks a tool as finished. Reports may come twice or for an unknown tool.
-pub fn finish(steps: &mut [Step], wanted: &str, result: Outcome) {
-    let found = steps.iter_mut().rev().find_map(|step| match step {
-        Step::Tool { id, outcome, .. } if id == wanted => Some(outcome),
-        _ => None,
-    });
-    if let Some(outcome) = found
-        && *outcome == Outcome::Running
-    {
-        *outcome = result;
+pub fn finish(steps: &mut [Step], wanted: &str, result: Outcome) -> Option<usize> {
+    let found = steps
+        .iter_mut()
+        .enumerate()
+        .rev()
+        .find_map(|(at, step)| match step {
+            Step::Tool { id, outcome, .. } if id == wanted => Some((at, outcome)),
+            _ => None,
+        });
+    let (at, outcome) = found?;
+    if *outcome != Outcome::Running {
+        return None;
     }
+    *outcome = result;
+    Some(at)
 }
 
 /// After the process has ended, nothing runs and nobody waits any more.
@@ -289,9 +295,9 @@ mod tests {
     #[test]
     fn a_tool_ends_once() {
         let mut steps = vec![tool("a"), tool("b")];
-        finish(&mut steps, "a", Outcome::Refused);
-        finish(&mut steps, "a", Outcome::Done);
-        finish(&mut steps, "unknown", Outcome::Done);
+        assert_eq!(finish(&mut steps, "a", Outcome::Refused), Some(0));
+        assert_eq!(finish(&mut steps, "a", Outcome::Done), None);
+        assert_eq!(finish(&mut steps, "unknown", Outcome::Done), None);
         assert_eq!(outcome(&steps[0]), Some(Outcome::Refused));
         assert_eq!(outcome(&steps[1]), Some(Outcome::Running));
     }

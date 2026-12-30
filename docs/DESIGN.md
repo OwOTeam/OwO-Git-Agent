@@ -205,6 +205,7 @@
 | FR-204 | 预演少复制文件并可选临时目录 | 5.143，待做 | 见 [待办](TODO.md) |
 | FR-205 | 用 API 或本地模型派任务 | 5.144、`ai/relay`、`workspace/relay`、`app/src/relay.rs`、`features/tasks` | `engine/tests/relay.rs`、`app/tests/task_routes.rs`、`app/tests/real_routes.rs`、`web/e2e/task-models.spec.ts`、`web/e2e/agent-models.spec.ts` |
 | FR-206 | 公开的产品网站 | 5.145、`website/`、`.github/workflows/website.yml` | `website/scripts/site.test.mjs` |
+| FR-207 | 任务中的命令显示和失败输出 | 5.146、`domain/task/command.rs`、`workspace/tasks/live/reports.rs`、`features/tasks/TaskView.tsx` | `task_commands.rs`、`older_files.rs`、`taskCommands.test.ts`、`task-commands.spec.ts` |
 
 编号 FR-39 和章节 5.19 没有使用过，不补。
 
@@ -804,7 +805,7 @@ AI 只负责解释，不能改变结论。两边都改过的文件会单独列�
 - **停止**先请它自己停，8 秒后结束进程。程序关闭或重启时任务也停下，过程里写明原因（`task_cut_off`）；还没回答的请求标为 `unanswered`，不写成用户拒绝了。
 - **智能体有单独的许可**（`RepoEntry::agent_policy`，两个智能体共用）：它们自己打开文件，5.5 的去掉敏感文件和遮盖对它们不起作用。“问 AI”的许可不算数，派任务和接着说都检查（`may_see`），没问过时返回 `agent_consent_needed`；`AiPolicy::LocalOnly` 时拒绝订阅任务，只可按 5.144 派给符合项目许可的本机来源。询问框有自己的说明（`logic/consent.ts`），新任务的表单里常驻一句，所以以前允许过的人也看得到。
 - **它们能读到哪里**（2026-12-25 核对两家的文档）：Codex 的 `read-only` 和 `workspace-write` 默认都能读全部文件，不只是项目文件夹。Claude Code 的自动模式读文件夹以外的文件不问，手动模式的文件工具会问。worktree 里没有被 Git 忽略的文件，但挡不住它们去读别处，所以界面写“也可能”。
-- 任务的过程存在 `tasks/<项目 id>/`，不含智能体所运行命令的输出。任务后的检查没通过时，保留它输出的最后 4000 个字符，密钥先遮盖。日志里只记用了哪个智能体和权限。
+- 任务的过程存在 `tasks/<项目 id>/`。失败命令的输出尾段另存，见 5.146。任务后的检查没通过时，保留它输出的最后 4000 个字符，密钥先遮盖。日志里只记用了哪个智能体和权限。
 - 任务没能开始时，清理准备好的文件夹、分支和记录（`forget_task`）。独立工作树相对初始快照已有改动时，返回 `file_changed`，保留目录和失败的任务。清理出错也保留任务，可以重试撤回。
 - 智能体说的话都标“≈”；最后一段是结果，用浅黄底。中间的话很短也很多，全用浅黄底会盖过要批准的那一条。
 
@@ -2917,6 +2918,14 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 - **搜索和分享**：每种语言是一页写好的 HTML，带说明、互相指向的语言链接和 `SoftwareApplication` 数据；构建时生成 `sitemap.xml` 和 `robots.txt`，允许全部抓取。分享卡片用 `public/cover-<语言>.jpg`，1200×630，不超过 300 KB，否则 WhatsApp 不显示。
 - **里程碑烟花**（`milestones.mjs`、`scene/fireworks.ts`）：每 10 颗小场，50 的倍数中场，100 的倍数大场；到 1000 颗以后每 100 颗一次。先换成夜空，最后拼出数字，再换回来。来过的访客看上次之后新达成的，新访客只看 3 天内达成的，每个只放一次（记在访客的浏览器里）。构建时从网上现有的 `stars.json` 读出上一个里程碑，星标掉下去再回来不重放。关掉动效时只显示一句话。
 
+### 5.146 任务中的命令显示和失败输出（FR-207）
+
+- Codex 0.180.0 的执行项和普通批准请求都用 `shlex 1.3.0` 的 `try_join` 将 argv 拼成一行。相邻参数用一个空格分隔，一个参数可含相邻的单双引号段，空参数是 `''`，含 NUL 时整行变成占位符。执行项还会在 Codex 端遮盖密钥。v2 的 `commandActions` 是读文件、搜索等分类，不能拿来还原 argv。普通请求有 `command` 时才解码，原因字段和网络审批照原文显示。[批准请求](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/app-server/src/bespoke_event_handling.rs#L727-L745) · [执行项](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/app-server-protocol/src/protocol/item_builders.rs#L45-L59) · [拼接规则](https://github.com/comex/rust-shlex/blob/1.3.0/src/bytes.rs#L178-L413)
+- 只有解码后重新拼接与收到的整行逐字相同，且能明确识别外壳、选项和唯一的脚本参数时，才显示还原后的脚本。批准时分行写出外壳、完整的启动参数和脚本。过程里只占一行，写外壳和脚本，指上去看全部。覆盖 PowerShell 的 `-Command/-c`、cmd 的 `/c`、bash、zsh 和 sh 的 `-c/-lc`。陌生选项、脚本后的参数或不完整的行继续显示原文。显示前遮盖密钥和标出不可见字符。Git 分类、预演和决定是否询问始终使用原始命令。
+- Codex 失败时取完成项的 `aggregatedOutput`。Claude Code 的 Bash 和 PowerShell 失败时取 `tool_result` 中的错误文本。两家当前的进程输出都合并了标准输出和标准错误。Codex v2 的输出增量也没有流标记，Claude Bash 结构的 `stderr` 是工具自身的提示。退出码为 0 时，只有来源明确区分了进程的错误输出才保留并显示“查看错误信息”，成功状态照旧。现有两条协议都无法可靠触发这一条，成功的合并输出不保存。[Codex 执行项](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/app-server-protocol/src/protocol/v2/item.rs#L396-L412) · [Codex 输出增量](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/app-server-protocol/src/protocol/event_mapping.rs#L456-L466) · [Claude Bash 输出](https://code.claude.com/docs/en/agent-sdk/typescript#bash) · [Claude 命令失败](https://code.claude.com/docs/en/hooks#posttoolusefailure)
+- 输出沿用任务检查的密钥遮盖函数，再取最后 4000 个字符。每个任务最多保留最近 32 条带输出的命令，合计至多 128,000 个字符的输出正文，足够保留几轮排错且限制每秒刷新和磁盘用量。每条输出可在过程里点开。日志不写命令输出。
+- 用步骤在 `steps` 里的零基序号关联显示和输出。这个文件读不懂时照样打开任务，只是少了这些说明。1.0.0 对任务主文件和已有 `MoreOfTask` 都严格解码，因此新增数据只写次级目录里的 `<任务 id>.commands.json`。订阅任务用 `tasks.more/<项目 id>/`，转发任务用 `routed-tasks.more/<项目 id>/`。停止、重启和续做以后仍可读，删除任务时一并删除。
+
 ## 6. 数据
 
 JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临时文件再改名。文件损坏、版本更新或含有不认识的字段时报错并保持原样，不会用默认值覆盖。以后改结构时提高版本号，读取时把旧版本转换成新版本。
@@ -2949,7 +2958,8 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 | `keys.json` | 仅在没有系统密钥环时使用，只有本人可读；包括 GitHub 令牌 |
 | `plans.json` | 每个订阅的提醒设置和上次查到的额度 |
 | `paces.json` | 每种额度这一期的读数：时间和百分比，重置后清空 |
-| `tasks/<项目 id>/<任务 id>.json` | 交给智能体的任务：设置、过程、用量，只有本人可读。不含智能体所运行命令的输出，但保留没通过的检查的最后 4000 个字符。从列表移除项目后保留 |
+| `tasks/<项目 id>/<任务 id>.json` | 交给智能体的任务：设置、过程、用量和没通过的检查的最后 4000 个字符，只有本人可读。从列表移除项目后保留 |
+| `tasks.more/<项目 id>/<任务 id>.commands.json`、`routed-tasks.more/<项目 id>/<任务 id>.commands.json` | 任务步骤的命令显示和经遮盖的诊断输出，见 5.146。随任务保留和删除 |
 | `bin/git`、`bin/turn-*/bin/git` | 任务用的 Git 替身及每轮的链接（Windows 用副本）。只有本轮的 `bin` 加进任务的 `PATH` |
 | `worktrees/<项目 id>/` | 任务自己的文件夹，采用或撤回后删除 |
 | `boards/<项目 id>.json` | 看板：卡片、来源对话的编号和摘录、模型的归纳，只有本人可读。结构停在 0.1.0，见 ADR-0033。从列表移除项目后保留 |

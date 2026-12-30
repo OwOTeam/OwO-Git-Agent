@@ -3583,6 +3583,7 @@
   "task.refuse": "拒绝",
   "task.outcome_running": "运行中",
   "task.outcome_failed": "失败",
+  "task.error_output": "查看错误信息",
   "task.outcome_refused": "被拒绝",
   "task.tool_command": "命令",
   "task.tool_edit": "修改",

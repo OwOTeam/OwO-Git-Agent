@@ -26687,6 +26687,62 @@
        "$ref": "#/components/schemas/TaskStep"
       }
      },
+     "command_displays": {
+      "type": "object",
+      "description": "Command presentation for recognized Codex tool and approval steps. Keys are zero-based step indices.",
+      "additionalProperties": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "shell",
+        "launcher",
+        "script"
+       ],
+       "properties": {
+        "shell": {
+         "type": "string",
+         "enum": [
+          "PowerShell",
+          "cmd",
+          "bash",
+          "zsh",
+          "sh"
+         ]
+        },
+        "launcher": {
+         "type": "string",
+         "description": "The complete shell invocation prefix, including all flags"
+        },
+        "script": {
+         "type": "string",
+         "description": "The exact decoded script, with secrets masked and invisible characters marked"
+        }
+       }
+      }
+     },
+     "command_outputs": {
+      "type": "object",
+      "description": "Saved diagnostics keyed by zero-based tool step indices",
+      "maxProperties": 32,
+      "additionalProperties": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "text"
+       ],
+       "properties": {
+        "text": {
+         "type": "string",
+         "maxLength": 4000,
+         "description": "Tail of the command output, masked before truncation"
+        },
+        "stderr": {
+         "type": "boolean",
+         "description": "True only for a successful command with independently identified stderr"
+        }
+       }
+      }
+     },
      "tokens": {
       "$ref": "#/components/schemas/Tokens"
      },

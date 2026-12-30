@@ -148,7 +148,7 @@ async fn somebody_can_go_back_to_the_old_version_and_forth_again() {
         push: false,
         model: None,
         seen_model: None,
-        text: "make it".to_owned(),
+        text: "show command results".to_owned(),
         check: None,
         card: None,
         route: None,
@@ -164,6 +164,8 @@ async fn somebody_can_go_back_to_the_old_version_and_forth_again() {
     }
     let done = workspace.task(&ids[0], &task).unwrap();
     assert_eq!(done.effort.as_deref(), Some("high"));
+    assert_eq!(done.command_outputs.len(), 1);
+    assert_eq!(done.command_displays.len(), 2);
     drop(workspace);
     // Both releases enumerate every file in tasks/<project>. A routed task
     // must not reach either parser, even when it uses the same executor.
@@ -248,6 +250,8 @@ async fn somebody_can_go_back_to_the_old_version_and_forth_again() {
     let again = workspace.task(&ids[0], &task).unwrap();
     assert_eq!(again.title, "Renamed");
     assert_eq!((again.effort, again.works), (done.effort, done.works));
+    assert_eq!(again.command_outputs, done.command_outputs);
+    assert_eq!(again.command_displays, done.command_displays);
     // The project that is gone is forgotten with the next change.
     workspace.update(repos[0].clone()).unwrap();
     let second = std::fs::read_to_string(home.join("projects.more.json")).unwrap();

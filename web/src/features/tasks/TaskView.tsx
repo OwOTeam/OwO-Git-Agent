@@ -2,6 +2,7 @@ import { Check, EqualApproximately, Trash2, Undo2, X } from 'lucide-react';
 import type { Project, Task, TaskStep } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { taskCost } from '../../logic/taskList';
+import { isCommandTool, taskCommandDetails } from '../../logic/taskCommands';
 import { isClosed, useTask, useTaskDiff, type TaskControl } from '../../logic/tasks';
 import { useRef, useState } from 'react';
 import { useKit } from '../../parts/kit';
@@ -16,6 +17,7 @@ import { Difference } from '../submodules/StepView';
 import { ModelPanel } from './ModelPanel';
 import { RouteStatus } from './ProviderModels';
 import { TaskBox } from './TaskBox';
+import { TaskCommand, TaskOutput } from './TaskCommand';
 import { TaskMark } from './TasksView';
 import { useQuestionInSight } from './useQuestionInSight';
 import { stoppedAtReserve } from '../../lib/reserve';
@@ -84,7 +86,7 @@ function Course({ project, data, control }: { project: Project; data: Task; cont
       <ol className="task__steps" aria-label={t('task.course')} aria-live="polite">
         {data.steps.map((step, at) => at !== lastProblem && (
           <li key={at} className={`task__step task__step--${step.kind}`} data-asks={at === question || undefined}>
-            <Step project={project} step={step} task={data} control={control} last={!active && at === lastSaid} />
+            <Step project={project} step={step} at={at} task={data} control={control} last={!active && at === lastSaid} />
           </li>
         ))}
       </ol>
@@ -113,9 +115,10 @@ function ModelLine({ task }: { task: Task }) {
 }
 
 /** `last`: what the agent says at the end, which is its result. */
-function Step({ project, step, task, control, last }: { project: Project; step: TaskStep; task: Task; control: TaskControl; last: boolean }) {
+function Step({ project, step, at, task, control, last }: { project: Project; step: TaskStep; at: number; task: Task; control: TaskControl; last: boolean }) {
   const { t, dateTime } = useI18n();
-  const { Button, Claim, Disclose, Note, Tag, names } = useKit();
+  const { Button, Claim, Note, Tag, names } = useKit();
+  const { display, output } = taskCommandDetails(task, at);
   switch (step.kind) {
     case 'user':
       return <p className="task__words">{step.text}</p>;
@@ -134,13 +137,18 @@ function Step({ project, step, task, control, last }: { project: Project; step: 
       );
     case 'tool':
       return (
-        <p className="task__tool">
-          <span className={names.muted}>{name(step.name, t)}</span>
-          <code title={step.about}>{runs(step.name) ? <Command text={step.about} /> : step.about}</code>
-          {step.outcome !== 'done' && (
-            <Tag {...STEPS[step.outcome]}>{t(`task.outcome_${step.outcome}`)}</Tag>
-          )}
-        </p>
+        <>
+          <p className="task__tool">
+            <span className={names.muted} title={display?.launcher}>{display?.shell ?? name(step.name, t)}</span>
+            <code title={display?.script ?? step.about}>
+              {isCommandTool(step.name) ? <Command text={display?.script ?? step.about} /> : step.about}
+            </code>
+            {step.outcome !== 'done' && (
+              <Tag {...STEPS[step.outcome]}>{t(`task.outcome_${step.outcome}`)}</Tag>
+            )}
+          </p>
+          {output && <TaskOutput {...output} />}
+        </>
       );
     case 'request': {
       const open = step.allowed === null;
@@ -149,9 +157,11 @@ function Step({ project, step, task, control, last }: { project: Project; step: 
         <div className="task__request" role={open ? 'alert' : undefined}>
           <p>
             <strong>{t(title, { agent: control.taskLabel(task) })}</strong>{' '}
-            <span className={names.muted}>{name(step.name, t)}</span>
+            {!display && <span className={names.muted}>{name(step.name, t)}</span>}
           </p>
-          <pre className={names.raw}>{runs(step.name) ? <Command text={step.about} /> : step.about}</pre>
+          <pre className={names.raw}>
+            {isCommandTool(step.name) ? <TaskCommand text={step.about} display={display} /> : step.about}
+          </pre>
           {open && (
             <div className={names.row}>
               <Button
@@ -199,11 +209,7 @@ function Step({ project, step, task, control, last }: { project: Project; step: 
           )}
           {/* Nobody needs the output of a check that has passed. If there is one, it says why it did not run. */}
           {step.output && step.outcome === 'done' && <p className={names.muted}>{t('check.reused')}</p>}
-          {step.output && step.outcome !== 'done' && (
-            <Disclose summary={t('check.output')}>
-              <pre className={names.raw}>{step.output}</pre>
-            </Disclose>
-          )}
+          {step.output && step.outcome !== 'done' && <TaskOutput text={step.output} />}
         </div>
       );
     }
@@ -219,8 +225,6 @@ function Step({ project, step, task, control, last }: { project: Project; step: 
       );
   }
 }
-
-const runs = (tool: string) => ['command', 'Bash', 'PowerShell'].includes(tool);
 
 /** Tools have names of their own. The usual ones are said in plain words. */
 function name(tool: string, t: (key: string) => string) {

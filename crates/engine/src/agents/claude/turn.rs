@@ -1,9 +1,10 @@
 //! Follows one turn after the other, and carries the orders to Claude Code.
 
-use std::time::Duration;
+use std::{collections::HashSet, time::Duration};
 
 use owo_git_domain::agent_model::{AgentModel, was_replaced};
 use owo_git_domain::task::Outcome;
+use owo_git_domain::task::command::{CommandOutput, runs};
 use serde_json::{Value, json};
 use tempfile::NamedTempFile;
 use tokio::sync::mpsc;
@@ -38,6 +39,7 @@ pub struct Run {
     /// What the user has said meanwhile.
     held: Option<String>,
     counter: Counter,
+    commands: HashSet<String>,
     routed: bool,
     initialized: bool,
 }
@@ -221,11 +223,20 @@ impl Run {
                 self.refused |= message["error"] == "model_not_found";
                 // Another one can take over while the chosen one is busy.
                 let model = self.sees_model(&message["message"]["model"]);
-                let said = blocks(message).filter_map(said);
+                let said = blocks(message).filter_map(said).inspect(|event| {
+                    if let Event::Tool { id, name, .. } = event
+                        && runs(name)
+                    {
+                        self.commands.insert(id.clone());
+                    }
+                });
                 model.into_iter().chain(said).collect()
             }
-            ("user", _) => blocks(message).filter_map(returned).collect(),
+            ("user", _) => blocks(message)
+                .filter_map(|block| returned(block, &mut self.commands))
+                .collect(),
             ("result", subtype) => {
+                self.commands.clear();
                 let mut events = if self.routed {
                     Vec::new()
                 } else {
@@ -307,13 +318,14 @@ fn said(block: &Value) -> Option<Event> {
                 id: block["id"].as_str()?.to_owned(),
                 name: name.to_owned(),
                 about: about(&block["input"]),
+                display: None,
             })
         }
         _ => None,
     }
 }
 
-fn returned(block: &Value) -> Option<Event> {
+fn returned(block: &Value, commands: &mut HashSet<String>) -> Option<Event> {
     if block["type"] != "tool_result" {
         return None;
     }
@@ -324,7 +336,33 @@ fn returned(block: &Value) -> Option<Event> {
     } else {
         Outcome::Done
     };
-    Some(Event::ToolEnded { id, outcome })
+    let command = commands.remove(&id);
+    // The stream carries one merged result. A successful command may have
+    // written to stderr, but this content does not tell us that it did.
+    let output = if command && failed {
+        let content = &block["content"];
+        match content.as_str() {
+            Some(text) => CommandOutput::failed(text),
+            None => {
+                let text = content
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter(|part| part["type"] == "text")
+                    .filter_map(|part| part["text"].as_str())
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                CommandOutput::failed(&text)
+            }
+        }
+    } else {
+        None
+    };
+    Some(Event::ToolEnded {
+        id,
+        outcome,
+        output,
+    })
 }
 
 /// What a tool is used for: the command, the path, or what it looks for. Each

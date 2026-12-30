@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- 任务过程和批准请求分开显示能逐字还原的 Codex 脚本和启动参数。失败的命令可展开查看经遮盖的输出尾段。
+
 ## [1.0.0] - 2026-12-28
 
 代号 **Big Bang**，第一个公开版本。OwO! Git Agent 是在自己电脑上运行的 Git 客户端：一处管理所有项目，动手之前先看结果，也可以让 AI、Claude Code 和 Codex 帮忙。[安装方法](https://github.com/OwOTeam/OwO-Git-Agent#安装)。

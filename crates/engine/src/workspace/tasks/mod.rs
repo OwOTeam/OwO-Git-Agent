@@ -277,6 +277,8 @@ impl Workspace {
             beginning,
             conversation: None,
             steps: Vec::new(),
+            command_displays: Default::default(),
+            command_outputs: Default::default(),
             tokens: Tokens::default(),
             counted: None,
             check: new.check,

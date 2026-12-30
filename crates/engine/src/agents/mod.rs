@@ -16,6 +16,7 @@ use std::path::{Path, PathBuf};
 use owo_git_domain::agent_model::AgentModel;
 use owo_git_domain::board::Agent;
 use owo_git_domain::plan::{Credits, Window};
+use owo_git_domain::task::command::{CommandDisplay, CommandOutput};
 use owo_git_domain::task::{Outcome, Permission};
 use owo_git_domain::usage::{Paid, Tokens};
 use serde::Serialize;
@@ -138,16 +139,19 @@ pub enum Event {
         id: String,
         name: String,
         about: String,
+        display: Option<CommandDisplay>,
     },
     ToolEnded {
         id: String,
         outcome: Outcome,
+        output: Option<CommandOutput>,
     },
     /// Only Codex asks here. Claude Code asks through a tool.
     Asks {
         id: String,
         name: String,
         about: String,
+        display: Option<CommandDisplay>,
     },
     Used(Used),
     /// What it really works with, as far as it says so.

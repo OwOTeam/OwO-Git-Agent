@@ -103,6 +103,21 @@ def tool(name, **arguments):
 def say(*blocks):
     send(type="assistant", message={"model": works, "content": list(blocks)})
 
+def command_results(session, again):
+    # For Bash the structured stdout field also contains merged stderr.
+    secret = "ghp_" + "0123456789abcdefghij"
+    for ident, command, failed, output in (
+        ("failed-0", "cat missing", True, "Exit code 1\nbeginning\n" + "字" * 4200 + "\nCannot open file; token: " + secret),
+        ("completed", "printf notice >&2; exit 0", False, "notice"),
+    ):
+        if again and failed:
+            continue
+        say({"type": "tool_use", "id": ident, "name": "Bash", "input": {"command": command}})
+        result = {"type": "tool_result", "tool_use_id": ident, "content": output, "is_error": failed}
+        send(type="user", session_id=session, parent_tool_use_id=None,
+             message={"role": "user", "content": [result]},
+             tool_use_result=output if failed else {"stdout": output, "stderr": "", "interrupted": False})
+
 # Said with a subscription, too, though nobody pays it then.
 price = {"costUSD": 0.0125, "costBasis": "list", "provider": "firstParty"}
 usage = {"inputTokens": 1200, "outputTokens": 340, "cacheReadInputTokens": 8000, "cacheCreationInputTokens": 0, **price}
@@ -155,6 +170,11 @@ for line in sys.stdin:
     if text.startswith("only talk"):
         say({"type": "text", "text": "Hello"})
         send(type="result", subtype="success", is_error=False, result="", modelUsage=spend())
+        continue
+    if text.startswith("show command results"):
+        command_results(value("--resume") or "conversation", text.endswith("again"))
+        if not text.endswith("wait"):
+            send(type="result", subtype="success", is_error=False, result="", modelUsage=spend())
         continue
     if text.startswith("git "):
         # Through whatever stands for `git` in the path, as a shell would. The

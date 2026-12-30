@@ -327,6 +327,8 @@ mod tests {
             },
             conversation: Some("own".into()),
             steps: vec![],
+            command_displays: Default::default(),
+            command_outputs: Default::default(),
             tokens: Default::default(),
             counted: None,
             check: None,

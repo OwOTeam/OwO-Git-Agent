@@ -53,6 +53,20 @@ export type TaskStep =
   | { kind: 'check'; command: string; output: string; outcome: 'running' | 'done' | 'failed' | 'refused' }
   | { kind: 'problem'; code: string; detail: string };
 
+export interface CommandDisplay {
+  shell: 'PowerShell' | 'cmd' | 'bash' | 'zsh' | 'sh';
+  /** The shell executable and its options. */
+  launcher: string;
+  script: string;
+}
+
+export interface CommandOutput {
+  /** The masked end of the output. */
+  text: string;
+  /** The command succeeded and reported error output. */
+  stderr?: boolean;
+}
+
 export const GIT_OPERATIONS = [
   'stage', 'files', 'commit', 'merge', 'rebase', 'pick', 'revert', 'reset', 'restore',
   'switch', 'branch', 'tag', 'stash', 'fetch', 'pull', 'push', 'clean', 'other',
@@ -140,6 +154,10 @@ export interface Task extends RoutedTask {
   beginning: { files: string; head: string | null; branch: string | null };
   conversation: string | null;
   steps: TaskStep[];
+  /** Shell details, keyed by zero-based step index. */
+  command_displays?: Record<string, CommandDisplay>;
+  /** Command diagnostics, keyed by zero-based step index. */
+  command_outputs?: Record<string, CommandOutput>;
   tokens: Tokens;
   /** What the agent itself counts for the whole conversation. */
   counted?: Tokens;

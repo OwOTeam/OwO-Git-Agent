@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::time::Duration;
 
 use owo_git_domain::agent_model::AgentModel;
-use owo_git_domain::task::Outcome;
+use owo_git_domain::task::command;
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
 
@@ -12,7 +12,7 @@ use super::super::{End, Event, Order};
 use super::Server;
 use super::count::Counter;
 use super::limits::{credits, text, windows};
-use super::reading::{describe, ended};
+use super::reading::{completed_tool, describe, ended};
 use crate::error::Result;
 
 /// After this, a turn that does not stop is ended with its process.
@@ -173,7 +173,15 @@ impl Run {
                 if item["type"] == "fileChange" {
                     self.changes.insert(id.clone(), about.clone());
                 }
-                vec![Event::Tool { id, name, about }]
+                let display = (item["type"] == "commandExecution")
+                    .then(|| command::restore(&about))
+                    .flatten();
+                vec![Event::Tool {
+                    id,
+                    name,
+                    about,
+                    display,
+                }]
             }
             "item/completed" => match item["type"].as_str() {
                 Some("agentMessage" | "plan") => {
@@ -181,22 +189,7 @@ impl Run {
                     let empty = said.trim().is_empty();
                     (!empty).then_some(Event::Text(said)).into_iter().collect()
                 }
-                _ if describe(item).is_some() => vec![Event::ToolEnded {
-                    id: text(&item["id"]),
-                    outcome: match item["status"].as_str() {
-                        Some("failed" | "cancelled" | "interrupted") => Outcome::Failed,
-                        _ if item["exitCode"].as_i64().is_some_and(|n| n != 0)
-                            || item["result"]["isError"] == true =>
-                        {
-                            Outcome::Failed
-                        }
-                        Some("declined") => Outcome::Refused,
-                        Some("completed") => Outcome::Done,
-                        _ if self.routed && item["type"] != "webSearch" => Outcome::Failed,
-                        _ => Outcome::Done,
-                    },
-                }],
-                _ => Vec::new(),
+                _ => completed_tool(item, self.routed).into_iter().collect(),
             },
             "account/rateLimits/updated" | "thread/tokenUsage/updated" if self.routed => Vec::new(),
             "model/rerouted" if self.routed => {
@@ -273,11 +266,17 @@ impl Run {
         self.waiting.insert(key.clone(), waiting);
         // Not shortened: whoever decides has to see all of it.
         let about = about.trim().to_owned();
+        let display = if method == "item/commandExecution/requestApproval" {
+            params["command"].as_str().and_then(command::restore)
+        } else {
+            None
+        };
         (
             vec![Event::Asks {
                 id: key,
                 name,
                 about,
+                display,
             }],
             None,
         )
@@ -300,90 +299,4 @@ fn answer(waiting: &Waiting, allow: bool) -> Value {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn told(run: &mut Run, method: &str, params: Value) -> Vec<Event> {
-        run.read(&json!({ "method": method, "params": params })).0
-    }
-
-    #[test]
-    fn follows_a_turn() {
-        let mut run = Run::default();
-        told(&mut run, "turn/started", json!({ "turn": { "id": "t1" } }));
-        assert_eq!(run.turn.as_deref(), Some("t1"));
-        let command =
-            json!({ "id": "c", "type": "commandExecution", "command": "ls", "status": "declined" });
-        assert_eq!(
-            told(&mut run, "item/started", json!({ "item": command })),
-            [Event::Tool {
-                id: "c".into(),
-                name: "command".into(),
-                about: "ls".into()
-            }]
-        );
-        assert_eq!(
-            told(&mut run, "item/completed", json!({ "item": command })),
-            [Event::ToolEnded {
-                id: "c".into(),
-                outcome: Outcome::Refused
-            }]
-        );
-        let said = json!({ "id": "m", "type": "agentMessage", "text": "Hello" });
-        assert!(told(&mut run, "item/started", json!({ "item": said })).is_empty());
-        assert_eq!(
-            told(&mut run, "item/completed", json!({ "item": said })),
-            [Event::Text("Hello".into())]
-        );
-        let turn = json!({ "turn": { "id": "t1", "status": "interrupted" } });
-        assert_eq!(
-            told(&mut run, "turn/completed", turn),
-            [Event::Ended(End::Stopped)]
-        );
-        assert_eq!(run.turn, None);
-    }
-
-    #[test]
-    fn a_request_names_the_files_and_is_answered_under_its_own_id() {
-        let mut run = Run::default();
-        let change = json!({ "id": "f", "type": "fileChange", "changes": [{ "path": "a.rs" }, { "path": "b.rs" }] });
-        told(&mut run, "item/started", json!({ "item": change }));
-        let request = json!({ "id": 7, "method": "item/fileChange/requestApproval", "params": { "itemId": "f" } });
-        let (events, answered) = run.read(&request);
-        assert_eq!(answered, None);
-        assert_eq!(
-            events,
-            [Event::Asks {
-                id: "7".into(),
-                name: "edit".into(),
-                about: "a.rs, b.rs".into()
-            }]
-        );
-        let waiting = run.waiting.remove("7").unwrap();
-        assert_eq!(
-            answer(&waiting, false),
-            json!({ "id": 7, "result": { "decision": "decline" } })
-        );
-    }
-
-    #[test]
-    fn a_stop_that_comes_too_early_is_not_lost() {
-        let mut run = Run {
-            stopping: true,
-            ..Run::default()
-        };
-        let started = json!({ "method": "turn/started", "params": { "turn": { "id": "t" } } });
-        let (_, answered) = run.read(&started);
-        assert_eq!(answered.unwrap()["params"]["turnId"], "t");
-        let over = json!({ "id": "stop", "error": { "message": "no turn" } });
-        assert_eq!(run.read(&over), (Vec::new(), None));
-    }
-
-    #[test]
-    fn refuses_what_it_does_not_know() {
-        let request = json!({ "id": "x", "method": "item/tool/requestUserInput", "params": {} });
-        let (events, answered) = Run::default().read(&request);
-        assert!(events.is_empty());
-        assert_eq!(answered.unwrap()["error"]["code"], -32601);
-    }
-}
+mod tests;

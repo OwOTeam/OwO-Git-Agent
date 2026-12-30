@@ -3583,6 +3583,7 @@
   "task.refuse": "Refuse",
   "task.outcome_running": "running",
   "task.outcome_failed": "failed",
+  "task.error_output": "Show error output",
   "task.outcome_refused": "refused",
   "task.tool_command": "Command",
   "task.tool_edit": "Change",

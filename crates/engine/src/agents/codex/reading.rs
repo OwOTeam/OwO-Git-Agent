@@ -1,15 +1,17 @@
 //! Reads what Codex reports: what a step is about, and why a turn ended.
 
 use owo_git_domain::agent_model::is_named;
+use owo_git_domain::task::Outcome;
+use owo_git_domain::task::command::CommandOutput;
 use serde_json::Value;
 
-use super::super::{End, brief};
+use super::super::{End, Event, brief};
 use super::limits::text;
 
 /// Name and subject of what the agent does. `None` for what is not a tool.
 pub fn describe(item: &Value) -> Option<(String, String)> {
     let (name, about) = match item["type"].as_str()? {
-        "commandExecution" => ("command".to_owned(), text(&item["command"])),
+        "commandExecution" => return Some(("command".to_owned(), text(&item["command"]))),
         "fileChange" => {
             let changes = item["changes"].as_array()?;
             let paths: Vec<_> = changes.iter().filter_map(|c| c["path"].as_str()).collect();
@@ -20,6 +22,38 @@ pub fn describe(item: &Value) -> Option<(String, String)> {
         _ => return None,
     };
     Some((name, brief(&about)))
+}
+
+pub fn completed_tool(item: &Value, routed: bool) -> Option<Event> {
+    let kind = item["type"].as_str()?;
+    if kind != "commandExecution" {
+        describe(item)?;
+    }
+    let outcome = match item["status"].as_str() {
+        Some("failed" | "cancelled" | "interrupted") => Outcome::Failed,
+        _ if item["exitCode"].as_i64().is_some_and(|n| n != 0)
+            || item["result"]["isError"] == true =>
+        {
+            Outcome::Failed
+        }
+        Some("declined") => Outcome::Refused,
+        Some("completed") => Outcome::Done,
+        _ if routed && kind != "webSearch" => Outcome::Failed,
+        _ => Outcome::Done,
+    };
+    // App-server v2 exposes merged output, without a way to identify stderr.
+    let output = if kind == "commandExecution" && outcome == Outcome::Failed {
+        item["aggregatedOutput"]
+            .as_str()
+            .and_then(CommandOutput::failed)
+    } else {
+        None
+    };
+    Some(Event::ToolEnded {
+        id: text(&item["id"]),
+        outcome,
+        output,
+    })
 }
 
 /// `model` is the one it works with. Codex can refuse it as a "bad request", and
