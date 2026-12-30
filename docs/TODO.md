@@ -89,7 +89,7 @@
 
 ## 接下来的功能
 
-- [ ] [next-windows] **Windows 上双击就能装**（所有者 2026-12-28 定，排在 1.0.1）：现在要解压、打开 PowerShell、输 `install --shell window`，有的用户不会用命令行；改完双击就装好并打开，不出现黑窗口。先给编号的方案。
+- [ ] [next-windows] **Windows 上双击就能装**（所有者 2026-12-28 定，排在 1.0.1）：现在要解压、打开 PowerShell、输 `install --shell window`，有的用户不会用命令行；改完双击就装好并打开，不出现黑窗口。[方案](plans/2026-12-30-windows-installer.md)写好了（2026-12-30），等所有者定。
 谁做哪些、按什么顺序，见[下一轮功能的分工](plans/2026-12-25-next-round.md)。
 
 - [ ] [next-tasks] **任务里的命令看得懂，出错看得到原因**（所有者 2026-12-28 在 Windows 上派小任务时发现）
