@@ -1,12 +1,17 @@
 //! Versions 0.1.0 and 1.0.0 can read their files after a newer version wrote them.
-//! Without that, nobody could go back: the program would not even start. The
-//! same for boards is in `board_files.rs`.
+//! Without that, nobody could go back: the program would not even start. All
+//! files of 1.0.0 are in `older_files/still_read`. The board of 0.1.0 is in
+//! `board_files.rs`.
 #![cfg(unix)]
 #![allow(clippy::unwrap_used)]
 
 #[path = "older_files/chats.rs"]
 mod chats;
 mod common;
+#[path = "older_files/still_read/mod.rs"]
+mod still_read;
+#[path = "older_files/version_1_0_0/mod.rs"]
+mod version_1_0_0;
 use owo_git_engine::workspace::SharingLevel::{Ask, First};
 
 use std::collections::BTreeMap;
@@ -24,19 +29,14 @@ use owo_git_engine::workspace::{Agreed, NewTask, PlanChange, Program, Workspace}
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-/// Version 1.0.0 reads this alongside its settings and also rejects unknown fields here.
-#[derive(serde::Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-struct SettingsMoreV1 {
-    agent_models: serde_json::Value,
-}
-
 /// The types of version 0.1.0, which refuses what it does not know. They must
 /// never follow the current ones. What has a value is only named here if this
 /// test needs it: `Value` takes everything.
 #[path = "older_files/version_0_1_0.rs"]
 mod version_0_1_0;
 use version_0_1_0 as old;
+use version_1_0_0::settings::{MoreSettings, Sharing};
+use version_1_0_0::work::MoreOfTask;
 
 fn read<T: DeserializeOwned>(file: &Path) -> T {
     let text = std::fs::read_to_string(file).unwrap();
@@ -100,7 +100,7 @@ async fn somebody_can_go_back_to_the_old_version_and_forth_again() {
     assert!(workspace.sharing().all == First && workspace.sharing().projects.is_empty());
     workspace.set_sharing(Some(&ids[0]), Some(Ask)).unwrap();
     workspace.set_sharing(None, Some(Ask)).unwrap();
-    let sharing: SharingV1 = read(&home.join("settings.sharing.json"));
+    let sharing: Sharing = read(&home.join("settings.sharing.json"));
     assert!(sharing.all && sharing.projects.contains(&ids[0]));
     let shell = workspace.terminal_shells().unwrap().available[0].id;
     workspace.save_terminal_shell(Some(shell)).unwrap();
@@ -175,10 +175,7 @@ async fn somebody_can_go_back_to_the_old_version_and_forth_again() {
     change(&home.join("settings.json"), |all: &mut old::Settings| {
         all.theme = old::Theme::Dark;
     });
-    change(
-        &home.join("settings.more.json"),
-        |_: &mut SettingsMoreV1| {},
-    );
+    change(&home.join("settings.more.json"), |_: &mut MoreSettings| {});
     change(&home.join("projects.json"), |all: &mut old::Projects| {
         all.repos.retain(|repo| repo.id == ids[0]);
         all.repos[0].name = "Renamed".to_owned();
@@ -200,7 +197,7 @@ async fn somebody_can_go_back_to_the_old_version_and_forth_again() {
         .join("tasks.more")
         .join(&ids[0])
         .join(format!("{task}.json"));
-    change(&more, |old: &mut TaskMoreV1| {
+    change(&more, |old: &mut MoreOfTask| {
         assert_eq!(old.effort.as_deref(), Some("high"))
     });
     for file in tasks(home, &ids[0]) {
@@ -295,27 +292,6 @@ async fn a_task_that_is_removed_leaves_nothing_behind() {
     taken_back.await.unwrap();
     workspace.remove_task(&id, &task).unwrap();
     assert!(!second.exists());
-}
-
-#[derive(serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-struct SharingV1 {
-    all: bool,
-    projects: Vec<String>,
-}
-
-#[derive(serde::Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-struct TaskMoreV1 {
-    effort: Option<String>,
-    works: Option<ModelV1>,
-}
-
-#[derive(serde::Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-struct ModelV1 {
-    model: Option<String>,
-    effort: Option<String>,
 }
 
 fn routed_fixture(home: &Path, project: &str, task: &str) -> String {

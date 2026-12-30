@@ -207,7 +207,7 @@ Git 和服务：
 - 项目里的文件只能经过 `Git::media_file` 交给系统的程序打开，并且只限声音和影片，因为打开文件也可能是运行它。见 `docs/DESIGN.md` 5.13。
 - 看板的标记只用英文状态词（`domain/board/title.rs`），界面翻译成几种语言都不变。
 - 看板卡片的标题和说明只通过 `Card::change`（用户改的）和 `Board::name`（用户同意的 AI 标题）来换。直接写 `card.title`，下次读取对话时会被规则换回去（设计文档 5.57、5.58）。
-- 看板的新内容只加在 `board/beyond.rs` 的 `Beyond`，它存在第三个文件里。给 `Card`、`Board`、`Stage` 加字段或取值，0.1.0 就打不开看板；给 `CardMore`、`BoardMore`、`Trashed` 或 `Cause` 加，1.0.0 就打不开（ADR-0033、ADR-0068）。`Beyond` 里的条目用自己的类型，不用带 `deny_unknown_fields` 的。`tests/board_files.rs` 和 `tests/whole_talks.rs` 用抄下来的旧类型检查。
+- 看板的新内容只加在 `board/beyond.rs` 的 `Beyond`，它存在第三个文件里。给 `Card`、`Board`、`Stage` 加字段或取值，0.1.0 就打不开看板；给 `CardMore`、`BoardMore`、`Trashed` 或 `Cause` 加，1.0.0 就打不开（ADR-0033、ADR-0068）。`Beyond` 里的条目用自己的类型，不用带 `deny_unknown_fields` 的。`tests/board_files.rs`、`tests/whole_talks.rs` 和 `tests/older_files.rs` 用抄下来的旧类型检查。
 - 一个对话可以有几个文件。是不是同一个只用 `domain/work/goes_on.rs` 判断；比较对话的编号用 `Talk::is`，不要直接比 `id`；读一个对话用 `Library::transcript`，它把几个文件连起来（设计文档 5.122）。
 - 程序自己收走一个对话、说它“不需要了”或“内容都在某一份里”之前，只问 `board/replaced.rs`（`has_all`）：每一条回答在写出来的那一份里都读得到。新的原因也要经过它；它说不准的留在看板（ADR-0068）。
 - 用户移到垃圾桶的对话只记在 `board/binned.rs`，文件和卡片都不动，卡片由 `is_covered` 藏起来：直接遍历 `board.cards` 给人看的地方要先问它。归档只用 `Archived` 判断（`board/archived.rs`），归档的不进垃圾桶。Claude 桌面版的文件只由 `talks/app.rs` 读，只取三个字段，从不写（ADR-0069）。
@@ -236,7 +236,7 @@ Git 和服务：
 - 只存在内存里的输入要用 `lib/unsaved.ts` 的 `keepsText` 登记，否则更新后重新加载页面会丢掉它。换个视图也要保留的，用 `lib/kept.ts` 的 `useKept`，它会自己登记。
 - 编辑文件的请求必须带上用户看到的旧内容（`edit_lines`），否则会覆盖别处的修改。
 - 改项目设置只用 `changeProject`，改全局设置只用 `saveSettings`，并且只传改了的字段：它们先读最新的再写。整条写回会把别的窗口刚收回的许可又写成允许。字段里面还分几份时（例如 `agent_models`），传一个从最新的值算出改动的函数。
-- 已经发布的版本会读的文件（`Settings`、`RepoEntry`、`Plan`、`Task`、看板、对话和里面的预演）不能直接加字段：旧版本遇到不认识的就打不开，而更新失败会自动退回它。结构从 1.0.0 起固定（ADR-0061）。新内容写进第二个文件（`store/more.rs`、ADR-0059），并加进 `tests/older_files.rs`。
+- 已经发布的版本会读的文件（`Settings`、`RepoEntry`、`Plan`、`Task`、看板、对话和里面的预演）不能直接加字段：旧版本遇到不认识的就打不开，而更新失败会自动退回它。结构从 1.0.0 起固定（ADR-0061）。新内容写进另一个文件（`store/more.rs`、ADR-0059），`*.more.json` 1.0.0 也会读，同样不能加。`tests/older_files/still_read` 用 1.0.0 的类型（`version_1_0_0`，永远不跟着改）读现在写出的文件，多了字段或取值就失败；新字段确实写在别处时，加进那里的 `KEPT_ELSEWHERE` 并另写一个测试。
 - 会写文件的新 Git 操作，在备份之前先调用 `Git::spare`，说明会写哪些文件，否则 Git 会默默盖掉被忽略的 `.env`。同时在 `tests/spare.rs` 加一条。
 - 改写项目里已有的文件只用 `Git::write_file`，不要用 `tokio::fs::write`：它先清空再写，硬盘满了原文就没了。
 

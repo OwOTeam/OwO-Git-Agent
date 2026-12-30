@@ -1,51 +1,15 @@
 //! An older reader knows neither tool reasons nor any new kind of outcome.
 
-use super::{TestRepo, change, open};
+use std::collections::BTreeMap;
+
+use super::{TestRepo, change, open, read};
 use crate::common::asking::{ask, chat_calls, chat_server, fixture};
 use crate::common::server::{FakeServer, chat_reply, stream_of};
+use crate::version_1_0_0::talk::{Chat, ForAnswer};
 use owo_git_domain::chat::Consent;
 use owo_git_domain::model::Language;
-use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::json;
 use tokio::sync::mpsc;
-
-#[derive(Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-struct Chat {
-    id: String,
-    title: String,
-    created_at: String,
-    updated_at: String,
-    archived: bool,
-    messages: Vec<Said>,
-}
-
-#[derive(Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-struct Said {
-    speaker: String,
-    text: String,
-    source: Option<Value>,
-    used: Vec<Used>,
-}
-
-#[derive(Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-struct Used {
-    tool: String,
-    about: String,
-    server: Option<String>,
-    outcome: Outcome,
-}
-
-#[derive(Deserialize, Serialize)]
-#[serde(rename_all = "snake_case")]
-enum Outcome {
-    Done,
-    Failed,
-    Refused,
-    Running,
-}
 
 #[tokio::test]
 async fn reasons_follow_the_message_and_tool_across_versions() {
@@ -68,7 +32,8 @@ async fn reasons_follow_the_message_and_tool_across_versions() {
     let home = &it.workspace.home().data;
     let file = |folder: &str| home.join(folder).join(project).join(format!("{id}.json"));
     let (main, more) = (file("chats"), file("chats.more"));
-    assert!(more.is_file());
+    let kept: BTreeMap<usize, ForAnswer> = read(&more);
+    assert_eq!(kept[&1].reasons.len(), 2);
     it.workspace
         .change_chat(project, id, "Renamed", true)
         .unwrap();
