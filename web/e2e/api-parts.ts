@@ -1,6 +1,7 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { useFollowing } from './api-follow';
+import { useBatches } from './api-batches';
 import { usePlans } from './api-plans';
 import { contract, type Client, type Method } from './client';
 import { expect, type Model, type Repo, type World } from './world';
@@ -97,6 +98,7 @@ export async function useTasks(api: Client, on: On, id: string) {
   await until(second, 'ready');
   await on('post', '/tasks/{task}/accept', { task: second }, {});
   await on('get', '/tasks');
+  await useBatches(on);
   await usePlans(api);
   const offers = await api.call('get', '/agents/{agent}/models', { agent: 'codex', project: id, refresh: 'false' });
   expect(offers.data).toMatchObject({ own: { model: 'gpt-5.5', effort: 'medium' }, effort: null, error: null });

@@ -8,7 +8,7 @@ mod live;
 mod record;
 mod result;
 mod routed;
-mod startup;
+pub(super) mod startup;
 mod turn;
 mod wishes;
 
@@ -21,7 +21,7 @@ use owo_git_domain::agent_model::AgentModel;
 use owo_git_domain::board::Agent;
 use owo_git_domain::board::numbering::CardRef;
 use owo_git_domain::model::{AgentPolicy, AiPolicy, RepoEntry};
-use owo_git_domain::task::{Check, Permission, State, branch, title};
+use owo_git_domain::task::{Check, Permission, State, title};
 use owo_git_domain::usage::Tokens;
 use serde::{Deserialize, Serialize};
 use tokio_util::task::TaskTracker;
@@ -39,7 +39,6 @@ use super::programs::Program;
 use super::{TaskPayer, TaskRoute, Workspace, lock};
 use crate::agents::{self, Order};
 use crate::error::{EngineError, Result};
-use crate::git::{Git, Start};
 use crate::store::Home;
 use owo_git_domain::task::route;
 
@@ -180,7 +179,19 @@ impl Workspace {
         Ok(self.live_task(id, task)?.task())
     }
 
-    pub async fn begin_task(self: &Arc<Self>, id: &str, mut new: NewTask) -> Result<Task> {
+    pub async fn begin_task(self: &Arc<Self>, id: &str, new: NewTask) -> Result<Task> {
+        self.begin_task_on(id, new, None).await
+    }
+
+    /// `needs` is for a task that nobody starts by hand: commits that the
+    /// project must have at the moment when the folder of the task is made.
+    /// Without them, or in the middle of a merge, nothing begins.
+    pub(super) async fn begin_task_on(
+        self: &Arc<Self>,
+        id: &str,
+        mut new: NewTask,
+        needs: Option<&[String]>,
+    ) -> Result<Task> {
         let text = checked(&new.text)?;
         let repo = self.project(id)?;
         let id = repo.id.as_str();
@@ -228,32 +239,9 @@ impl Workspace {
         if !new.tree {
             self.is_free(id, new.permission)?;
         }
-        let tree = if new.tree {
-            let short: String = task_id.chars().take(8).collect();
-            let tree = Tree {
-                folder: self.tasks.trees.join(&repo.id).join(short),
-                branch: branch(&title, &task_id),
-            };
-            let start = Start::New {
-                name: tree.branch.clone(),
-                start: None,
-            };
-            git.add_worktree(&tree.folder, &start).await?;
-            self.link_skill_pack(&repo, &tree.folder).await;
-            Some(tree)
-        } else {
-            None
-        };
-        let place = tree
-            .as_ref()
-            .map_or_else(|| git.clone(), |tree| Git::new(&tree.folder));
-        let beginning = match place.begin(&task_id).await {
-            Ok(beginning) => beginning,
-            Err(error) => {
-                take_back(&git, tree.as_ref(), &task_id).await;
-                return Err(error);
-            }
-        };
+        let (tree, beginning) = self
+            .prepare_place(&repo, &git, new.tree, &title, &task_id, needs)
+            .await?;
         let task = Task {
             starting: false,
             payer: binding.as_ref().map(|b| b.payer),
@@ -341,9 +329,10 @@ impl Workspace {
         if !now.state.is_active() {
             return Ok(());
         }
+        // Between two rounds there may be neither a check nor an agent. Then
+        // whoever begins the next round finds this.
+        live.stop_requested.store(true, Ordering::Release);
         if now.route.is_some() {
-            // Between two rounds there may be neither a check nor a ticket.
-            live.stop_requested.store(true, Ordering::Release);
             live.stop_check();
             self.stop_relay(id, task);
             return Ok(());
@@ -351,7 +340,10 @@ impl Workspace {
         if live.stop_check() {
             return Ok(());
         }
-        live.order(Order::Stop).await
+        if live.order(Order::Stop).await.is_err() {
+            tracing::info!(task, "stopped between two rounds");
+        }
+        Ok(())
     }
 
     /// Before the service stops. The agents end with their wires, and checks
@@ -366,6 +358,10 @@ impl Workspace {
             live.cancel_start();
             live.stop_check();
         }
+    }
+
+    pub(super) fn tasks_are_stopping(&self) -> bool {
+        self.tasks.stopping.load(Ordering::Relaxed)
     }
 
     pub fn has_running_tasks(&self) -> bool {

@@ -15,7 +15,9 @@ use owo_git_domain::zone::Zone;
 use serde::Serialize;
 
 use super::Git;
+use super::branch::check_revision;
 use super::inspect::{DIFF_OPTIONS, parse_name_status};
+use super::run::{Network, failure};
 use crate::error::{EngineError, Result};
 
 const MAX_STEPS: &str = "--max-count=200";
@@ -75,6 +77,22 @@ impl Git {
             "refs/remotes",
         ];
         Ok(parse_labels(&self.run(&args).await?))
+    }
+
+    /// Whether HEAD has a commit in its history. One that Git has cleaned away
+    /// is not there; `holds` would leave it out without a word.
+    pub async fn is_in_head(&self, commit: &str) -> Result<bool> {
+        check_revision(commit)?;
+        if !self.has_commit(commit).await {
+            return Ok(false);
+        }
+        let args = ["merge-base", "--is-ancestor", commit, "HEAD"];
+        let output = self.execute(&args, None, &[], Network::None).await?;
+        match output.status.code() {
+            Some(0) => Ok(true),
+            Some(1) => Ok(false),
+            _ => Err(failure(&output)),
+        }
     }
 
     /// Who wrote each line. Without a revision, the file in the folder.

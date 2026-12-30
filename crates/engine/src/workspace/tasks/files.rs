@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 impl Live {
     // Lists poll frequently. Copy neither the step history nor the ledger.
-    fn summary(&self) -> TaskSummary {
+    pub(in crate::workspace) fn summary(&self) -> TaskSummary {
         let opening = lock(&self.opening);
         let task = lock(&self.task);
         let starting = opening.is_some();

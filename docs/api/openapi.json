@@ -15734,6 +15734,354 @@
     }
    }
   },
+  "/projects/{id}/batches": {
+   "get": {
+    "summary": "Lists of work of a project, latest first",
+    "operationId": "getProjectsIdBatches",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Batch"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "summary": "Write down several pieces of work",
+    "operationId": "postProjectsIdBatches",
+    "description": "Nothing begins. An order that goes round in a circle is refused with `batch_circle`.",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BatchInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Batch"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/batches/{batch}": {
+   "put": {
+    "summary": "Change a list",
+    "operationId": "putProjectsIdBatchesBatch",
+    "description": "The whole list, with the version the page has seen; otherwise `file_changed`. An item with a task has to stay as it is, apart from its place and `after`: `batch_item_begun`. One that waits and is different now needs another start.",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "batch",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "version",
+         "batch"
+        ],
+        "properties": {
+         "version": {
+          "type": "integer",
+          "minimum": 1
+         },
+         "batch": {
+          "$ref": "#/components/schemas/BatchInput"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Batch"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "delete": {
+    "summary": "Delete a list",
+    "operationId": "deleteProjectsIdBatchesBatch",
+    "description": "The tasks stay, and those at work go on. An item that is just beginning is stopped.",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "batch",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "version",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/batches/{batch}/start": {
+   "post": {
+    "summary": "Start everything in its order, or one item at once",
+    "operationId": "postProjectsIdBatchesBatchStart",
+    "description": "Items begin as ordinary tasks, each in a folder of its own. Whatever keeps one from beginning holds up only itself and what waits for it, and is in its `standing`. An item with `batch_start_unknown` may have a task already, so it is left out unless `item` names it.",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "batch",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "version"
+        ],
+        "properties": {
+         "version": {
+          "type": "integer",
+          "minimum": 1
+         },
+         "item": {
+          "anyOf": [
+           {
+            "type": "integer",
+            "minimum": 1
+           },
+           {
+            "type": "null"
+           }
+          ],
+          "description": "Only this one. It does not wait for others"
+         },
+         "seen": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "item"
+           ],
+           "properties": {
+            "item": {
+             "type": "integer",
+             "minimum": 1
+            },
+            "check": {
+             "anyOf": [
+              {
+               "type": "string"
+              },
+              {
+               "type": "null"
+              }
+             ],
+             "description": "`shown.check` as the user has seen it. Needed for a suggested command: `batch_check_unseen`"
+            },
+            "model": {
+             "anyOf": [
+              {
+               "$ref": "#/components/schemas/AgentModel"
+              },
+              {
+               "type": "null"
+              }
+             ],
+             "description": "What was on screen if nothing was chosen, as `seen_model` of a task"
+            },
+            "route": {
+             "anyOf": [
+              {
+               "type": "string"
+              },
+              {
+               "type": "null"
+              }
+             ],
+             "description": "`seen_route` from the preview, needed for a route"
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Batch"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/batches/{batch}/stop": {
+   "post": {
+    "summary": "Stop everything",
+    "operationId": "postProjectsIdBatchesBatchStop",
+    "description": "Stops the tasks at work and begins nothing new. What was accepted stays. If the file cannot be written, the tasks are stopped all the same, and the error comes after that.",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "batch",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Batch"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/plans": {
    "get": {
     "summary": "What is left of the subscriptions of the agents",
@@ -38252,6 +38600,779 @@
      }
     },
     "description": "Recorded total for generation requests that reached the provider, shared by list and detail. Cost is in billionths of a dollar, zero for verified local requests and null when unknown. Missing usage sets incomplete."
+   },
+   "BatchAssignee": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "agent"
+    ],
+    "properties": {
+     "agent": {
+      "type": "string",
+      "enum": [
+       "claude",
+       "codex"
+      ],
+      "description": "Follows from the route, if there is one"
+     },
+     "route": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ModelChoice"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "model": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/AgentModel"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Null: the project decides, then the settings, then the agent. Not used with a route"
+     }
+    },
+    "description": "Who does an item."
+   },
+   "BatchCheck": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "command",
+     "rounds"
+    ],
+    "properties": {
+     "command": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+     },
+     "rounds": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 5
+     },
+     "suggested": {
+      "type": "boolean",
+      "description": "A model has written it, not the user. It stays suggested as long as the command is the same"
+     },
+     "seen": {
+      "type": "boolean",
+      "description": "The user has confirmed it at a start. Ignored in a request"
+     }
+    }
+   },
+   "BatchItemInput": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "title",
+     "who"
+    ],
+    "properties": {
+     "id": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Chosen by whoever adds the item. It stays when the list is sorted, and `after` refers to it"
+     },
+     "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+     },
+     "what": {
+      "type": "string"
+     },
+     "done_when": {
+      "type": "string"
+     },
+     "files": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 50,
+      "description": "Files and folders it will probably change, seen from the project. Only compared, never opened"
+     },
+     "after": {
+      "type": "array",
+      "items": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": "Items that have to be done before"
+     },
+     "difficulty": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "easy",
+         "medium",
+         "hard"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "who": {
+      "$ref": "#/components/schemas/BatchAssignee"
+     },
+     "why": {
+      "type": "string",
+      "description": "Why this one should do it"
+     },
+     "check": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/BatchCheck"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "chosen": {
+      "type": "boolean",
+      "description": "False: it stays in the list and is not done. Whoever waits for it then waits for what it waited for"
+     }
+    },
+    "description": "Left out: empty, nothing, and `chosen` is true."
+   },
+   "BatchItem": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "title",
+     "what",
+     "done_when",
+     "files",
+     "after",
+     "difficulty",
+     "who",
+     "why",
+     "check",
+     "chosen"
+    ],
+    "properties": {
+     "id": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Chosen by whoever adds the item. It stays when the list is sorted, and `after` refers to it"
+     },
+     "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+     },
+     "what": {
+      "type": "string"
+     },
+     "done_when": {
+      "type": "string"
+     },
+     "files": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 50,
+      "description": "Files and folders it will probably change, seen from the project. Only compared, never opened"
+     },
+     "after": {
+      "type": "array",
+      "items": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": "Items that have to be done before"
+     },
+     "difficulty": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "easy",
+         "medium",
+         "hard"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "who": {
+      "$ref": "#/components/schemas/BatchAssignee"
+     },
+     "why": {
+      "type": "string",
+      "description": "Why this one should do it"
+     },
+     "check": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/BatchCheck"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "chosen": {
+      "type": "boolean",
+      "description": "False: it stays in the list and is not done. Whoever waits for it then waits for what it waited for"
+     }
+    },
+    "description": "As it was written, to be edited and sent back."
+   },
+   "BatchInput": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "permission",
+     "items"
+    ],
+    "properties": {
+     "title": {
+      "type": "string",
+      "description": "Empty: the title of the first item"
+     },
+     "request": {
+      "type": "string",
+      "description": "What the user wanted, before it became several items"
+     },
+     "permission": {
+      "type": "string",
+      "enum": [
+       "manual",
+       "auto"
+      ]
+     },
+     "push": {
+      "type": "boolean",
+      "default": false
+     },
+     "at_once": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5,
+      "default": 3
+     },
+     "items": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": {
+       "$ref": "#/components/schemas/BatchItemInput"
+      }
+     }
+    }
+   },
+   "BatchStanding": {
+    "description": "Worked out from the task every time. `left`: not wanted. `open`: nobody has started it. `queued`: begins as soon as there is room. `waits`: for others. `merge`: those are accepted, but HEAD of the project does not have their commits. `paused`: nothing begins by itself while the branch of a task is checked out in the project, or a merge or rebase is not finished. `working`. `yours`: the agent asks, or the result is ready. `taken`: accepted, and HEAD does not have it yet. `done`. `held`: the user has to decide.",
+    "oneOf": [
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "state"
+      ],
+      "properties": {
+       "state": {
+        "const": "left"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "state"
+      ],
+      "properties": {
+       "state": {
+        "const": "open"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "state"
+      ],
+      "properties": {
+       "state": {
+        "const": "queued"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "state",
+       "on"
+      ],
+      "properties": {
+       "state": {
+        "const": "waits"
+       },
+       "on": {
+        "type": "array",
+        "items": {
+         "type": "integer",
+         "minimum": 1
+        }
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "state",
+       "on"
+      ],
+      "properties": {
+       "state": {
+        "const": "merge"
+       },
+       "on": {
+        "type": "array",
+        "items": {
+         "type": "integer",
+         "minimum": 1
+        }
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "state",
+       "by"
+      ],
+      "properties": {
+       "state": {
+        "const": "paused"
+       },
+       "by": {
+        "type": "string",
+        "enum": [
+         "task_branch",
+         "operation"
+        ]
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "state"
+      ],
+      "properties": {
+       "state": {
+        "const": "working"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "state",
+       "asks"
+      ],
+      "properties": {
+       "state": {
+        "const": "yours"
+       },
+       "asks": {
+        "type": "boolean"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "state"
+      ],
+      "properties": {
+       "state": {
+        "const": "taken"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "state"
+      ],
+      "properties": {
+       "state": {
+        "const": "done"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "state",
+       "why"
+      ],
+      "properties": {
+       "state": {
+        "const": "held"
+       },
+       "why": {
+        "oneOf": [
+         {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+           "reason",
+           "item",
+           "how"
+          ],
+          "properties": {
+           "reason": {
+            "const": "before"
+           },
+           "item": {
+            "type": "integer",
+            "minimum": 1
+           },
+           "how": {
+            "type": "string",
+            "enum": [
+             "stopped",
+             "failed",
+             "discarded",
+             "removed"
+            ]
+           }
+          }
+         },
+         {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+           "reason",
+           "how"
+          ],
+          "properties": {
+           "reason": {
+            "const": "own"
+           },
+           "how": {
+            "type": "string",
+            "enum": [
+             "stopped",
+             "failed",
+             "discarded",
+             "removed"
+            ]
+           }
+          }
+         },
+         {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+           "reason",
+           "code",
+           "detail"
+          ],
+          "properties": {
+           "reason": {
+            "const": "problem"
+           },
+           "code": {
+            "type": "string",
+            "description": "Name of an error, such as `agent_reserve_reached`"
+           },
+           "detail": {
+            "type": "string"
+           }
+          }
+         },
+         {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+           "reason"
+          ],
+          "properties": {
+           "reason": {
+            "const": "stopped"
+           }
+          }
+         },
+         {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+           "reason"
+          ],
+          "properties": {
+           "reason": {
+            "const": "interrupted"
+           }
+          }
+         }
+        ]
+       }
+      }
+     }
+    ]
+   },
+   "Batch": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "version",
+     "title",
+     "request",
+     "request_shown",
+     "permission",
+     "push",
+     "at_once",
+     "phase",
+     "items",
+     "behind",
+     "created_at",
+     "updated_at"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Goes up with every change by the user"
+     },
+     "title": {
+      "type": "string"
+     },
+     "request": {
+      "type": "string"
+     },
+     "request_shown": {
+      "type": "string",
+      "description": "For reading, as `shown` of an item"
+     },
+     "permission": {
+      "type": "string",
+      "enum": [
+       "manual",
+       "auto"
+      ]
+     },
+     "push": {
+      "type": "boolean"
+     },
+     "at_once": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5
+     },
+     "phase": {
+      "type": "string",
+      "enum": [
+       "new",
+       "going",
+       "stopped",
+       "interrupted"
+      ],
+      "description": "`interrupted`: the program was closed, and nothing goes on by itself"
+     },
+     "items": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "item",
+        "shown",
+        "standing",
+        "model",
+        "task",
+        "commit"
+       ],
+       "properties": {
+        "item": {
+         "$ref": "#/components/schemas/BatchItem"
+        },
+        "shown": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "title",
+          "what",
+          "done_when",
+          "files",
+          "why",
+          "check"
+         ],
+         "properties": {
+          "title": {
+           "type": "string"
+          },
+          "what": {
+           "type": "string"
+          },
+          "done_when": {
+           "type": "string"
+          },
+          "files": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "why": {
+           "type": "string"
+          },
+          "check": {
+           "anyOf": [
+            {
+             "type": "string"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          }
+         },
+         "description": "For reading: hidden letters have a sign, and secrets are covered"
+        },
+        "standing": {
+         "$ref": "#/components/schemas/BatchStanding"
+        },
+        "model": {
+         "anyOf": [
+          {
+           "$ref": "#/components/schemas/AgentModel"
+          },
+          {
+           "type": "null"
+          }
+         ],
+         "description": "Settled at the start"
+        },
+        "task": {
+         "anyOf": [
+          {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "id",
+            "title",
+            "state",
+            "branch"
+           ],
+           "properties": {
+            "id": {
+             "type": "string"
+            },
+            "title": {
+             "type": "string"
+            },
+            "state": {
+             "type": "string",
+             "enum": [
+              "working",
+              "asking",
+              "ready",
+              "stopped",
+              "failed",
+              "accepted",
+              "discarded"
+             ]
+            },
+            "branch": {
+             "anyOf": [
+              {
+               "type": "string"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            }
+           }
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        "commit": {
+         "anyOf": [
+          {
+           "type": "string"
+          },
+          {
+           "type": "null"
+          }
+         ],
+         "description": "The end of the branch when the task was accepted. Null if it has changed nothing"
+        }
+       }
+      }
+     },
+     "behind": {
+      "type": "array",
+      "description": "An order that nobody has asked for: both items change `path`",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "item",
+        "after",
+        "path"
+       ],
+       "properties": {
+        "item": {
+         "type": "integer",
+         "minimum": 1
+        },
+        "after": {
+         "type": "integer",
+         "minimum": 1
+        },
+        "path": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "created_at": {
+      "type": "string"
+     },
+     "updated_at": {
+      "type": "string"
+     }
+    }
    }
   }
  }

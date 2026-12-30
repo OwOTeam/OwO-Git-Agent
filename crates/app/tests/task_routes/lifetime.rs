@@ -1,3 +1,6 @@
+#[path = "batch.rs"]
+mod batch;
+
 use super::{Fixture, Method, Path, fs, json, key, service};
 
 pub(super) fn gone(waiting: &Path) {

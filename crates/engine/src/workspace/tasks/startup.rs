@@ -1,8 +1,12 @@
 //! A reservation spans the entire preflight, including the tool trial and
 //! process handshake. It never holds a synchronous lock across an await.
-use super::{Live, Workspace, lock};
+use super::result::take_back;
+use super::{Live, Tree, Workspace, lock};
+use crate::git::{Beginning, Git, Start, branch_in};
 use crate::{EngineError, Result};
-use owo_git_domain::task::Permission;
+use owo_git_domain::batch::Obstacle;
+use owo_git_domain::model::RepoEntry;
+use owo_git_domain::task::{Permission, branch, is_task_branch};
 use std::sync::{Arc, atomic::Ordering};
 use tokio_util::sync::CancellationToken;
 
@@ -29,7 +33,85 @@ impl Live {
     }
 }
 
+/// Whoever waits looks again. Nothing is wrong with the task itself.
+fn outdated() -> EngineError {
+    EngineError::code("git_outdated_view")
+}
+
+/// What keeps a task from beginning by itself from HEAD of the project.
+pub(in crate::workspace) async fn obstacle(git: &Git) -> Result<Option<Obstacle>> {
+    if git.operation().await?.is_some() {
+        return Ok(Some(Obstacle::Operation));
+    }
+    let branch = branch_in(git.path());
+    let is_task = branch.is_some_and(|name| is_task_branch(&name));
+    Ok(is_task.then_some(Obstacle::TaskBranch))
+}
+
+/// Whether the project is ready, and HEAD of `place` has these commits.
+async fn fits(project: &Git, place: &Git, needs: &[String]) -> Result<()> {
+    if obstacle(project).await?.is_some() {
+        return Err(outdated());
+    }
+    for commit in needs {
+        if !place.is_in_head(commit).await? {
+            return Err(outdated());
+        }
+    }
+    Ok(())
+}
+
 impl Workspace {
+    /// The folder a task works in, and how everything was before. For `needs`,
+    /// see `begin_task_on`.
+    pub(super) async fn prepare_place(
+        &self,
+        repo: &RepoEntry,
+        git: &Git,
+        own_tree: bool,
+        title: &str,
+        task_id: &str,
+        needs: Option<&[String]>,
+    ) -> Result<(Option<Tree>, Beginning)> {
+        if let Some(needs) = needs {
+            fits(git, git, needs).await?;
+        }
+        let tree = if own_tree {
+            let short: String = task_id.chars().take(8).collect();
+            let tree = Tree {
+                folder: self.tasks.trees.join(&repo.id).join(short),
+                branch: branch(title, task_id),
+            };
+            let start = Start::New {
+                name: tree.branch.clone(),
+                start: None,
+            };
+            git.add_worktree(&tree.folder, &start).await?;
+            self.link_skill_pack(repo, &tree.folder).await;
+            Some(tree)
+        } else {
+            None
+        };
+        let place = tree
+            .as_ref()
+            .map_or_else(|| git.clone(), |tree| Git::new(&tree.folder));
+        let begun = async {
+            if let Some(needs) = needs {
+                // The user can switch in a terminal between two commands. The
+                // new folder says from where it was really made.
+                fits(git, &place, needs).await?;
+            }
+            place.begin(task_id).await
+        };
+        match begun.await {
+            Ok(beginning) => Ok((tree, beginning)),
+            Err(error) => {
+                take_back(git, tree.as_ref(), task_id).await;
+                Err(error)
+            }
+        }
+    }
+
     pub(super) fn reserve_folder(
         &self,
         project: &str,

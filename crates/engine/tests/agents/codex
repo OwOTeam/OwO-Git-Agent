@@ -135,6 +135,15 @@ for line in sys.stdin:
         assert params["config"]["mcp_servers.owo"]["http_headers"]["Authorization"].startswith("Bearer ")
         assert not os.environ.get("OWO_GIT_AGENT_TASK_TOKEN")
         assert not os.environ.get("OWO_GIT_AGENT_TASK_APPROVAL")
+        # A test decides how long it takes to go on with a conversation.
+        slow = pathlib.Path("slow-resume")
+        if method == "thread/resume" and slow.exists():
+            import time
+            pathlib.Path("resuming").touch()
+            for _ in range(1000):
+                if not slow.exists():
+                    break
+                time.sleep(0.01)
         thread = params.get("threadId", "thread")
         earlier = 1 if method == "thread/resume" else 0
         # Who goes on without a model or a level gets those of the conversation.

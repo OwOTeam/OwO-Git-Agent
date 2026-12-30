@@ -5,6 +5,7 @@
 //! 3 the state of a project, 4 another service. Numbers never change their
 //! meaning; a removed code leaves a gap.
 
+mod batches;
 mod kept;
 mod local;
 mod market;
@@ -70,6 +71,7 @@ pub fn all() -> impl Iterator<Item = &'static Code> {
         local::CODES,
         project::CODES,
         kept::CODES,
+        batches::CODES,
         market::CODES,
         rules::CODES,
         packages::CODES,

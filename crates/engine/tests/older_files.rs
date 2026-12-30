@@ -5,6 +5,8 @@
 #![cfg(unix)]
 #![allow(clippy::unwrap_used)]
 
+#[path = "older_files/batches.rs"]
+mod batches;
 #[path = "older_files/chats.rs"]
 mod chats;
 mod common;

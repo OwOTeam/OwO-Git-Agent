@@ -6,6 +6,7 @@ mod agent_models;
 mod asks;
 mod assistant;
 mod at_work;
+mod batches;
 mod board;
 mod bonds;
 mod branch_rules;
@@ -89,6 +90,7 @@ use owo_git_domain::programs;
 pub use adding::{AddResult, Candidate};
 pub use agent_models::AgentOffersView;
 pub use asks::AsksView;
+pub use batches::{BatchChange, BatchStart, BatchView, SeenItem};
 pub use board::{BoardView, ClaimWish, NamingCost, OrderView, RemovedTalks, SeenTalk};
 pub use bonds::{TimeRow, Timeline};
 pub use branch_rules::{BranchRules, OlderView, ProtectedBranches, RulePages, Sight};
@@ -212,6 +214,7 @@ pub struct Workspace {
     reserves: reserve::Reserves,
     offers: agent_models::AgentOffers,
     tasks: tasks::Tasks,
+    batches: batches::Batches,
     /// Questions of the model that wait for the user.
     questions: chats::Questions,
     servers: servers::Servers,
@@ -280,6 +283,7 @@ impl Workspace {
             reserves: reserve::Reserves::open(&home)?,
             offers: agent_models::AgentOffers::default(),
             tasks: tasks::Tasks::new(&home),
+            batches: batches::Batches::new(&home),
             questions: chats::Questions::default(),
             servers: servers::Servers::open(&home)?,
             chatgpt: chatgpt::Access::new(&home),

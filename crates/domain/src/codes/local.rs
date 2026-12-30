@@ -187,6 +187,7 @@ pub(super) const CODES: &[Code] = &[
         "unknown_mcp_server",
         "The MCP server is not on the list",
     ),
+    code(20_456, "unknown_batch", "The list no longer exists"),
     code(
         20_840,
         "submodule_refused",

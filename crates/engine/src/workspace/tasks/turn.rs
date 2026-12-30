@@ -130,6 +130,7 @@ impl Workspace {
                     }
                 }
             }
+            workspace.batches.look();
         });
         Ok(())
     }
@@ -232,6 +233,10 @@ impl Workspace {
             task.state = State::Working;
         })?;
         live.connect(orders.clone(), &folder);
+        // Whoever wanted to stop it a moment ago could not reach the agent yet.
+        if live.stop_requested.load(Ordering::Acquire) {
+            return Err(EngineError::code("cancelled"));
+        }
         orders
             .try_send(Order::Say(text.to_owned()))
             .map_err(|_| EngineError::code("agent_failed"))?;

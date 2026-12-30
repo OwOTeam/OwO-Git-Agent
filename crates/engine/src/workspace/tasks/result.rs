@@ -1,5 +1,7 @@
 //! What a task changed, and what becomes of it.
 
+mod folder;
+
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -15,6 +17,8 @@ use super::live::{Live, Task, Tree};
 use crate::error::{EngineError, Result};
 use crate::git::{Git, stamp};
 use crate::true_path::real;
+use folder::{check_lock, discard_tree, remove_tree};
+pub(super) use folder::{lock_reason, take_back};
 
 /// Names of ignored files that are given to the user.
 const MOST_NAMES: usize = 20;
@@ -135,6 +139,7 @@ impl Workspace {
         self.stop_secrets(id, &before, accepted).await?;
         let (git, _guard) = self.git_exclusive(id).await?;
         nothing_unseen(&git, &task, &agreed).await?;
+        let mut tip = None;
         if let Some(tree) = tree {
             check_lock(&git, tree, &task.id)?;
             let place = Git::new(&tree.folder);
@@ -142,10 +147,14 @@ impl Workspace {
                 place.stage_all().await?;
                 place.commit(message, false).await?;
             }
+            tip = place.head().await;
             remove_tree(&git, tree, &task.id).await?;
         }
         git.let_go(&task.id).await?;
+        // The branch may be gone by the time somebody asks for its commit.
+        self.note_accepted(id, &task, tip);
         live.change(|task| task.state = State::Accepted)?;
+        self.batches.look();
         Ok(live.task())
     }
 
@@ -175,7 +184,9 @@ impl Workspace {
             git.take_back(&task.beginning).await?;
         }
         git.let_go(&task.id).await?;
-        live.finish_discard()
+        let discarded = live.finish_discard()?;
+        self.batches.look();
+        Ok(discarded)
     }
 
     /// Takes a closed task off the list. The conversation stays with the agent.
@@ -333,67 +344,4 @@ async fn nothing_unseen(git: &Git, task: &Task, agreed: &Agreed) -> Result<()> {
         return Err(EngineError::new("task_holds_ignored", names));
     }
     Ok(())
-}
-
-/// Removes what was prepared for a task. Each part for itself: one that cannot
-/// be removed must not keep the others.
-pub(super) async fn take_back(git: &Git, tree: Option<&Tree>, task: &str) {
-    let mut results = Vec::new();
-    if let Some(tree) = tree {
-        results.push(remove_tree(git, tree, task).await);
-        results.push(git.delete_branch(&tree.branch, true).await);
-    }
-    results.push(git.let_go(task).await);
-    for error in results.into_iter().filter_map(Result::err) {
-        tracing::warn!(%error, "left behind by a task that never began");
-    }
-}
-
-pub(super) fn lock_reason(task: &str) -> String {
-    format!("OwO! routed task {task}")
-}
-
-async fn discard_tree(git: &Git, tree: &Tree, task: &str) -> Result<()> {
-    remove_tree(git, tree, task).await?;
-    if git.branch_names().await?.contains(&tree.branch) {
-        git.delete_branch(&tree.branch, true).await?;
-    }
-    Ok(())
-}
-
-// Older versions cannot see routed tasks. A Git lock protects their trees
-// even there. Never lift a lock the owner put in place independently.
-async fn remove_tree(git: &Git, tree: &Tree, task: &str) -> Result<()> {
-    let path = &tree.folder;
-    let reason = lock_reason(task);
-    let ours = check_lock(git, tree, task)?;
-    if ours {
-        git.unlock_worktree(path).await?;
-    }
-    let removed = git.remove_worktree(path).await;
-    if removed.is_err() && ours && git.record_of(path).is_some() {
-        git.lock_worktree(path, &reason).await?;
-    }
-    removed
-}
-
-// Git records the reason, but no user name. Only our exact marker belongs to us.
-fn check_lock(git: &Git, tree: &Tree, task: &str) -> Result<bool> {
-    let Some(record) = git.record_of(&tree.folder) else {
-        return Ok(false);
-    };
-    let reason = match std::fs::read_to_string(record.join("locked")) {
-        Ok(reason) => reason,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
-        Err(e) => return Err(e.into()),
-    };
-    if reason.trim_end_matches(['\r', '\n']) == lock_reason(task) {
-        return Ok(true);
-    }
-    let quote = if cfg!(windows) { "''" } else { "'\\''" };
-    let path = tree.folder.to_string_lossy().replace('\'', quote);
-    Err(EngineError::new(
-        "tree_locked",
-        format!("Git · {}\ngit worktree unlock '{}'", reason.trim(), path),
-    ))
 }

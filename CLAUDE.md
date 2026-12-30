@@ -131,6 +131,7 @@ Git 和服务：
 - 同一个 `agent-hold` 条目也检查保留额度（5.141），只在 `reserve-gate.json` 有效且服务再次证明并确认到线时拒绝，收尾命令仍要走原有的 Git 询问，关掉其中一项不能拆掉共用条目。启动另一家智能体时查被启动方的额度。
 - 钩子拦下的命令由智能体自己运行，本程序只回答。怎么问、怎么等只在 `requests/deciding.rs`，不要另写；读一行命令只用 `git_command/inline`（Git 用 `git_from`，额度用 `reserve_targets`），改了它就用 `ROUNDS=6000 SEED=<任意数>` 多跑几次 `tests/shell_words.rs`。放行只能是 `Verdict::Go`，并且整行都给用户看过；看不到的部分用 `Partly`。`gate.json` 的两把钥匙和命令本身不进日志，漏看的清单（`missed-commands.jsonl`）只记操作的种类。
 - `agent-step` 在 `main` 的最前面处理，不能打印，不能失败，也不要在它前面加准备工作：智能体每一步都会运行它。
+- 一次写的几件（`workspace/batches`，设计文档 5.149）：“采用”只提交到任务自己的分支，提交进了项目的 HEAD 才算完成，只用 `Git::is_in_head` 判断，不要用 `holds`（它把已经清掉的提交当作在）。每件的状态只从任务推出来，不要另存。`batches` 的锁只在读写文件时拿着，不能拿着它等 `begin_task` 或 Git。
 - 触发 Git 的操作先演练，把结果告诉用户，同意后才执行。新功能也一样：在 `workspace/forecast/plan.rs` 的 `Plan` 里加一项，界面用 `logic/rehearsed.ts` 的 `useRehearsed`（拉取和推送用 `logic/pull.ts`、`logic/push.ts`），处理函数取 `Seen` 并在拿到锁之后调用 `is_still`。同一个操作的所有入口都要走这里，侧边栏的右键菜单就漏过一次。
 - 演练和执行必须是同一个函数。副本由 `Git::cut_off` 断开所有连接；要问远程时用 `git/rehearse/contact.rs`。
 - 界面里任何改动仓库的操作，完成后调用 `lib/changed.ts` 的 `announce`（`useProject` 的 `refresh` 就是它），否则别的视图还显示旧内容。读取仓库的视图用 `useChanged` 登记自己的 `reload`，不要在操作里逐个刷新。

@@ -197,6 +197,7 @@
 | FR-187 | 禁用当前不能执行的同步操作并说明原因，第一次推送可设置上游 | `logic/syncAvailability.ts`、`logic/sidebarMenus.ts`、`parts/usePress.ts`、`GET /status`、`GET /projects/summaries` | `no-upstream.spec` |
 | FR-188 | “问 AI”按项目接着写，切走后写好或等同意时能从提示回到原对话，收回许可会停 | `logic/assistant.ts`、`logic/chatAnswers.ts`、`logic/openAssistant.ts`、`workspace/chats/answer.rs` | `chatAnswers.test`、`ask-goes-on.spec`、`kept.spec`、`api.spec` |
 | FR-189 | 设置默认终端，或在新建时临时选择本机已安装的 shell。标签显示实际启动的程序，默认程序卸载后回退并提示 | `engine/terminal/shells`、`workspace/terminals.rs`、`store/more.rs`、`logic/terminals.ts`、`features/terminal` | `shells/tests.rs`、`tests/choose_shell.rs`、`older_files.rs`、`choose-shell.spec` |
+| FR-190 | 一次写几件，排好先后，按顺序派给各个智能体（引擎和接口，页面待做） | 5.149、`domain/batch/`、`workspace/batches/`、`workspace/relay/later.rs`、`app/src/api/batches.rs`、`web/src/api/batches.ts` | `domain/batch/tests.rs`、`workspace/batches/tests.rs`、`engine/tests/batches.rs`、`task_stops.rs`、`older_files.rs`、`api.spec` |
 | FR-197 | “任务”移到看板，读对话的许可不影响派发或验收，入口显示待处理数 | 5.138、`logic/boardParts.ts`、`logic/handover.ts`、`features/tasks/TasksView.tsx` | `tasks-in-board.spec`、`tasks.spec` |
 | FR-198 | 设置里的反馈按模板预览，用自己的 GitHub 账号公开提交到本项目的 Issue | `domain/feedback.rs`、`workspace/feedback.rs`、`github/feedback.rs`、`logic/feedback.ts`、`features/Feedback.tsx` | `feedback.rs`（单元和模拟 GitHub）、`feedback-entry.spec` |
 | FR-199 | 外部智能体读取项目内容前先检查读许可，新增项目时可选，在设置里管理读许可和派活许可 | 5.140、`workspace/requests/reads.rs`、`workspace/tools.rs`、`logic/requests.tsx`、`logic/addedConsent.ts`、`features/Permissions.tsx` | `read_consent.rs`、`read-consent.spec`、`added-consent.spec`、`permissions.test` |
@@ -3000,6 +3001,25 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 
 自定义提供商和其他不用密钥的网关，填的是本地地址时依次按 llama.cpp、LM Studio、Ollama 去问，是云端地址就不问。本地只认现在可用的长度。字段缺失、为空或为 0 时按未知处理，支持的后备字段仍可使用。
 
+### 5.149 一次写几件，照先后派给智能体（FR-190）
+
+取舍见 [ADR-0084](adr/0084-items-wait-for-the-merge.md)。这里是引擎和接口，页面还没有。
+
+- **一组**：最多 8 件，存在 `batches/<项目 id>.json`。每件有不变的编号，换次序、删别的都不会让先后指错。权限按组选，只有 `manual` 和 `auto`；默认不能推送，每件都有自己的工作树。
+- **先后**：用户排的不能绕圈，也不能指向没有的件。勾掉或删掉一件时，等它的改为等它所等的。“会改哪些文件”重叠、又没有先后的两件，由程序排出先后：已经开始的在前，其余按清单次序。只给还没开始的排，已经开始的不再等谁。同一个文件、上级文件夹都算重叠，`src/*.ts` 当作整个 `src`，不分大小写。这种先后不写进清单，接口另放在 `behind`，带着是哪个路径。
+- **一件怎样了**：每次从它的任务推出来，不另存。没开始的有 `open`、`queued`（等空位）、`waits`（等别的件）、`merge`（等的都采用了，项目里还没有）、`paused`（项目停在 `task/…` 分支上，或者合并、变基做到一半）；开始以后有 `working`、`yours`（等回答或等看结果）、`taken`（采用了，还没进项目）、`done`；`held` 要用户决定，并写明原因：前面的或自己的任务停止、失败、被撤回、从列表删除，没能开始的错误码，用户按了停下，程序关过。
+- **采用不等于合进来**：采用只把改动提交到任务自己的分支。采用时把分支末端的提交记进清单，之后分支删了也认得。这个提交在项目现在的 HEAD 里，才算完成。没有改动的，采用就算。压缩合并、变基以后编号变了，认不出，不猜，停在 `merge`；用户可以单独开始后面那件。找不到分支末端时采用照样成功，后面的等用户开始。
+- **隔着的也要等**：3 等 2、2 等 1 时，3 也等 1。用户单独做完了 2，或者 2 没有改动、项目又切到没有 1 的分支，3 都不开始。因此压缩合并过的 1 也会挡住 3。
+- **从哪里起步**：项目现在的 HEAD。自动开始的，拿到仓库的锁以后先核对它要的提交都在、项目没有停在 `task/…` 分支或做到一半的操作里；工作树建好以后，从新文件夹的 HEAD 再核对一次，因为用户能在终端里正好切走。不对就收回工作树，接着等。它要哪些提交，在标为“正在开始”之前算好。单独开始的一件都不查。
+- **怎样开始**：走 `begin_task` 同一条路，许可、保留额度、模型、预演和拦 Git 都一样。按“开始”时定下每件的模型和档位，之后改了默认也不受影响。API 和本地模型记下用户同意过的预演凭证，外加“不用再试”的那一种；凭证变了就停下。额度读不到时不自动开始，单独开始的照普通任务办。
+- **检查命令**：标为“建议的”，要用户在开始时把看到的那条原样带回，才会运行。同一条命令不能改称是用户写的；换了命令要重新看。
+- **往下走**：任务一轮结束、采用、撤回以后马上看一次。有件在等合并或 `paused` 时每 4 秒看一次，读写文件出错时也按这个间隔再试，其他时候完全不看。窗口关着也一样。同时工作的不超过这一组的上限（1 到 5，默认 3），等看结果的不占位。一件没能开始，只停它自己和等它的，不重试。
+- **只派一次**：先在文件里写“正在开始”，再建任务。文件的锁只在读写文件时拿着，不等 Git 和智能体。两个窗口同时按，第二个看到的已经是“正在开始”。任务建好了却写不进文件（硬盘满了），编号先留在内存里，谁读清单都看得到，写得进时再补上。
+- **程序关过**：第一次读到文件时，进行中的组改为 `interrupted`，用户点了才接着做。写着“正在开始”却没有任务的，报 `batch_start_unknown`，由用户看一眼任务列表再决定：“全部开始”会跳过它，改了内容也一样，只能单独开始。
+- **改清单**：带上看到的 `version`，对不上返回 `file_changed`。已经有任务的件不能改内容，只能换位置。开始以后才加的、改过的，再按一次开始才算数。任务撤回或从列表删除以后，可以改，也可以重新开始。
+- **停下和删除**：停下会停掉在做的，不开新的，采用过的不动。正在开始的那件，建好以后马上停。写不进文件也先停，再报错。删除只删清单，在做的接着做；正在开始的那件不要了，建好也马上停。任务两轮之间没有智能体和检查时，停下记在 `stop_requested`，下一轮不再开始；普通任务也一样。
+- **给人看的字**：`shown` 里的看不见的字符有标记，密钥已遮住；`item` 是原文，用来编辑。日志只写编号和错误码。
+
 ## 6. 数据
 
 JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临时文件再改名。文件损坏、版本更新或含有不认识的字段时报错并保持原样，不会用默认值覆盖。以后改结构时提高版本号，读取时把旧版本转换成新版本。
@@ -3035,6 +3055,7 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 | `tasks/<项目 id>/<任务 id>.json` | 交给智能体的任务：设置、过程、用量和没通过的检查的最后 4000 个字符，只有本人可读。从列表移除项目后保留 |
 | `tasks.more/<项目 id>/<任务 id>.commands.json`、`routed-tasks.more/<项目 id>/<任务 id>.commands.json` | 任务步骤的命令显示和经遮盖的诊断输出，见 5.146。随任务保留和删除 |
 | `bin/git`、`bin/turn-*/bin/git` | 任务用的 Git 替身及每轮的链接（Windows 用副本）。只有本轮的 `bin` 加进任务的 `PATH` |
+| `batches/<项目 id>.json` | 一次写的几件（5.149）：需求、每一件、先后、定下的模型、对应哪个任务、采用时的提交、没能开始的原因。最多 100 组，只有本人可读。从列表移除项目后保留 |
 | `worktrees/<项目 id>/` | 任务自己的文件夹，采用或撤回后删除 |
 | `boards/<项目 id>.json` | 看板：卡片、来源对话的编号和摘录、模型的归纳，只有本人可读。结构停在 0.1.0，见 ADR-0033。从列表移除项目后保留 |
 | `boards/<项目 id>.more.json` | 看板在 0.1.0 之后多出来的内容，按卡片编号存放：待验收、归档、做完的旧事、手动改的标签和重要程度、规则给的标题和说明、只在别的分支上的卡片、上次读取时的分支、换过几次编号和最近一次的对照、每张卡片读到的那一行、它属于哪一份第一个文件和自己上一次的内容、指定给了哪些对话、上次读到的对话的标题和模型、用户的顺序、AI 建议的顺序、垃圾桶里有什么和哪些放回了看板。少了它看板照样能读。权限和保留同上 |

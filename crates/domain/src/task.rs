@@ -222,6 +222,11 @@ pub fn title(text: &str) -> String {
     format!("{}…", start.trim_end())
 }
 
+/// Whether a branch looks like one that was made for a task.
+pub fn is_task_branch(name: &str) -> bool {
+    name.starts_with("task/")
+}
+
 /// A name for the branch of a task. Letters outside of ASCII are left out,
 /// because some servers and scripts cannot handle them.
 pub fn branch(title: &str, id: &str) -> String {
