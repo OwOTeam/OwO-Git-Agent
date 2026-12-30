@@ -2,21 +2,65 @@
 //! the user has added.
 
 use axum::Router;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::routing::{get, post, put};
 use owo_git_engine::mcp::RemoteTool;
-use owo_git_engine::workspace::{ChatGptView, NewServer, ServerChange, ServerView};
+use owo_git_engine::workspace::{ChatGptView, ContextLimit, NewServer, ServerChange, ServerView};
 use serde::{Deserialize, Serialize};
 
 use super::{App, DONE, Done, Json, Reply, reply};
 
 pub fn routes() -> Router<App> {
     Router::new()
+        .route(
+            "/projects/{id}/chat-context-limit",
+            get(context_limit).put(set_context_limit),
+        )
         .route("/chatgpt", get(chatgpt).delete(sign_out))
         .route("/chatgpt/sign-in", post(sign_in).delete(cancel))
         .route("/mcp-servers", get(servers).post(add))
         .route("/mcp-servers/{server}", put(change).delete(remove))
         .route("/mcp-servers/{server}/test", post(test).delete(stop))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Model {
+    provider: String,
+    model: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Limit {
+    provider: String,
+    model: String,
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    limit: Option<u32>,
+}
+
+async fn context_limit(
+    State(app): State<App>,
+    Path(id): Path<String>,
+    Query(model): Query<Model>,
+) -> Reply<ContextLimit> {
+    reply(
+        app.workspace
+            .chat_context_limit(&id, &model.provider, &model.model)
+            .await?,
+    )
+}
+
+async fn set_context_limit(
+    State(app): State<App>,
+    Path(id): Path<String>,
+    Json(choice): Json<Limit>,
+) -> Reply<ContextLimit> {
+    reply(
+        app.workspace
+            .set_chat_context_limit(&id, &choice.provider, &choice.model, choice.limit)
+            .await?,
+    )
 }
 
 async fn chatgpt(State(app): State<App>) -> Reply<ChatGptView> {

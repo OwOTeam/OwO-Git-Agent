@@ -114,7 +114,7 @@ export function Ask() {
               </Btn>
             )}
           </div>
-          <ModelButton project={assistant.project} disabled={answer !== null} />
+          <ModelButton assistant={assistant} />
         </form>
         <p className="hint">{t('assistant.caution')}</p>
       </Bar>

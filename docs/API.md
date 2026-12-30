@@ -544,10 +544,14 @@
 
 | 方法与路径 | 内容 |
 | --- | --- |
-| `GET` | `[{ id, title, updated_at, archived, messages }]`，最近的在前 |
+| `GET` | `[{ id, title, updated_at, archived, messages, context? }]`，最近的在前 |
 | `GET /{chat}` | 一个对话和全部消息；旧版本保存的回答没有 `source` |
 | `PUT /{chat}` | `{ title, archived }` |
 | `DELETE /{chat}` | 永久删除 |
+
+会话详情、列表项、改名结果和新回答里的 `chat` 都可能带 `context`。它有 `provider`、`model`、`total`、`messages`、`omitted` 和 `breakdown`。后者有 `looked_up`、`conversation`、`base`、`other`，相加等于最后一次模型请求的总数。和计费用的 `source` 分开计算。没有有效读数就省略。
+
+`GET /projects/{id}/chat-context-limit?provider=…&model=…` 返回 `{ limit, source }`。来源是 `provider`、`user` 或 `unknown`，未知时 `limit` 为 `null`。同一路径的 `PUT` 接收 `{ provider, model, limit }`，填写 1 到 4 294 967 295 的整数，或用 `null` 清除，返回实际采用的上限。
 
 ## AI 功能（前缀 `/projects/{id}/assist`）
 
@@ -575,6 +579,7 @@
 {"type":"model","local":true}
 {"type":"tool","used":{"tool":"read_file","about":"src/main.rs","server":null,"outcome":"running"}}
 {"type":"tool_ended","outcome":"done"}
+{"type":"context","context":null}
 {"type":"asks","id":"…","question":{"kind":"git","operation":"commit","command":"git commit …","rehearsal":{…}}}
 {"type":"changed"}
 ```
@@ -582,6 +587,8 @@
 读到文件时，`tool_ended.about` 给出实际路径和指定的行号，替换 `tool.used.about`。失败或拒绝时，事件可带 `error`、最多 5 个候选路径 `choices` 和脱敏后的 MCP 错误文字 `detail`（最多 300 个字符）。程序拦截 Git 命令为 `failed`，用户不同意为 `refused`。
 
 回答和重新打开的消息中，`reasons` 与 `used` 按下标对应，每项为 `{ error, choices?, detail? }` 或 `null`。没有这组记录时可省略。
+
+每轮模型请求成功结束都会发 `context`，结构同对话的读数，服务商没有用量时为 `null`。流中断或返回错误时，前端恢复到保存值。
 
 `asks` 之后一直等到 `POST /chat-questions/{question}` 收到 `{ consent }`。`{question}` 取事件的 `id`，`consent` 为 `no`、`once` 或 `always`（仅工具可始终放行）。断开连接，问题就作废，再回答会得到 `git_outdated_view`。`changed` 表示项目变了，该重新读取。
 

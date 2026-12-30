@@ -19,6 +19,7 @@ use super::super::proposals::{Carried, Hand, Proposal};
 use super::super::servers::Offer;
 use super::super::tools::TOOLS;
 use super::super::usage::Source;
+use super::context::{Reading, Saved};
 use super::looks::{LOOKS, about};
 use super::tool_result::{Finished, PROPOSE, finish, logged_tool};
 use crate::ai::{
@@ -32,11 +33,12 @@ const MOST_ROUNDS: usize = 16;
 /// All results together. Each round sends them again.
 const MOST_TOGETHER: usize = 300_000;
 
-pub struct Answered {
+pub(super) struct Answered {
     pub text: String,
     pub source: Source,
     pub used: Vec<Used>,
     pub reasons: Vec<Option<ToolReason>>,
+    pub context: Option<Saved>,
 }
 
 /// One question while it is being answered.
@@ -60,6 +62,7 @@ impl Workspace {
         repo: &RepoEntry,
         model: &Connected,
         mut request: Request,
+        mut reading: Reading,
         progress: &ProgressSender,
     ) -> Result<Answered> {
         tell(progress, Progress::Model { local: model.local }).await?;
@@ -82,6 +85,8 @@ impl Workspace {
         loop {
             let answer = self.ask(model, &request, progress, &repo.id, Feature::Chat);
             let answer = answer.await?;
+            let context = reading.round(&answer.source);
+            tell(progress, Progress::Context { context }).await?;
             source = Some(match source {
                 Some(before) => before.and(answer.source),
                 None => answer.source,
@@ -128,6 +133,7 @@ impl Workspace {
             source,
             used: turn.used,
             reasons: turn.reasons,
+            context: reading.saved(),
         })
     }
 }

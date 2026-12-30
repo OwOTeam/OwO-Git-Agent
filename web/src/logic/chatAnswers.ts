@@ -1,4 +1,4 @@
-import type { AiPolicy, Answered, AssistEvent, ChatMessage, ChatQuestion, ChatSummary, Consent, Project, ToolReason, Used } from '../api/types';
+import type { AiPolicy, Answered, AssistEvent, Chat, ChatContext, ChatMessage, ChatQuestion, ChatSummary, Consent, Project, ToolReason, Used } from '../api/types';
 import type { Translate } from '../i18n';
 import { keepsText } from '../lib/unsaved';
 
@@ -39,6 +39,8 @@ interface Conversation {
 interface View extends Conversation {
   answer: string | null;
   live: Live;
+  /** Undefined before the first round, null when the provider did not report usage. */
+  liveContext?: ChatContext | null;
   listed: boolean;
   /** Reload the list even if another view asked the question. */
   saved: number;
@@ -130,11 +132,11 @@ export class ChatAnswers {
 
   /** A slow read must not replace a later choice, even if a whole answer has
    * come and gone before the read finishes. */
-  async open(current: ChatSummary, load: () => Promise<ChatMessage[]>) {
+  async open(load: () => Promise<Chat>) {
     if (this.job) return;
     const ticket = ++this.choice;
-    const messages = await load();
-    if (ticket === this.choice) this.put({ current, messages, listed: false });
+    const { messages, ...chat } = await load();
+    if (ticket === this.choice) this.put({ current: { ...chat, messages: messages.length }, messages, listed: false });
   }
 
   changed(chat: ChatSummary) {
@@ -180,6 +182,7 @@ export class ChatAnswers {
         messages: [...next, { speaker: 'assistant', text, source, used, reasons }],
         answer: null,
         live: NOTHING,
+        liveContext: undefined,
         saved: this.view.saved + 1,
       });
       if (!this.showing) this.dismiss = request.tell('ready');
@@ -217,6 +220,9 @@ export class ChatAnswers {
       case 'changed':
         job.request.changed();
         break;
+      case 'context':
+        this.put({ liveContext: event.context });
+        break;
     }
   }
 
@@ -240,7 +246,7 @@ export class ChatAnswers {
     this.job = null;
     this.clearNotice();
     job.request.draft((old) => old || job.request.text);
-    this.put({ ...job.before, answer: null, live: NOTHING });
+    this.put({ ...job.before, answer: null, live: NOTHING, liveContext: undefined });
   }
 
   readonly stop = () => {
@@ -263,7 +269,7 @@ export class ChatAnswers {
     this.clearNotice();
     this.job?.controller.abort();
     this.job = null;
-    this.put({ ...EMPTY, live: NOTHING, answer: null, listed: false });
+    this.put({ ...EMPTY, live: NOTHING, liveContext: undefined, answer: null, listed: false });
   }
 }
 

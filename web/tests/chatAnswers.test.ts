@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import type { AiPolicy, Answered, AssistEvent, ChatMessage, ChatSummary } from '../src/api/types';
+import type { AiPolicy, Answered, AssistEvent, Chat, ChatContext, ChatMessage, ChatSummary } from '../src/api/types';
 import { translate } from '../src/i18n';
 import { hasUnsavedText } from '../src/lib/unsaved';
 import { answersFor, checkAnswers, stopAnswers, toolResult } from '../src/logic/chatAnswers';
@@ -18,6 +18,7 @@ function pending<T>() {
 
 const summary = (id: string): ChatSummary => ({ id, title: id, archived: false, messages: 2, updated_at: '' });
 const earlier = (text: string): ChatMessage[] => [{ speaker: 'user', text }];
+const oldChat = (id: string, text: string): Chat => ({ ...summary(id), created_at: '', messages: earlier(text) });
 const reply = (id: string): Answered => ({
   chat: summary(id),
   text: 'All done',
@@ -266,20 +267,20 @@ test('updates wait for all answers, and leaving the page stops them all', async 
 
 test.each(['during', 'after', 'stopped'])('an earlier conversation loaded %s cannot steal a turn', async (when) => {
   const answers = answersFor('shop');
-  await answers.open(summary('mine'), async () => earlier('First'));
-  const load = pending<ChatMessage[]>();
-  const opening = answers.open(summary('other'), () => load.promise);
+  await answers.open(async () => oldChat('mine', 'First'));
+  const load = pending<Chat>();
+  const opening = answers.open(() => load.promise);
   const turn = begin();
   expect(turn.chat).toBe('mine');
   turn.show('Part');
-  await answers.open(summary('third'), async () => earlier('Third'));
+  await answers.open(async () => oldChat('third', 'Third'));
   answers.start();
   if (when === 'stopped') answers.stop();
   if (when === 'after') {
     turn.stream.finish(reply('mine'));
     await turn.done;
   }
-  load.finish(earlier('Wrong'));
+  load.finish(oldChat('other', 'Wrong'));
   await opening;
   if (when === 'during') {
     expect(answers.read().answer).toBe('Part');
@@ -293,15 +294,15 @@ test.each(['during', 'after', 'stopped'])('an earlier conversation loaded %s can
 
 test('the last deliberate choice wins, and a new conversation first gets its id with the answer', async () => {
   const answers = answersFor('shop');
-  const load = pending<ChatMessage[]>();
-  const opening = answers.open(summary('other'), () => load.promise);
+  const load = pending<Chat>();
+  const opening = answers.open(() => load.promise);
   answers.start();
   const turn = begin();
   expect(turn.chat).toBeNull();
   turn.stream.finish(reply('new'));
   await turn.done;
-  await answers.open(summary('mine'), async () => earlier('First'));
-  load.finish(earlier('Wrong'));
+  await answers.open(async () => oldChat('mine', 'First'));
+  load.finish(oldChat('other', 'Wrong'));
   await opening;
   expect(answers.read().current?.id).toBe('mine');
   expect(begin().chat).toBe('mine');
@@ -316,7 +317,7 @@ test('changing from local only to asking about cloud access leaves a local answe
 
 test('refusing the initial permission restores the previous conversation without an alert', async () => {
   const answers = answersFor('shop');
-  await answers.open(summary('mine'), async () => earlier('First'));
+  await answers.open(async () => oldChat('mine', 'First'));
   const turn = begin('shop', 'ask');
   turn.stream.finish(null);
   await turn.done;
@@ -328,10 +329,10 @@ test('refusing the initial permission restores the previous conversation without
 
 test('a late read from the list cannot replace the last chat chosen before a follow-up', async () => {
   const answers = answersFor('shop');
-  const load = pending<ChatMessage[]>();
-  const first = answers.open(summary('other'), () => load.promise);
-  await answers.open(summary('mine'), async () => earlier('Mine'));
-  load.finish(earlier('Wrong'));
+  const load = pending<Chat>();
+  const first = answers.open(() => load.promise);
+  await answers.open(async () => oldChat('mine', 'Mine'));
+  load.finish(oldChat('other', 'Wrong'));
   await first;
   const turn = begin();
   expect(turn.chat).toBe('mine');
@@ -347,7 +348,7 @@ test('history and stale send handlers cannot send to another conversation', asyn
   expect(turn.request.created).toHaveBeenCalledWith('one', '');
   turn.answers.setListed(true);
   await turn.answers.ask({ ...turn.request, target: 'one' });
-  await turn.answers.open(summary('two'), async () => earlier('Other'));
+  await turn.answers.open(async () => oldChat('two', 'Other'));
   await turn.answers.ask({ ...turn.request, target: 'one' });
   await turn.answers.ask(turn.request);
   expect(turn.write).toHaveBeenCalledOnce();
@@ -363,4 +364,37 @@ test('a suggested question leaves an unrelated draft intact', async () => {
   turn.stream.finish(reply('one'));
   await next;
   expect(turn.request.created).toHaveBeenCalledWith('one', 'Something else');
+});
+
+const reading = (total: number): ChatContext => ({
+  provider: 'custom',
+  model: 'large',
+  total,
+  breakdown: { looked_up: 0, conversation: 0, base: total, other: 0 },
+  messages: 2,
+  omitted: 0,
+});
+
+test.each(['stop', 'fail', 'no usage'])('live readings clear when the answer ends with %s', async (ended) => {
+  const first = begin();
+  first.hear({ type: 'context', context: reading(100) });
+  first.stream.finish({ ...reply('one'), chat: { ...summary('one'), context: reading(100) } });
+  await first.done;
+
+  const next = begin();
+  next.hear({ type: 'context', context: reading(165) });
+  expect(next.answers.read().liveContext?.total).toBe(165);
+  next.hear({ type: 'context', context: reading(200) });
+  expect(next.answers.read().liveContext?.total).toBe(200);
+  if (ended === 'no usage') {
+    next.hear({ type: 'context', context: null });
+    expect(next.answers.read().liveContext).toBeNull();
+    next.stream.finish(reply('one'));
+  } else {
+    if (ended === 'stop') next.answers.stop();
+    next.stream.fail(new Error('interrupted'));
+  }
+  await next.done;
+  expect(next.answers.read().liveContext).toBeUndefined();
+  expect(next.answers.read().current?.context?.total).toBe(ended === 'no usage' ? undefined : 100);
 });

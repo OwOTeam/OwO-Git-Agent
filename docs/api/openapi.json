@@ -4479,6 +4479,32 @@
            "additionalProperties": false,
            "required": [
             "type",
+            "context"
+           ],
+           "properties": {
+            "type": {
+             "type": "string",
+             "enum": [
+              "context"
+             ]
+            },
+            "context": {
+             "anyOf": [
+              {
+               "$ref": "#/components/schemas/ChatContext"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            }
+           }
+          },
+          {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "type",
             "result"
            ],
            "properties": {
@@ -4706,6 +4732,114 @@
     "responses": {
      "204": {
       "description": "Done"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/projects/{id}/chat-context-limit": {
+   "get": {
+    "summary": "Get the context limit for a provider and model",
+    "operationId": "getProjectsIdChatContextLimit",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "provider",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "model",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The effective limit",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ChatContextLimit"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "summary": "Set or clear a context limit for a provider and model",
+    "operationId": "putProjectsIdChatContextLimit",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "provider",
+         "model",
+         "limit"
+        ],
+        "properties": {
+         "provider": {
+          "type": "string"
+         },
+         "model": {
+          "type": "string"
+         },
+         "limit": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "minimum": 1,
+          "maximum": 4294967295
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The effective limit",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ChatContextLimit"
+        }
+       }
+      }
      },
      "default": {
       "$ref": "#/components/responses/Error"
@@ -23317,6 +23451,9 @@
       "type": "integer",
       "minimum": 0,
       "description": "How many"
+     },
+     "context": {
+      "$ref": "#/components/schemas/ChatContext"
      }
     }
    },
@@ -23388,6 +23525,97 @@
         }
        }
       }
+     },
+     "context": {
+      "$ref": "#/components/schemas/ChatContext"
+     }
+    }
+   },
+   "ChatContext": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "provider",
+     "model",
+     "total",
+     "breakdown",
+     "messages",
+     "omitted"
+    ],
+    "properties": {
+     "provider": {
+      "type": "string"
+     },
+     "model": {
+      "type": "string"
+     },
+     "total": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "breakdown": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "looked_up",
+       "conversation",
+       "base",
+       "other"
+      ],
+      "properties": {
+       "looked_up": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "conversation": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "base": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "other": {
+        "type": "integer",
+        "minimum": 0
+       }
+      }
+     },
+     "messages": {
+      "type": "integer",
+      "minimum": 2,
+      "description": "Messages including the new reply"
+     },
+     "omitted": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Older messages left out of the request"
+     }
+    }
+   },
+   "ChatContextLimit": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "limit",
+     "source"
+    ],
+    "properties": {
+     "limit": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "minimum": 1,
+      "maximum": 4294967295
+     },
+     "source": {
+      "type": "string",
+      "enum": [
+       "provider",
+       "user",
+       "unknown"
+      ]
      }
     }
    },

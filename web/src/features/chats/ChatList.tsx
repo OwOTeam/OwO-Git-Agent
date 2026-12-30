@@ -3,6 +3,7 @@ import { useState, type MouseEvent } from 'react';
 import { CodeText } from '../code';
 import type { ChatSummary } from '../../api/types';
 import { useI18n } from '../../i18n';
+import { contextLine } from '../../lib/chatContext';
 import type { MenuEntry } from '../../lib/menu';
 import type { Assistant } from '../../logic/assistant';
 import { useMenu } from '../../logic/menu';
@@ -12,7 +13,8 @@ import './chats.css';
 
 /** Earlier conversations of one project, to go on with or to tidy up. */
 export function ChatList({ assistant }: { assistant: Assistant }) {
-  const { t, ago, dateTime } = useI18n();
+  const words = useI18n();
+  const { t, ago, dateTime } = words;
   const { Empty, IconButton, Loading, Problem, names } = useKit();
   const { open: openMenu } = useMenu();
   const [archived, setArchived] = useState(false);
@@ -52,6 +54,7 @@ export function ChatList({ assistant }: { assistant: Assistant }) {
                   {ago(chat.updated_at)}
                 </time>{' '}
                 · {t('talk.count', { count: chat.messages })}
+                {chat.context && ` · ${contextLine(chat.context.total, assistant.contextLimit.limit, words)}`}
               </span>
             </button>
             <IconButton

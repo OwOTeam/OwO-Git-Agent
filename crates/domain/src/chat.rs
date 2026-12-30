@@ -1,5 +1,9 @@
 //! What the model behind "Ask AI" did for an answer, and what it asks first.
 
+mod context;
+
+pub use context::ContextBreakdown;
+
 use serde::{Deserialize, Serialize};
 
 use crate::git_command::Operation;

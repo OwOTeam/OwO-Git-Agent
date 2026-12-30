@@ -16,6 +16,10 @@ export class Model {
   private held: Promise<void> | null = null;
   /** Models it offers. */
   names = ['small', 'large'];
+  /** Counts reported by the model, and the space Ollama has for loaded models. */
+  usage = { prompt_tokens: 1200, completion_tokens: 10, prompt_tokens_details: { cached_tokens: 200 } };
+  contexts: Record<string, number> = {};
+  contextReads = 0;
   private constructor(private readonly server: Server) {}
 
   /** Stops after the first words of every answer, until what this returns is called. */
@@ -45,6 +49,23 @@ export class Model {
           response.end(JSON.stringify({ models: model.names.map((name) => ({ name })) }));
           return;
         }
+        if (request.url === '/api/ps') {
+          model.contextReads++;
+          response.setHeader('content-type', 'application/json');
+          response.end(JSON.stringify({
+            models: Object.entries(model.contexts).map(([name, context_length]) => ({ name, model: name, context_length })),
+          }));
+          return;
+        }
+        if (request.url === '/api/show') {
+          response.setHeader('content-type', 'application/json');
+          response.end('{}');
+          return;
+        }
+        if (request.method === 'GET' && request.url !== '/user/balance') {
+          response.writeHead(404).end();
+          return;
+        }
         if (request.url === '/user/balance') {
           const info = (currency: string, amount: string) => ({ currency, total_balance: amount, granted_balance: '0.00', topped_up_balance: amount });
           const infos = [info('CNY', model.balance), ...(model.dollars === null ? [] : [info('USD', model.dollars)])];
@@ -67,8 +88,7 @@ export class Model {
         const say = (content?: string) => content && response.write(`data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`);
         response.on('close', () => (model.left += response.writableFinished ? 0 : 1));
         say(first);
-        const usage = { prompt_tokens: 1200, completion_tokens: 10, prompt_tokens_details: { cached_tokens: 200 } };
-        const last = { choices: [{ delta: {}, finish_reason: 'stop' }], usage };
+        const last = { choices: [{ delta: {}, finish_reason: 'stop' }], usage: model.usage };
         const finish = () => {
           others.forEach(say);
           response.end(`data: ${JSON.stringify(last)}\n\ndata: [DONE]\n\n`);

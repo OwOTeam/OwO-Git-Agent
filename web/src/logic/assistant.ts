@@ -6,6 +6,8 @@ import { announce } from '../lib/changed';
 import { useKept } from '../lib/kept';
 import { useResource } from '../lib/useResource';
 import { answersFor } from './chatAnswers';
+import { useChatContextLimit } from './chatContext';
+import { useChatModel } from './chatModel';
 import { chatNotices } from './openAssistant';
 import { useAction, useShell } from './shell';
 import { useFamily } from './trees';
@@ -20,8 +22,12 @@ export function useAssistant(project: Project) {
   const home = useFamily().home(project);
   const base = `/projects/${home.id}/chats`;
   const answers = answersFor(home.id);
-  const { messages, current, answer, live, listed, saved } = useSyncExternalStore(answers.subscribe, answers.read);
+  const { messages, current, answer, live, liveContext, listed, saved } = useSyncExternalStore(answers.subscribe, answers.read);
   const chats = useResource(`${base}:${saved}`, () => api.get<ChatSummary[]>(base));
+  const model = useChatModel(project);
+  const context = liveContext === undefined ? current?.context : liveContext;
+  const hasContext = listed ? chats.data?.some((chat) => !!chat.context) : (context ?? current?.context) != null;
+  const contextLimit = useChatContextLimit(project, model.selection, !!hasContext, saved);
   // Keep the original key for an unsent first question, also after changing views.
   const [first, setFirst] = useKept(`question:${home.id}`, '');
   const [drafts, setDrafts] = useKept<Record<string, string>>(`follow-ups:${home.id}`, {});
@@ -68,7 +74,7 @@ export function useAssistant(project: Project) {
     return run(consent, () => answers.decide(asked.id, consent, () => api.post(`/chat-questions/${asked.id}`, { consent })));
   };
   const open = (chat: ChatSummary) =>
-    run('open', () => answers.open(chat, async () => (await api.get<Chat>(`${base}/${chat.id}`)).messages));
+    run('open', () => answers.open(() => api.get<Chat>(`${base}/${chat.id}`)));
   const change = (chat: ChatSummary, part: Partial<Pick<ChatSummary, 'title' | 'archived'>>) =>
     run('change', async () => {
       const { title, archived } = { ...chat, ...part };
@@ -118,6 +124,9 @@ export function useAssistant(project: Project) {
     setQuestion: (value: string) => draft(() => value),
     answer,
     live,
+    context,
+    contextLimit,
+    model,
     decide,
     deciding: live.asked?.answer ?? null,
     ask,

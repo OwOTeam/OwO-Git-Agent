@@ -1,0 +1,34 @@
+.chat-model-row { display: flex; align-items: flex-start; gap: var(--p-gap); min-width: 0; }
+.chat-model-row > .model-button { flex: 1 1 0; }
+/* The place is kept while the first answer is coming in, so nothing beside it moves. The button is only as wide as what it says. */
+.context-meter { display: flex; flex: none; justify-content: flex-end; inline-size: 7.5rem; max-inline-size: 42%; }
+.context-meter > .hover-card__area { min-width: 0; }
+.context-meter__button {
+  display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; min-height: var(--p-control-height);
+  padding: 0 10px; border: 0; border-radius: var(--p-radius-button); background: none; color: var(--p-muted);
+  font: inherit; font-size: var(--p-small); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer;
+}
+.context-meter__button:hover, .context-meter__button[aria-expanded="true"] { background: var(--p-hover); }
+.context-meter__button > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* The track is mixed from the ink: a fill colour cannot be seen on every ground this stands on. */
+.context-meter__bar { display: block; flex: none; width: 3rem; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--p-ink) 16%, transparent); overflow: hidden; }
+.context-meter__bar > span { display: block; min-width: 3px; height: 100%; border-radius: inherit; background: var(--p-accent); }
+[data-tone="warning"] .context-meter__bar > span { background: var(--p-alarm-strong); }
+[data-tone="problem"] .context-meter__bar > span { background: var(--p-little); }
+.context-meter[data-tone="warning"] .context-meter__button, .context-warning[data-tone="warning"] > p { color: var(--p-alarm); }
+.context-meter[data-tone="problem"] .context-meter__button, .context-warning[data-tone="problem"] > p { color: var(--p-danger); }
+.context-detail { display: grid; gap: 12px; padding: 16px 18px; color: var(--p-ink); font-size: var(--p-small); overflow-wrap: anywhere; }
+.context-detail > strong { font-size: var(--p-title); }
+.context-detail > .context-meter__bar { width: 100%; }
+.context-detail :is(p, dl, dd) { margin: 0; }
+.context-detail > p { color: var(--p-muted); }
+.context-detail dl { display: grid; gap: 6px; }
+.context-detail dl > div { display: flex; justify-content: space-between; gap: 16px; }
+.context-detail dd { font-variant-numeric: tabular-nums; }
+.context-detail__edit { display: grid; gap: 8px; padding-block-start: 12px; border-block-start: 1px solid var(--p-line); }
+.context-detail__edit label { display: grid; gap: 4px; min-width: 0; }
+.context-detail__edit input { width: 100%; min-width: 0; }
+.context-detail__actions, .context-warning { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.context-warning { justify-content: space-between; }
+.context-warning > p { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--p-small); }
+.context-warning > p > svg { flex: none; }

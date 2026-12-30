@@ -7,6 +7,7 @@ mod anthropic;
 mod balance;
 mod catalog;
 mod chat;
+pub(crate) mod context_limit;
 mod http;
 mod openai;
 pub(crate) mod relay;
@@ -17,7 +18,7 @@ mod tools;
 use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
-use owo_git_domain::chat::{Question, Used};
+use owo_git_domain::chat::{ContextBreakdown, Question, Used};
 use owo_git_domain::model::is_passed_on;
 use owo_git_domain::task::Outcome as Ending;
 use owo_git_domain::usage::Tokens;
@@ -80,6 +81,19 @@ pub struct ToolReason {
     pub detail: Option<String>,
 }
 
+/// One request in a conversation, as counted by the model that answered it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChatContext {
+    pub provider: String,
+    pub model: String,
+    pub total: u64,
+    pub breakdown: ContextBreakdown,
+    /// Messages in the saved conversation, including this answer.
+    pub messages: usize,
+    pub omitted: usize,
+}
+
 /// What happens while a reply arrives.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -92,6 +106,10 @@ pub enum Progress {
     Thinking,
     Text {
         text: String,
+    },
+    /// The last request ended, with or without a count from the model.
+    Context {
+        context: Option<ChatContext>,
     },
     /// The model begins to use a tool.
     Tool {
@@ -128,7 +146,7 @@ pub struct Connection {
 }
 
 /// Nobody should wait for this before every question.
-const PATIENCE: Duration = Duration::from_secs(3);
+pub(crate) const PATIENCE: Duration = Duration::from_secs(3);
 
 impl Connection {
     /// The model runs on this computer or in the own network. The address and

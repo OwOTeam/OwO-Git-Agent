@@ -104,7 +104,7 @@ export function Assistant({ project, onClose }: { project: Project; onClose: () 
             {t('assistant.stop')}
           </Button>
         )}
-        <ModelButton project={project} disabled={answer !== null} />
+        <ModelButton assistant={assistant} />
       </form>
     </aside>
   );

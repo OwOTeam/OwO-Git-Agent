@@ -152,8 +152,9 @@ test('answers as the contract says', async ({ world, model, outside }) => {
   const talks = await api.call('get', '/usage/talks', { days: '7', offset: '60', zone: 'Europe/Berlin' });
   expect(talks.data).toMatchObject({ agents: ['claude', 'codex'], to: usage.data.to });
   expect(day.credit).toMatchObject([{ provider: 'deepseek', reported: true, after: 50e9, used: 0 }]);
-  // The model gets the whole conversation, not only the last question.
   expect(model.requests.at(-1)).toContain('What is this?');
+  await on('put', '/chat-context-limit', {}, { provider: 'custom', model: 'large', limit: 32768 });
+  expect((await on('get', '/chat-context-limit', { provider: 'custom', model: 'large' })).data).toEqual({ limit: 32768, source: 'user' });
   expect((await on('get', '/chats')).data).toMatchObject([{ id: chat.id, messages: 4 }]);
   expect((await on('get', '/chats/{chat}', { chat: chat.id })).data.messages[1]).toMatchObject({
     speaker: 'assistant',

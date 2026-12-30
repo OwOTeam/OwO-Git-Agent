@@ -1,11 +1,9 @@
 import { Bot, CircleAlert, Settings2 } from 'lucide-react';
-import { useSyncExternalStore } from 'react';
 import type { AnswerSource, Project } from '../../api/types';
 import { useI18n } from '../../i18n';
 import { allTokens, paidBy, runsWhere } from '../../lib/usage';
-import { answersFor } from '../../logic/chatAnswers';
-import { useFamily } from '../../logic/trees';
-import { useChatModel, useModelPicker } from '../../logic/chatModel';
+import type { Assistant } from '../../logic/assistant';
+import { useModelPicker } from '../../logic/chatModel';
 import { CHATGPT_USAGE } from '../../logic/chatgpt';
 import { isGateway } from '../../logic/providers';
 import { useLowQuota } from '../../logic/quota';
@@ -18,26 +16,30 @@ import { PickField } from '../../parts/PickField';
 import { PermissionLink } from '../PermissionLink';
 import { KeyUnread } from '../services/KeyUnread';
 import { ProviderOptions } from '../services/ProviderOptions';
+import { ContextMeter, ContextWarning } from './ContextMeter';
 
 /** Says who will answer, and lets the user choose somebody else. */
-export function ModelButton({ project, disabled }: { project: Project; disabled: boolean }) {
+export function ModelButton({ assistant }: { assistant: Assistant }) {
   const { t } = useI18n();
-  const answers = answersFor(useFamily().home(project).id);
-  const { current, listed } = useSyncExternalStore(answers.subscribe, answers.read);
+  const { project, answer, current, listed, model } = assistant;
   const target = current ? t('chats.continue', { title: current.title }) : t('chats.new');
   return (
     <>
       <span className="chat-target" hidden={listed} title={target} data-copyable>{target}</span>
-      <CurrentModel project={project} disabled={disabled} />
+      <div className="chat-model-row">
+        <CurrentModel project={project} model={model} disabled={answer !== null} />
+        <ContextMeter assistant={assistant} />
+      </div>
+      <ContextWarning assistant={assistant} />
     </>
   );
 }
 
-function CurrentModel({ project, disabled }: { project: Project; disabled: boolean }) {
+function CurrentModel({ project, model, disabled }: { project: Project; model: Assistant['model']; disabled: boolean }) {
   const { t, money } = useI18n();
   const { Button, Tag } = useKit();
   const { open } = useTools();
-  const { loading, current, provider } = useChatModel(project);
+  const { loading, current, provider } = model;
   const low = useLowQuota(provider);
   const reserve = useChatReserve(provider);
   if (loading) return null;

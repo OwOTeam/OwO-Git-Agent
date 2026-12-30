@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { api } from '../api/client';
 import type { ModelChoice, Project, Provider } from '../api/types';
 import { useI18n } from '../i18n';
+import { useModelsChanged } from '../lib/changed';
 import { canChat, isPassedOn } from '../lib/usage';
 import { useResource } from '../lib/useResource';
 import { missingProviderKey } from './models';
@@ -13,23 +14,22 @@ export function useChatModel(project: Project) {
   const { t } = useI18n();
   const { settings } = useShell();
   const providers = useResource(`providers:${settings.default_provider}`, () => api.get<Provider[]>('/providers'));
+  useModelsChanged(providers.reload);
   const all = withNames(providers.data ?? [], t);
   const find = (id: string | null) => all.find((item) => item.id === id);
   const usual = find(settings.default_provider);
   const choice = project.chat_model;
   const text = (name: string | undefined, model: string) => (name ? `${name} · ${model}` : model);
+  const selection = choice ?? (usual?.current_model ? { provider: usual.id, model: usual.current_model } : null);
+  const nameOf = ({ provider, model }: ModelChoice) => text(find(provider)?.name, model);
   return {
     loading: providers.loading,
     /** Who answers now. */
     provider: choice?.provider ?? settings.default_provider,
-    choice,
+    selection,
+    nameOf,
     /** The one that answers now. Null if none is set up. */
-    current: choice
-      ? text(find(choice.provider)?.name, choice.model)
-      : usual
-        ? text(usual.name, usual.current_model)
-        : null,
-    usual: usual ? text(usual.name, usual.current_model) : null,
+    current: choice ? nameOf(choice) : usual ? text(usual.name, usual.current_model) : null,
   };
 }
 

@@ -207,6 +207,7 @@
 | FR-206 | 公开的产品网站 | 5.145、`website/`、`.github/workflows/website.yml` | `website/scripts/site.test.mjs` |
 | FR-207 | 任务中的命令显示和失败输出 | 5.146、`domain/task/command.rs`、`workspace/tasks/live/reports.rs`、`features/tasks/TaskView.tsx` | `task_commands.rs`、`older_files.rs`、`taskCommands.test.ts`、`task-commands.spec.ts` |
 | FR-208 | Windows 上双击安装并自动打开，从系统设置卸载 | 5.147、`app/src/renew.rs`、`app/src/install/windows.rs`、`app/src/bin/owo-git-agent-start.rs`、`scripts/windows/setup.iss` | `app/tests/update.rs`、`domain/src/opening.rs`、`scripts/windows/no-consoles.ps1`、`website/scripts/site.test.mjs` |
+| FR-209 | “问 AI”显示对话上下文占用 | 5.148、`workspace/chats/context.rs`、`ai/context_limit.rs`、`features/chats/ContextMeter.tsx` | `ask_context.rs`、`chat_context_limits.rs`、`older_files.rs`、`ask-context.spec.ts` |
 
 编号 FR-39 和章节 5.19 没有使用过，不补。
 
@@ -2964,6 +2965,30 @@ MCP 规范只说超时后“应当”取消那个请求，不是必须。所以�
 - **发布**：Inno Setup 7.1.1 经 SHA-256 校验后用于打包。安装程序是 `owo-git-agent-v<版本>-windows-setup.exe`，压缩包继续发布并供自动更新使用。网站优先采用同版本的安装程序，缺少时使用该版本的 Windows ZIP。
 - **验收**：Windows CI 检查全新安装、覆盖正在运行的版本和通过登记命令卸载，记录黑窗口及卸载后留下的数据。浏览器下载后的 SmartScreen、Smart App Control、Defender、Windows Terminal 和慢电脑上的表现需要 Windows 11 真机验收。
 
+### 5.148 “问 AI”的上下文占用（FR-209）
+
+- **读数**：一次回答可能发几次请求。进度事件逐轮更新，回答完成后只存最后一个请求。总数是未缓存输入、缓存读、缓存写和输出之和。最后一轮没有用量就不存新的读数。停止或失败时界面恢复上一次保存的读数。
+- **细分**：有同一模型的可比读数时，最后一轮与第一轮输入的差是“查到的内容”。对话起初的输入是“说明、工具和第一个问题”。本次第一轮比那个输入多出的量加最后一轮输出，是“之前的话和回答”。换过模型、漏发较早的消息或差值为负时，无法分开的量归入“其他”。各项之和等于总数。
+- **保存**：第三个文件 `chats.context/<项目 id>/<对话 id>.json` 先于对话写入，附带读数所用模型、保存后应有的消息数和本次没再发的条数。比对消息数后才显示，读不懂也照样打开和继续回答。1.0.0 可以继续读取原对话和工具原因。移除项目时和对话一起保留，永久删除对话时一并删除。
+- **上限**：用户填写的数按提供商和模型保存，可清除。各接口查询与提问分开，最多等 3 秒，失败当作未知。云端查询结果留在内存 10 分钟，本地在每次回答后重新问。只访问已配置提供商，项目只许本地时不查询云端。派任务沿用自己的长度规则。
+- **界面**：模型旁显示进度条和百分比，未知上限时显示用量。悬停或用按钮打开明细，可用键盘操作。80% 起橙色、95% 起红色，提供“开新对话”，草稿跟随原有规则。清单和当前对话都用当前所选模型的上限。换模型后重新算比例，明细保留原读数的模型。Ollama 可能无提示地丢掉前面的内容，所以应在快满时及时提醒。
+
+各家可查询的字段（2026-12-30 核对）：
+
+| 提供商 | 接口 | 字段 |
+| --- | --- | --- |
+| Anthropic | `GET /v1/models/{id}` | `max_input_tokens` |
+| OpenAI API、ChatGPT、Gemini 兼容接口、智谱、通义 | 无 | 未知 |
+| DeepSeek | `GET /models` | `data[].context_window` |
+| OpenRouter | `GET /models` | `data[].top_provider.context_length`，没有再读 `data[].context_length` |
+| Mistral | `GET /models` | `data[].max_context_length` |
+| Moonshot、xAI | `GET /models` | `data[].context_length` |
+| llama.cpp | 根路径 `GET /props`、`GET /models`、`GET /v1/models` | 依次读 `default_generation_settings.n_ctx`、`data[].context_length`、`meta.n_ctx`。跳过 0，不发会触发加载的 `?model=`，不读 `meta.n_ctx_train` |
+| LM Studio | `GET /api/v1/models`，旧版 `GET /api/v0/models` | `models[].loaded_instances[].config.context_length` 或 `loaded_context_length`，不读 `max_context_length` |
+| Ollama | `GET /api/ps`，未加载时 `POST /api/show` | `models[].context_length`，没加载时依次读 `serving_context_length`、`num_ctx`，不读 `model_info.*.context_length` |
+
+自定义提供商和其他不用密钥的网关，填的是本地地址时依次按 llama.cpp、LM Studio、Ollama 去问，是云端地址就不问。本地只认现在可用的长度。字段缺失、为空或为 0 时按未知处理，支持的后备字段仍可使用。
+
 ## 6. 数据
 
 JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临时文件再改名。文件损坏、版本更新或含有不认识的字段时报错并保持原样，不会用默认值覆盖。以后改结构时提高版本号，读取时把旧版本转换成新版本。
@@ -3005,6 +3030,8 @@ JSON 文件，结构都是 `{ "schema_version": 1, "content": … }`，先写临
 | `boards/<项目 id>.beyond.json` | 看板的第三个文件（5.122）：有几个文件的对话和它们的旧编号、从哪个对话分出去、垃圾桶里哪些已经说过、每个对话有哪些文件和各多大、哪些旧副本的新对话已经删了、什么时候放回的；还有用户移到垃圾桶的对话、从那里永久删除而卡片还记着的编号、在这里归档或取出的（5.123），改过名的待办文件的旧名称（5.107）。少了它看板照样能读，前几样重新读取一次就补上，垃圾桶里已有的都算说过了；用户移到垃圾桶的会回到看板，归档又跟着桌面版走。权限和保留同上 |
 | `wikis/<归属>/<仓库>/` | GitHub 的 wiki，普通的 Git 仓库。从列表移除项目后保留 |
 | `chats/<项目 id>/<对话 id>.json` | 和模型的对话，只有本人可读。从列表移除项目后保留 |
+| `chats.context/<项目 id>/<对话 id>.json` | 最后一轮的上下文读数、消息数和可比的首次输入。损坏的读数可在下一次回答时重建，随对话保留和删除 |
+| `chat-context-limits.json` | 用户填写的上下文上限，按提供商和模型保存 |
 | `usage/<年-月>.jsonl` | 每个请求的用量和费用，每行一条，只有本人可读；损坏的行跳过，上一行没写完时先换行，免得下一条也读不出。没有版本号，读取时忽略不认识的字段 |
 | `talk-usage/<claude 或 codex>/<年-月>.jsonl` | 在别处进行的对话的用量（5.118）：每行是一个对话的一批回答，有对话的编号、文件夹、项目、程序、模型，和每条回答的编号摘要、时间、token。没有说过的话。只有本人可读，读法同 `usage/`；一直留着，记录被智能体删掉以后也在（ADR-0073），不允许读取时整个文件夹删除 |
 | `talk-usage/<claude 或 codex>/read.json`、`talk-usage/tasks.json` | 每份记录（只写路径的摘要）读到了哪里；哪些对话是从这里派出的任务。坏了或没有就重新读一遍，数字不会变多 |

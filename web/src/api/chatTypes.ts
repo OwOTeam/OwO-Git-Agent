@@ -39,12 +39,28 @@ export type ChatQuestion =
 
 export type Consent = 'no' | 'once' | 'always';
 
+/** Usage reported for the last request of an answer, including cache and output. */
+export interface ChatContext {
+  provider: string;
+  model: string;
+  total: number;
+  breakdown: { looked_up: number; conversation: number; base: number; other: number };
+  messages: number;
+  omitted: number;
+}
+
+export interface ChatContextLimit {
+  limit: number | null;
+  source: 'provider' | 'user' | 'unknown';
+}
+
 /** What a streamed answer reports besides its text. */
 export type AssistEvent =
   | { type: 'model'; local: boolean }
   | { type: 'tool'; used: Used }
   | ({ type: 'tool_ended'; outcome: UseOutcome; about?: string } & Partial<ToolReason>)
   | { type: 'asks'; id: string; question: ChatQuestion }
+  | { type: 'context'; context: ChatContext | null }
   | { type: 'changed' }
   | { type: 'thinking' };
 

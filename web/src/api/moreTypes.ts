@@ -1,5 +1,5 @@
 /** Types for looking back, for remotes, conversations, terminals and people. */
-import type { Agent, ChatMessage, Commit, FileChange, Project, ToolReason, Used } from './types';
+import type { Agent, ChatContext, ChatMessage, Commit, FileChange, Project, ToolReason, Used } from './types';
 import type { AnswerSource } from './usageTypes';
 
 export interface SavedFile {
@@ -176,6 +176,8 @@ export interface ChatSummary {
   archived: boolean;
   /** How many. */
   messages: number;
+  /** Absent if there is no reading for this version of the conversation. */
+  context?: ChatContext;
 }
 
 export interface Chat extends Omit<ChatSummary, 'messages'> {

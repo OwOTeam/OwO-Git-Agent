@@ -3,7 +3,7 @@
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::routing::get;
-use owo_git_engine::workspace::{Chat, ChatSummary};
+use owo_git_engine::workspace::{ChatSummary, ChatView};
 use serde::Deserialize;
 
 use super::{App, DONE, Done, Json, Reply, reply};
@@ -21,8 +21,8 @@ async fn list(State(app): State<App>, Path(id): Path<String>) -> Reply<Vec<ChatS
     reply(app.workspace.chats(&id)?)
 }
 
-async fn read(State(app): State<App>, Path((id, chat)): Path<(String, String)>) -> Reply<Chat> {
-    reply(app.workspace.chat(&id, &chat)?)
+async fn read(State(app): State<App>, Path((id, chat)): Path<(String, String)>) -> Reply<ChatView> {
+    reply(app.workspace.chat_view(&id, &chat)?)
 }
 
 #[derive(Deserialize)]

@@ -13,6 +13,7 @@ use crate::git::{Git, shared_storage};
 
 #[derive(Default)]
 pub(super) struct Locks {
+    pub chats: Mutex<()>,
     changes: Named,
     /// For contact with a remote. A server that does not answer must not keep
     /// the user from committing.

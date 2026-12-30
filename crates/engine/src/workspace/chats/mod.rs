@@ -1,8 +1,8 @@
 //! Questions to the model about a project, kept until the user deletes them.
-//! One file for each conversation, next to the other data of this program and
-//! never inside the repository, where they could be committed by accident.
+//! Kept next to the other data of this program, outside the repositories.
 
 mod answer;
+mod context;
 mod looks;
 mod questions;
 mod reasons;
@@ -16,11 +16,11 @@ use owo_git_domain::model::Language;
 use owo_git_domain::prompt;
 use serde::{Deserialize, Serialize};
 
-use super::Workspace;
 use super::assistant::snapshot;
 use super::board::{fingerprint_now, now};
 use super::usage::Source;
-use crate::ai::{Effort, Message, ProgressSender, Request, Speaker, ToolReason};
+use super::{Workspace, lock};
+use crate::ai::{ChatContext, Effort, Message, ProgressSender, Request, Speaker, ToolReason};
 use crate::error::{EngineError, Result};
 use crate::git::Git;
 use crate::store::{read_json, second_of_chat, write_json};
@@ -39,6 +39,15 @@ pub struct Chat {
     pub updated_at: String,
     pub archived: bool,
     pub messages: Vec<Said>,
+}
+
+/// The conversation with the current reading joined for the interface.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ChatView {
+    #[serde(flatten)]
+    pub chat: Chat,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub context: Option<ChatContext>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -64,6 +73,8 @@ pub struct ChatSummary {
     pub updated_at: String,
     pub archived: bool,
     pub messages: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub context: Option<ChatContext>,
 }
 
 /// The answer, and the conversation it was added to.
@@ -77,13 +88,14 @@ pub struct Answered {
 }
 
 impl Chat {
-    fn summary(&self) -> ChatSummary {
+    fn summary(&self, context: Option<ChatContext>) -> ChatSummary {
         ChatSummary {
             id: self.id.clone(),
             title: self.title.clone(),
             updated_at: self.updated_at.clone(),
             archived: self.archived,
             messages: self.messages.len(),
+            context,
         }
     }
 }
@@ -100,7 +112,10 @@ impl Workspace {
             }
             // One damaged file does not hide the others.
             match read_json::<Chat>(&path) {
-                Ok(Some(chat)) => chats.push(chat.summary()),
+                Ok(Some(chat)) => {
+                    let context = context::shown(&path, chat.messages.len());
+                    chats.push(chat.summary(context));
+                }
                 Ok(None) => {}
                 Err(error) => tracing::warn!(%error, "chat skipped"),
             }
@@ -113,6 +128,14 @@ impl Workspace {
         let mut found = self.original_chat(id, chat)?;
         reasons::attach(&self.chat_file(id, chat)?, &mut found.messages);
         Ok(found)
+    }
+
+    pub fn chat_view(&self, id: &str, chat: &str) -> Result<ChatView> {
+        let _writing = lock(&self.locks.chats);
+        let file = self.chat_file(id, chat)?;
+        let chat = self.chat(id, chat)?;
+        let context = context::shown(&file, chat.messages.len());
+        Ok(ChatView { chat, context })
     }
 
     fn original_chat(&self, id: &str, chat: &str) -> Result<Chat> {
@@ -131,20 +154,25 @@ impl Workspace {
         if title.is_empty() || title.chars().count() > 200 {
             return Err(EngineError::new("bad_request", "title"));
         }
+        let _writing = lock(&self.locks.chats);
         let mut found = self.original_chat(id, chat)?;
         found.title = title.to_owned();
         found.archived = archived;
-        write_json(&self.chat_file(id, chat)?, &found)?;
-        Ok(found.summary())
+        let file = self.chat_file(id, chat)?;
+        write_json(&file, &found)?;
+        Ok(found.summary(context::shown(&file, found.messages.len())))
     }
 
     pub fn remove_chat(&self, id: &str, chat: &str) -> Result<()> {
+        let _writing = lock(&self.locks.chats);
         self.original_chat(id, chat)?;
         let file = self.chat_file(id, chat)?;
-        match std::fs::remove_file(second_of_chat(&file)) {
-            Ok(()) => {}
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-            Err(error) => return Err(error.into()),
+        for side in [second_of_chat(&file), context::file(&file)] {
+            match std::fs::remove_file(side) {
+                Ok(()) => {}
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(error) => return Err(error.into()),
+            }
         }
         Ok(std::fs::remove_file(file)?)
     }
@@ -167,34 +195,43 @@ impl Workspace {
             speaker: Speaker::User,
             text: text.to_owned(),
         };
-        let earlier = match chat {
-            Some(chat) => self
-                .original_chat(id, chat)?
-                .messages
-                .into_iter()
-                .map(sent)
-                .collect(),
-            None => Vec::new(),
+        let (messages, reading) = {
+            let _writing = lock(&self.locks.chats);
+            let (file, earlier) = match chat {
+                Some(chat) => (
+                    Some(self.chat_file(id, chat)?),
+                    self.original_chat(id, chat)?.messages,
+                ),
+                None => (None, Vec::new()),
+            };
+            let messages = recent(&earlier, question.clone());
+            let omitted = earlier.len() + 1 - messages.len();
+            let reading = context::Reading::new(file.as_deref(), &earlier, omitted);
+            (messages, reading)
         };
         let repo = self.repo(id)?;
         let model = self.chat_model_for(&repo).await?;
         let snapshot = snapshot(&Git::new(&repo.path)).await?;
         let request = Request {
             system: prompt::assistant(language, &repo.name, &snapshot),
-            messages: recent(earlier, question.clone()),
+            messages,
             schema: None,
             effort: Effort::Medium,
             tools: Vec::new(),
             rounds: Vec::new(),
         };
-        let answer = self.answer(&repo, &model, request, progress).await?;
+        let answer = self
+            .answer(&repo, &model, request, reading, progress)
+            .await?;
         let answer::Answered {
             text,
             source,
             used,
             reasons,
+            context,
         } = answer;
         // Read again: another window may have gone on with it meanwhile.
+        let _writing = lock(&self.locks.chats);
         let mut chat = match chat {
             Some(chat) => self.original_chat(id, chat)?,
             None => Chat {
@@ -223,9 +260,9 @@ impl Workspace {
         chat.archived = false;
         let file = self.chat_file(id, &chat.id)?;
         reasons::append(&file, chat.messages.len() - 1, &used, &reasons);
-        write_json(&file, &chat)?;
+        let context = context::write(&file, &chat, context)?;
         Ok(Answered {
-            chat: chat.summary(),
+            chat: chat.summary(context),
             text,
             source,
             used,
@@ -248,10 +285,10 @@ impl Workspace {
 }
 
 /// Only what was said goes to the model.
-fn sent(said: Said) -> Message {
+fn sent(said: &Said) -> Message {
     Message {
         speaker: said.speaker,
-        text: said.text,
+        text: said.text.clone(),
     }
 }
 
@@ -266,7 +303,7 @@ fn title(question: &str) -> String {
 }
 
 /// The latest messages, beginning with one of the user, as models expect.
-fn recent(earlier: Vec<Message>, question: Message) -> Vec<Message> {
+fn recent(earlier: &[Said], question: Message) -> Vec<Message> {
     let mut left = SENT_CHARS.saturating_sub(question.text.len());
     let fitting = earlier.iter().rev().take_while(|message| {
         let fits = message.text.len() <= left;
@@ -274,10 +311,10 @@ fn recent(earlier: Vec<Message>, question: Message) -> Vec<Message> {
         fits
     });
     let first = earlier.len() - fitting.count();
-    let mut sent: Vec<Message> = earlier
-        .into_iter()
-        .skip(first)
+    let mut sent: Vec<Message> = earlier[first..]
+        .iter()
         .skip_while(|message| message.speaker != Speaker::User)
+        .map(sent)
         .collect();
     sent.push(question);
     sent
@@ -295,10 +332,13 @@ mod tests {
         assert_eq!(chat.messages[0].source, None);
     }
 
-    fn said(speaker: Speaker, text: &str) -> Message {
-        Message {
+    fn said(speaker: Speaker, text: &str) -> Said {
+        Said {
             speaker,
             text: text.to_owned(),
+            source: None,
+            used: Vec::new(),
+            reasons: Vec::new(),
         }
     }
 
@@ -321,16 +361,13 @@ mod tests {
             said(Speaker::User, "short"),
             said(Speaker::Assistant, "answer"),
         ];
-        let sent = recent(earlier.clone(), said(Speaker::User, "now"));
+        let question = sent(&said(Speaker::User, "now"));
+        let messages = recent(&earlier, question.clone());
         // The long answer would still fit, but not the question before it.
         assert_eq!(
-            sent,
-            [
-                earlier[2].clone(),
-                earlier[3].clone(),
-                said(Speaker::User, "now")
-            ]
+            messages,
+            [sent(&earlier[2]), sent(&earlier[3]), question.clone()]
         );
-        assert_eq!(recent(Vec::new(), said(Speaker::User, "a")).len(), 1);
+        assert_eq!(recent(&[], question).len(), 1);
     }
 }

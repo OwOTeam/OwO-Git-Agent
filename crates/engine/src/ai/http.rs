@@ -167,6 +167,16 @@ impl Http {
             Some(body) => self.client.post(self.url(path)).json(&body),
             None => self.client.get(self.url(path)),
         };
+        self.metadata_reply(request).await
+    }
+
+    pub(super) async fn model_metadata(&self, model: &str) -> Option<Value> {
+        let mut url = Url::parse(&self.url("/v1/models")).ok()?;
+        url.path_segments_mut().ok()?.push(model);
+        self.metadata_reply(self.client.get(url)).await.ok()
+    }
+
+    async fn metadata_reply(&self, request: RequestBuilder) -> Result<Value> {
         let request = if self.anthropic {
             request.header("anthropic-version", "2023-06-01")
         } else {

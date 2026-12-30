@@ -14,6 +14,7 @@ mod chatgpt;
 mod chats;
 mod connect;
 mod consents;
+mod context_limits;
 mod credit;
 mod desks;
 mod dropped;
@@ -92,8 +93,9 @@ pub use board::{BoardView, ClaimWish, NamingCost, OrderView, RemovedTalks, SeenT
 pub use bonds::{TimeRow, Timeline};
 pub use branch_rules::{BranchRules, OlderView, ProtectedBranches, RulePages, Sight};
 pub use chatgpt::ChatGptView;
-pub use chats::{Answered, Chat, ChatSummary};
+pub use chats::{Answered, Chat, ChatSummary, ChatView};
 pub use connect::ToolsView;
+pub use context_limits::{ContextLimit, ContextLimitSource};
 pub use credit::{DayCredit, DayView};
 pub use desks::{Desk, DeskPage, DesksView, Followed};
 pub use dropped::Place;
@@ -176,6 +178,7 @@ pub struct Workspace {
     home: Home,
     registry: Mutex<relay::Projects>,
     tries: relay::Cache,
+    context_limits: context_limits::Limits,
     settings: Mutex<Settings>,
     // A connection must read its URL and key from the same save.
     provider_access: tokio::sync::RwLock<()>,
@@ -247,6 +250,7 @@ impl Workspace {
         Ok(Workspace {
             registry: Mutex::new(relay::Projects::new(registry)),
             tries: Default::default(),
+            context_limits: Default::default(),
             settings: Mutex::new(read_settings(&home.config.join("settings.json"))?),
             provider_access: Default::default(),
             providers: Mutex::new(

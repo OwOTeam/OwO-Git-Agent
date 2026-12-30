@@ -27,7 +27,7 @@ use crate::version_1_0_0::File;
 /// Fields and words that the current types have, but that never get into a file
 /// of 1.0.0: the program keeps them in another one. Whoever adds one here also
 /// writes a test that uses it and reads the file with the types of 1.0.0.
-const KEPT_ELSEWHERE: &[&str] = &[];
+const KEPT_ELSEWHERE: &[&str] = &["context"];
 
 /// Seconds, and the same in words. Nothing has expired by then.
 const LATER: i64 = 4_102_444_800;
