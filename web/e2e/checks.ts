@@ -253,10 +253,16 @@ export async function check(page: Page, name: string) {
     // One look at a long page takes more than ten seconds while other tests run beside it.
   }).toPass({ timeout: 30_000 });
   // To look through all pages at once. Otherwise it is a fault like any other.
-  const apart = await uneven(page);
-  if (process.env.EVEN_LOG) for (const one of apart) appendFileSync(process.env.EVEN_LOG, `${JSON.stringify({ name, ...one })}\n`);
-  // Where a line breaks depends on the letters of the system, so that is only told.
-  else expect(apart.filter(({ rule }) => rule !== 'broken'), name).toEqual([]);
+  const log = process.env.EVEN_LOG;
+  let apart: Awaited<ReturnType<typeof uneven>> = [];
+  // A button that has just come alive fades to its ground, and in the first picture of that it has none.
+  await expect(async () => {
+    await settled(page);
+    apart = await uneven(page);
+    // Where a line breaks depends on the letters of the system, so that is only told.
+    if (!log) expect(apart.filter(({ rule }) => rule !== 'broken'), name).toEqual([]);
+  }).toPass({ timeout: 5_000 });
+  if (log) for (const one of apart) appendFileSync(log, `${JSON.stringify({ name, ...one })}\n`);
   await shoot(page, name);
 }
 
