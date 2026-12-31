@@ -10,6 +10,12 @@ test.afterEach(stopAgents);
 
 const buttons = (page: Page) => page.locator('dialog[open] :is(.window-f, .dialog__footer) > button');
 
+/** The window has to be gone, or it would be taken for the next one, which has as many buttons. */
+async function answer(page: Page, which: number) {
+  await buttons(page).nth(which).click();
+  await expect(buttons(page)).toHaveCount(0);
+}
+
 /** What an agent may do is decided with one look: the answers stand beside each other, whatever the language. */
 for (const language of ['en', 'zh-CN', 'de'] as const) {
   test(`the answers about reading, sharing and asking share one line: ${language}`, async ({ page, world, ui }) => {
@@ -33,19 +39,19 @@ for (const language of ['en', 'zh-CN', 'de'] as const) {
     const talk = agent.use('talk', { arguments: { agent: 'claude', id: 'lead' } });
     await inOneLine('read', 3);
     // Refused, so nothing is kept for the questions that follow.
-    await buttons(page).first().click();
+    await answer(page, 0);
     expect((await talk).failed).toBe(true);
     await permitCode(page, repo);
 
     const next = await reader(page, world, repo);
     const shared = next.use('talk', { arguments: { agent: 'claude', id: 'lead' } });
     await inOneLine('share', 3);
-    await buttons(page).nth(1).click();
+    await answer(page, 1);
     expect((await shared).failed).toBe(false);
 
     const asked = next.use('ask_talk', { arguments: { agent: 'claude', id: 'lead', question: 'Which notes are finished?' } });
     await inOneLine('ask', 3);
-    await buttons(page).first().click();
+    await answer(page, 0);
     expect((await asked).failed).toBe(true);
   });
 }
