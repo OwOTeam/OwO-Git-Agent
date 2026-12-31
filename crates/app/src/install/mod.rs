@@ -226,7 +226,7 @@ fn install_shell(from: &Path, program: &Path) -> Result<()> {
         )?;
     }
     let old = move_away(&to)?;
-    patiently(|| std::fs::rename(&new, &to)).map_err(failed)?;
+    for_seconds(20, || std::fs::rename(&new, &to)).map_err(failed)?;
     // On Windows, files of a window that is still open stay until the next time.
     let _ = std::fs::remove_dir_all(&old);
     println!("Desktop window: {}", to.display());
@@ -237,7 +237,7 @@ fn install_shell(from: &Path, program: &Path) -> Result<()> {
 /// something in it runs, so nothing is missing from a window that has to stay.
 fn move_away(shell: &Path) -> Result<PathBuf> {
     let old = aside::free_name(shell);
-    patiently(|| gone(std::fs::rename(shell, &old))).map_err(|error| {
+    for_seconds(20, || gone(std::fs::rename(shell, &old))).map_err(|error| {
         EngineError::new(
             "install_failed",
             format!("{}: {error}\n{CLOSE_WINDOW}", shell.display()),
@@ -247,8 +247,15 @@ fn move_away(shell: &Path) -> Result<PathBuf> {
 }
 
 /// On Windows, a program that has just ended holds its files a little longer.
-fn patiently(mut work: impl FnMut() -> std::io::Result<()>) -> std::io::Result<()> {
-    let tries = if cfg!(windows) { 20 } else { 1 };
+fn patiently(work: impl FnMut() -> std::io::Result<()>) -> std::io::Result<()> {
+    for_seconds(5, work)
+}
+
+/// The folder of the window cannot be moved while a single one of its files is
+/// open. Right after an installation, five seconds were not enough on Windows:
+/// a scanner for viruses may still look through what is new.
+fn for_seconds(seconds: u32, mut work: impl FnMut() -> std::io::Result<()>) -> std::io::Result<()> {
+    let tries = if cfg!(windows) { seconds * 4 } else { 1 };
     for _ in 1..tries {
         if work().is_ok() {
             return Ok(());

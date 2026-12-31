@@ -321,7 +321,16 @@ try {
             $done = Start-Process (Join-Path $folder 'owo-git-agent.exe') 'uninstall' -PassThru -WindowStyle Hidden
         }
         [void]$done.Handle
-        if (-not $done.WaitForExit(120000)) { throw 'Removing it does not end' }
+        # A message waits for a click. What it says is the reason, so it has to end up here.
+        $end = (Get-Date).AddSeconds(120)
+        while (-not $done.WaitForExit(200)) {
+            if ((Get-Date) -gt $end) { throw 'Removing it does not end' }
+            $box = [Watch]::CloseBox('OwO! Git Agent (Community)')
+            if ($null -eq $box) { continue }
+            [void]$wrong.Add("A message while removing it: $box")
+            Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like "$folder\*" } |
+                ForEach-Object { Write-Host "Still runs from there: $($_.ProcessId) $($_.CommandLine)" }
+        }
         if ($done.ExitCode -ne 0) { [void]$wrong.Add("Not removed: $($done.ExitCode)") }
         Start-Sleep -Seconds 3
     }
